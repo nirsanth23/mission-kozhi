@@ -49,6 +49,50 @@ public class NurseContextService {
     @Autowired
     private HeadNurseService headNurseService;
 
+    private List<String> resolveWardIdentifiers(String unitName) {
+        List<String> codes = new ArrayList<>();
+        if (unitName == null || unitName.trim().isEmpty()) {
+            return codes;
+        }
+
+        String raw = unitName.trim();
+        codes.add(raw);
+
+        String baseName = raw;
+        String deptCode = null;
+
+        if (raw.contains(" (") && raw.endsWith(")")) {
+            int idx = raw.indexOf(" (");
+            baseName = raw.substring(0, idx).trim();
+            deptCode = raw.substring(idx + 2, raw.length() - 1).trim();
+        }
+
+        if (!baseName.isEmpty() && !codes.contains(baseName)) {
+            codes.add(baseName);
+        }
+        if (deptCode != null && !deptCode.isEmpty() && !codes.contains(deptCode)) {
+            codes.add(deptCode);
+        }
+
+        for (String candidate : new ArrayList<>(codes)) {
+            Optional<Ward> wardOpt = wardRepository.findByNameIgnoreCase(candidate);
+            if (wardOpt.isEmpty()) {
+                wardOpt = wardRepository.findByWardCode(candidate);
+            }
+            if (wardOpt.isPresent()) {
+                Ward w = wardOpt.get();
+                if (w.getName() != null && !codes.contains(w.getName())) {
+                    codes.add(w.getName());
+                }
+                if (w.getWardCode() != null && !codes.contains(w.getWardCode())) {
+                    codes.add(w.getWardCode());
+                }
+            }
+        }
+
+        return codes;
+    }
+
     public NurseContextDto getContextForNurse(String nurseId) {
         if (nurseId == null || nurseId.trim().isEmpty()) {
             throw new RuntimeException("Nurse ID is required to fetch context.");
@@ -137,7 +181,24 @@ public class NurseContextService {
                 .findFirst().orElse(null);
         }
         
+        
         dto.setShiftAssignments(activeShifts);
+
+        // Collect all assigned ward codes for today
+        java.util.List<String> allCodes = new java.util.ArrayList<>();
+        for (com.hms.Backend.admin.model.AdminDutyShiftAssignment a : todayAssignments) {
+            if (nurseId.equals(a.getStaffId()) && a.getShift() != null && a.getShift().getUnit() != null) {
+                String unitName = a.getShift().getUnit().getUnitName();
+                List<String> resolved = resolveWardIdentifiers(unitName);
+                for (String code : resolved) {
+                    if (!allCodes.contains(code)) {
+                        allCodes.add(code);
+                    }
+                }
+            }
+        }
+        dto.setAllAssignedWardCodes(allCodes);
+
 
         if (currentAssignment != null && currentAssignment.getShift() != null) {
             com.hms.Backend.admin.model.AdminDutyScheduleShift shift = currentAssignment.getShift();
@@ -150,15 +211,16 @@ public class NurseContextService {
                 String unitName = shift.getUnit().getUnitName(); // "CardiologyTest-DEP-002-B (DEP-002)"
                 dto.setTargetName(unitName);
                 
-                // Extract ward code (everything before space)
-                String wardCode = unitName;
-                if (wardCode.contains(" ")) {
-                    wardCode = wardCode.substring(0, wardCode.indexOf(" "));
-                }
+                List<String> resolved = resolveWardIdentifiers(unitName);
+                String wardCode = resolved.size() > 1 ? resolved.get(1) : (resolved.size() > 0 ? resolved.get(0) : unitName);
+                
                 dto.setAssignedWardCode(wardCode);
                 dto.setWardCode(wardCode);
 
-                Optional<Ward> targetWardOpt = wardRepository.findByWardCode(wardCode);
+                Optional<Ward> targetWardOpt = wardRepository.findByNameIgnoreCase(wardCode);
+                if (targetWardOpt.isEmpty()) {
+                    targetWardOpt = wardRepository.findByWardCode(wardCode);
+                }
                 if (targetWardOpt.isPresent()) {
                     Ward targetWard = targetWardOpt.get();
                     dto.setTargetId(targetWard.getId());

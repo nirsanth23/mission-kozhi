@@ -3,6 +3,10 @@ package com.hms.Backend.receptionist.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.hms.Backend.admin.model.AdminServiceOtherPricing;
+import com.hms.Backend.admin.repository.AdminServiceOtherPricingRepository;
+import com.hms.Backend.doctor.repository.DoctorInpatientRepository;
+import com.hms.Backend.doctor.repository.InpatientHistoryRepository;
 import com.hms.Backend.receptionist.model.Inpatient;
 import com.hms.Backend.receptionist.model.InpatientBilling;
 import com.hms.Backend.receptionist.model.PatientRegistration;
@@ -10,6 +14,7 @@ import com.hms.Backend.receptionist.repository.InpatientBillingRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -27,13 +32,44 @@ public class InpatientBillingService {
     private PatientRegistrationService patientRegistrationService;
 
     @Autowired
+    private DoctorInpatientRepository doctorInpatientRepository;
+
+    @Autowired
+    private InpatientHistoryRepository inpatientHistoryRepository;
+
+    @Autowired
+    private AdminServiceOtherPricingRepository otherPricingRepository;
+
+    @Autowired
     @Lazy
     private InsuranceClaimService insuranceClaimService;
 
     private final ObjectMapper mapper = new ObjectMapper();
 
+    @Transactional
     public List<InpatientBilling> getAllTransactions() {
+        syncInpatientBillings();
         return repository.findAllByOrderByIdDesc();
+    }
+
+    @Transactional
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void syncInpatientBillings() {
+        try {
+            // Assign clean sequential invoice IDs: INW1, INW2, INW3... starting from 1 in order
+            List<InpatientBilling> all = repository.findAll();
+            all.sort((a, b) -> Long.compare(a.getId(), b.getId()));
+            int seq = 1;
+            for (InpatientBilling b : all) {
+                String targetId = "INW" + seq++;
+                if (!targetId.equals(b.getInvoiceId())) {
+                    b.setInvoiceId(targetId);
+                    repository.save(b);
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Error syncing inpatient billings: " + e.getMessage());
+        }
     }
 
     public InpatientBilling getBillingByInvoiceId(String invoiceId) {
@@ -41,44 +77,33 @@ public class InpatientBillingService {
     }
 
     public InpatientBilling createBillingRecord(Inpatient inpatient) {
+        if (inpatient.getWard() != null && inpatient.getWard().toLowerCase().contains("dressing")) {
+            return null;
+        }
+
         InpatientBilling billing = new InpatientBilling();
-        billing.setInvoiceId("INP" + (System.currentTimeMillis() % 100000));
+        billing.setInvoiceId("INW" + System.currentTimeMillis());
         billing.setPatientId(inpatient.getPatientId());
         billing.setPatientName(inpatient.getPatientName());
         billing.setAdmitDate(inpatient.getAdmissionDate());
         billing.setDischargeDate(inpatient.getDischargeDate());
-        
-        Optional<PatientRegistration> patientOpt = patientRegistrationService.getPatientById(inpatient.getPatientId());
-        PatientRegistration patient = null;
-
-        if (patientOpt.isPresent()) {
-            patient = patientOpt.get();
-        }
-
         billing.setStatus("Pending");
+        billing.setPaymentMethod("-");
 
-        long daysStayed = calculateDays(inpatient.getAdmissionDate(), inpatient.getDischargeDate());
-        if (daysStayed == 0) daysStayed = 1;
+        String roomName = getRoomName(inpatient.getWard());
+        BigDecimal roomPrice = getRoomPrice(inpatient.getWard());
+        long days = calculateDays(inpatient.getAdmissionDate(), inpatient.getDischargeDate());
+        BigDecimal roomTotal = roomPrice.multiply(BigDecimal.valueOf(days));
 
-        BigDecimal chargePerDay = new BigDecimal("1500.00");
-        BigDecimal roomTotal = chargePerDay.multiply(BigDecimal.valueOf(daysStayed));
-        billing.setRoomChargesJson(createRoomChargeJson(inpatient.getWard(), chargePerDay, daysStayed, roomTotal));
-
-        BigDecimal docDailyCharge = new BigDecimal("500.00");
-        BigDecimal docTotal = docDailyCharge.multiply(BigDecimal.valueOf(daysStayed));
-        billing.setDoctorChargesJson(createDoctorChargeJson("Daily Nursing Round", daysStayed, docDailyCharge, docTotal));
-
-        BigDecimal nursingDailyCharge = new BigDecimal("300.00");
-        BigDecimal nursingTotal = nursingDailyCharge.multiply(BigDecimal.valueOf(daysStayed));
-        billing.setNursingChargesJson(createNursingChargeJson("Daily Nursing Round", daysStayed, nursingDailyCharge, nursingTotal));
-
-        BigDecimal total = roomTotal.add(docTotal).add(nursingTotal);
-        billing.setTotalAmount(total);
-        billing.setRemainingBalance(total);
+        billing.setRoomChargesJson(createRoomChargeJson(roomName, roomPrice, days, roomTotal));
+        billing.setDoctorChargesJson(null);
+        billing.setTotalAmount(roomTotal);
+        billing.setRemainingBalance(roomTotal);
         
         InpatientBilling saved = repository.save(billing);
 
-        return saved;
+        syncInpatientBillings();
+        return getBillingByInvoiceId(saved.getInvoiceId());
     }
 
     public InpatientBilling processPayment(String invoiceId, String paymentMethod) {
@@ -88,9 +113,23 @@ public class InpatientBillingService {
             throw new RuntimeException("Cannot process payment while insurance claim is pending.");
         }
         
-        billing.setPaymentMethod(paymentMethod);
+        billing.setPaymentMethod(paymentMethod != null ? paymentMethod : "Cash");
         billing.setStatus("Paid");
         billing.setRemainingBalance(BigDecimal.ZERO);
+        return repository.save(billing);
+    }
+
+    public InpatientBilling updatePaymentStatus(String invoiceId, String paymentMethod, String status) {
+        InpatientBilling billing = getBillingByInvoiceId(invoiceId);
+        if (paymentMethod != null && !paymentMethod.isBlank()) {
+            billing.setPaymentMethod(paymentMethod);
+        }
+        if (status != null && !status.isBlank()) {
+            billing.setStatus(status);
+            if ("Paid".equalsIgnoreCase(status)) {
+                billing.setRemainingBalance(BigDecimal.ZERO);
+            }
+        }
         return repository.save(billing);
     }
 
@@ -143,44 +182,41 @@ public class InpatientBillingService {
         }
     }
 
-    private long calculateDays(String start, String end) {
+    public BigDecimal getRoomPrice(String ward) {
+        String itemName = (ward != null && ward.toUpperCase().contains("ICU")) ? "ICU Room" : "General Ward Room";
+        try {
+            List<AdminServiceOtherPricing> items = otherPricingRepository.findByItemNameIgnoreCase(itemName);
+            if (items != null && !items.isEmpty() && items.get(0).getCharge() != null) {
+                return items.get(0).getCharge();
+            }
+        } catch (Exception e) {
+            // fallback
+        }
+        return (ward != null && ward.toUpperCase().contains("ICU")) ? new BigDecimal("10000.00") : new BigDecimal("5000.00");
+    }
+
+    public String getRoomName(String ward) {
+        return (ward != null && ward.toUpperCase().contains("ICU")) ? "ICU Room" : "General Ward Room";
+    }
+
+    public long calculateDays(String start, String end) {
+        if (start == null) return 1;
         try {
             LocalDate d1 = LocalDate.parse(start.split(" ")[0]);
-            LocalDate d2 = LocalDate.parse(end.split(" ")[0]);
-            return ChronoUnit.DAYS.between(d1, d2);
+            LocalDate d2 = (end != null && !end.isBlank()) ? LocalDate.parse(end.split(" ")[0]) : LocalDate.now();
+            long days = ChronoUnit.DAYS.between(d1, d2);
+            return days < 1 ? 1 : days;
         } catch (Exception e) {
             return 1;
         }
     }
 
-    private String createRoomChargeJson(String wardName, BigDecimal chargePerDay, long days, BigDecimal total) {
+    public String createRoomChargeJson(String roomName, BigDecimal chargePerDay, long days, BigDecimal total) {
         ArrayNode arr = mapper.createArrayNode();
         ObjectNode node = mapper.createObjectNode();
-        node.put("wardName", wardName != null ? wardName : "General Ward");
+        node.put("roomName", roomName != null ? roomName : "General Ward Room");
         node.put("chargePerDay", chargePerDay);
         node.put("daysStayed", days);
-        node.put("total", total);
-        arr.add(node);
-        return arr.toString();
-    }
-
-    private String createDoctorChargeJson(String name, long qty, BigDecimal unitPrice, BigDecimal total) {
-        ArrayNode arr = mapper.createArrayNode();
-        ObjectNode node = mapper.createObjectNode();
-        node.put("chargeName", name);
-        node.put("quantity", qty);
-        node.put("unitPrice", unitPrice);
-        node.put("total", total);
-        arr.add(node);
-        return arr.toString();
-    }
-
-    private String createNursingChargeJson(String name, long qty, BigDecimal unitPrice, BigDecimal total) {
-        ArrayNode arr = mapper.createArrayNode();
-        ObjectNode node = mapper.createObjectNode();
-        node.put("serviceName", name);
-        node.put("quantity", qty);
-        node.put("unitPrice", unitPrice);
         node.put("total", total);
         arr.add(node);
         return arr.toString();

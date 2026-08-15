@@ -21,7 +21,15 @@ import {
   Tag,
   Truck
 } from "lucide-react";
-import { updateInventoryItem, addAdminInventoryMedicineStockBatch, deleteAdminInventoryMedicineStockBatch } from "../../../services/adminService";
+import {
+  updateInventoryItem,
+  addInventoryItemStockBatch,
+  deleteInventoryItemStockBatch,
+  updateInventoryItemStockBatch,
+  addAdminInventoryMedicineStockBatch,
+  deleteAdminInventoryMedicineStockBatch,
+  getStockMovements
+} from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
 const formatDate = (value) => {
@@ -42,6 +50,47 @@ const formatCurrency = (value) => {
   if (Number.isNaN(numericValue)) return value;
 
   return numericValue.toFixed(2);
+};
+
+const parseMovementDate = (value) => {
+  if (!value) return null;
+  const parsed = new Date(typeof value === "string" ? value.replace(" ", "T") : value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const getBucketKey = (date, mode) => {
+  const bucketDate = new Date(date);
+  bucketDate.setHours(0, 0, 0, 0);
+
+  if (mode === "WEEKLY") {
+    const day = bucketDate.getDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    bucketDate.setDate(bucketDate.getDate() + diffToMonday);
+  }
+
+  return bucketDate.toISOString().split("T")[0];
+};
+
+const formatBucketLabel = (date, mode) => {
+  if (mode === "DAILY") {
+    return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  }
+
+  return `Week of ${date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`;
+};
+
+const getNextBatchId = (itemCode, batches = []) => {
+  const escapedItemCode = itemCode.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const batchPattern = new RegExp(`^${escapedItemCode}-B(\\d+)$`, "i");
+  const maxBatchNumber = batches.reduce((max, batch) => {
+    const match = (batch.batchId || "").match(batchPattern);
+    if (!match) return max;
+
+    const batchNumber = Number.parseInt(match[1], 10);
+    return Number.isNaN(batchNumber) ? max : Math.max(max, batchNumber);
+  }, 0);
+
+  return `${itemCode}-B${maxBatchNumber + 1}`;
 };
 
 export default function InventoryItemDetails({
@@ -70,6 +119,8 @@ export default function InventoryItemDetails({
     manufacturingDate: ""
   });
   const [deleteBatchTarget, setDeleteBatchTarget] = useState(null);
+  const [stockMovements, setStockMovements] = useState([]);
+  const [movementsLoading, setMovementsLoading] = useState(false);
 
   const loadedItemIdRef = useRef(null);
 
@@ -77,7 +128,7 @@ export default function InventoryItemDetails({
     if (viewingItem && loadedItemIdRef.current !== viewingItem.id) {
       const itemCode = viewingItem.sku || `SKU-${viewingItem.id}`;
       loadedItemIdRef.current = viewingItem.id;
-      if (viewingItem.isAdminMed && viewingItem.stockBatches && viewingItem.stockBatches.length > 0) {
+      if (viewingItem.stockBatches && viewingItem.stockBatches.length > 0) {
         const mappedBatches = viewingItem.stockBatches
           .filter(b => !b.deleted)
           .map((b, idx) => ({
@@ -108,21 +159,95 @@ export default function InventoryItemDetails({
   const itemCode = viewingItem.sku || `SKU-${viewingItem.id}`;
   const isMedicine = ["medicines", "medicine", "pharmacy"].includes((viewingItem.category || "").toLowerCase().trim());
 
-  // Simulated consumption trend for Admin Analytics
+  useEffect(() => {
+    let active = true;
+
+    const loadStockMovements = async () => {
+      setMovementsLoading(true);
+      try {
+        const movements = await getStockMovements();
+        if (active) setStockMovements(Array.isArray(movements) ? movements : []);
+      } catch (error) {
+        console.error("Failed to load stock movements for usage graph:", error);
+        if (active) setStockMovements([]);
+      } finally {
+        if (active) setMovementsLoading(false);
+      }
+    };
+
+    loadStockMovements();
+
+    return () => {
+      active = false;
+    };
+  }, [viewingItem.id]);
+
+  const itemMovements = useMemo(() => {
+    const normalizedName = (viewingItem.name || "").toLowerCase().trim();
+    const normalizedSku = (viewingItem.sku || itemCode || "").toLowerCase().trim();
+    const batchIds = new Set(
+      batches
+        .map((batch) => (batch.batchId || "").toLowerCase().trim())
+        .filter(Boolean)
+    );
+
+    return stockMovements.filter((movement) => {
+      const movementItem = (movement.item || "").toLowerCase().trim();
+      const movementBatch = (movement.batchNo || "").toLowerCase().trim();
+      return movementItem === normalizedName ||
+        (normalizedSku && movementItem === normalizedSku) ||
+        (movementBatch && batchIds.has(movementBatch));
+    });
+  }, [stockMovements, viewingItem.name, viewingItem.sku, itemCode, batches]);
+
   const usageData = useMemo(() => {
-    const counts = timeframe === "DAILY" ? 14 : 8;
-    const base = Math.max(5, Math.floor(currentStock / 10));
-    return Array.from({ length: counts }, (_, i) => ({
-      label: timeframe === "DAILY" ? `Day ${i + 1}` : `Week ${i + 1}`,
-      quantity: Math.floor(Math.random() * base) + 2,
-      count: Math.floor(Math.random() * 5) + 1
-    }));
-  }, [timeframe, currentStock]);
+    const bucketCount = timeframe === "DAILY" ? 14 : 8;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const buckets = Array.from({ length: bucketCount }, (_, i) => {
+      const bucketStart = new Date(today);
+      if (timeframe === "DAILY") {
+        bucketStart.setDate(today.getDate() - (bucketCount - 1 - i));
+      } else {
+        const day = today.getDay();
+        const diffToMonday = day === 0 ? -6 : 1 - day;
+        bucketStart.setDate(today.getDate() + diffToMonday - ((bucketCount - 1 - i) * 7));
+      }
+
+      return {
+        key: getBucketKey(bucketStart, timeframe),
+        label: formatBucketLabel(bucketStart, timeframe),
+        quantity: 0,
+        count: 0
+      };
+    });
+
+    const bucketMap = new Map(buckets.map((bucket) => [bucket.key, bucket]));
+
+    itemMovements.forEach((movement) => {
+      const movementDate = parseMovementDate(movement.dateTime);
+      if (!movementDate) return;
+
+      const bucket = bucketMap.get(getBucketKey(movementDate, timeframe));
+      if (!bucket) return;
+
+      const qty = Number(movement.qty || 0);
+      const isDispatch = movement.type === "OUT" || qty < 0;
+      if (!isDispatch) return;
+
+      bucket.quantity += Math.abs(qty);
+      bucket.count += 1;
+    });
+
+    return buckets;
+  }, [timeframe, itemMovements]);
 
   const maxUsageQty = useMemo(() => {
     if (!usageData || usageData.length === 0) return 0;
     return Math.max(...usageData.map((d) => d.quantity), 0);
   }, [usageData]);
+  const hasUsageData = maxUsageQty > 0;
 
   const handleOrderSubmit = async (e) => {
     e.preventDefault();
@@ -142,7 +267,7 @@ export default function InventoryItemDetails({
       const updatedStock = currentStock + quantityVal;
       const calculatedStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
-      const nextBatchId = `${itemCode}-B${batches.length + 1}`;
+      const nextBatchId = getNextBatchId(itemCode, batches);
 
       const mfgDateVal = orderForm.manufacturingDate || today;
 
@@ -161,14 +286,20 @@ export default function InventoryItemDetails({
           status: calculatedStatus
         };
       } else {
+        const updatedItem = await addInventoryItemStockBatch(viewingItem.id, {
+          batchId: nextBatchId,
+          quantity: quantityVal,
+          manufacturingDate: mfgDateVal,
+          expiryDate: orderForm.expiryDate || viewingItem.expirationDate || ""
+        });
         updatedData = {
           ...viewingItem,
-          stock: updatedStock,
+          ...updatedItem,
+          stock: updatedItem.stock ?? updatedStock,
           status: calculatedStatus,
-          expirationDate: orderForm.expiryDate || viewingItem.expirationDate,
-          batchId: nextBatchId
+          expirationDate: updatedItem.expirationDate || orderForm.expiryDate || viewingItem.expirationDate,
+          batchId: updatedItem.batchId || nextBatchId
         };
-        await updateInventoryItem(viewingItem.id, updatedData);
       }
 
       Swal.fire({
@@ -232,14 +363,27 @@ export default function InventoryItemDetails({
       );
       const calculatedStatus = totalStock === 0 ? "CRITICAL" : (totalStock < 100 ? "LOW STOCK" : "Active");
 
+      let serverUpdatedItem = null;
+      if (!viewingItem.isAdminMed && editingBatch.id) {
+        serverUpdatedItem = await updateInventoryItemStockBatch(viewingItem.id, editingBatch.id, {
+          batchId: editingBatch.batchId,
+          quantity: newQty,
+          manufacturingDate: editBatchForm.manufacturingDate,
+          expiryDate: editBatchForm.expiryDate
+        });
+      }
+
       const updatedData = {
         ...viewingItem,
-        stock: totalStock,
+        ...(serverUpdatedItem || {}),
+        stock: serverUpdatedItem?.stock ?? totalStock,
         status: calculatedStatus,
-        expirationDate: editBatchForm.expiryDate
+        expirationDate: serverUpdatedItem?.expirationDate || editBatchForm.expiryDate
       };
 
-      await updateInventoryItem(viewingItem.id, updatedData);
+      if (viewingItem.isAdminMed) {
+        await updateInventoryItem(viewingItem.id, updatedData);
+      }
 
       Swal.fire({
         icon: "success",
@@ -279,16 +423,20 @@ export default function InventoryItemDetails({
     setDeleteBatchTarget(null);
 
     try {
-      if (viewingItem.isAdminMed && batchToDelete.id) {
-        await deleteAdminInventoryMedicineStockBatch(viewingItem.rawId, batchToDelete.id);
+      let serverUpdatedItem = null;
+      if (batchToDelete.id) {
+        serverUpdatedItem = viewingItem.isAdminMed
+          ? await deleteAdminInventoryMedicineStockBatch(viewingItem.rawId, batchToDelete.id)
+          : await deleteInventoryItemStockBatch(viewingItem.id, batchToDelete.id);
       }
       const nextBatches = batches.filter(b => b.id !== batchToDelete.id);
       setBatches(nextBatches);
 
-      const totalStock = nextBatches.reduce((sum, b) => sum + Number(b.quantity || 0), 0);
+      const totalStock = Number(serverUpdatedItem?.stock ?? nextBatches.reduce((sum, b) => sum + Number(b.quantity || 0), 0));
       const newStatus = totalStock === 0 ? "CRITICAL" : (totalStock < 100 ? "LOW STOCK" : "Active");
       const updatedData = {
         ...viewingItem,
+        ...(serverUpdatedItem || {}),
         stock: totalStock,
         status: newStatus
       };
@@ -443,6 +591,16 @@ export default function InventoryItemDetails({
                 </div>
               </div>
               <div className="h-44 flex items-end justify-between gap-1 px-2 relative">
+                {movementsLoading && (
+                  <div className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-slate-400 uppercase tracking-wider bg-white/70 z-10">
+                    Loading movement history...
+                  </div>
+                )}
+                {!movementsLoading && !hasUsageData && (
+                  <div className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                    No dispatch movements recorded for this period
+                  </div>
+                )}
                 {usageData.map((d, i) => {
                   const heightPct = maxUsageQty > 0 ? (d.quantity / maxUsageQty) * 100 : 0;
                   return (
@@ -457,7 +615,7 @@ export default function InventoryItemDetails({
                       </div>
                       <div
                         className="bg-[#D1DBFF] w-full rounded-t-sm hover:bg-[#061E8A] transition-all duration-200"
-                        style={{ height: `${Math.max(heightPct, 4)}%` }}
+                        style={{ height: hasUsageData ? `${Math.max(heightPct, 4)}%` : "0%" }}
                       />
                     </div>
                   );

@@ -468,19 +468,6 @@ export default function PendingRequests() {
             <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider">
               Pending Approvals
             </h2>
-            <button
-              onClick={() => {
-                Swal.fire({
-                  title: "Approvals Filter",
-                  text: "Filter by department, request dates, or priority filters.",
-                  icon: "info",
-                  confirmButtonColor: "#061E8A"
-                });
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
-            >
-              <span>Filter</span>
-            </button>
           </div>
 
           {/* Approvals Table */}
@@ -546,7 +533,7 @@ export default function PendingRequests() {
                         <div className="flex items-center justify-center gap-3">
                           <button
                             onClick={() => handleApprove(req)}
-                            className="p-1.5 text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg border border-transparent hover:border-emerald-100 transition-all cursor-pointer"
+                            className="p-1.5 text-[#0D7A5F] hover:text-[#09624d] hover:bg-[#0D7A5F]/10 rounded-lg border border-transparent hover:border-[#0D7A5F]/20 transition-all cursor-pointer"
                             title="Approve & Send"
                           >
                             <Check size={14} />
@@ -683,7 +670,7 @@ export default function PendingRequests() {
                   </button>
                   <button
                     onClick={() => handleApprove(selectedRequest)}
-                    className="flex-1 px-4 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white transition-all font-bold text-xs rounded-xl shadow-lg shadow-[#061E8A]/15 flex items-center justify-center cursor-pointer"
+                    className="flex-1 px-4 py-2.5 bg-[#0D7A5F] hover:bg-[#09624d] text-white transition-all font-bold text-xs rounded-xl shadow-lg shadow-[#0D7A5F]/15 flex items-center justify-center cursor-pointer"
                   >
                     Approve & Send
                   </button>

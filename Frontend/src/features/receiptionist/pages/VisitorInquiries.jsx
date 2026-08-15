@@ -10,20 +10,26 @@ import Swal from "sweetalert2";
 import { jsPDF } from "jspdf";
 
 const DEPARTMENT_CONTACTS = [
-  { name: "Cardiology", phone: "+94 11 234 5678" },
-  { name: "Orthopedics", phone: "+94 11 234 5679" },
-  { name: "General Medicine", phone: "+94 11 234 5680" },
-  { name: "Dermatology", phone: "+94 11 234 5681" },
-  { name: "Administration", phone: "+94 11 234 5682" },
+  { name: "Clinical Department", phone: "+94 11 234 5678" },
+  { name: "Diagnostic Department", phone: "+94 11 234 5679" },
+  { name: "Emergency & Critical Care", phone: "+94 11 234 5680" },
+  { name: "Pharmacy", phone: "+94 11 234 5681" },
+  { name: "Nursing & Patient Care", phone: "+94 11 234 5682" },
+  { name: "Rehabilitation", phone: "+94 11 234 5683" },
+  { name: "Support Services", phone: "+94 11 234 5684" },
+  { name: "Administrative Department", phone: "+94 11 234 5685" },
+  { name: "Nursing Administration", phone: "+94 11 234 5686" },
+  { name: "Surgical & Theatre Services", phone: "+94 11 234 5687" },
+  { name: "Dressing & Wound Care Services", phone: "+94 11 234 5688" },
+  { name: "Outpatient & Ambulatory Care", phone: "+94 11 234 5689" },
 ];
 
-const ID_TYPES = ["National ID", "Passport", "Driving License", "Birth Certificate", "Other"];
 const PURPOSES = ["Patient Visit", "Medical Inquiry", "Document Collection", "Admission Support", "Other"];
 const DURATIONS = ["Less than 30 mins", "30 mins - 1 hour", "1 - 2 hours", "More than 2 hours"];
 
 const initialForm = {
   visitorFullName: "",
-  idType: "",
+  idType: "National ID",
   idNumber: "",
   contactNumber: "",
   purposeOfVisit: "Visitor Inquiry",
@@ -49,17 +55,18 @@ export default function VisitorInquiries() {
   const [visitorHistory, setVisitorHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historySearch, setHistorySearch] = useState("");
+  const [showAllDepartments, setShowAllDepartments] = useState(false);
 
   useEffect(() => {
     const fetchPatients = async () => {
       try {
-        const res = await fetch("/api/patients/all", { headers: getAuthHeaders() });
+        const res = await fetch("/api/visitor-inquiries/current-inpatients", { headers: getAuthHeaders() });
         if (res.ok) {
           const data = await res.json();
-          setPatients(data);
+          setPatients(Array.isArray(data) ? data : []);
         }
       } catch (err) {
-        console.error("Error fetching patients:", err);
+        console.error("Error fetching current inpatients:", err);
       }
     };
     fetchPatients();
@@ -118,55 +125,43 @@ export default function VisitorInquiries() {
 
   // Real-time contact number validation
   const validateContactNumber = (val) => {
-    const digits = val.replace(/\s/g, "");
+    const digits = (val || "").replace(/\D/g, "");
     if (!digits) return "Contact number is required";
-    if (!/^\d+$/.test(digits)) return "Only digits are allowed";
     if (digits.length !== 10) return `Must be exactly 10 digits (${digits.length}/10)`;
     return "";
   };
 
-  // Real-time ID number validation based on ID type
-  const validateIdNumber = (idType, idNum) => {
-    if (!idNum.trim()) return "ID number is required";
-    if (idType === "National ID") {
-      const trimmed = idNum.trim();
-      const isNew = /^\d{12}$/.test(trimmed);          // 12 digits
-      const isOld = /^\d{9}[Vv]$/.test(trimmed);       // 9 digits + V/v
-      if (!isNew && !isOld)
-        return "National ID must be 12 digits or 9 digits ending with 'V' (e.g. 123456789V)";
-    }
+  // Real-time NIC number validation
+  const validateNicNumber = (idNum) => {
+    const trimmed = (idNum || "").trim().toUpperCase();
+    if (!trimmed) return "NIC number is required";
+    const isNew = /^\d{12}$/.test(trimmed);          // 12 digits
+    const isOld = /^\d{9}[V]$/.test(trimmed);        // 9 digits + V
+    if (!isNew && !isOld)
+      return "NIC must be 12 digits or 9 digits ending with 'V' (e.g. 123456789V)";
     return "";
   };
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    // Clear error while typing so user can correct without distraction
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
-    // When ID Type is selected, clear the "Please select ID Type first" warning on ID Number
-    if (field === "idType" && value) {
-      setErrors((prev) => ({ ...prev, idNumber: "" }));
-    }
   };
 
-  // Validate only when user leaves the field (blur)
   const handleBlur = (field) => {
     if (field === "contactNumber") {
       const err = validateContactNumber(form.contactNumber);
       setErrors((prev) => ({ ...prev, contactNumber: err }));
     }
-    if (field === "idNumber" || field === "idType") {
-      if (form.idNumber) {
-        const err = validateIdNumber(form.idType, form.idNumber);
-        setErrors((prev) => ({ ...prev, idNumber: err }));
-      }
+    if (field === "idNumber") {
+      const err = validateNicNumber(form.idNumber);
+      setErrors((prev) => ({ ...prev, idNumber: err }));
     }
   };
 
   const validate = () => {
     const newErrors = {};
     if (!form.visitorFullName.trim()) newErrors.visitorFullName = "Required";
-    if (!form.idType) newErrors.idType = "Required";
-    const idNumErr = validateIdNumber(form.idType, form.idNumber);
+    const idNumErr = validateNicNumber(form.idNumber);
     if (idNumErr) newErrors.idNumber = idNumErr;
     const contactErr = validateContactNumber(form.contactNumber);
     if (contactErr) newErrors.contactNumber = contactErr;
@@ -187,8 +182,10 @@ export default function VisitorInquiries() {
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          personOrDepartmentToMeet: selectedPatient?.name || "",
-          patientId: selectedPatient?.id,
+          personOrDepartmentToMeet: selectedPatient?.name || selectedPatient?.patientName || "",
+          wardNo: selectedPatient?.ward || selectedPatient?.wardNo || "",
+          bedNo: selectedPatient?.bed || selectedPatient?.bedNo || "",
+          patientId: selectedPatient?.patientId || selectedPatient?.id,
         }),
       });
       if (res.ok) {
@@ -302,7 +299,7 @@ export default function VisitorInquiries() {
     // ── Visitor Information ──────────────────────────────────────
     drawSection("VISITOR INFORMATION");
     drawRow("Full Name", formData.visitorFullName, "Contact Number", formData.contactNumber);
-    drawRow("ID Type", formData.idType, "ID Number", formData.idNumber);
+    drawRow("NIC Number", formData.idNumber, "Scheduled Time", formData.scheduledTime ? new Date(formData.scheduledTime).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Walk-in");
 
     // ── Visit Details ────────────────────────────────────────────
     drawSection("VISIT DETAILS");
@@ -379,6 +376,18 @@ export default function VisitorInquiries() {
     doc.save(`VisitorPass_${passNumber}.pdf`);
   };
 
+  const fetchNextPassNumber = async () => {
+    try {
+      const res = await fetch("/api/visitor-inquiries/next-pass-number", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.nextPassNumber) return data.nextPassNumber;
+      }
+    } catch (e) {}
+    const passes = (historyRecords || []).filter(r => r.passNumber && r.passNumber.startsWith("VP-"));
+    return `VP-${passes.length + 1}`;
+  };
+
   const handleGeneratePass = async () => {
     const v = validate();
     if (Object.keys(v).length > 0) { setErrors(v); return; }
@@ -388,14 +397,16 @@ export default function VisitorInquiries() {
     }
     setGenerating(true);
     try {
-      const passNumber = `VP-${Date.now().toString().slice(-6)}`;
+      const passNumber = await fetchNextPassNumber();
       const res = await fetch("/api/visitor-inquiries", {
         method: "POST",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          personOrDepartmentToMeet: selectedPatient?.name || "",
-          patientId: selectedPatient?.id,
+          personOrDepartmentToMeet: selectedPatient?.name || selectedPatient?.patientName || "",
+          wardNo: selectedPatient?.ward || selectedPatient?.wardNo || "",
+          bedNo: selectedPatient?.bed || selectedPatient?.bedNo || "",
+          patientId: selectedPatient?.patientId || selectedPatient?.id,
           passNumber,
           status: "Approved",
         }),
@@ -501,8 +512,10 @@ export default function VisitorInquiries() {
                       <User size={16} className="text-gray-500" />
                     </div>
                     <div style={{ textAlign: "left" }}>
-                      <p className="vi-patient-name-text">{p.name}</p>
-                      <p className="vi-patient-meta-text">ID: {p.patientId} • NIC: {p.nic || 'N/A'}</p>
+                      <p className="vi-patient-name-text">{p.name || p.patientName}</p>
+                      <p className="vi-patient-meta-text">
+                        ID: {p.patientId} • Ward: {p.ward || 'N/A'}{p.bed ? ` (${p.bed})` : ''} • Doc: {p.doctorName || 'N/A'}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -517,9 +530,9 @@ export default function VisitorInquiries() {
                 <User size={20} className="text-gray-600" />
               </div>
               <div style={{ flex: 1, textAlign: "left" }}>
-                <p className="vi-selected-patient-name">{selectedPatient.name}</p>
+                <p className="vi-selected-patient-name">{selectedPatient.name || selectedPatient.patientName}</p>
                 <p className="vi-selected-patient-meta">
-                  ID: {selectedPatient.patientId} • {selectedPatient.gender || 'N/A'}, {selectedPatient.age || 'N/A'} Y
+                  ID: {selectedPatient.patientId} • Ward: {selectedPatient.ward || 'N/A'}{selectedPatient.bed ? ` (${selectedPatient.bed})` : ''} • Doctor: {selectedPatient.doctorName || 'N/A'}
                 </p>
               </div>
             </div>
@@ -544,11 +557,9 @@ export default function VisitorInquiries() {
             <div className="vi-field">
               <label className="vi-label">Visitor Full Name <span className="vi-required">*</span></label>
               <div className={`vi-input-wrap ${errors.visitorFullName ? "vi-input-error" : ""}`}>
-                <User size={15} className="vi-input-icon" />
                 <input
                   type="text"
                   className="vi-input"
-                  placeholder="Enter visitor full name"
                   value={form.visitorFullName}
                   onChange={(e) => handleChange("visitorFullName", e.target.value)}
                 />
@@ -556,56 +567,18 @@ export default function VisitorInquiries() {
               {errors.visitorFullName && <span className="vi-error-msg">{errors.visitorFullName}</span>}
             </div>
 
-            {/* ID Type */}
+            {/* NIC Number */}
             <div className="vi-field">
-              <label className="vi-label">ID Type <span className="vi-required">*</span></label>
-              <div className={`vi-select-wrap ${errors.idType ? "vi-input-error" : ""}`}>
-                <select
-                  className="vi-select"
-                  value={form.idType}
-                  onChange={(e) => handleChange("idType", e.target.value)}
-                >
-                  <option value="">Select ID type</option>
-                  {ID_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-                <ChevronDown size={16} className="vi-select-chevron" />
-              </div>
-              {errors.idType && <span className="vi-error-msg">{errors.idType}</span>}
-            </div>
-
-            {/* Contact Number */}
-            <div className="vi-field">
-              <label className="vi-label">Contact Number <span className="vi-required">*</span></label>
-              <div className={`vi-input-wrap ${errors.contactNumber ? "vi-input-error" : ""}`}>
-                <Phone size={15} className="vi-input-icon" />
-                <input
-                  type="text"
-                  className="vi-input"
-                  placeholder="Enter 10-digit mobile number"
-                  value={form.contactNumber}
-                  onChange={(e) => handleChange("contactNumber", e.target.value)}
-                  onBlur={() => handleBlur("contactNumber")}
-                />
-              </div>
-              {errors.contactNumber && <span className="vi-error-msg">{errors.contactNumber}</span>}
-            </div>
-
-            {/* ID Number */}
-            <div className="vi-field">
-              <label className="vi-label">ID Number <span className="vi-required">*</span></label>
+              <label className="vi-label">NIC Number <span className="vi-required">*</span></label>
               <div className={`vi-input-wrap ${errors.idNumber ? "vi-input-error" : ""}`}>
                 <input
                   type="text"
+                  maxLength={12}
                   className="vi-input"
-                  placeholder="Enter ID number"
                   value={form.idNumber}
-                  onFocus={() => {
-                    if (!form.idType)
-                      setErrors((prev) => ({ ...prev, idNumber: "Please select ID Type first" }));
-                  }}
                   onChange={(e) => {
-                    if (!form.idType) return; // block typing if no ID type
-                    handleChange("idNumber", e.target.value);
+                    const val = e.target.value.toUpperCase().replace(/[^0-9V]/g, "").slice(0, 12);
+                    handleChange("idNumber", val);
                   }}
                   onBlur={() => handleBlur("idNumber")}
                 />
@@ -613,39 +586,75 @@ export default function VisitorInquiries() {
               {errors.idNumber && <span className="vi-error-msg">{errors.idNumber}</span>}
             </div>
 
+            {/* Contact Number */}
+            <div className="vi-field">
+              <label className="vi-label">Contact Number <span className="vi-required">*</span></label>
+              <div className={`vi-input-wrap ${errors.contactNumber ? "vi-input-error" : ""}`}>
+                <input
+                  type="text"
+                  maxLength={10}
+                  className="vi-input"
+                  value={form.contactNumber}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, "").slice(0, 10);
+                    handleChange("contactNumber", val);
+                  }}
+                  onBlur={() => handleBlur("contactNumber")}
+                />
+              </div>
+              {errors.contactNumber && <span className="vi-error-msg">{errors.contactNumber}</span>}
+            </div>
+
             {/* Scheduled Time */}
             <div className="vi-field">
               <label className="vi-label">Scheduled Time</label>
-              <div className="vi-input-wrap">
-                <Calendar
-                  size={15}
-                  className="vi-input-icon"
+              <div 
+                className="vi-input-wrap"
+                style={{ cursor: "pointer", position: "relative" }}
+                onClick={() => {
+                  if (dateInputRef.current && dateInputRef.current.showPicker) {
+                    try { dateInputRef.current.showPicker(); } catch (err) {}
+                  }
+                }}
+              >
+                <input
+                  type="text"
+                  readOnly
+                  value={
+                    form.scheduledTime 
+                      ? new Date(form.scheduledTime).toLocaleString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: true
+                        })
+                      : ""
+                  }
+                  className="vi-input"
                   style={{ cursor: "pointer" }}
-                  onClick={handleIconClick}
                 />
                 <input
                   ref={dateInputRef}
-                  type={dateType}
-                  placeholder="Select date and time"
+                  type="datetime-local"
                   value={form.scheduledTime}
-                  onFocus={(e) => {
-                    setDateType("datetime-local");
-                    if (e.target.showPicker) {
-                      try {
-                        e.target.showPicker();
-                      } catch (err) {
-                        console.log(err);
-                      }
-                    }
-                  }}
-                  onBlur={() => {
-                    if (!form.scheduledTime) {
-                      setDateType("text");
-                    }
-                  }}
                   onChange={(e) => handleChange("scheduledTime", e.target.value)}
-                  className="vi-input"
+                  style={{ position: "absolute", opacity: 0, width: 0, height: 0, pointerEvents: "none" }}
                 />
+                {form.scheduledTime && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleChange("scheduledTime", "");
+                    }}
+                    className="vi-search-clear-btn"
+                    style={{ marginRight: 8 }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -670,7 +679,6 @@ export default function VisitorInquiries() {
               <label className="vi-label">Remarks (Optional)</label>
               <textarea
                 className="vi-textarea vi-textarea-short"
-                placeholder="Any additional information"
                 maxLength={250}
                 value={form.remarks}
                 onChange={(e) => handleChange("remarks", e.target.value)}
@@ -759,16 +767,26 @@ export default function VisitorInquiries() {
               <h3 className="vi-info-title">Department Contact Directory</h3>
             </div>
             <div className="vi-dept-list">
-              {DEPARTMENT_CONTACTS.map((dept, i) => (
+              {(showAllDepartments ? DEPARTMENT_CONTACTS : DEPARTMENT_CONTACTS.slice(0, 5)).map((dept, i) => (
                 <div key={i} className="vi-dept-row">
                   <span className="vi-dept-name">{dept.name}</span>
                   <span className="vi-dept-phone">{dept.phone}</span>
                 </div>
               ))}
             </div>
-            <button className="vi-view-all-btn">
-              <span>View all departments</span>
-              <ChevronRight size={14} />
+            <button
+              type="button"
+              className="vi-view-all-btn"
+              onClick={() => setShowAllDepartments(!showAllDepartments)}
+            >
+              <span>{showAllDepartments ? "Show less" : "View all departments"}</span>
+              <ChevronRight
+                size={14}
+                style={{
+                  transform: showAllDepartments ? "rotate(-90deg)" : "none",
+                  transition: "transform 0.2s"
+                }}
+              />
             </button>
           </div>
         </div>
@@ -810,7 +828,7 @@ export default function VisitorInquiries() {
                 <th className="vh-th-dark">Date</th>
                 <th className="vh-th-dark">Time</th>
                 <th className="vh-th-dark">Person Visited</th>
-                <th className="vh-th-dark">Ward No</th>
+                <th className="vh-th-dark">Ward/ICU</th>
                 <th className="vh-th-dark">Bed No</th>
               </tr>
             </thead>
@@ -1563,19 +1581,29 @@ export default function VisitorInquiries() {
 
         /* Table */
         .vh-table-wrap {
+          max-height: 530px;
+          overflow-y: auto;
           overflow-x: auto;
+          border-radius: 0 0 12px 12px;
         }
         .vh-table {
           width: 100%;
-          border-collapse: collapse;
+          border-collapse: separate;
+          border-spacing: 0;
           font-size: 13.5px;
         }
+        .vh-table thead tr {
+          position: sticky;
+          top: 0;
+          z-index: 10;
+        }
         .vh-th-dark {
-          padding: 12px 24px;
+          padding: 14px 24px;
           text-align: left;
           font-size: 12px;
           font-weight: 600;
           color: #fff;
+          background: #061E8A;
           white-space: nowrap;
           font-family: 'Inter', sans-serif;
         }

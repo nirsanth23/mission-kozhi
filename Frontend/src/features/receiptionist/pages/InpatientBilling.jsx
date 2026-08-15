@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Search, ListFilter, FileText, X, ShieldCheck, CheckCircle2, Clock, AlertCircle, Building, Activity } from "lucide-react";
+import React, { useState } from "react";
+import { Search, ListFilter, Eye, X } from "lucide-react";
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
 
@@ -13,93 +13,45 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [patientDetails, setPatientDetails] = useState(null);
-  const [isLoadingPatient, setIsLoadingPatient] = useState(false);
-  const [insuranceDecision, setInsuranceDecision] = useState("Self-Pay"); // "Self-Pay" or "Use Insurance"
+  const [statusChoice, setStatusChoice] = useState("Paid");
 
-  const openViewModal = async (tx) => {
+  const openViewModal = (tx) => {
     setSelectedInvoice(tx);
-    setPaymentMethod("Cash");
-    setInsuranceDecision("Self-Pay");
+    setPaymentMethod(tx.paymentMethod && tx.paymentMethod !== "-" ? tx.paymentMethod : "Cash");
+    setStatusChoice(tx.status || "Paid");
     setIsViewModalOpen(true);
-    setPatientDetails(null);
-
-
-
-    setIsLoadingPatient(true);
-    try {
-      const res = await fetch(`/api/patients/${tx.patientId}`, { headers: getAuthHeaders() });
-      if (res.ok) {
-        setPatientDetails(await res.json());
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsLoadingPatient(false);
-    }
   };
 
-
-
-
-  const handlePayment = async () => {
+  const handleSavePaymentStatus = async () => {
     if (!selectedInvoice) return;
-    
     setIsSubmitting(true);
-
-
-
-    if (insuranceDecision === "Use Insurance") {
-      try {
-        const res = await fetch(`/api/receptionist/inpatient-billing/${selectedInvoice.invoiceId}/use-insurance`, {
-          method: "POST",
-          headers: getAuthHeaders()
-        });
-
-        if (res.ok) {
-          Swal.fire({ title: "Success", text: "Insurance claim has been generated.", icon: "success", timer: 1500, showConfirmButton: false });
-          setIsViewModalOpen(false);
-          onUpdate();
-        } else {
-          const errorData = await res.json();
-          throw new Error(errorData.message || "Failed to use insurance");
-        }
-      } catch (err) {
-        console.error(err);
-        Swal.fire({ title: "Error", text: err.message, icon: "error", confirmButtonColor: "#061E8A" });
-      } finally {
-        setIsSubmitting(false);
-      }
-      return;
-    }
-
     try {
-      const res = await fetch(`/api/receptionist/inpatient-billing/${selectedInvoice.invoiceId}/pay`, {
-        method: "POST",
+      const res = await fetch(`/api/receptionist/inpatient-billing/${selectedInvoice.invoiceId}`, {
+        method: "PUT",
         headers: {
           ...getAuthHeaders(),
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ paymentMethod })
+        body: JSON.stringify({
+          paymentMethod: statusChoice === "Pending" && (paymentMethod === "-" || !paymentMethod) ? "-" : paymentMethod,
+          status: statusChoice
+        })
       });
 
       if (res.ok) {
-        Swal.fire({ title: "Payment Successful", text: "The bill has been marked as Paid.", icon: "success", timer: 1500, showConfirmButton: false });
+        Swal.fire({ title: "Payment Saved", icon: "success", timer: 1500, showConfirmButton: false });
         setIsViewModalOpen(false);
-        onUpdate();
+        if (onUpdate) onUpdate();
       } else {
-        const errorData = await res.json();
-        throw new Error(errorData.message || "Failed to process payment");
+        throw new Error("Failed to save payment status");
       }
     } catch (err) {
       console.error(err);
-      Swal.fire({ title: "Error", text: err.message, icon: "error", confirmButtonColor: "#061E8A" });
+      Swal.fire({ title: "Error", text: "Could not save payment.", icon: "error", confirmButtonColor: "#001261" });
     } finally {
       setIsSubmitting(false);
     }
   };
-
-
 
   const displayTransactions = transactions || [];
 
@@ -109,15 +61,6 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     const matchesStatus = statusFilter === "All" || (tx.status && tx.status.toLowerCase() === statusFilter.toLowerCase());
     return matchesSearch && matchesStatus;
   });
-
-  const parseJsonSafe = (jsonStr) => {
-    if (!jsonStr) return [];
-    try {
-      return JSON.parse(jsonStr);
-    } catch (e) {
-      return [];
-    }
-  };
 
   return (
     <div className="lg:col-span-12 bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm flex flex-col">
@@ -143,10 +86,11 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
           <div className="relative">
             <button
               onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-              className="flex items-center justify-center border border-[#C5C5D4] rounded-[8px] bg-white h-[34px] w-[34px] text-[#0B1C30] hover:bg-gray-50 transition cursor-pointer"
+              className="flex items-center justify-center border border-[#C5C5D4] rounded-[8px] bg-white h-[34px] px-3 gap-2 text-[#0B1C30] hover:bg-gray-50 transition cursor-pointer"
               title="Filters"
             >
               <ListFilter size={15} className="text-[#0B1C30]" />
+              <span className="text-[12px] font-medium">Filters</span>
             </button>
 
             {isFilterDropdownOpen && (
@@ -154,8 +98,6 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                 <button onClick={() => { setStatusFilter("All"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "All" ? "bg-gray-100 text-[#061E8A]" : "text-gray-700 hover:bg-gray-50"}`}>All Statuses</button>
                 <button onClick={() => { setStatusFilter("Paid"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Paid" ? "bg-gray-100 text-emerald-600" : "text-gray-700 hover:bg-gray-50"}`}>Paid</button>
                 <button onClick={() => { setStatusFilter("Pending"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Pending" ? "bg-gray-100 text-amber-600" : "text-gray-700 hover:bg-gray-50"}`}>Pending</button>
-                <button onClick={() => { setStatusFilter("Insurance Pending"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Insurance Pending" ? "bg-gray-100 text-purple-600" : "text-gray-700 hover:bg-gray-50"}`}>Insurance Pending</button>
-                <button onClick={() => { setStatusFilter("Awaiting Patient Payment"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Awaiting Patient Payment" ? "bg-gray-100 text-blue-600" : "text-gray-700 hover:bg-gray-50"}`}>Awaiting Patient Payment</button>
               </div>
             )}
           </div>
@@ -173,7 +115,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Total Amount</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Method</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Status</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider text-center">Action</th>
+              <th className="px-3 py-4 text-[12px] font-semibold tracking-wider text-center">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 bg-white">
@@ -194,38 +136,41 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
               </tr>
             ) : (
               filteredTransactions.map(tx => (
-                <tr key={tx.id} className="hover:bg-slate-50 transition-colors text-[13px]">
-                  <td className="px-6 py-4 font-bold text-[#061E8A]">{tx.invoiceId}</td>
+                <tr key={tx.id} className="hover:bg-slate-50 transition-colors text-[14px]">
+                  <td className="px-6 py-4 font-bold text-[#061E8A]">{tx.invoiceId || "-"}</td>
                   <td className="px-6 py-4 font-semibold text-[#0B1C30]">{tx.patientName}</td>
-                  <td className="px-6 py-4 text-gray-600">{tx.admitDate ? tx.admitDate.split(" ")[0] : "-"}</td>
-                  <td className="px-6 py-4 text-gray-600">{tx.dischargeDate ? tx.dischargeDate.split(" ")[0] : "-"}</td>
-                  <td className="px-6 py-4 font-semibold text-[#0B1C30]">
-                    Rs. {tx.totalAmount?.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  <td className="px-6 py-4 text-gray-600 whitespace-nowrap">
+                    {tx.admitDate ? new Date(tx.admitDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
                   </td>
-                  <td className="px-6 py-4 text-[#454652] font-medium">{tx.paymentMethod}</td>
+                  <td className="px-6 py-4 text-gray-600 whitespace-nowrap">
+                    {tx.dischargeDate ? new Date(tx.dischargeDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
+                  </td>
+                  <td className="px-6 py-4 font-semibold text-[#0B1C30] whitespace-nowrap">
+                    {tx.totalAmount && Number(tx.totalAmount) > 0
+                      ? `Rs. ${Number(tx.totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      : "-"}
+                  </td>
+                  <td className="px-6 py-4 text-[#454652] font-medium">{tx.paymentMethod || "-"}</td>
                   <td className="px-6 py-4">
                     <span
                       className={`inline-flex items-center justify-center px-2.5 h-[22px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
-                        tx.status === "Paid"
+                        tx.status?.toLowerCase() === "paid"
                           ? "bg-[#DCFCE7] text-[#15803D]"
-                          : tx.status === "Pending"
+                          : tx.status?.toLowerCase() === "pending"
                           ? "bg-[#FEF3C7] text-[#B45309]"
-                          : tx.status === "Insurance Pending"
-                          ? "bg-purple-100 text-purple-700"
-                          : tx.status === "Awaiting Patient Payment"
-                          ? "bg-blue-100 text-blue-700"
                           : "bg-gray-100 text-gray-600"
                       }`}
                     >
-                      {tx.status}
+                      {tx.status || "Pending"}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-center">
+                  <td className="px-3 py-4 text-center">
                     <button
                       onClick={() => openViewModal(tx)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0F172A] text-[12px] font-semibold rounded-lg transition-colors cursor-pointer"
+                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition cursor-pointer mx-auto"
+                      title="View Details"
                     >
-                      <FileText size={14} className="text-[#061E8A]" /> View
+                      <Eye size={16} className="text-[#2563EB]" />
                     </button>
                   </td>
                 </tr>
@@ -235,267 +180,157 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
         </table>
       </div>
 
-      {/* View Invoice Modal */}
+      {/* View Details Modal */}
       {isViewModalOpen && selectedInvoice && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[800px] max-h-[90vh] overflow-hidden flex flex-col">
+          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[520px] overflow-hidden relative">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#061E8A]/10 flex items-center justify-center">
-                  <FileText size={20} className="text-[#061E8A]" />
-                </div>
-                <div>
-                  <h3 className="text-[16px] font-bold text-[#0F172A]">Detailed Invoice</h3>
-                  <p className="text-[12px] text-gray-500 font-medium">Invoice #{selectedInvoice.invoiceId}</p>
-                </div>
+              <div className="flex items-center gap-2 text-[#061E8A]">
+                <Eye size={20} />
+                <h3 className="text-[16px] font-bold text-[#0F172A]">Transaction Details</h3>
               </div>
-              <button onClick={() => setIsViewModalOpen(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-200 transition text-[#64748B] cursor-pointer">
+              <button onClick={() => setIsViewModalOpen(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B]">
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto bg-white flex-1 space-y-6">
-              {/* Patient Info */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-100">
-                <div>
-                  <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mb-1">Patient Name</p>
-                  <p className="text-[13px] font-bold text-gray-900">{selectedInvoice.patientName}</p>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-y-4 gap-x-6">
+                <div className="col-span-2 flex justify-between border-b border-gray-100 pb-3 mb-1">
+                  <div>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Invoice ID</p>
+                    <p className="text-[14px] font-bold text-[#061E8A] mt-0.5">{selectedInvoice.invoiceId || "-"}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
+                    <p className={`text-[13px] font-bold mt-0.5 ${
+                      selectedInvoice.status?.toLowerCase() === "paid" ? "text-[#15803D]" : "text-[#B45309]"
+                    }`}>
+                      {selectedInvoice.status || "Pending"}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mb-1">Patient ID</p>
-                  <p className="text-[13px] font-bold text-gray-900">{selectedInvoice.patientId}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mb-1">Admit Date</p>
-                  <p className="text-[13px] font-bold text-gray-900">{selectedInvoice.admitDate?.split(" ")[0]}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mb-1">Discharge Date</p>
-                  <p className="text-[13px] font-bold text-gray-900">{selectedInvoice.dischargeDate?.split(" ")[0]}</p>
-                </div>
-              </div>
 
-              {/* Room Charges */}
-              <div>
-                <h4 className="text-[14px] font-bold text-[#061E8A] mb-3 flex items-center gap-2">
-                  <Building size={16} /> Room Charges
-                </h4>
-                <div className="border border-gray-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-[13px] table-fixed">
-                    <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient Name</p>
+                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedInvoice.patientName}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient ID</p>
+                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedInvoice.patientId || "-"}</p>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Admit Date</p>
+                  <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">
+                    {selectedInvoice.admitDate ? new Date(selectedInvoice.admitDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Discharge Date</p>
+                  <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">
+                    {selectedInvoice.dischargeDate ? new Date(selectedInvoice.dischargeDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
+                  </p>
+                </div>
+
+                <div className="col-span-2 border border-gray-100 rounded-lg overflow-hidden">
+                  <table className="w-full text-left">
+                    <thead className="bg-[#F8FAFC]">
                       <tr>
-                        <th className="px-4 py-2 w-[40%]">Ward Name</th>
-                        <th className="px-4 py-2 text-right w-[20%]">Charge/Day</th>
-                        <th className="px-4 py-2 text-center w-[20%]">Days Stayed</th>
-                        <th className="px-4 py-2 text-right w-[20%]">Total</th>
+                        <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Room Charge</th>
+                        <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Amount</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {parseJsonSafe(selectedInvoice.roomChargesJson).map((item, idx) => (
-                        <tr key={idx}>
-                          <td className="px-4 py-2.5 font-medium">{item.wardName}</td>
-                          <td className="px-4 py-2.5 text-right">Rs. {item.chargePerDay?.toFixed(2)}</td>
-                          <td className="px-4 py-2.5 text-center">{item.daysStayed}</td>
-                          <td className="px-4 py-2.5 text-right font-bold text-gray-900">Rs. {item.total?.toFixed(2)}</td>
-                        </tr>
-                      ))}
+                      {(() => {
+                        let parsedRoom = [];
+                        try {
+                          if (selectedInvoice.roomChargesJson) {
+                            parsedRoom = JSON.parse(selectedInvoice.roomChargesJson);
+                          }
+                        } catch (e) {}
+                        const item = parsedRoom[0] || {};
+                        const roomName = item.roomName || (selectedInvoice.ward?.toUpperCase().includes("ICU") ? "ICU Room" : "General Ward Room");
+                        const days = item.daysStayed || 1;
+                        const chargePerDay = item.chargePerDay || (roomName === "ICU Room" ? 10000 : 5000);
+                        const total = item.total || (chargePerDay * days);
+
+                        return (
+                          <tr className="bg-white">
+                            <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">
+                              {roomName} x {days}
+                            </td>
+                            <td className="px-3 py-2.5 text-[13px] font-bold text-[#0F172A] text-right">
+                              Rs. {Number(total).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </td>
+                          </tr>
+                        );
+                      })()}
                     </tbody>
                   </table>
                 </div>
-              </div>
 
-              {/* Doctor Charges */}
-              <div>
-                <h4 className="text-[14px] font-bold text-[#061E8A] mb-3 flex items-center gap-2">
-                  <ShieldCheck size={16} /> Doctor Charges
-                </h4>
-                <div className="border border-gray-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-[13px] table-fixed">
-                    <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
-                      <tr>
-                        <th className="px-4 py-2 w-[40%]">Doctor & Charge</th>
-                        <th className="px-4 py-2 text-right w-[20%]">Unit Price</th>
-                        <th className="px-4 py-2 text-center w-[20%]">Qty</th>
-                        <th className="px-4 py-2 text-right w-[20%]">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {parseJsonSafe(selectedInvoice.doctorChargesJson).map((item, idx) => (
-                        <tr key={idx}>
-                          <td className="px-4 py-2.5 font-medium">
-                            <div className="text-[#061E8A] font-bold">{item.chargeName}</div>
-                            {item.doctorName && <div className="text-gray-500 text-[11px] font-normal">{item.doctorName}</div>}
-                          </td>
-                          <td className="px-4 py-2.5 text-right">Rs. {item.unitPrice?.toFixed(2)}</td>
-                          <td className="px-4 py-2.5 text-center">{item.quantity}</td>
-                          <td className="px-4 py-2.5 text-right font-bold text-gray-900">Rs. {item.total?.toFixed(2)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Payment Method</p>
+                  <select 
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className="mt-1 h-9 w-full px-2 border border-[#E2E8F0] rounded text-[13px] bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A]"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
+                    <option value="Insurance">Insurance</option>
+                    <option value="Online Transfer">Online Transfer</option>
+                  </select>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
+                  <select 
+                    value={statusChoice}
+                    onChange={(e) => setStatusChoice(e.target.value)}
+                    className="mt-1 h-9 w-full px-2 border border-[#E2E8F0] rounded text-[13px] bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A]"
+                  >
+                    <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
+                  </select>
+                </div>
+
+                <div className="col-span-2 border-t border-gray-100 pt-3 mt-1 flex justify-between items-center">
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
+                  <p className="text-[20px] font-bold text-[#001261]">
+                    {(() => {
+                      let parsedRoom = [];
+                      try {
+                        if (selectedInvoice.roomChargesJson) parsedRoom = JSON.parse(selectedInvoice.roomChargesJson);
+                      } catch (e) {}
+                      const item = parsedRoom[0] || {};
+                      const roomName = item.roomName || (selectedInvoice.ward?.toUpperCase().includes("ICU") ? "ICU Room" : "General Ward Room");
+                      const days = item.daysStayed || 1;
+                      const chargePerDay = item.chargePerDay || (roomName === "ICU Room" ? 10000 : 5000);
+                      const total = selectedInvoice.totalAmount && Number(selectedInvoice.totalAmount) > 0 
+                        ? Number(selectedInvoice.totalAmount) 
+                        : (item.total || (chargePerDay * days));
+                      return `Rs. ${Number(total).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                    })()}
+                  </p>
                 </div>
               </div>
-
-              {/* Nursing Charges */}
-              <div>
-                <h4 className="text-[14px] font-bold text-[#061E8A] mb-3 flex items-center gap-2">
-                  <Activity size={16} /> Nursing Charges
-                </h4>
-                <div className="border border-gray-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-[13px] table-fixed">
-                    <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
-                      <tr>
-                        <th className="px-4 py-2 w-[40%]">Nurse & Service</th>
-                        <th className="px-4 py-2 text-right w-[20%]">Unit Price</th>
-                        <th className="px-4 py-2 text-center w-[20%]">Qty</th>
-                        <th className="px-4 py-2 text-right w-[20%]">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {parseJsonSafe(selectedInvoice.nursingChargesJson).map((item, idx) => (
-                        <tr key={idx}>
-                          <td className="px-4 py-2.5 font-medium">
-                            <div className="text-[#061E8A] font-bold">{item.serviceName}</div>
-                            {item.nurseNames && item.nurseNames.length > 0 && (
-                              <div className="text-gray-500 text-[11px] font-normal">{item.nurseNames.join(", ")}</div>
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5 text-right">Rs. {item.unitPrice?.toFixed(2)}</td>
-                          <td className="px-4 py-2.5 text-center">{item.quantity}</td>
-                          <td className="px-4 py-2.5 text-right font-bold text-gray-900">Rs. {item.total?.toFixed(2)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
             </div>
-
-            {/* Payment Section & Summary */}
-            <div className="bg-gray-50 border-t border-gray-200 p-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-              
-              {/* Left Side: Payment Controls */}
-              <div className="flex-1 w-full">
-                {selectedInvoice.status === "Paid" ? (
-                  <div className="bg-[#DCFCE7] border border-[#BBF7D0] rounded-xl p-4 flex items-center gap-3">
-                    <CheckCircle2 className="text-[#15803D]" size={24} />
-                    <div>
-                      <p className="text-[#15803D] font-bold text-[14px]">Payment Completed</p>
-                      <p className="text-[#166534] text-[12px] mt-0.5">Paid via {selectedInvoice.paymentMethod}</p>
-                    </div>
-                  </div>
-                ) : selectedInvoice.status === "Insurance Pending" ? (
-                  <div className="bg-purple-50 border border-purple-200 rounded-xl p-4 flex flex-col gap-3">
-                    <div className="flex items-center gap-3">
-                      <Clock className="text-purple-600" size={24} />
-                      <div>
-                        <p className="text-purple-700 font-bold text-[14px]">Insurance Claim Pending</p>
-                        <p className="text-purple-600 text-[12px] mt-0.5">Waiting for insurance provider approval.</p>
-                      </div>
-                    </div>
-
-                  </div>
-                ) : isLoadingPatient ? (
-                  <div className="flex items-center gap-2 text-gray-500 text-[13px]">
-                    <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin"></div>
-                    Checking patient details...
-                  </div>
-                ) : (
-                  <div className="space-y-4 max-w-[350px]">
-                    {patientDetails?.insuranceProvider ? (
-                      <div className="bg-white border border-gray-200 p-3 rounded-xl shadow-sm">
-                        <label className="text-[12px] font-bold text-gray-700 uppercase block mb-2">Payment Option</label>
-                        <div className="flex gap-2">
-                          <button 
-                            onClick={() => setInsuranceDecision("Self-Pay")}
-                            className={`flex-1 py-2 px-3 text-[13px] font-semibold rounded-lg border transition ${insuranceDecision === "Self-Pay" ? "bg-[#061E8A] text-white border-[#061E8A]" : "bg-white text-gray-600 border-gray-300 hover:bg-gray-50"}`}
-                          >
-                            Self-Pay
-                          </button>
-                          <button 
-                            onClick={() => setInsuranceDecision("Use Insurance")}
-                            className={`flex-1 py-2 px-3 text-[13px] font-semibold rounded-lg border transition flex items-center justify-center gap-1.5 ${insuranceDecision === "Use Insurance" ? "bg-purple-600 text-white border-purple-600" : "bg-white text-purple-600 border-purple-200 hover:bg-purple-50"}`}
-                          >
-                            <ShieldCheck size={14} /> Use Insurance
-                          </button>
-                        </div>
-                        {insuranceDecision === "Use Insurance" && (
-                          <p className="text-[11px] text-gray-500 mt-2 leading-tight">
-                            Status will change to "Insurance Pending" and a claim will be automatically created for {patientDetails.insuranceProvider}.
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl shadow-sm flex items-start gap-3">
-                        <AlertCircle className="text-amber-600 shrink-0 mt-0.5" size={16} />
-                        <div>
-                          <p className="text-[13px] font-bold text-amber-800">No Insurance Found</p>
-                          <p className="text-[11px] text-amber-700 mt-0.5 mb-2 leading-tight">
-                            Patient does not have insurance details saved.
-                          </p>
-                          <a 
-                            href={`/receptionist/insurance?patientId=${selectedInvoice.patientId}&invoiceId=${selectedInvoice.invoiceId}`}
-                            className="inline-flex px-3 py-1.5 bg-white text-amber-700 border border-amber-300 hover:bg-amber-100 font-bold text-[11px] rounded transition"
-                          >
-                            Add Insurance First
-                          </a>
-                        </div>
-                      </div>
-                    )}
-
-                    {insuranceDecision === "Self-Pay" ? (
-                      <div className="space-y-3">
-                        <div>
-                          <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1 block">Payment Method</label>
-                          <select 
-                            value={paymentMethod}
-                            onChange={(e) => setPaymentMethod(e.target.value)}
-                            className="w-full h-10 px-3 border border-gray-300 rounded-lg text-[13px] focus:ring-2 focus:ring-[#061E8A] outline-none"
-                          >
-                            <option value="Cash">Cash</option>
-                            <option value="Card">Card</option>
-                          </select>
-                        </div>
-                        <button 
-                          onClick={handlePayment}
-                          disabled={isSubmitting}
-                          className="w-full h-10 bg-[#061E8A] hover:bg-[#0A2BA8] disabled:bg-gray-400 text-white font-bold rounded-lg text-[13px] transition-colors shadow-sm"
-                        >
-                          {isSubmitting ? "Processing..." : `Save Payment (Rs. ${selectedInvoice.remainingBalance?.toFixed(2)})`}
-                        </button>
-                      </div>
-                    ) : (
-                      <button 
-                        onClick={handlePayment}
-                        disabled={isSubmitting}
-                        className="w-full h-10 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-400 text-white font-bold rounded-lg text-[13px] transition-colors shadow-sm flex items-center justify-center gap-2"
-                      >
-                        <ShieldCheck size={16} /> {isSubmitting ? "Processing..." : `Submit Claim (Rs. ${selectedInvoice.remainingBalance?.toFixed(2)})`}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Right Side: Bill Summary */}
-              <div className="w-full md:w-[350px] space-y-2">
-                <div className="flex justify-between items-center text-[13px] text-gray-600 font-medium">
-                  <span>Total Bill Amount</span>
-                  <span>Rs. {selectedInvoice.totalAmount?.toFixed(2)}</span>
-                </div>
-                {selectedInvoice.insuranceApprovedAmount > 0 && (
-                  <div className="flex justify-between items-center text-[13px] text-green-600 font-bold bg-green-50 px-3 py-1.5 rounded-lg border border-green-100">
-                    <span>Insurance Covered</span>
-                    <span>- Rs. {selectedInvoice.insuranceApprovedAmount?.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center text-[16px] font-black text-[#061E8A] pt-2 border-t border-gray-200">
-                  <span>Remaining Balance</span>
-                  <span>Rs. {selectedInvoice.remainingBalance?.toFixed(2)}</span>
-                </div>
-              </div>
-
+            <div className="bg-gray-50 border-t border-gray-100 p-4 flex justify-end gap-3">
+              <button 
+                onClick={() => setIsViewModalOpen(false)}
+                className="px-5 py-2 bg-white border border-gray-300 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+              >
+                Close
+              </button>
+              <button 
+                onClick={handleSavePaymentStatus}
+                disabled={isSubmitting}
+                className="px-5 py-2 bg-[#001261] rounded-lg text-sm font-bold text-white hover:opacity-90 transition disabled:bg-slate-400 cursor-pointer flex items-center gap-2"
+              >
+                {isSubmitting ? "Saving..." : "Save Payment"}
+              </button>
             </div>
           </div>
         </div>

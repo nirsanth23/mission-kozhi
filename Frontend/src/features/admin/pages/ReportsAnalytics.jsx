@@ -139,7 +139,6 @@ export default function ReportsAnalytics() {
     const categories = {
       "Consumables": { name: "Consumables", Stock: 0 },
       "Equipment": { name: "Equipment", Stock: 0 },
-      "Lab Supplies": { name: "Lab Supplies", Stock: 0 },
       "Laundry": { name: "Laundry", Stock: 0 },
       "Medicines": { name: "Medicines", Stock: 0 }
     };
@@ -165,7 +164,6 @@ export default function ReportsAnalytics() {
     const categories = {
       "Consumables": { name: "Consumables", Received: 0, Dispatched: 0 },
       "Equipment": { name: "Equipment", Received: 0, Dispatched: 0 },
-      "Lab Supplies": { name: "Lab Supplies", Received: 0, Dispatched: 0 },
       "Laundry": { name: "Laundry", Received: 0, Dispatched: 0 },
       "Medicines": { name: "Medicines", Received: 0, Dispatched: 0 }
     };
@@ -173,7 +171,7 @@ export default function ReportsAnalytics() {
     ledgerEntries.forEach(entry => {
       const cat = entry.category || "";
       // Map general inventory categories, any other category (e.g. medicine groups, pharmacy) maps to Medicines
-      const chartCat = ["Consumables", "Equipment", "Lab Supplies", "Laundry"].includes(cat) ? cat : "Medicines";
+      const chartCat = ["Consumables", "Equipment", "Laundry"].includes(cat) ? cat : "Medicines";
 
       if (categories[chartCat]) {
         const qty = entry.qty || 0;

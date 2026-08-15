@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   FileText, 
   Calendar, 
@@ -9,119 +10,282 @@ import {
   RefreshCw, 
   CheckCircle, 
   AlertTriangle,
-  FileSpreadsheet
+  FileSpreadsheet,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+import axios from 'axios';
 import Swal from 'sweetalert2';
 import { getDoctorProfile } from '../api/doctorProfileApi';
+import { getDoctorPatients } from '../api/patientsApi';
 
-// Sample pre-populated lists to match screenshot layout and look extremely premium
-const INITIAL_THEATRES = [
-  { id: 'OT-01', name: 'OT-01 (In Use)', status: 'CRITICAL', statusColor: 'bg-red-100 text-red-700 border-red-200' },
-  { id: 'OT-02', name: 'OT-02 (Cleaning)', status: 'AVAILABLE SOON', statusColor: 'bg-amber-100 text-amber-700 border-amber-200' },
-  { id: 'OT-03', name: 'OT-03 (Ready)', status: 'VACANT', statusColor: 'bg-blue-100 text-blue-700 border-blue-200' }
-];
-
-const INITIAL_PENDING_REPORTS = [
-  { id: '1', patientName: 'John Doe', procedure: 'Appendectomy (Laparoscopic)', timeAgo: 'Completed 2h ago' },
-  { id: '2', patientName: 'Alice Walker', procedure: 'Hernia Repair', timeAgo: 'Completed 4h ago' }
-];
-
-const INITIAL_LOGS = [
-  { 
-    id: 'SRG-9901', 
-    patientName: 'Robert Miller', 
-    initials: 'RM',
-    surgeon: 'Dr. Sarah Smith', 
-    anesthesiologist: 'Dr. Kovac', 
-    details: 'Successful placement of coronary stent. Vitals stable.', 
-    status: 'SUCCESSFUL',
-    statusColor: 'bg-emerald-100 text-emerald-700 border-emerald-200' 
-  },
-  { 
-    id: 'SRG-9842', 
-    patientName: 'Elena Bennett', 
-    initials: 'EB',
-    surgeon: 'Dr. Mark Zhang', 
-    anesthesiologist: 'Dr. Kovac', 
-    details: 'Routine appendectomy completed. Patient transferred to recovery room under observation.', 
-    status: 'OBSERVATION',
-    statusColor: 'bg-amber-100 text-amber-700 border-amber-200' 
-  }
-];
+const getAuthHeader = () => {
+  try {
+    const raw = localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session');
+    const session = raw ? JSON.parse(raw) : null;
+    return session?.token
+      ? { headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' } }
+      : { headers: { 'Content-Type': 'application/json' } };
+  } catch { return { headers: { 'Content-Type': 'application/json' } }; }
+};
 
 const OTManagement = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [doctor, setDoctor] = useState(null);
+  const [patients, setPatients] = useState([]);
   
-  // Form State
-  const [procedureType, setProcedureType] = useState('Laparoscopic Cholecystectomy');
+  // Search / Selection states for Patient ID and Patient Name
+  const [patientIdSearch, setPatientIdSearch] = useState('');
+  const [patientNameSearch, setPatientNameSearch] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState(null);
+  const [showIdDropdown, setShowIdDropdown] = useState(false);
+  const [showNameDropdown, setShowNameDropdown] = useState(false);
+
+  // Form Fields State
+  const [procedureType, setProcedureType] = useState('');
   const [priority, setPriority] = useState('Elective'); // 'Elective' or 'Emergency'
   const [scheduledDate, setScheduledDate] = useState('');
   const [startTime, setStartTime] = useState('');
-  const [duration, setDuration] = useState('120');
+  const [duration, setDuration] = useState('120'); // Est. Duration in minutes
   const [primaryDiagnosis, setPrimaryDiagnosis] = useState('');
   const [preOpInstructions, setPreOpInstructions] = useState('');
-  const [patientName, setPatientName] = useState('Sarah Jenkins');
+  const [selectedTheatre, setSelectedTheatre] = useState('');
 
-  // Lists State
-  const [theatres, setTheatres] = useState(INITIAL_THEATRES);
-  const [pendingReports, setPendingReports] = useState(INITIAL_PENDING_REPORTS);
-  const [logs, setLogs] = useState(INITIAL_LOGS);
+  // Lists & Backend Data State
+  const [theatres, setTheatres] = useState([]);
+  const [allTheatres, setAllTheatres] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [loadingRooms, setLoadingRooms] = useState(false);
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
+  // Load Doctor, Patients, and existing Surgeries
   useEffect(() => {
     const fetchDoc = async () => {
       try {
         const data = await getDoctorProfile();
         setDoctor(data);
+        if (data) {
+          fetchSurgeries(data);
+        }
       } catch (err) {
         console.error(err);
       }
     };
+
+    const fetchPatientsList = async () => {
+      try {
+        const data = await getDoctorPatients(true);
+        setPatients(data || []);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    const fetchOTRooms = async () => {
+      try {
+        const response = await axios.get('/api/admin/beds', getAuthHeader());
+        const allBeds = response.data || [];
+        const otBeds = allBeds.filter(
+          bed => bed.departmentCategory?.toLowerCase() === 'surgical & theatre services' ||
+                 bed.department_category?.toLowerCase() === 'surgical & theatre services'
+        );
+        setAllTheatres(otBeds);
+      } catch (err) {
+        console.error('Error fetching OT rooms:', err);
+      }
+    };
+
     fetchDoc();
+    fetchPatientsList();
+    fetchOTRooms();
   }, []);
 
-  const handleConfirmSchedule = (e) => {
+  // Fetch available OT Rooms based on scheduledDate, startTime, and duration
+  useEffect(() => {
+    const fetchAvailableOTRooms = async () => {
+      if (!scheduledDate || !startTime || !duration) {
+        setTheatres([]);
+        setSelectedTheatre('');
+        return;
+      }
+
+      try {
+        setLoadingRooms(true);
+        // Calculate End Time (Start Time + Duration in minutes)
+        let endTimeStr = startTime;
+        try {
+          const [hours, minutes] = startTime.split(':').map(Number);
+          const totalMinutes = hours * 60 + minutes + Number(duration || 0);
+          const endHours = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
+          const endMinutes = String(totalMinutes % 60).padStart(2, '0');
+          endTimeStr = `${endHours}:${endMinutes}`;
+        } catch (e) {
+          console.error(e);
+        }
+
+        const response = await axios.get(
+          `/api/admin/surgeries/availability?date=${scheduledDate}&startTime=${startTime}:00&endTime=${endTimeStr}:00`,
+          getAuthHeader()
+        );
+        const avList = response.data || [];
+        // Only show rooms where isAvailable is true
+        const availableRooms = avList.filter(r => r.available);
+        setTheatres(availableRooms);
+        setSelectedTheatre(''); // reset to "Select Room" placeholder
+      } catch (err) {
+        console.error('Error fetching available OT rooms:', err);
+      } finally {
+        setLoadingRooms(false);
+      }
+    };
+
+    fetchAvailableOTRooms();
+  }, [scheduledDate, startTime, duration]);
+
+  const fetchSurgeries = async (docData) => {
+    try {
+      const docCode = docData?.doctorCode || `D${String(docData?.id || '001').padStart(3, '0')}`;
+      const response = await axios.get(`/api/admin/surgeries?doctorId=${docCode}`, getAuthHeader());
+      const allSurgs = response.data || [];
+      
+      // Map to UI logs format
+      const formattedLogs = allSurgs.map(s => ({
+        id: s.id,
+        patientName: s.patientName,
+        patientId: s.patientId,
+        initials: s.patientName?.split(' ').map(n => n[0]).join('').toUpperCase() || 'PT',
+        surgeon: s.doctorName || 'Doctor',
+        anesthesiologist: 'Dr. Kovac',
+        details: s.procedureName,
+        surgeryDate: s.surgeryDate,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        otRoom: s.otRoom || s.ot_room,
+        status: s.status || 'Scheduled',
+        statusColor: s.status === 'Completed' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
+                     s.status === 'Cancelled' ? 'bg-red-100 text-red-700 border-red-200' :
+                     s.status === 'In Progress' ? 'bg-amber-100 text-amber-700 border-amber-200' : 
+                     'bg-blue-100 text-blue-700 border-blue-200'
+      }));
+      setLogs(formattedLogs);
+
+    } catch (err) {
+      console.error('Error fetching surgeries:', err);
+    }
+  };
+
+  const handlePatientSelect = (p) => {
+    setSelectedPatient(p);
+    setPatientIdSearch(p.patientCode || '');
+    setPatientNameSearch(p.name || '');
+    setShowIdDropdown(false);
+    setShowNameDropdown(false);
+  };
+
+  // Auto-fill when typing ID fully
+  const handlePatientIdChange = (val) => {
+    setPatientIdSearch(val);
+    const matched = patients.find(p => p.patientCode?.toLowerCase() === val.toLowerCase());
+    if (matched) {
+      setSelectedPatient(matched);
+      setPatientNameSearch(matched.name);
+    } else {
+      setSelectedPatient(null);
+    }
+    setShowIdDropdown(true);
+  };
+
+  // Auto-fill when typing Name fully
+  const handlePatientNameChange = (val) => {
+    setPatientNameSearch(val);
+    const matched = patients.find(p => p.name?.toLowerCase() === val.toLowerCase());
+    if (matched) {
+      setSelectedPatient(matched);
+      setPatientIdSearch(matched.patientCode);
+    } else {
+      setSelectedPatient(null);
+    }
+    setShowNameDropdown(true);
+  };
+
+  const handleConfirmSchedule = async (e) => {
     e.preventDefault();
-    if (!scheduledDate || !startTime || !procedureType) {
+    if (!selectedPatient) {
+      Swal.fire('Missing Patient', 'Please select or search for a valid patient first.', 'warning');
+      return;
+    }
+    if (!scheduledDate || !startTime || !procedureType || !selectedTheatre) {
       Swal.fire({
         icon: 'error',
         title: 'Missing Fields',
-        text: 'Please ensure Date, Start Time and Procedure Type are filled.'
+        text: 'Please ensure Date, Start Time, Procedure Type, and Operating Theatre are filled.'
       });
       return;
     }
 
+    // Calculate End Time (Start Time + Est Duration in minutes)
+    let endTimeStr = startTime;
+    try {
+      const [hours, minutes] = startTime.split(':').map(Number);
+      const totalMinutes = hours * 60 + minutes + Number(duration || 0);
+      const endHours = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
+      const endMinutes = String(totalMinutes % 60).padStart(2, '0');
+      endTimeStr = `${endHours}:${endMinutes}`;
+    } catch (e) {
+      console.error('Error calculating end time', e);
+    }
+
+    const payload = {
+      patientId: selectedPatient.patientCode || selectedPatient.id,
+      patientName: selectedPatient.name,
+      doctorId: doctor?.doctorCode || `D${String(doctor?.id || '001').padStart(3, '0')}`,
+      doctorName: doctor?.fullName || 'Doctor',
+      procedureName: procedureType,
+      casePriority: priority,
+      surgeryDate: scheduledDate,
+      startTime: startTime + ":00",
+      endTime: endTimeStr + ":00",
+      primaryDiagnosis: primaryDiagnosis,
+      preOpInstructions: preOpInstructions,
+      otRoom: selectedTheatre,
+      status: 'Scheduled'
+    };
+
     Swal.fire({
       title: 'Confirm Surgical Schedule?',
-      text: `Are you sure you want to schedule ${procedureType} for patient ${patientName}?`,
+      text: `Are you sure you want to schedule ${procedureType} for patient ${selectedPatient.name}?`,
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#061E8A',
       confirmButtonText: 'Confirm Schedule'
-    }).then((result) => {
+    }).then(async (result) => {
       if (result.isConfirmed) {
-        // Add to logs or upcoming list
-        const newLog = {
-          id: `SRG-${Math.floor(1000 + Math.random() * 9000)}`,
-          patientName: patientName,
-          initials: patientName.split(' ').map(n => n[0]).join('').toUpperCase(),
-          surgeon: doctor?.fullName || 'Dr. Arjun Mehta',
-          anesthesiologist: 'Dr. Kovac',
-          details: `${procedureType} scheduled on ${scheduledDate} at ${startTime}. Primary Diagnosis: ${primaryDiagnosis || 'N/A'}.`,
-          status: priority === 'Emergency' ? 'OBSERVATION' : 'SUCCESSFUL',
-          statusColor: priority === 'Emergency' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200'
-        };
-        
-        setLogs([newLog, ...logs]);
-        
-        Swal.fire({
-          icon: 'success',
-          title: 'Scheduled successfully',
-          text: 'The surgical room reservation has been confirmed.'
-        });
+        try {
+          await axios.post('/api/admin/surgeries', payload, getAuthHeader());
+          Swal.fire({
+            icon: 'success',
+            title: 'Scheduled successfully',
+            text: 'The surgical room reservation has been confirmed.'
+          });
 
-        // Reset some form values
-        setPrimaryDiagnosis('');
-        setPreOpInstructions('');
+          // Reset form and reload
+          setPrimaryDiagnosis('');
+          setPreOpInstructions('');
+          setPatientIdSearch('');
+          setPatientNameSearch('');
+          setSelectedPatient(null);
+          if (doctor) {
+            fetchSurgeries(doctor);
+          }
+        } catch (err) {
+          console.error(err);
+          const errorMsg = err?.response?.data?.message || err?.response?.data?.error || 'Failed to submit surgery schedule request.';
+          Swal.fire('Error', errorMsg, 'error');
+        }
       }
     });
   };
@@ -136,65 +300,38 @@ const OTManagement = () => {
       confirmButtonText: 'Discard'
     }).then((result) => {
       if (result.isConfirmed) {
-        setProcedureType('Laparoscopic Cholecystectomy');
+        setProcedureType('');
         setPriority('Elective');
         setScheduledDate('');
         setStartTime('');
         setDuration('120');
         setPrimaryDiagnosis('');
         setPreOpInstructions('');
+        setPatientIdSearch('');
+        setPatientNameSearch('');
+        setSelectedPatient(null);
       }
     });
   };
 
-  const handleCompleteReport = (report) => {
-    Swal.fire({
-      title: `Complete Post-Op Report`,
-      html: `
-        <div style="text-align: left;" class="text-xs">
-          <label style="font-weight: bold;">Patient:</label> ${report.patientName}<br/>
-          <label style="font-weight: bold;">Procedure:</label> ${report.procedure}<br/><br/>
-          <label style="font-weight: bold; margin-bottom: 5px; display:block;">Operation Outcome & Notes</label>
-          <textarea id="outcome-notes" class="swal2-textarea" style="margin: 0; width: 100%; height: 80px;" placeholder="Successful placement of..."></textarea>
-        </div>
-      `,
-      showCancelButton: true,
-      confirmButtonColor: '#061E8A',
-      confirmButtonText: 'Submit Report',
-      preConfirm: () => {
-        const notes = document.getElementById('outcome-notes').value;
-        if (!notes) {
-          Swal.showValidationMessage('Outcome notes are required');
-        }
-        return notes;
-      }
-    }).then((result) => {
-      if (result.isConfirmed) {
-        const newLog = {
-          id: `SRG-${Math.floor(1000 + Math.random() * 9000)}`,
-          patientName: report.patientName,
-          initials: report.patientName.split(' ').map(n => n[0]).join('').toUpperCase(),
-          surgeon: doctor?.fullName || 'Dr. Arjun Mehta',
-          anesthesiologist: 'Dr. Kovac',
-          details: result.value,
-          status: 'SUCCESSFUL',
-          statusColor: 'bg-emerald-100 text-emerald-700 border-emerald-200'
-        };
+  // Filter lists for auto-fills
+  const filteredPatientsById = patients.filter(p => 
+    p.patientCode?.toLowerCase().includes(patientIdSearch.toLowerCase())
+  );
 
-        setLogs([newLog, ...logs]);
-        setPendingReports(pendingReports.filter(r => r.id !== report.id));
+  const filteredPatientsByName = patients.filter(p => 
+    p.name?.toLowerCase().includes(patientNameSearch.toLowerCase())
+  );
 
-        Swal.fire({
-          icon: 'success',
-          title: 'Report Completed',
-          text: 'The surgical logs have been updated successfully.'
-        });
-      }
-    });
+  // Pagination computations
+  const totalPages = Math.ceil(logs.length / itemsPerPage) || 1;
+  const paginatedLogs = logs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  const handlePrevPage = () => {
+    setCurrentPage(prev => Math.max(prev - 1, 1));
   };
-
-  const handlePrint = () => {
-    window.print();
+  const handleNextPage = () => {
+    setCurrentPage(prev => Math.min(prev + 1, totalPages));
   };
 
   return (
@@ -210,16 +347,6 @@ const OTManagement = () => {
             Schedule procedures, manage theatre occupancy, and track surgical outcomes.
           </p>
         </div>
-
-        <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
-          <button 
-            onClick={() => Swal.fire('Quick Schedule', 'Use the New Surgical Schedule form to book a slot.', 'info')}
-            className="flex items-center justify-center gap-2 bg-[#061E8A] hover:bg-[#0c2bb3] text-white px-4 py-2.5 rounded-xl text-[13px] font-bold transition-all shadow-md cursor-pointer outline-none flex-1 md:flex-none"
-          >
-            <Plus size={16} />
-            Schedule Surgery
-          </button>
-        </div>
       </div>
 
       {/* ================= MIDDLE GRID ================= */}
@@ -234,22 +361,75 @@ const OTManagement = () => {
             <h2 className="text-base font-extrabold text-gray-900 tracking-tight">New Surgical Schedule</h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Patient Select */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[12.5px] font-bold text-gray-700">Patient Name</label>
-              <input 
-                type="text" 
-                value={patientName}
-                onChange={(e) => setPatientName(e.target.value)}
-                placeholder="Enter patient name..."
-                className="h-10 px-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 placeholder-gray-400 outline-none focus:ring-1 focus:ring-[#061E8A]/30"
-              />
+          <div className="flex flex-col gap-5">
+            {/* ROW 1: 2 different text boxes in the same row for ID and Name */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Patient ID Search Box */}
+              <div className="flex flex-col gap-1.5 relative">
+                <label className="text-[12.5px] font-bold text-gray-700">Patient ID *</label>
+                <input 
+                  type="text" 
+                  value={patientIdSearch}
+                  onChange={(e) => handlePatientIdChange(e.target.value)}
+                  onFocus={() => setShowIdDropdown(true)}
+                  placeholder="Type ID to search..."
+                  className="h-10 px-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 placeholder-gray-400 outline-none focus:ring-1 focus:ring-[#061E8A]/30"
+                />
+                {showIdDropdown && patientIdSearch.trim() && (
+                  <div className="absolute top-16 left-0 right-0 bg-white border border-gray-200 rounded-xl shadow-lg z-50 max-h-48 overflow-y-auto">
+                    {filteredPatientsById.length > 0 ? (
+                      filteredPatientsById.map(p => (
+                        <div 
+                          key={p.id} 
+                          onClick={() => handlePatientSelect(p)}
+                          className="px-4 py-2.5 hover:bg-gray-50 text-[13px] cursor-pointer border-b border-gray-100 last:border-0 flex justify-between"
+                        >
+                          <span className="font-bold text-[#061E8A]">{p.patientCode}</span>
+                          <span className="text-gray-400 font-semibold">{p.name}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="px-4 py-3 text-xs text-gray-400 italic">No patients found.</div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Patient Name Search Box */}
+              <div className="flex flex-col gap-1.5 relative">
+                <label className="text-[12.5px] font-bold text-gray-700">Patient Name *</label>
+                <input 
+                  type="text" 
+                  value={patientNameSearch}
+                  onChange={(e) => handlePatientNameChange(e.target.value)}
+                  onFocus={() => setShowNameDropdown(true)}
+                  placeholder="Type Name to search..."
+                  className="h-10 px-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 placeholder-gray-400 outline-none focus:ring-1 focus:ring-[#061E8A]/30"
+                />
+                {showNameDropdown && patientNameSearch.trim() && (
+                  <div className="absolute top-16 left-0 right-0 bg-white border border-gray-200 rounded-xl shadow-lg z-50 max-h-48 overflow-y-auto">
+                    {filteredPatientsByName.length > 0 ? (
+                      filteredPatientsByName.map(p => (
+                        <div 
+                          key={p.id} 
+                          onClick={() => handlePatientSelect(p)}
+                          className="px-4 py-2.5 hover:bg-gray-50 text-[13px] cursor-pointer border-b border-gray-100 last:border-0 flex justify-between"
+                        >
+                          <span className="font-bold text-gray-800">{p.name}</span>
+                          <span className="text-gray-400 font-semibold">{p.patientCode}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="px-4 py-3 text-xs text-gray-400 italic">No patients found.</div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Procedure Type */}
+            {/* ROW 2: Entirely Procedure Type */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[12.5px] font-bold text-gray-700">Procedure Type</label>
+              <label className="text-[12.5px] font-bold text-gray-700">Procedure Type *</label>
               <input 
                 type="text" 
                 value={procedureType} 
@@ -258,64 +438,47 @@ const OTManagement = () => {
                 placeholder="e.g. Laparoscopic Cholecystectomy"
               />
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* Case Priority */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[12.5px] font-bold text-gray-700">Case Priority</label>
-              <div className="flex gap-2 h-10">
-                <button
-                  type="button"
-                  onClick={() => setPriority('Elective')}
-                  className={`flex-1 rounded-xl font-bold text-[12.5px] transition-all flex items-center justify-center gap-1 border cursor-pointer ${
-                    priority === 'Elective' 
-                      ? 'bg-blue-50 text-[#061E8A] border-[#061E8A]/30' 
-                      : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'
-                  }`}
-                >
-                  <CheckCircle size={14} />
-                  Elective
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPriority('Emergency')}
-                  className={`flex-1 rounded-xl font-bold text-[12.5px] transition-all flex items-center justify-center gap-1 border cursor-pointer ${
-                    priority === 'Emergency' 
-                      ? 'bg-red-50 text-red-600 border-red-200' 
-                      : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'
-                  }`}
-                >
-                  <AlertTriangle size={14} />
-                  Emergency
-                </button>
-              </div>
-            </div>
-
-            {/* Scheduled Date */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[12.5px] font-bold text-gray-700">Scheduled Date</label>
-              <input 
-                type="date"
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="h-10 px-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 outline-none focus:ring-1 focus:ring-[#061E8A]/30"
-              />
-            </div>
-
-            {/* Start Time & Duration */}
-            <div className="grid grid-cols-2 gap-3">
+            {/* ROW 3: Case Priority, Scheduled Date, Start Time, Est Duration */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {/* Case Priority */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12.5px] font-bold text-gray-700">Start Time</label>
+                <label className="text-[12.5px] font-bold text-gray-700">Case Priority *</label>
+                <select
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
+                  className="h-10 px-3 rounded-xl border border-gray-200 text-[13px] font-bold text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A]/30 cursor-pointer"
+                >
+                  <option>Elective</option>
+                  <option>Emergency</option>
+                </select>
+              </div>
+
+              {/* Scheduled Date */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[12.5px] font-bold text-gray-700">Scheduled Date *</label>
+                <input 
+                  type="date"
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  className="h-10 px-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 outline-none focus:ring-1 focus:ring-[#061E8A]/30"
+                />
+              </div>
+
+              {/* Start Time */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[12.5px] font-bold text-gray-700">Start Time *</label>
                 <input 
                   type="time" 
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="h-10 px-2 rounded-xl border border-gray-200 text-[13px] text-gray-800 outline-none focus:ring-1 focus:ring-[#061E8A]/30"
+                  className="h-10 px-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 outline-none focus:ring-1 focus:ring-[#061E8A]/30"
                 />
               </div>
+
+              {/* Est Duration */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-[12.5px] font-bold text-gray-700">Est. Duration</label>
+                <label className="text-[12.5px] font-bold text-gray-700">Est. Duration *</label>
                 <div className="relative">
                   <input 
                     type="number" 
@@ -327,9 +490,36 @@ const OTManagement = () => {
                 </div>
               </div>
             </div>
+
+            {/* ROW 5: Operating Theatre Room selection */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-[12.5px] font-bold text-gray-700">Operation Theatre Room *</label>
+              {loadingRooms ? (
+                <div className="text-xs text-gray-400 italic">Checking active scheduling conflicts...</div>
+              ) : (
+                <select
+                  value={selectedTheatre}
+                  onChange={(e) => setSelectedTheatre(e.target.value)}
+                  className="h-10 px-3 rounded-xl border border-gray-200 text-[13px] font-bold text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A]/30 cursor-pointer"
+                >
+                  {scheduledDate && startTime && duration && theatres.length === 0 ? (
+                    <option value="">No available rooms in the time</option>
+                  ) : (
+                    <>
+                      <option value="">Select Room</option>
+                      {theatres.map(room => (
+                        <option key={room.bedId} value={room.otRoom}>
+                          {room.otRoom}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+              )}
+            </div>
           </div>
 
-          {/* Subsection: Pre-operative Clinical Notes */}
+          {/* Pre-operative Clinical Notes */}
           <div className="bg-[#F8F9FC] border border-gray-200/60 rounded-2xl p-5 flex flex-col gap-4">
             <div className="flex items-center gap-2 text-[#061E8A]">
               <FileText size={16} />
@@ -364,7 +554,7 @@ const OTManagement = () => {
             <button 
               type="button" 
               onClick={handleDiscard}
-              className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-500 hover:text-gray-700 hover:bg-gray-50 font-bold text-[13px] transition-all cursor-pointer outline-none"
+              className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-500 hover:text-gray-700 hover:bg-gray-55 font-bold text-[13px] transition-all cursor-pointer outline-none bg-transparent"
             >
               Discard Draft
             </button>
@@ -377,61 +567,25 @@ const OTManagement = () => {
           </div>
         </form>
 
-        {/* RIGHT COLUMN: OCCUPANCY & REPORTS (4/12 width) */}
+        {/* RIGHT COLUMN: OPERATION THEATRES (4/12 width) */}
         <div className="lg:col-span-4 flex flex-col gap-6">
           
-          {/* Theatre Occupancy Card */}
+          {/* Operation Theatres Card */}
           <div className="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-[14px] font-extrabold text-[#061E8A] tracking-tight">Theatre Occupancy</h3>
+              <h3 className="text-[14px] font-extrabold text-[#061E8A] tracking-tight">Operation Theatres</h3>
               <FileSpreadsheet size={16} className="text-gray-400" />
             </div>
 
             <div className="flex flex-col gap-3">
-              {theatres.map(room => (
+              {allTheatres.map(room => (
                 <div key={room.id} className="flex items-center justify-between p-3.5 bg-gray-50/50 hover:bg-gray-50 border border-gray-100 rounded-2xl transition-all">
-                  <span className="text-[13px] font-bold text-gray-800">{room.name}</span>
-                  <span className={`text-[9.5px] font-extrabold uppercase px-2.5 py-1 rounded-lg border tracking-wider ${room.statusColor}`}>
-                    {room.status}
+                  <span className="text-[13px] font-bold text-gray-800">OT Room {room.bedNumber}</span>
+                  <span className="text-[9.5px] font-extrabold uppercase px-2.5 py-1 rounded-lg border tracking-wider bg-gray-100 text-gray-700 border-gray-200">
+                    Room
                   </span>
                 </div>
               ))}
-            </div>
-          </div>
-
-          {/* Pending Post-Op Reports Card */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[14px] font-extrabold text-[#061E8A] tracking-tight flex items-center gap-1.5">
-                <RefreshCw size={14} className="animate-spin text-gray-400" />
-                Pending Post-Op Reports
-              </h3>
-            </div>
-
-            <div className="flex flex-col gap-4">
-              {pendingReports.length === 0 ? (
-                <p className="text-xs text-gray-400 italic text-center py-4">No pending post-op reports.</p>
-              ) : (
-                pendingReports.map(report => (
-                  <div key={report.id} className="p-4 bg-gray-50/50 border border-gray-100 rounded-2xl flex flex-col gap-3">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h4 className="text-[13.5px] font-extrabold text-gray-800 leading-tight">{report.patientName}</h4>
-                        <p className="text-xs text-gray-500 font-semibold mt-1">{report.procedure}</p>
-                      </div>
-                      <span className="text-[10px] text-gray-400 font-semibold">{report.timeAgo}</span>
-                    </div>
-
-                    <button 
-                      type="button"
-                      onClick={() => handleCompleteReport(report)}
-                      className="w-full py-2 border border-[#061E8A]/20 hover:border-[#061E8A] text-[#061E8A] hover:bg-[#061E8A]/5 font-bold text-[11px] rounded-xl transition-all cursor-pointer outline-none"
-                    >
-                      COMPLETE REPORT
-                    </button>
-                  </div>
-                ))
-              )}
             </div>
           </div>
 
@@ -441,68 +595,137 @@ const OTManagement = () => {
 
       {/* ================= BOTTOM SECTION: LOGS ================= */}
       <div className="flex flex-col gap-1.5 mt-2">
-        <h2 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Post-Operative Logs</h2>
-        <p className="text-gray-400 text-[12.5px] font-semibold">
-          Detailed tracking of surgical outcomes and patient recovery paths.
-        </p>
+        <h2 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Surgery Schedule</h2>
 
-        <div className="bg-white rounded-[2rem] border border-gray-200 shadow-sm overflow-hidden mt-2">
+        {/* EXACT COMPONENT DESIGN TO MATCH ActivePatientRoster TABLE */}
+        <div className="bg-white rounded-[1.25rem] border border-gray-200 shadow-sm overflow-hidden flex flex-col mt-2">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-gray-100 text-gray-500 text-[12px] font-extrabold bg-gray-50/50">
-                  <th className="py-4 px-6">Patient & Case</th>
-                  <th className="py-4 px-6">Surgeon</th>
-                  <th className="py-4 px-6">Procedure Details</th>
-                  <th className="py-4 px-6">Outcome Status</th>
-                  <th className="py-4 px-6 text-center">Actions</th>
+                <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider">
+                  <th className="py-4 px-6 font-semibold">Patient Identity</th>
+                  <th className="py-4 px-6 font-semibold">Status</th>
+                  <th className="py-4 px-6 font-semibold">Procedure Details</th>
+                  <th className="py-4 px-6 font-semibold">Scheduled Time</th>
+                  <th className="py-4 px-6 font-semibold">OT Room</th>
+                  <th className="py-4 px-6 font-semibold">Doctor Incharge</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 text-[13px] text-gray-800">
-                {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-gray-50/30 transition-colors">
-                    <td className="py-4.5 px-6">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-blue-100/60 text-[#061E8A] font-extrabold text-[12.5px] flex items-center justify-center shrink-0">
-                          {log.initials}
+              
+              <tbody className="divide-y divide-gray-100">
+                {paginatedLogs.length > 0 ? (
+                  paginatedLogs.map((log) => (
+                    <tr 
+                      key={log.id} 
+                      onClick={() => navigate(`/doctor/patients/${log.patientId}`)}
+                      className="text-[13px] text-gray-600 hover:bg-gray-50/50 transition-colors cursor-pointer"
+                    >
+                      {/* Patient Details */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12.5px] shrink-0 bg-[#EAF6FF] text-[#061E8A]">
+                            {log.initials}
+                          </div>
+                          <div>
+                            <div className="font-extrabold text-gray-900 text-[13.5px] leading-tight">{log.patientName}</div>
+                            <div className="text-[11px] text-gray-400 font-medium mt-0.5">ID: #{log.patientId}</div>
+                          </div>
                         </div>
-                        <div>
-                          <h4 className="font-extrabold text-gray-900 leading-tight">{log.patientName}</h4>
-                          <p className="text-[10px] text-gray-400 font-semibold mt-1">Case ID: #{log.id}</p>
+                      </td>
+
+                      {/* Status / Urgency */}
+                      <td className="py-4 px-6">
+                        <span className={`text-[9.5px] font-extrabold uppercase px-2.5 py-1 rounded-lg border tracking-wider ${
+                          log.status === 'Completed' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
+                          log.status === 'Cancelled' ? 'bg-red-100 text-red-700 border-red-200' :
+                          log.status === 'In Progress' ? 'bg-amber-100 text-amber-700 border-amber-200' : 
+                          'bg-blue-100 text-blue-700 border-[#061E8A]/20'
+                        }`}>
+                          {log.status}
+                        </span>
+                      </td>
+
+                      {/* Primary Condition / details */}
+                      <td className="py-4 px-6">
+                        <div className="font-bold text-gray-900 text-[13.5px] leading-tight">{log.details}</div>
+                      </td>
+
+                      {/* Scheduled Time */}
+                      <td className="py-4 px-6">
+                        <div className="font-bold text-gray-900 text-[13px] leading-tight">
+                          {log.surgeryDate}
                         </div>
-                      </div>
-                    </td>
-                    <td className="py-4.5 px-6">
-                      <div className="font-bold text-gray-900">{log.surgeon}</div>
-                      <div className="text-[11px] text-gray-400 mt-0.5">Anes: {log.anesthesiologist}</div>
-                    </td>
-                    <td className="py-4.5 px-6 max-w-sm">
-                      <p className="text-gray-500 line-clamp-2 leading-relaxed">{log.details}</p>
-                    </td>
-                    <td className="py-4.5 px-6">
-                      <span className={`text-[9.5px] font-extrabold uppercase px-2.5 py-1 rounded-lg border tracking-wider ${log.statusColor}`}>
-                        {log.status}
-                      </span>
-                    </td>
-                    <td className="py-4.5 px-6 text-center">
-                      <button 
-                        onClick={() => Swal.fire({
-                          title: 'Surgical Notes',
-                          text: log.details,
-                          icon: 'info',
-                          confirmButtonColor: '#061E8A'
-                        })}
-                        className="text-[#061E8A] hover:underline font-extrabold text-[12.5px] cursor-pointer outline-none bg-transparent"
-                      >
-                        View Notes
-                      </button>
+                        <div className="text-gray-500 text-[11.5px] mt-0.5 font-semibold">
+                          {log.startTime?.substring(0, 5)} - {log.endTime?.substring(0, 5)}
+                        </div>
+                      </td>
+
+                      {/* OT Room */}
+                      <td className="py-4 px-6">
+                        <span className="font-bold text-gray-800 text-[13px]">{log.otRoom || log.ot_room || 'N/A'}</span>
+                      </td>
+
+                      {/* Assigned Team / Doctor */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-medium text-gray-700 text-[13px]">{log.surgeon}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="6" className="text-center py-12 text-gray-400 italic">
+                      No surgeries match the scheduled filter criteria.
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
+
+          {/* ================= TABLE FOOTER & PAGINATION ================= */}
+          <div className="p-4 border-t border-gray-150 bg-[#FCFCFD] flex items-center justify-between">
+            <div className="text-[12.5px] text-gray-400 font-bold">
+              Showing {logs.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, logs.length)} of {logs.length} surgeries
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button 
+                type="button"
+                onClick={handlePrevPage}
+                disabled={currentPage === 1}
+                className="w-7 h-7 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 flex items-center justify-center transition-colors outline-none cursor-pointer bg-transparent"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              
+              {Array.from({ length: totalPages }, (_, i) => (
+                <button
+                  type="button"
+                  key={i + 1}
+                  onClick={() => setCurrentPage(i + 1)}
+                  className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
+                    ${currentPage === i + 1 
+                      ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
+                      : 'border border-gray-200 text-gray-600 hover:bg-gray-50 bg-white'}`}
+                >
+                  {i + 1}
+                </button>
+              ))}
+
+              <button 
+                type="button"
+                onClick={handleNextPage}
+                disabled={currentPage === totalPages}
+                className="w-7 h-7 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-50 flex items-center justify-center transition-colors outline-none cursor-pointer bg-transparent"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
         </div>
+
       </div>
 
     </div>

@@ -264,7 +264,14 @@ export default function AppointmentManagement() {
       if (pRes.ok) setPatientsList(await pRes.json());
 
       const dRes = await fetch("/api/doctors", { headers: getAuthHeaders() });
-      if (dRes.ok) setDoctorsList(await dRes.json());
+      if (dRes.ok) {
+        const data = await dRes.json();
+        const filteredDocs = (data || []).filter(d => {
+          const spec = (d.specialization || d.department || "").toLowerCase();
+          return !spec.includes("general medicine") && !spec.includes("general surgeon") && !spec.includes("general practice");
+        });
+        setDoctorsList(filteredDocs);
+      }
     } catch (e) {}
   };
 
@@ -299,14 +306,33 @@ export default function AppointmentManagement() {
     return 1;
   };
 
+  const fetchOpdFee = async () => {
+    try {
+      const res = await fetch("/api/admin/service-other-pricing", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const sections = await res.json();
+        for (const sec of sections) {
+          if (sec.items && Array.isArray(sec.items)) {
+            const found = sec.items.find(item => item.name && item.name.toLowerCase().includes("opd appointment"));
+            if (found && (found.price != null || found.charge != null)) {
+              const val = found.price != null ? found.price : found.charge;
+              return parseFloat(val).toFixed(2);
+            }
+          }
+        }
+      }
+    } catch (e) {}
+    return "2000.00";
+  };
+
   const handleOpenCreateForPatient = async (patient) => {
-    const nextNo = await fetchNextOpdAppointmentNo();
+    const [nextNo, feeAmount] = await Promise.all([fetchNextOpdAppointmentNo(), fetchOpdFee()]);
     setOpdForm({
       patientId: patient.patientId || patient.id || "",
       patientName: patient.patientName || patient.name || "",
       appointmentNo: String(nextNo),
       purpose: "",
-      totalAmount: "2000.00",
+      totalAmount: feeAmount,
       paymentStatus: "Paid",
       paymentMethod: "Cash"
     });
@@ -424,7 +450,11 @@ export default function AppointmentManagement() {
       const res = await fetch("/api/doctors/specializations", { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
-        setDepartments(["All Departments", ...data]);
+        const filtered = (data || []).filter(d => {
+          const s = d.toLowerCase();
+          return !s.includes("general medicine") && !s.includes("general surgeon") && !s.includes("general practice");
+        });
+        setDepartments(["All Departments", ...filtered]);
       }
     } catch { }
   };
@@ -1274,16 +1304,16 @@ export default function AppointmentManagement() {
                   />
                 </div>
 
-                {/* 4. Total Amount */}
+                {/* 4. Total Amount (Read-Only) */}
                 <div className="space-y-1">
                   <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
                     Total Amount (LKR)
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    readOnly
                     value={opdForm.totalAmount}
-                    onChange={(e) => setOpdForm(prev => ({ ...prev, totalAmount: e.target.value }))}
-                    className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="w-full h-10 px-3.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-bold text-slate-900 cursor-not-allowed"
                   />
                 </div>
 

@@ -37,19 +37,19 @@ public class OtherPricingSeeder implements CommandLineRunner {
             sectionRepository.deleteBySectionKeyIgnoreCase("hospital-related-fee");
         });
 
-        seedSection("hospital-fee", "Hospital Fee", Arrays.asList(
-                new ItemSeed("Hospital Fee", "550.00")
+        sectionRepository.findBySectionKeyIgnoreCase("hospital-fee").ifPresent(sec -> {
+            sec.setSectionTitle("General Fee");
+            sectionRepository.save(sec);
+        });
+
+        seedSection("hospital-fee", "General Fee", Arrays.asList(
+                new ItemSeed("Hospital Fee", "500.00"),
+                new ItemSeed("OPD Appointment Fee", "2000.00")
         ));
 
         seedSection("ward-room-charges", "Ward Room Charges", Arrays.asList(
                 new ItemSeed("General Ward Room", "5000.00"),
-                new ItemSeed("ICU Room", "10000.00"),
-                new ItemSeed("Pediatric Ward Room", "6500.00"),
-                new ItemSeed("Private AC Room", "15000.00"),
-                new ItemSeed("Private Non-AC Room", "8000.00"),
-                new ItemSeed("Maternity Ward", "7500.00"),
-                new ItemSeed("Isolation Ward", "12000.00"),
-                new ItemSeed("Emergency Observation", "3000.00")
+                new ItemSeed("ICU Room", "10000.00")
         ));
 
         System.out.println("Other Services pricing seeded successfully!");

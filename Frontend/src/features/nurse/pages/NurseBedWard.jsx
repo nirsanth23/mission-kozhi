@@ -6,7 +6,7 @@ import {
   Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
   HeartPulse, Stethoscope, FileText
 } from "lucide-react";
-import nurseService, { getNurseBeds, getWardContextRooms } from "../../../services/nurseService";
+import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients, assignPatientBed } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
@@ -49,7 +49,34 @@ function NurseBedWardInternal() {
   const [transferDate, setTransferDate] = useState("11/20/2024");
   const [transferTime, setTransferTime] = useState("02:30 PM");
   const [transferType, setTransferType] = useState("Internal Ward Transfer");
-  const [cancelAdmissionTarget, setCancelAdmissionTarget] = useState(null);
+      const [cancelAdmissionTarget, setCancelAdmissionTarget] = useState(null);
+    const [assigningBed, setAssigningBed] = useState(null);
+    const [selectedUnassignedPatient, setSelectedUnassignedPatient] = useState("");
+    const [assignBedLoading, setAssignBedLoading] = useState(false);
+
+    const unassignedPatients = useMemo(() => {
+      return inpatients.filter(p => !p.bed || p.bed.toString().trim() === '');
+    }, [inpatients]);
+
+    const handleAssignBed = async () => {
+      if (!selectedUnassignedPatient) {
+        toast.error("Please select a patient to assign");
+        return;
+      }
+      setAssignBedLoading(true);
+      try {
+        await assignPatientBed(selectedUnassignedPatient, { bed: assigningBed.bedNumber.toString() });
+        toast.success("Bed assigned successfully");
+        setAssigningBed(null);
+        setSelectedUnassignedPatient("");
+        fetchData();
+      } catch (error) {
+        console.error(error);
+        toast.error(error.response?.data?.error || "Failed to assign bed");
+      } finally {
+        setAssignBedLoading(false);
+      }
+    };
 
   const getSession = () => {
     return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -73,7 +100,7 @@ function NurseBedWardInternal() {
 
       const [bedsRes, inpatientsRes] = await Promise.all([
         bedsPromise,
-        nurseService.get(`${API_BASE_URL}/api/inpatient`, { baseURL: '' })
+        getWardContextPatients()
       ]);
       setBeds(bedsRes.data);
       setInpatients(inpatientsRes.data.filter(p => p.status !== "DISCHARGED"));
@@ -97,7 +124,7 @@ function NurseBedWardInternal() {
     return beds.filter(b => b.wardUnit === toWard && ((b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant"));
   }, [beds, toWard]);
 
-  // Bed grid data — mapped dynamically from database beds
+  // Bed grid data Ã¢â‚¬â€ mapped dynamically from database beds
   const bedData = useMemo(() => {
     return beds.map(b => {
       const isOccupied = (b.status || "").toLowerCase() === "occupied";
@@ -145,14 +172,14 @@ function NurseBedWardInternal() {
 
   // Recent transitions derived from inpatients admissions
   const transitions = useMemo(() => {
-    const sorted = [...inpatients].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    const sorted = [...inpatients].sort((a, b) => new Date(b.admissionDate || 0) - new Date(a.admissionDate || 0));
     return sorted.slice(0, 3).map(p => ({
       type: "admission",
       icon: "user-plus",
       color: "bg-blue-100 text-blue-700",
-      title: `Admission: Bed ${p.room}`,
+      title: p.bed ? `Admission: Bed ${p.bed}` : `Ward Admission`,
       desc: `Patient ${p.patientName} admitted by ${p.doctorName || "Attending Doctor"}`,
-      time: p.admissionDate || "Recently"
+      time: p.admissionDate ? new Date(p.admissionDate).toLocaleDateString() : "Recently"
     }));
   }, [inpatients]);
 
@@ -160,7 +187,7 @@ function NurseBedWardInternal() {
   const staffAssignments = useMemo(() => {
     return inpatients.map(p => {
       return {
-        bed: p.room,
+        bed: p.bed || "Unassigned",
         patient: p.patientName,
         nurse: p.assignedNurse || "Primary Nurse",
         nurseInitials: "PN",
@@ -201,11 +228,11 @@ function NurseBedWardInternal() {
 
   const handleViewHistory = () => {
     if (transitions.length === 0) {
-      toast("No transitions logged recently.", { icon: "📋" });
+      toast("No transitions logged recently.", { icon: "Ã°Å¸â€œâ€¹" });
       return;
     }
-    const log = transitions.map(t => `${t.title} — ${t.desc} (${t.time})`).join("\n");
-    toast(log.substring(0, 200), { icon: "📋", duration: 5000 });
+    const log = transitions.map(t => `${t.title} Ã¢â‚¬â€ ${t.desc} (${t.time})`).join("\n");
+    toast(log.substring(0, 200), { icon: "Ã°Å¸â€œâ€¹", duration: 5000 });
   };
 
   const contextMenuItems = [
@@ -243,10 +270,10 @@ function NurseBedWardInternal() {
         navigate(`/nurse/daily-notes`);
       }
     } else if (action === "services") {
-      if (bed.patientId) {
-        navigate(`/nurse/inpatient-services?patientId=${bed.patientId}`);
+      if (bed.patient) {
+        navigate(`/nurse/service-charges?patientId=${bed.patientId || bed.patient}`);
       } else {
-        navigate(`/nurse/inpatient-services`);
+        navigate(`/nurse/service-charges`);
       }
     } else if (action === "update") {
       const newDiag = await modal.prompt({
@@ -351,7 +378,7 @@ function NurseBedWardInternal() {
         ) : (
           <>
 
-        {/* ─── Top Navigation ─── */}
+        {/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Top Navigation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */}
         <div className="flex flex-wrap gap-3 mb-4 pb-3 border-b border-gray-100">
           <Link to="/nurse/beds" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
             <BedDouble size={16} /> Bed Management
@@ -359,7 +386,7 @@ function NurseBedWardInternal() {
           <Link to="/nurse/patient-transfer" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
             <ArrowRightLeft size={16} /> Patient Transfer
           </Link>
-          <Link to="/nurse/inpatient-services" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+          <Link to="/nurse/service-charges" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
             <Stethoscope size={16} /> Inpatient Services
           </Link>
           <Link to="/nurse/discharge-management" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
@@ -367,7 +394,7 @@ function NurseBedWardInternal() {
           </Link>
         </div>
 
-        {/* ─── Top Row: 4 Stat Cards ─── */}
+        {/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Top Row: 4 Stat Cards Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
           {/* Total Occupancy */}
           <div
@@ -424,7 +451,7 @@ function NurseBedWardInternal() {
           </div>
         </div>
 
-        {/* ─── Middle: Ward Layout + Transitions (8:4) ─── */}
+        {/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Middle: Ward Layout + Transitions (8:4) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */}
         {loading ? (
           <div className="flex justify-center items-center py-12">
             <p className="text-[#061E8A] font-semibold animate-pulse">Syncing with Central Registry...</p>
@@ -437,7 +464,7 @@ function NurseBedWardInternal() {
                 <div className="flex justify-between items-center mb-1">
                   <h2 className="text-base font-black text-gray-900">Ward Beds</h2>
                 </div>
-                <p className="text-xs text-gray-400 mb-4">{wardsList.join(", ") || "Current Ward"} • Bed Coverage</p>
+                <p className="text-xs text-gray-400 mb-4">{wardsList.join(", ") || "Current Ward"} Ã¢â‚¬Â¢ Bed Coverage</p>
 
                 {/* Legend */}
                 <div className="flex gap-5 mb-4 text-[10px] font-semibold text-gray-500">
@@ -516,7 +543,7 @@ function NurseBedWardInternal() {
                           <div className="mt-1 flex flex-col items-start gap-1">
                             <p className={`text-xs font-semibold ${getTextColor(bed.status)}`}>Available</p>
                             <button
-                              onClick={(e) => { e.stopPropagation(); navigate("/nurse/admissions"); }}
+                              onClick={(e) => { e.stopPropagation(); setAssigningBed(bed); setSelectedUnassignedPatient(""); }}
                               className="mt-1 px-2 py-0.5 border border-dashed border-green-200 rounded text-[9px] font-bold text-green-700 bg-green-50 hover:bg-green-100 transition uppercase tracking-wider"
                             >
                               Assign
@@ -560,12 +587,7 @@ function NurseBedWardInternal() {
                 </div>
 
                 <div className="px-5 pb-4 flex flex-col gap-2">
-                  <button
-                    onClick={() => navigate("/nurse/admissions")}
-                    className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition flex items-center justify-center gap-2"
-                  >
-                    <UserPlus size={14} /> Add New Admission
-                  </button>
+
                   <button
                     onClick={() => navigate("/nurse/patient-transfer")}
                     className="w-full py-3 rounded-xl border border-gray-200 text-gray-750 text-xs font-bold hover:bg-gray-50 active:scale-95 transition flex items-center justify-center gap-2"
@@ -578,7 +600,7 @@ function NurseBedWardInternal() {
           </div>
         )}
 
-        {/* ─── Bottom: Staff Assignment Overview ─── */}
+        {/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Bottom: Staff Assignment Overview Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */}
         {!loading && (
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100">
@@ -629,7 +651,55 @@ function NurseBedWardInternal() {
         )}
       </div>
 
-      {/* ─── Bed Transfer Modal ─── */}
+      {/* Assign Bed Modal */}
+        {assigningBed && (
+          <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+              <div className="bg-[#061E8A] text-white px-6 py-4 flex justify-between items-center">
+                <h3 className="font-bold text-lg">Assign Bed {assigningBed.bedNumber}</h3>
+                <button onClick={() => setAssigningBed(null)} className="text-white hover:text-gray-200">
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <p className="text-sm text-gray-600">Select an unassigned patient from your ward to admit to this bed.</p>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Unassigned Patients</label>
+                  <select 
+                    value={selectedUnassignedPatient} 
+                    onChange={(e) => setSelectedUnassignedPatient(e.target.value)}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 transition-all text-sm"
+                  >
+                    <option value="">-- Select Patient --</option>
+                    {unassignedPatients.map(p => (
+                      <option key={p.patientId} value={p.patientId}>{p.patientName} - {p.patientId}</option>
+                    ))}
+                  </select>
+                  {unassignedPatients.length === 0 && (
+                    <p className="text-xs text-red-500 mt-2 font-medium">No unassigned patients available in your ward.</p>
+                  )}
+                </div>
+              </div>
+              <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50">
+                <button 
+                  onClick={() => setAssigningBed(null)}
+                  className="px-5 py-2.5 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-100 transition-all"
+                  disabled={assignBedLoading}
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={handleAssignBed}
+                  disabled={!selectedUnassignedPatient || assignBedLoading}
+                  className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#061E8A] hover:bg-[#051666] transition-all disabled:opacity-50 flex items-center justify-center min-w-[120px]"
+                >
+                  {assignBedLoading ? "Assigning..." : "Assign Bed"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+{/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Bed Transfer Modal Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */}
       {showTransferModal && selectedTransferBed && (
         <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
@@ -712,7 +782,7 @@ function NurseBedWardInternal() {
               {/* Destination Bed Details */}
               <div>
                 <h4 className="text-sm font-black text-[#061E8A] flex items-center gap-2 mb-4">
-                  🏥 Destination Bed Details
+                  Ã°Å¸ÂÂ¥ Destination Bed Details
                 </h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -794,3 +864,5 @@ function NurseBedWardInternal() {
     </NurseLayout>
   );
 }
+
+

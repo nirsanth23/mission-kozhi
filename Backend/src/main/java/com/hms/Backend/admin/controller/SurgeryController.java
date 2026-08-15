@@ -13,6 +13,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/surgeries")
+@CrossOrigin(origins = "*")
 public class SurgeryController {
 
     private final SurgeryService surgeryService;
@@ -24,7 +25,11 @@ public class SurgeryController {
 
     @GetMapping
     public ResponseEntity<List<Surgery>> getAllSurgeries(
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String doctorId) {
+        if (doctorId != null && !doctorId.isEmpty()) {
+            return ResponseEntity.ok(surgeryService.getSurgeriesByDoctorId(doctorId));
+        }
         if (date != null) {
             return ResponseEntity.ok(surgeryService.getSurgeriesByDate(date));
         }
@@ -71,5 +76,17 @@ public class SurgeryController {
     public ResponseEntity<Void> deleteSurgery(@PathVariable Long id) {
         surgeryService.deleteSurgery(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/availability")
+    public ResponseEntity<List<com.hms.Backend.admin.dto.OTAvailabilityDTO>> getOTAvailability(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam String startTime,
+            @RequestParam String endTime) {
+        return ResponseEntity.ok(surgeryService.getOTAvailability(
+                date, 
+                java.time.LocalTime.parse(startTime), 
+                java.time.LocalTime.parse(endTime)
+        ));
     }
 }

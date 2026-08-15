@@ -62,6 +62,9 @@ public class NursePatientController {
     private InpatientRepository inpatientRepository;
 
     @Autowired
+    private com.hms.Backend.doctor.repository.DoctorInpatientRepository doctorInpatientRepository;
+
+    @Autowired
     private MedicineRepository medicineRepository;
 
     @Autowired
@@ -199,7 +202,19 @@ public class NursePatientController {
         if (vitals == null || vitals.getPatientId() == null) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(nurseVitalsRepository.save(vitals));
+        
+        NurseVitals savedVitals = nurseVitalsRepository.save(vitals);
+        
+        // Sync status to the global DoctorInpatient record
+        java.util.Optional<com.hms.Backend.doctor.model.DoctorInpatient> patientOpt = 
+            doctorInpatientRepository.findFirstByPatientIdOrderByIdDesc(vitals.getPatientId());
+        if (patientOpt.isPresent()) {
+            com.hms.Backend.doctor.model.DoctorInpatient patient = patientOpt.get();
+            patient.setStatus(vitals.getStatus());
+            doctorInpatientRepository.save(patient);
+        }
+        
+        return ResponseEntity.status(HttpStatus.CREATED).body(savedVitals);
     }
 
     @PatchMapping("/vitals/patient/{patientId}/status")
@@ -616,7 +631,22 @@ public class NursePatientController {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Access Denied: Patient admission is handled by Head Nurse.");
     }
 
-    // ======= NURSE TASKS ENDPOINTS =======
+   
+    @PutMapping("/patients/{patientId}/assign-bed")
+    public ResponseEntity<?> assignBedToPatient(@PathVariable String patientId, @RequestBody Map<String, String> payload) {
+        try {
+            String bedNumber = payload.get("bed");
+            if (bedNumber == null || bedNumber.trim().isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Bed number is required"));
+            }
+            nursePatientService.assignBedToPatient(patientId, bedNumber);
+            return ResponseEntity.ok(Map.of("message", "Bed assigned successfully"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", e.getMessage()));
+        }
+    } // ======= NURSE TASKS ENDPOINTS =======
     @GetMapping("/tasks")
     public ResponseEntity<List<NurseTask>> getTasks(@RequestParam(required = false) String nurseId) {
         String queryNurseId = (nurseId == null || nurseId.trim().isEmpty()) ? "nurse" : nurseId;
@@ -691,3 +721,5 @@ public class NursePatientController {
         return ResponseEntity.noContent().build();
     }
 }
+
+

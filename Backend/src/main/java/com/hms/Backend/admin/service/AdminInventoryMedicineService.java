@@ -14,8 +14,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.hms.Backend.admin.model.AdminInventoryMedicine;
 import com.hms.Backend.admin.model.AdminInventoryMedicineStock;
+import com.hms.Backend.admin.model.StockMovement;
 import com.hms.Backend.admin.repository.AdminInventoryMedicineRepository;
 import com.hms.Backend.admin.repository.AdminInventoryMedicineStockRepository;
+import com.hms.Backend.admin.repository.StockMovementRepository;
 import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.model.MedicineStock;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
@@ -36,6 +38,9 @@ public class AdminInventoryMedicineService {
 
     @Autowired
     private MedicineStockRepository pharmacyStockRepository;
+
+    @Autowired
+    private StockMovementRepository stockMovementRepository;
 
     public List<AdminInventoryMedicine> getAllMedicines() {
         List<AdminInventoryMedicine> list = adminMedRepository.findAll().stream()
@@ -122,6 +127,15 @@ public class AdminInventoryMedicineService {
         batch.setDeleted(false);
         adminStockRepository.save(batch);
 
+        recordMedicineStockMovement(
+                saved,
+                initialBatchId,
+                saved.getStock() != null ? saved.getStock() : 0,
+                "IN",
+                "Admin Inventory Registration",
+                "Admin (Medicine Registration)"
+        );
+
         return saved;
     }
 
@@ -148,7 +162,33 @@ public class AdminInventoryMedicineService {
         med.setStock(newTotal);
         adminMedRepository.save(med);
 
+        recordMedicineStockMovement(
+                med,
+                batch.getBatchId(),
+                batch.getQuantity() != null ? batch.getQuantity() : 0,
+                "IN",
+                "Admin Inventory Restock",
+                "Admin (Stock Batch)"
+        );
+
         return getMedicineById(medId).orElse(med);
+    }
+
+    private void recordMedicineStockMovement(AdminInventoryMedicine med, String batchId, Integer quantity, String type, String sourceTarget, String user) {
+        int qty = quantity != null ? Math.abs(quantity) : 0;
+        if (qty <= 0) {
+            return;
+        }
+
+        StockMovement movement = new StockMovement();
+        movement.setItem(med.getName());
+        movement.setCategory("Medicines");
+        movement.setBatchNo(batchId != null && !batchId.isBlank() ? batchId : med.getBatchId());
+        movement.setType(type);
+        movement.setQty("OUT".equalsIgnoreCase(type) ? -qty : qty);
+        movement.setSourceTarget(sourceTarget);
+        movement.setUser(user);
+        stockMovementRepository.save(movement);
     }
 
     public AdminInventoryMedicine updateMedicine(Long id, AdminInventoryMedicine details) {

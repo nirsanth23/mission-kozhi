@@ -341,50 +341,50 @@ public class AuditAspect {
                     return String.format("Submitted clinical supply request for item: %s (Quantity: %d)", supply.getItemName(), supply.getRequestedQuantity());
                 }
                 if (arg instanceof com.hms.Backend.nurse.model.NurseTask task) {
-                    return String.format("Created daily nursing task list item: '%s'", task.getTitle());
+                    return String.format("Created daily nursing task list item: %s", task.toString());
                 }
                 if (arg instanceof com.hms.Backend.nurse.model.NurseTransfer transfer) {
-                    return String.format("Requested ward transfer for Patient: %s to Ward: %s", transfer.getPatientId(), transfer.getToWard());
+                    return String.format("Requested ward transfer: %s", transfer.toString());
                 }
                 if (arg instanceof com.hms.Backend.nurse.model.OTBooking ot) {
-                    return String.format("Booked Operation Theatre for Patient: %s (Procedure: %s, Date: %s)", ot.getPatientId(), ot.getProcedureName(), ot.getOperationDate());
+                    return String.format("Booked Operation Theatre: %s", ot.toString());
                 }
                 if (arg instanceof com.hms.Backend.nurse.model.DischargeChecklist checklist) {
-                    return String.format("Updated discharge clearance checklist details for Patient: %s", checklist.getPatientId());
+                    return String.format("Updated discharge clearance checklist details: %s", checklist.toString());
                 }
 
                 // ── PHARMACIST MODULE ──────────────────────────────────────────────────
                 if (arg instanceof com.hms.Backend.pharmacist.model.Medicine med) {
-                    return String.format("Added new inventory medicine: %s (Strength: %s)", med.getName(), med.getStrength());
+                    return String.format("Added new inventory medicine: %s", med.toString());
                 }
                 if (arg instanceof com.hms.Backend.pharmacist.model.MedicineGroup grp) {
-                    return String.format("Created medicine classification group: %s", grp.getGroupName());
+                    return String.format("Created medicine classification group: %s", grp.toString());
                 }
                 if (arg instanceof com.hms.Backend.pharmacist.model.MedicineStock stock) {
-                    return String.format("Updated medicine inventory stock quantity to: %d (Batch: %s)", stock.getQuantity(), stock.getVendorBatchId());
+                    return String.format("Updated medicine inventory stock quantity: %s", stock.toString());
                 }
                 if (arg instanceof com.hms.Backend.pharmacist.model.Prescription prescription) {
-                    return String.format("Dispensed prescription medicines to patient: %s (Prescription ID: %d)", prescription.getPatientName(), prescription.getId());
+                    return String.format("Dispensed prescription medicines: %s", prescription.toString());
                 }
                 if (arg instanceof com.hms.Backend.pharmacist.model.Supplier supplier) {
-                    return String.format("Registered new pharmaceutical supplier: %s (Phone: %s)", supplier.getName(), supplier.getPhone());
+                    return String.format("Registered new pharmaceutical supplier: %s", supplier.toString());
                 }
                 if (arg instanceof com.hms.Backend.pharmacist.model.SupplierRequest request) {
-                    return String.format("Submitted request to register supplier: %s (Contact: %s)", request.getName(), request.getContactPerson());
+                    return String.format("Submitted request to register supplier: %s", request.toString());
                 }
 
                 // ── LABORATORY MODULE ──────────────────────────────────────────────────
                 if (arg instanceof com.hms.Backend.lab.model.LabInventoryItem item) {
-                    return String.format("Added new laboratory inventory item: %s (Category: %s)", item.getItemName(), item.getLabCategory());
+                    return String.format("Added new laboratory inventory item: %s", item.toString());
                 }
                 if (arg instanceof com.hms.Backend.lab.model.LabInventoryTransaction txn) {
-                    return String.format("Recorded lab inventory stock transaction for: %s (Change: %s)", txn.getItemName(), txn.getQuantityChanged().toString());
+                    return String.format("Recorded lab inventory stock transaction: %s", txn.toString());
                 }
                 if (arg instanceof com.hms.Backend.lab.model.Sample sample) {
-                    return String.format("Collected and registered laboratory test specimen sample (Barcode: %s)", sample.getBarcodeNumber());
+                    return String.format("Collected and registered laboratory test specimen sample: %s", sample.toString());
                 }
                 if (arg instanceof com.hms.Backend.lab.model.InternalMessage msg) {
-                    return String.format("Sent internal communication message: '%s' from %s to %s", msg.getBody(), msg.getSenderUsername(), msg.getReceiverUsername());
+                    return String.format("Sent internal communication message: %s", msg.toString());
                 }
             }
         }

@@ -16,8 +16,6 @@ import {
   Eye,
   Edit2,
   Trash2,
-  Filter,
-  Download,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -41,29 +39,40 @@ import {
 } from "lucide-react";
 
 const FALLBACK_DEPARTMENTS = [
-  "Pharmacist",
-  "Pharmacy",
-  "Cardiology",
-  "Radiology",
-  "ICU",
-  "Emergency",
-  "Pediatrics",
-  "General Ward",
-  "Outpatient Department (OPD)"
+  "Pharmacy"
 ];
+
+const getTransferMovementType = (category) => (
+  String(category || "").trim().toLowerCase() === "equipment" ? "XFER" : "OUT"
+);
+
+const buildInventoryTransferPayload = (item, stock, status) => ({
+  name: item.name,
+  sku: item.sku,
+  category: item.category,
+  batchId: item.batchId,
+  stock,
+  unit: item.unit,
+  cost: item.cost,
+  status,
+  storageLocation: item.storageLocation,
+  expirationDate: item.expirationDate,
+  supplier: item.supplier
+});
 
 export default function InventoryControl() {
   const [activeTab, setActiveTab] = useState("All Items");
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const tabs = ["All Items", "Consumables", "Equipment", "Lab Supplies", "Laundry", "Medicines", "Pharmacy"];
+  const tabs = ["All Items", "Consumables", "Equipment", "Laundry", "Medicines", "Pharmacy"];
 
   const navigate = useNavigate();
 
 
-  const { medicines, fetchMedicines, updateMedicine, fetchActiveSuppliers } = useMedicines();
+  const { fetchMedicines, updateMedicine, fetchActiveSuppliers } = useMedicines();
   const [inventoryItems, setInventoryItems] = useState([]);
+  const [adminMedicines, setAdminMedicines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [departments, setDepartments] = useState([]);
   const [activeSuppliers, setActiveSuppliers] = useState([]);
@@ -97,8 +106,8 @@ export default function InventoryControl() {
     try {
       const data = await getDepartments();
       if (Array.isArray(data) && data.length > 0) {
-        const fetchedDepts = data.map(d => d.name || d);
-        if (!fetchedDepts.includes("Pharmacist")) fetchedDepts.unshift("Pharmacist");
+        let fetchedDepts = data.map(d => d.name || d)
+          .filter(name => name !== "Pharmacist" && name !== "General Ward" && name !== "General Medicine");
         if (!fetchedDepts.includes("Pharmacy")) fetchedDepts.unshift("Pharmacy");
         setDepartments(fetchedDepts);
       } else {
@@ -134,7 +143,7 @@ export default function InventoryControl() {
       addedNames.add(item.name.toLowerCase().trim());
     });
 
-    (medicines || []).forEach(med => {
+    (adminMedicines || []).forEach(med => {
       if (!addedNames.has(med.name?.toLowerCase()?.trim())) {
         const activeStock = Number(med.activeStock ?? med.stock ?? 0);
         list.push({
@@ -153,7 +162,7 @@ export default function InventoryControl() {
     });
 
     return list;
-  }, [inventoryItems, medicines]);
+  }, [inventoryItems, adminMedicines]);
 
   const filteredMovementItems = useMemo(() => {
     if (movementTab === "All Items") return combinedMovementItems;
@@ -230,9 +239,7 @@ export default function InventoryControl() {
           await transferAdminInventoryMedicineToPharmacy(selectedItem.rawItem.rawId, qtyNum);
         } else if (selectedItem.source === "inventory") {
           await updateInventoryItem(selectedItem.rawItem.id, {
-            ...selectedItem.rawItem,
-            stock: updatedStock,
-            status: newStatus
+            ...buildInventoryTransferPayload(selectedItem.rawItem, updatedStock, newStatus)
           });
         } else if (selectedItem.source === "medicine") {
           await updateMedicine(selectedItem.originalMedId, {
@@ -243,11 +250,12 @@ export default function InventoryControl() {
 
         // Log central StockMovement record for pharmacy transfers
         try {
+          const movementType = getTransferMovementType(selectedItem.category);
           const movementEntry = {
             item: selectedItem.name,
             category: selectedItem.category || "General",
             batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
-            type: "OUT",
+            type: movementType,
             qty: -Math.abs(qtyNum),
             sourceTarget: `${toDepartment || "Pharmacy"}`,
             user: "Admin (Stock Transfer)"
@@ -319,6 +327,7 @@ export default function InventoryControl() {
         };
       });
 
+      setAdminMedicines(mappedMeds);
       setInventoryItems([...mappedItems, ...mappedMeds]);
     } catch (err) {
       console.error("Failed to load inventory:", err);
@@ -338,7 +347,7 @@ export default function InventoryControl() {
   }, [fetchMedicines]);
 
   const uniqueCategories = useMemo(() => {
-    const cats = new Set(["Consumables", "Equipment", "Lab Supplies", "Medicines"]);
+    const cats = new Set(["Consumables", "Equipment", "Medicines"]);
     inventoryItems.forEach(item => {
       if (item.category && item.category.trim().toLowerCase() !== "pharmacy") {
         cats.add(item.category.trim());
@@ -349,7 +358,7 @@ export default function InventoryControl() {
 
   const filteredMedicines = useMemo(() => {
     if (activeTab !== "Pharmacy") return [];
-    return (medicines || []).filter(med => {
+    return (adminMedicines || []).filter(med => {
       const name = med.name || "";
       const group = med.group || "";
       const sku = med.sku || "";
@@ -357,7 +366,7 @@ export default function InventoryControl() {
         group.toLowerCase().includes(searchQuery.toLowerCase()) ||
         sku.toLowerCase().includes(searchQuery.toLowerCase());
     });
-  }, [activeTab, searchQuery, medicines]);
+  }, [activeTab, searchQuery, adminMedicines]);
 
   const handleStartEdit = (item) => {
     setEditingItem(item);
@@ -549,7 +558,7 @@ export default function InventoryControl() {
             ))}
           </div>
 
-          {/* Search, Filter, Export */}
+          {/* Search */}
           <div className="flex items-center gap-3 w-full md:w-auto justify-end">
             <div className="relative w-full md:w-56">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
@@ -561,12 +570,6 @@ export default function InventoryControl() {
                 className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700"
               />
             </div>
-
-            <button className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer">
-              <Filter size={13} />
-              <span>Filter</span>
-            </button>
-
           </div>
         </div>
 
@@ -802,7 +805,7 @@ export default function InventoryControl() {
                   1. Select Category
                 </label>
                 <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto custom-scrollbar">
-                  {["All Items", "Medicines", "Consumables", "Equipment", "Lab Supplies"].map((tab) => {
+                  {["All Items", "Medicines", "Consumables", "Equipment"].map((tab) => {
                     const count = tab === "All Items"
                       ? combinedMovementItems.length
                       : combinedMovementItems.filter(i => i.category === tab).length;

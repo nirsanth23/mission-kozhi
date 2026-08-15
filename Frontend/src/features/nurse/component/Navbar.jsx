@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { Bell, Search, MessageSquare, LogOut } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Bell, Search, MessageSquare, LogOut, ArrowLeft, ArrowRight } from "lucide-react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { logout } from "../../auth/services/authService";
 import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
@@ -8,6 +8,7 @@ import nurseService, { getNurseNotifications } from "../../../services/nurseServ
 
 const Navbar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const { profile, loading } = useNurseProfile();
   const [notifications, setNotifications] = useState([]);
@@ -52,18 +53,40 @@ const Navbar = () => {
 
   return (
     <nav className="bg-white border-b border-gray-100 px-8 py-1 no-print shadow-sm sticky top-0 z-50 font-['Poppins',sans-serif]">
-      <div className="flex items-center justify-between">
-        {/* Brand Logo */}
-        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/nurse')}>
-          <img 
-            src={hospitalLogo} 
-            alt={`${hospitalName} Logo`} 
-            className="object-contain" 
-            style={{ width: "110px", height: "62px" }} 
-          />
-          <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
-            <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
+      <div className="flex items-center justify-between w-full">
+        {/* Brand Logo and Back Button */}
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/nurse')}>
+            <img 
+              src={hospitalLogo} 
+              alt={`${hospitalName} Logo`} 
+              className="object-contain" 
+              style={{ width: "110px", height: "62px" }} 
+            />
+            <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+              <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
+            </div>
           </div>
+          
+          {/* Global Navigation Buttons */}
+          {location.pathname !== '/nurse' && (
+            <div className="hidden sm:flex items-center gap-2 ml-4">
+              <button 
+                onClick={() => navigate(-1)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
+                title="Go Back"
+              >
+                <ArrowLeft size={16} /> Back
+              </button>
+              <button 
+                onClick={() => navigate(1)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
+                title="Go Forward"
+              >
+                Forward <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Center Search Bar */}

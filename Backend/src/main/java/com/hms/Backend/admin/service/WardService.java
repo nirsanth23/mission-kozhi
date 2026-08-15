@@ -120,6 +120,9 @@ public class WardService {
             room.setRoomCategory("Inpatient"); // Default category
             room.setRoomType("General");      // Default type
             room.setStatus("Available");
+            room.setDepartmentId(savedWard.getDepartmentId());
+            room.setDepartment(savedWard.getDepartmentName());
+            room.setDepartmentCategory(savedWard.getCategory());
             bedRepository.save(room);
         }
 

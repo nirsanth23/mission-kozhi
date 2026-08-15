@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import AdminConfirmModal from "../components/AdminConfirmModal";
@@ -57,6 +57,11 @@ export default function DutySchedule() {
   const [deleteSlotTarget, setDeleteSlotTarget] = useState(null);
 
   // View toggle: 'consultation' | 'ward' (persisted in localStorage across refreshes)
+  const [currentTime, setCurrentTime] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [activeView, setActiveView] = useState(() => {
     try {
       return localStorage.getItem("admin-doctordutyfee-activeview") || "consultation";
@@ -913,7 +918,16 @@ export default function DutySchedule() {
             </p>
           </div>
           {/* CATEGORY Dropdown (Consultation, Ward, OPD, ICU, Operation Theater) */}
-          <div className="relative w-[200px] shrink-0 mt-1" ref={categoryDropdownRef}>
+          <div className="flex items-end gap-3 mt-1 mr-6">
+            {/* Current Time Widget */}
+            <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
+              <Clock size={18} className="text-[#061E8A]" />
+              <div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Current Time</p>
+                <p className="text-sm font-bold text-gray-800">{currentTime.toLocaleTimeString()} <span className="text-gray-500 text-xs font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
+              </div>
+            </div>
+            <div className="relative w-[200px] shrink-0" ref={categoryDropdownRef}>
             <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">CATEGORY</span>
             <div
               onClick={() => setOpenCategoryDropdown(!openCategoryDropdown)}
@@ -959,6 +973,7 @@ export default function DutySchedule() {
                 })}
               </div>
             )}
+          </div>
           </div>
         </div>
       </div>
@@ -1656,18 +1671,31 @@ function WardDutyView({
   };
 
   const handleRemoveDoctor = (wardId, shift, dayIndex, doctorName) => {
-    setWardAssignments(prev => {
-      const ward = prev[wardId] || {};
-      const shiftData = ward[shift] || {};
-      const updated = (shiftData[dayIndex] || []).filter(d => d !== doctorName);
-      const updatedWard = {
-        ...prev,
-        [wardId]: { ...ward, [shift]: { ...shiftData, [dayIndex]: updated } },
-      };
-      try {
-        localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
-      } catch (e) {}
-      return updatedWard;
+    Swal.fire({
+      icon: "warning",
+      title: "Remove Doctor Assignment",
+      text: `Are you sure you want to remove ${doctorName} from this shift assignment?`,
+      showCancelButton: true,
+      confirmButtonText: "Yes, Remove",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#64748b",
+    }).then((result) => {
+      if (result.isConfirmed) {
+        setWardAssignments(prev => {
+          const ward = prev[wardId] || {};
+          const shiftData = ward[shift] || {};
+          const updated = (shiftData[dayIndex] || []).filter(d => d !== doctorName);
+          const updatedWard = {
+            ...prev,
+            [wardId]: { ...ward, [shift]: { ...shiftData, [dayIndex]: updated } },
+          };
+          try {
+            localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
+          } catch (e) {}
+          return updatedWard;
+        });
+      }
     });
   };
 
@@ -1891,6 +1919,8 @@ function WardDutyView({
           wardAssignments={wardAssignments}
           setWardAssignments={setWardAssignments}
           WARD_DOCTOR_ASSIGNMENTS_KEY={WARD_DOCTOR_ASSIGNMENTS_KEY}
+          unitType={unitType}
+          wards={wards}
         />
       )}
     </div>
@@ -1899,10 +1929,18 @@ function WardDutyView({
 
 function WardAssignDoctorModal({
   wardAddModal, setWardAddModal, generalDoctors,
-  wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY,
+  wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY, unitType, wards,
 }) {
+  const getDocValue = (doc) => {
+    return doc.doctorId || doc.doctor_id || (doc.id ? `HMS-DOC-00${doc.id}` : doc.name);
+  };
+
+  const getDocLabel = (doc) => {
+    return doc.doctorId || doc.doctor_id || (doc.id ? `HMS-DOC-00${doc.id}` : doc.name);
+  };
+
   const [selectedDoctorName, setSelectedDoctorName] = useState(
-    generalDoctors.length > 0 ? generalDoctors[0].name : ""
+    generalDoctors.length > 0 ? getDocValue(generalDoctors[0]) : ""
   );
   const [selectedShift, setSelectedShift] = useState(wardAddModal?.shift || "Day Shift");
 
@@ -1911,29 +1949,79 @@ function WardAssignDoctorModal({
     const { wardId, dayIndex } = wardAddModal;
     const shiftsToAssign = selectedShift === "ALL" ? ["Day Shift", "Night Shift"] : [selectedShift];
 
-    setWardAssignments(prev => {
-      const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
-      let updatedShifts = { ...ward };
+    // Conflict Check: A doctor can only be assigned to ONE shift per day across ALL rooms and ALL shifts
+    const ALL_SHIFTS = ["Day Shift", "Night Shift"];
+    let conflictFound = false;
+    let conflictingRoomName = "";
+    let conflictingShift = "";
 
-      shiftsToAssign.forEach(sName => {
-        const shiftData = updatedShifts[sName] || {};
-        const existing = shiftData[dayIndex] || [];
-        if (!existing.includes(selectedDoctorName)) {
-          updatedShifts[sName] = {
-            ...shiftData,
-            [dayIndex]: [...existing, selectedDoctorName],
-          };
+    Object.entries(wardAssignments || {}).forEach(([targetWardId, wardObj]) => {
+      ALL_SHIFTS.forEach(sName => {
+        // Skip exact same ward and shift being assigned
+        if (String(targetWardId) === String(wardId) && shiftsToAssign.includes(sName)) {
+          return;
+        }
+
+        const docList = (wardObj[sName] || {})[dayIndex] || [];
+        if (docList.includes(selectedDoctorName)) {
+          conflictFound = true;
+          const matchingRoom = (wards || []).find(w => String(w.id || w.name) === String(targetWardId));
+          conflictingRoomName = matchingRoom ? matchingRoom.name : targetWardId;
+          conflictingShift = sName;
         }
       });
-
-      const nextData = { ...prev, [wardId]: updatedShifts };
-      try {
-        localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(nextData));
-      } catch (e) {}
-      return nextData;
     });
 
-    setWardAddModal(null);
+    const executeAssign = () => {
+      setWardAssignments(prev => {
+        const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
+        let updatedShifts = { ...ward };
+
+        shiftsToAssign.forEach(sName => {
+          const shiftData = updatedShifts[sName] || {};
+          const existing = shiftData[dayIndex] || [];
+          if (!existing.includes(selectedDoctorName)) {
+            updatedShifts[sName] = {
+              ...shiftData,
+              [dayIndex]: [...existing, selectedDoctorName],
+            };
+          }
+        });
+
+        const nextData = { ...prev, [wardId]: updatedShifts };
+        try {
+          localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(nextData));
+        } catch (e) {}
+        return nextData;
+      });
+
+      setWardAddModal(null);
+    };
+
+    if (conflictFound) {
+      Swal.fire({
+        icon: "warning",
+        title: "Schedule Conflict Warning",
+        html: `
+          <div class="text-left text-slate-600 text-sm space-y-2 mt-2">
+            <p>Doctor <strong class="text-slate-800">${selectedDoctorName}</strong> is currently assigned to <strong class="text-slate-800">${conflictingRoomName}</strong> for the <strong>${conflictingShift}</strong> on this date.</p>
+            <p class="pt-2 font-medium text-slate-700">Would you still like to proceed with this assignment?</p>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: "Yes, Assign anyway",
+        cancelButtonText: "Cancel",
+        confirmButtonColor: "#061E8A",
+        cancelButtonColor: "#64748b",
+      }).then((result) => {
+        if (result.isConfirmed) {
+          executeAssign();
+        }
+      });
+      return;
+    }
+
+    executeAssign();
   };
 
   return (
@@ -1963,8 +2051,8 @@ function WardAssignDoctorModal({
             >
               <option value="">Choose Doctor...</option>
               {generalDoctors.map((doc, idx) => (
-                <option key={doc.id || idx} value={doc.name}>
-                  {doc.name} {doc.specialization ? `(${doc.specialization})` : ''}
+                <option key={doc.id || idx} value={getDocValue(doc)}>
+                  {getDocLabel(doc)}
                 </option>
               ))}
             </select>

@@ -50,4 +50,19 @@ public class InpatientBillingController {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
+
+    @PutMapping("/{invoiceId}")
+    public ResponseEntity<?> updatePaymentStatus(@PathVariable String invoiceId, @RequestBody Map<String, String> payload) {
+        try {
+            String method = payload.get("paymentMethod");
+            if (method == null || method.isBlank()) {
+                method = payload.get("method");
+            }
+            String status = payload.get("status");
+            InpatientBilling saved = service.updatePaymentStatus(invoiceId, method, status);
+            return ResponseEntity.ok(saved);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
 }

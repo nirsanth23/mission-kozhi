@@ -10,4 +10,5 @@ import java.util.List;
 public interface InpatientHistoryRepository extends JpaRepository<InpatientHistory, Long> {
     List<InpatientHistory> findByPatientIdOrderByActionDateDesc(String patientId);
     List<InpatientHistory> findByVisitId(Long visitId);
+    List<InpatientHistory> findAllByOrderByActionDateDesc();
 }
