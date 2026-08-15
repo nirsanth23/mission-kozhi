@@ -27,77 +27,7 @@ public class BedDataMigrationRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        List<Bed> beds = bedRepository.findAll();
-        int updatedCount = 0;
-        
-        for (Bed bed : beds) {
-            String originalDept = bed.getDepartment();
-            String originalDeptCat = bed.getDepartmentCategory();
-            
-            String assignedDept = "Unassigned";
-            String assignedCategory = "Unassigned";
-            Department matchedDepartment = null;
-
-            // 1. Try to fetch strictly by bed's departmentId
-            if (bed.getDepartmentId() != null) {
-                Optional<Department> deptOpt = departmentRepository.findById(bed.getDepartmentId());
-                if (deptOpt.isPresent()) {
-                    matchedDepartment = deptOpt.get();
-                }
-            }
-
-            // 2. Try to fetch by bed's wardId/wardUnit if departmentId didn't work
-            if (matchedDepartment == null) {
-                Ward matchedWard = null;
-                if (bed.getWardId() != null) {
-                    Optional<Ward> wardOpt = wardRepository.findById(bed.getWardId());
-                    if (wardOpt.isPresent()) {
-                        matchedWard = wardOpt.get();
-                    }
-                }
-                if (matchedWard == null && bed.getWardUnit() != null && !bed.getWardUnit().trim().isEmpty()) {
-                    Optional<Ward> wardOpt = wardRepository.findByNameIgnoreCase(bed.getWardUnit().trim());
-                    if (wardOpt.isPresent()) {
-                        matchedWard = wardOpt.get();
-                    }
-                }
-                
-                if (matchedWard != null && matchedWard.getDepartmentId() != null) {
-                    Optional<Department> dOpt = departmentRepository.findById(matchedWard.getDepartmentId());
-                    if (dOpt.isPresent()) {
-                        matchedDepartment = dOpt.get();
-                    }
-                }
-            }
-
-            // Extract name and type from matched Department
-            if (matchedDepartment != null) {
-                assignedDept = matchedDepartment.getName();
-                assignedCategory = matchedDepartment.getType();
-            }
-            
-            
-            
-            boolean changed = false;
-            if (originalDept == null || !originalDept.equals(assignedDept)) {
-                bed.setDepartment(assignedDept);
-                changed = true;
-            }
-            if (originalDeptCat == null || !originalDeptCat.equals(assignedCategory)) {
-                bed.setDepartmentCategory(assignedCategory);
-                changed = true;
-            }
-            
-            if (changed) {
-                bedRepository.save(bed);
-                updatedCount++;
-            }
-        }
-        
-        if (updatedCount > 0) {
-            System.out.println("==================================================");
-            System.out.println("BED DATA MIGRATION: Remapped " + updatedCount + " beds to include actual department AND department category.");
-            System.out.println("==================================================");
-        }
+        // Migration disabled: Bed model has been refactored to use a relational Ward object.
+        // Legacy string fields (department, departmentCategory, wardUnit, etc.) are removed.
     }
 }
