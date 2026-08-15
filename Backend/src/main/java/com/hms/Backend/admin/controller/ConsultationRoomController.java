@@ -41,6 +41,7 @@ public class ConsultationRoomController {
             roomData.put("roomNumber", rNum);
             roomData.put("doctorId", room.getDoctorId());
             roomData.put("doctorName", room.getDoctorName() != null ? room.getDoctorName() : "Unassigned");
+            roomData.put("departmentId", room.getDepartmentId());
 
             String assignedDoctor = null;
             for (DoctorDutyConsultation d : duties) {
@@ -80,6 +81,16 @@ public class ConsultationRoomController {
         }
 
         ConsultationRoom room = new ConsultationRoom(roomNumber.trim());
+        
+        String departmentIdStr = payload.get("departmentId");
+        if (departmentIdStr != null && !departmentIdStr.trim().isEmpty()) {
+            try {
+                room.setDepartmentId(Long.parseLong(departmentIdStr.trim()));
+            } catch (NumberFormatException e) {
+                // Ignore invalid format
+            }
+        }
+        
         roomRepository.save(room);
 
         return ResponseEntity.ok(Map.of("message", "Room created successfully", "room", room));
