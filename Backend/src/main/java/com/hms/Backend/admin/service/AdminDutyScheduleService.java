@@ -1135,8 +1135,8 @@ public class AdminDutyScheduleService {
      * Example: Week Jun 29 - Jul 5 → Thursday Jul 2 → "Schedule for the month : July"
      */
     private boolean syncHeadNurseMonth(AdminDutyScheduleWeek week) {
-        // Thursday of this week = weekStartDate (Sunday) + 4 days
-        LocalDate thursday = week.getWeekStartDate().plusDays(4);
+        // Thursday of this week = weekStartDate (Monday) + 3 days
+        LocalDate thursday = week.getWeekStartDate().plusDays(3);
         String weekMonth = thursday.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
         String expectedTitle = "Schedule for the month : " + weekMonth;
         boolean updated = false;
