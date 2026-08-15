@@ -367,9 +367,14 @@ export default function Login() {
                   placeholder="Enter your username"
                   value={username}
                   onChange={(e) => {
-                    setUsername(e.target.value);
+                    setUsername(e.target.value.toUpperCase());
                     setUsernameError("");
                     setGeneralError("");
+                  }}
+                  onFocus={() => {
+                    if (!username) {
+                      setUsername("HMS-");
+                    }
                   }}
                   autoComplete="username"
                 />

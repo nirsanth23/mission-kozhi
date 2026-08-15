@@ -119,7 +119,7 @@ function LabDashboard() {
           {/* Stats Cards Row */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             {/* Pending Tests */}
-            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-800 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-800 p-4 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2.5 bg-blue-50 rounded-lg text-blue-600">
                   <ClipboardList size={20} />
@@ -133,7 +133,7 @@ function LabDashboard() {
             </div>
 
             {/* Urgent Tests */}
-            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-orange-700 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-orange-700 p-4 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2.5 bg-red-50 rounded-lg text-red-500">
                   <Zap size={20} />
@@ -147,7 +147,7 @@ function LabDashboard() {
             </div>
 
             {/* In Progress */}
-            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-400 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-blue-400 p-4 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2.5 bg-blue-50 rounded-lg text-blue-400">
                   <RefreshCcw size={20} />
@@ -161,7 +161,7 @@ function LabDashboard() {
             </div>
 
             {/* Completed Today */}
-            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-indigo-400 p-6 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
+            <div className="bg-white rounded-2xl shadow-sm border-b-4 border-indigo-400 p-4 flex flex-col relative overflow-hidden group hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-4">
                 <div className="p-2.5 bg-indigo-50 rounded-lg text-indigo-500">
                   <CheckCircle2 size={20} />
