@@ -98,27 +98,12 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
     const catPrefix = category.toUpperCase().slice(0, 3);
 
     const categoryCount = items.filter(item => item.category === category).length;
-    let maxBatchNum = 0;
-
-    items.forEach(item => {
-      if (item.batchId) {
-        const match = item.batchId.match(/\d+/);
-        if (match) {
-          const num = parseInt(match[0], 10);
-          if (num > maxBatchNum) {
-            maxBatchNum = num;
-          }
-        }
-      }
-    });
-
     const skuNumber = String(categoryCount + 1).padStart(3, "0");
     const skuCode = `SKU-${catPrefix}-${skuNumber}`;
-    const batchNumber = String(maxBatchNum + 1);
 
     return {
       sku: skuCode,
-      batchId: `${skuCode}-B${batchNumber}`
+      batchId: `${skuCode}-B1`
     };
   };
 
@@ -284,8 +269,6 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
                   >
                     <option value="Consumables">Consumables</option>
                     <option value="Equipment">Equipment</option>
-                    <option value="Lab Supplies">Lab Supplies</option>
-                    <option value="Laundry">Laundry</option>
                   </select>
                   {errors.category && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.category}</p>}
                 </div>
