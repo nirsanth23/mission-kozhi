@@ -24,6 +24,12 @@ public class DoctorDutyOpd {
     @Column(name = "shift_name", nullable = false, length = 50)
     private String shiftName;
 
+    @Column(name = "start_time", length = 20)
+    private String startTime;
+
+    @Column(name = "end_time", length = 20)
+    private String endTime;
+
     @Column(name = "day_index", nullable = false)
     private Integer dayIndex;
 
@@ -38,4 +44,17 @@ public class DoctorDutyOpd {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    @PrePersist
+    @PreUpdate
+    public void applyShiftTimes() {
+        if ("Night Shift".equalsIgnoreCase(shiftName)) {
+            this.startTime = "12:00 PM";
+            this.endTime = "12:00 AM";
+        } else {
+            this.startTime = "12:00 AM";
+            this.endTime = "12:00 PM";
+        }
+        this.updatedAt = LocalDateTime.now();
+    }
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import AdminConfirmModal from "../components/AdminConfirmModal";
@@ -57,6 +57,11 @@ export default function DutySchedule() {
   const [deleteSlotTarget, setDeleteSlotTarget] = useState(null);
 
   // View toggle: 'consultation' | 'ward' (persisted in localStorage across refreshes)
+  const [currentTime, setCurrentTime] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [activeView, setActiveView] = useState(() => {
     try {
       return localStorage.getItem("admin-doctordutyfee-activeview") || "consultation";
@@ -913,7 +918,16 @@ export default function DutySchedule() {
             </p>
           </div>
           {/* CATEGORY Dropdown (Consultation, Ward, OPD, ICU, Operation Theater) */}
-          <div className="relative w-[200px] shrink-0 mt-1" ref={categoryDropdownRef}>
+          <div className="flex items-end gap-3 mt-1 mr-6">
+            {/* Current Time Widget */}
+            <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
+              <Clock size={18} className="text-[#061E8A]" />
+              <div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Current Time</p>
+                <p className="text-sm font-bold text-gray-800">{currentTime.toLocaleTimeString()} <span className="text-gray-500 text-xs font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
+              </div>
+            </div>
+            <div className="relative w-[200px] shrink-0" ref={categoryDropdownRef}>
             <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">CATEGORY</span>
             <div
               onClick={() => setOpenCategoryDropdown(!openCategoryDropdown)}
@@ -959,6 +973,7 @@ export default function DutySchedule() {
                 })}
               </div>
             )}
+          </div>
           </div>
         </div>
       </div>
