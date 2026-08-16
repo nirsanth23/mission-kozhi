@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Calendar, Plus, RefreshCw, Search, ChevronDown, MoreVertical,
   User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight,
@@ -192,6 +192,10 @@ export default function AppointmentManagement() {
   const [viewMode, setViewMode] = useState("Daily");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [doctorFilter, setDoctorFilter] = useState("All");
+  const [dateFilter, setDateFilter] = useState("");
+  const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const filterDropdownRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -502,9 +506,14 @@ export default function AppointmentManagement() {
     fetchDoctorSchedules();
   }, [selectedDate, selectedDept]);
 
-  // Close action menu on outside click
+  // Close action menu and filter dropdown on outside click
   useEffect(() => {
-    const handler = () => setActionMenuOpen(null);
+    const handler = (e) => {
+      setActionMenuOpen(null);
+      if (filterDropdownRef.current && !filterDropdownRef.current.contains(e.target)) {
+        setIsFilterDropdownOpen(false);
+      }
+    };
     document.addEventListener("click", handler);
     return () => document.removeEventListener("click", handler);
   }, []);
@@ -514,6 +523,18 @@ export default function AppointmentManagement() {
   const onDutyDoctors = dashboard?.onDutyDoctors || [];
   const queueStatus = dashboard?.queueStatus || {};
   const schedulingAlerts = dashboard?.schedulingAlerts || [];
+
+  const uniqueDoctors = useMemo(() => {
+    const set = new Set();
+    allAppointments.forEach(a => {
+      const dName = a.doctorName || a.doctor?.name || "";
+      if (dName) {
+        const clean = dName.startsWith("Dr.") ? dName : `Dr. ${dName}`;
+        set.add(clean);
+      }
+    });
+    return Array.from(set).sort();
+  }, [allAppointments]);
 
   const appointmentsWithNo = useMemo(() => {
     // Sort all appointments by id/createdAt to preserve booking order
@@ -608,22 +629,36 @@ export default function AppointmentManagement() {
 
   const filteredAppointments = useMemo(() => {
     return allAppointments.filter(a => {
-      const pName = a.patientName || a.patient?.name || "";
-      const pId = a.patientId || a.patient?.patientId || "";
-      const dName = a.doctorName || a.doctor?.name || "";
+      const pName = (a.patientName || a.patient?.name || "").toLowerCase();
+      const pId = (a.patientId || a.patient?.patientId || "").toLowerCase();
+      const dName = (a.doctorName || a.doctor?.name || "").toLowerCase();
+      const dDate = a.appointmentDate || "";
+      const status = a.status || "Scheduled";
       
-      const matchSearch = !searchQuery ||
-        pName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        pId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        dName.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchStatus = statusFilter === "All" || a.status === statusFilter;
-      return matchSearch && matchStatus;
+      // 1. Patient search
+      const q = searchQuery.toLowerCase().trim();
+      const matchSearch = !q || pName.includes(q) || pId.includes(q);
+
+      // 2. Doctor filter
+      let matchDoctor = true;
+      if (doctorFilter && doctorFilter !== "All") {
+        const cleanFilter = doctorFilter.replace(/^Dr\.\s*/i, "").toLowerCase();
+        matchDoctor = dName.includes(cleanFilter);
+      }
+
+      // 3. Date filter
+      const matchDate = !dateFilter || dDate === dateFilter;
+
+      // 4. Status filter
+      const matchStatus = !statusFilter || statusFilter === "All" || status.toLowerCase() === statusFilter.toLowerCase();
+
+      return matchSearch && matchDoctor && matchDate && matchStatus;
     }).sort((a, b) => {
        const noA = appointmentsWithNo[a.appointmentId || a.id] || 999;
        const noB = appointmentsWithNo[b.appointmentId || b.id] || 999;
        return noA - noB;
     });
-  }, [allAppointments, searchQuery, statusFilter, appointmentsWithNo]);
+  }, [allAppointments, searchQuery, doctorFilter, dateFilter, statusFilter, appointmentsWithNo]);
 
   const totalPages = Math.ceil(filteredAppointments.length / itemsPerPage);
   const pagedAppointments = filteredAppointments.slice(
@@ -913,8 +948,153 @@ export default function AppointmentManagement() {
 
           {/* All Appointments Table */}
           <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
-            <div className="px-6 pt-6 pb-4 border-b border-[#F1F5F9]">
-              <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
+            <div className="p-6 border-b border-[#F1F5F9] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="flex items-center gap-3">
+                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
+                <span className="px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#061E8A]/10 text-[#061E8A]">
+                  {filteredAppointments.length}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                {/* Search Bar */}
+                <div className="relative flex-1 sm:flex-initial">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                  <input
+                    type="text"
+                    placeholder="Search by Patient Name..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="pl-9 pr-8 h-[36px] w-full sm:w-[240px] text-[12px] font-medium border border-[#C5C5D4] rounded-[8px] outline-none focus:border-[#061E8A] transition bg-white text-[#0B1C30]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Filter Dropdown */}
+                <div className="relative" ref={filterDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterDropdownOpen(prev => !prev)}
+                    className={`flex items-center justify-center border rounded-[8px] h-[36px] px-3 gap-2 transition cursor-pointer ${
+                      (doctorFilter !== "All" || dateFilter || statusFilter !== "All")
+                        ? "border-[#061E8A] bg-[#061E8A]/5 text-[#061E8A] font-semibold"
+                        : "border-[#C5C5D4] bg-white text-[#0B1C30] hover:bg-gray-50 font-medium"
+                    }`}
+                    title="Filters"
+                  >
+                    <ListFilter size={15} className={(doctorFilter !== "All" || dateFilter || statusFilter !== "All") ? "text-[#061E8A]" : "text-[#0B1C30]"} />
+                    <span className="text-[12px]">Filters</span>
+                    {(doctorFilter !== "All" || dateFilter || statusFilter !== "All") && (
+                      <span className="w-2 h-2 rounded-full bg-[#061E8A]"></span>
+                    )}
+                  </button>
+
+                  {isFilterDropdownOpen && (
+                    <div className="absolute right-0 mt-2 w-[290px] bg-white border border-gray-200 rounded-[12px] shadow-xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150 space-y-3.5">
+                      <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                        <span className="text-[13px] font-bold text-[#0F172A]">Filter Appointments</span>
+                        {(doctorFilter !== "All" || dateFilter || statusFilter !== "All") && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDoctorFilter("All");
+                              setDateFilter("");
+                              setStatusFilter("All");
+                              setCurrentPage(1);
+                            }}
+                            className="text-[11px] font-semibold text-red-500 hover:text-red-700 cursor-pointer"
+                          >
+                            Reset All
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Doctor Filter */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                          Doctor
+                        </label>
+                        <select
+                          value={doctorFilter}
+                          onChange={(e) => {
+                            setDoctorFilter(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
+                        >
+                          <option value="All">All Doctors</option>
+                          {uniqueDoctors.map(doc => (
+                            <option key={doc} value={doc}>{doc}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Date Filter */}
+                      <div>
+                        <div className="flex justify-between items-center mb-1">
+                          <label className="text-[11px] font-bold text-gray-500 uppercase">
+                            Date
+                          </label>
+                          {dateFilter && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDateFilter("");
+                                setCurrentPage(1);
+                              }}
+                              className="text-[10px] text-gray-400 hover:text-gray-600 cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="date"
+                          value={dateFilter}
+                          onChange={(e) => {
+                            setDateFilter(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
+                        />
+                      </div>
+
+                      {/* Status Filter */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                          Status
+                        </label>
+                        <select
+                          value={statusFilter}
+                          onChange={(e) => {
+                            setStatusFilter(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
+                        >
+                          <option value="All">All Statuses</option>
+                          <option value="Scheduled">Scheduled</option>
+                          <option value="Confirmed">Confirmed</option>
+                          <option value="Checked In">Checked In</option>
+                          <option value="Completed">Completed</option>
+                          <option value="Cancelled">Cancelled</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
              <table className="w-full text-left border-collapse">

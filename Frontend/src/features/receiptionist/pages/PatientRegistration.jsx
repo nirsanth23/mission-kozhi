@@ -796,11 +796,11 @@ export default function PatientRegistration() {
         </button>
       </div>
 
-      {/* Main Flex Content */}
-      <div className="max-w-[1400px] mx-auto px-8 mt-3 flex flex-col lg:flex-row gap-8 items-start justify-center">
+      {/* Main Centered Content */}
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-8 mt-3 flex justify-center">
         
-        {/* Left Column (The Form) */}
-        <div className="flex-1 max-w-[867px] w-full">
+        {/* Form Container */}
+        <div className="w-full">
           <form onSubmit={handleRegister} autoComplete="off" className="w-full bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] space-y-6">
             
             {/* Section 1: Basic Information */}
@@ -1153,63 +1153,6 @@ export default function PatientRegistration() {
 
           </form>
         </div>
-
-        {/* Right Column (Stats & Guidelines) */}
-        <div className="flex flex-col gap-6 shrink-0 w-[273px]">
-          
-          {/* Card 1: System Integration */}
-          <div className="w-[273px] h-[209px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-[#001261]">
-              <Network size={20} />
-              <h2 className="text-[16px] font-bold text-[#0F172A] font-['Inter',sans-serif]">System Integration</h2>
-            </div>
-            <div className="flex flex-col gap-4">
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">Identity API</span>
-                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  ONLINE
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif] max-w-[150px] leading-tight">Insurance Gateway</span>
-                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  VERIFIED
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">EHR Sync</span>
-                <span className="flex items-center justify-center px-4 py-1.5 bg-[#EAF2FC] text-[#2B6CB0] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  READY
-                </span>
-              </div>
-            </div>
-          </div>
-
-
-
-          {/* Card 3: Registration Guidelines */}
-          <div className="w-[273px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)]">
-            <h2 className="text-[15px] font-bold text-[#0F172A] mb-5 font-['Inter',sans-serif]">Registration Guidelines</h2>
-            <div className="space-y-4">
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Verified government ID is required for identity validation.</p>
-              </div>
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Emergency contact must be reachable via the provided phone.</p>
-              </div>
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Ensure insurance policy is active for the current fiscal period.</p>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
       </div>
 
       {/* Success Modal */}
@@ -1722,21 +1665,6 @@ export default function PatientRegistration() {
                   <div>
                     <span className="text-slate-400 font-bold block mb-0.5">PHONE NUMBER</span>
                     <span className="text-slate-800 font-semibold">{selectedPatientForView.emergencyContact || "—"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Insurance Details */}
-              <div>
-                <h4 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-3">Insurance Details</h4>
-                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
-                  <div>
-                    <span className="text-slate-400 font-bold block mb-0.5">PROVIDER NAME</span>
-                    <span className="text-slate-800 font-semibold">{selectedPatientForView.insuranceProvider || "None"}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-bold block mb-0.5">POLICY NUMBER</span>
-                    <span className="text-slate-800 font-semibold">{selectedPatientForView.insurancePolicyNumber || "—"}</span>
                   </div>
                 </div>
               </div>
