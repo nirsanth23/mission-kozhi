@@ -312,7 +312,6 @@ export default function Prescriptions() {
               </span>
             ) : null
           }
-          isBlueBorder
           textColor="#061E8A"
         />
         <StatCard
@@ -324,7 +323,6 @@ export default function Prescriptions() {
           title="CANCELLED"
           value={cancelledCount}
           trend={`${onHoldCount} prescriptions on hold`}
-          isBlueBorder
         />
       </div>
 
@@ -645,7 +643,7 @@ function FilterTab({ label, count, active, onClick }) {
 function StatCard({ title, value, trend, isAlert, isBlueBorder, textColor }) {
   return (
     <div
-      className={`bg-white p-6 rounded-2xl shadow-sm border-l-4 transition-all ${isBlueBorder ? 'border-blue-900' : 'border-transparent'
+      className={`bg-white p-6 rounded-2xl shadow-sm border border-slate-100 border-l-4 transition-all ${isBlueBorder ? 'border-l-blue-900' : 'border-l-transparent'
         }`}
     >
       <p className="text-[10px] font-extrabold text-slate-400 mb-2 text-left">{title}</p>

@@ -6,6 +6,7 @@ import { formatBillAmount } from "../utils/prescriptionBilling.js";
 import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.js";
 import usePagination from "../hooks/usePagination.js";
 import { Eye, ChevronLeft, ChevronRight } from "lucide-react";
+import TransactionDetailModal from "../components/TransactionDetailModal.jsx";
 
 export default function Transactions() {
   const { patientHistory } = usePrescription();
@@ -16,6 +17,10 @@ export default function Transactions() {
   const [selectedMedicine, setSelectedMedicine] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedDoctorId, setSelectedDoctorId] = useState("");
+
+  // Modal State for Viewing Transaction Details
+  const [viewingTransaction, setViewingTransaction] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Convert dates into the input format so the table filter matches the browser date picker.
   const toInputDate = (date) => {
@@ -92,6 +97,7 @@ export default function Transactions() {
           doctorId: entry.doctorId || "-",
           date: formatDispensedDateTime(entry),
           revenue: Number(entry.billedAmount ?? 0),
+          raw: entry,
         };
       });
   }, [patientHistory, selectedDate, selectedMedicine, selectedPatientId, selectedDoctorId]);
@@ -245,13 +251,17 @@ export default function Transactions() {
                           {formatBillAmount(transaction.revenue)}
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <Link
-                            to={`/pharmacist/transactions/${transaction.id}`}
-                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors inline-flex"
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingTransaction(transaction.raw || transaction);
+                              setIsModalOpen(true);
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors inline-flex cursor-pointer"
                             title="View Transaction Details"
                           >
                             <Eye size={15} />
-                          </Link>
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -315,6 +325,16 @@ export default function Transactions() {
             </div>
           )}
         </div>
+
+        {/* Transaction Detail View Modal */}
+        <TransactionDetailModal
+          open={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setViewingTransaction(null);
+          }}
+          transaction={viewingTransaction}
+        />
 
       </div>
     </div>

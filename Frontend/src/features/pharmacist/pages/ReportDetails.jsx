@@ -21,6 +21,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
+import TransactionDetailModal from "../components/TransactionDetailModal.jsx";
 
 function StatCard({ label, value, subtext, icon }) {
   return (
@@ -47,6 +48,8 @@ export default function ReportDetails() {
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedDoctorId, setSelectedDoctorId] = useState("");
   const [dateRange, setDateRange] = useState("15days");
+  const [viewingTransaction, setViewingTransaction] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Check if a prescription entry matches all active filters so we can show only relevant transactions.
   const matchesActiveFilters = useCallback((entry) => {
@@ -384,6 +387,7 @@ export default function ReportDetails() {
         key: entry.dbId ? `rx-${entry.dbId}` : `rx-${entry.pid}-${index}`,
         id: entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`),
         date: formatDispensedDateTime(entry),
+        raw: entry,
       }));
   }, [filteredHistory]);
 
@@ -681,13 +685,17 @@ export default function ReportDetails() {
                             {t.date}
                           </td>
                           <td className="px-6 py-4 text-right">
-                            <Link
-                              to={`/pharmacist/transactions/${t.id}`}
-                              className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors inline-flex"
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewingTransaction(t.raw || t);
+                                setIsModalOpen(true);
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors inline-flex cursor-pointer"
                               title="View Transaction Details"
                             >
                               <Eye size={15} />
-                            </Link>
+                            </button>
                           </td>
                         </tr>
                       ))
@@ -708,6 +716,16 @@ export default function ReportDetails() {
           </div>
 
         </div>
+
+        {/* Transaction Detail View Modal */}
+        <TransactionDetailModal
+          open={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setViewingTransaction(null);
+          }}
+          transaction={viewingTransaction}
+        />
 
       </div>
     </div>

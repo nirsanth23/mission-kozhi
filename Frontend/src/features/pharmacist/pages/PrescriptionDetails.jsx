@@ -93,19 +93,8 @@ export default function PrescriptionDetails() {
     if (isDispensed) {
       return data?.billedAmount || 0;
     }
-    return subtotal * 1.05;
-  }, [isDispensed, data?.billedAmount, subtotal]);
-
-  const displaySubtotal = useMemo(() => {
-    if (isDispensed) {
-      return displayTotal / 1.05;
-    }
     return subtotal;
-  }, [isDispensed, displayTotal, subtotal]);
-
-  const displayTax = useMemo(() => {
-    return displayTotal - displaySubtotal;
-  }, [displayTotal, displaySubtotal]);
+  }, [isDispensed, data?.billedAmount, subtotal]);
 
   const bill = useMemo(() => {
     if (!data?.items) return { lineItems: [], total: 0 };
@@ -196,7 +185,7 @@ export default function PrescriptionDetails() {
   }
 
   const handleSubmit = async () => {
-    await submitDispense(data.pid, bill.total * 1.05);
+    await submitDispense(data.pid, bill.total);
     navigate("/prescriptions?tab=finished");
   };
 
@@ -377,27 +366,15 @@ export default function PrescriptionDetails() {
     doc.text(instructions, 40, summaryY + 15 + notesHeight + 5);
 
     // Pricing Summary (Right side)
-    doc.setFont("Helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(100, 116, 139);
-    doc.text("Subtotal:", 380, summaryY);
-    doc.text("Tax (CGST 5%):", 380, summaryY + 15);
-
     doc.setFont("Helvetica", "bold");
     doc.setFontSize(10.5);
     doc.setTextColor(15, 46, 107);
-    doc.text("Grand Total:", 380, summaryY + 35);
+    doc.text("Grand Total:", 380, summaryY + 15);
 
     // Pricing Values (Right-aligned)
-    doc.setFont("Helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(51, 65, 85);
-    doc.text(`₹ ${bill.total.toFixed(2)}`, 555, summaryY, { align: "right" });
-    doc.text(`₹ ${(bill.total * 0.05).toFixed(2)}`, 555, summaryY + 15, { align: "right" });
-
     doc.setFontSize(10.5);
     doc.setTextColor(29, 78, 216);
-    doc.text(`₹ ${(bill.total * 1.05).toFixed(2)}`, 555, summaryY + 35, { align: "right" });
+    doc.text(`₹ ${bill.total.toFixed(2)}`, 555, summaryY + 15, { align: "right" });
 
     // --- SIGNATURES ---
     let sigY = Math.max(summaryY + 15 + notesHeight + 5 + 40, summaryY + 85);
@@ -708,17 +685,13 @@ export default function PrescriptionDetails() {
               <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider mb-4">Prescription Summary</h3>
               <div className="space-y-2 text-xs font-medium text-slate-600 pb-3 border-b border-slate-100">
                 <div className="flex justify-between">
-                  <span>Subtotal ({bill.lineItems.length} {bill.lineItems.length === 1 ? 'Item' : 'Items'})</span>
-                  <span className="font-bold text-slate-800">₹ {bill.total.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Tax (CGST 5%)</span>
-                  <span className="font-bold text-slate-800">₹ {(bill.total * 0.05).toFixed(2)}</span>
+                  <span>Total Items</span>
+                  <span className="font-bold text-slate-800">{bill.lineItems.length} {bill.lineItems.length === 1 ? 'Item' : 'Items'}</span>
                 </div>
               </div>
               <div className="pt-4 flex justify-between items-baseline">
                 <span className="text-xs font-extrabold text-slate-800">Total Amount</span>
-                <span className="text-xl font-black text-blue-700">₹ {(bill.total * 1.05).toFixed(2)}</span>
+                <span className="text-xl font-black text-[#061E8A]">₹ {bill.total.toFixed(2)}</span>
               </div>
             </div>
 

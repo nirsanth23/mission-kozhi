@@ -3,6 +3,7 @@ package com.hms.Backend.pharmacist.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -465,8 +466,13 @@ public class MedicineService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getMedicineUsage(Long id, String timeframe) {
-        Medicine med = medicineRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
+        if (id == null) {
+            return Collections.emptyList();
+        }
+        Medicine med = medicineRepository.findById(id).orElse(null);
+        if (med == null) {
+            return Collections.emptyList();
+        }
 
         String name = med.getName();
         String sku = med.getSku();
