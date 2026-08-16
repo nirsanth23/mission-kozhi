@@ -76,16 +76,16 @@ export default function NurseOutpatientDressing() {
 
   return (
     <NurseLayout>
-      <div className="p-8 max-w-7xl mx-auto font-['Inter']">
-        <div className="mb-8 flex items-center justify-between">
+      <div className="space-y-6 max-w-7xl mx-auto font-sans">
+        <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-[#0F2E6B] flex items-center gap-3">
-              <ClipboardList className="text-[#061E8A]" size={32} />
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight flex items-center gap-2.5">
+              <ClipboardList className="text-[#061E8A]" size={24} />
               Outpatient Dressing Requests
             </h1>
-            <p className="text-gray-500 mt-2 flex items-center gap-2">
-              <Activity size={16} />
-              Manage outpatient dressing requests assigned to <strong>{roomName}</strong>
+            <p className="text-xs text-slate-500 font-medium mt-1 flex items-center gap-2">
+              <Activity size={14} />
+              Manage outpatient dressing requests assigned to <strong className="text-slate-700">{roomName}</strong>
             </p>
           </div>
         </div>

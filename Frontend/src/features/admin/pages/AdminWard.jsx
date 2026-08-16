@@ -13,6 +13,8 @@ import {
 
 import WardSidebar from "../components/ward/WardSidebar";
 import RoomCard from "../components/ward/RoomCard";
+import AdminConfirmModal from "../components/AdminConfirmModal";
+import toast from "react-hot-toast";
 
 // Services
 import { getAllBeds, getAllWards, createWard, createBed, deleteWard, getNextRoomNumber } from "../../../services/adminService";
@@ -33,6 +35,8 @@ const AdminWard = () => {
   // Modals
   const [showAddWardModal, setShowAddWardModal] = useState(false);
   const [showAddBedModal, setShowAddBedModal] = useState(false);
+  const [deleteRoomTarget, setDeleteRoomTarget] = useState(null);
+  const [deleteWardTarget, setDeleteWardTarget] = useState(null);
 
   // Forms
   const [newWardForm, setNewWardForm] = useState({
@@ -178,7 +182,7 @@ const AdminWard = () => {
   const handleCreateWard = async (e) => {
     e.preventDefault();
     if (!newWardForm.departmentId) {
-       Swal.fire("Please select a department");
+       toast.error("Please select a department");
        return;
     }
     try {
@@ -198,9 +202,10 @@ const AdminWard = () => {
         description: "",
         clinicalAreaType: ""
       });
+      toast.success(`${entityName} created successfully`);
     } catch (error) {
       const errorMsg = error.response?.data?.message || error.message || "Unknown error";
-      Swal.fire(`Failed to create ${entityName}: ${errorMsg}`);
+      toast.error(`Failed to create ${entityName}: ${errorMsg}`);
     }
   };
 
@@ -208,7 +213,7 @@ const AdminWard = () => {
     e.preventDefault();
     const roomNum = parseInt(newBedForm.bedNumber);
     if (!roomNum || roomNum <= 0) {
-      Swal.fire(`Please enter a valid ${roomEntityName} number`);
+      toast.error(`Please enter a valid ${roomEntityName} number`);
       return;
     }
     try {
@@ -235,46 +240,70 @@ const AdminWard = () => {
       await fetchInitialData();
       setShowAddBedModal(false);
       setNewBedForm({ bedNumber: "", roomCategory: "Inpatient", floor: "1" });
+      toast.success(`${roomEntityName} created successfully`);
     } catch (error) {
-      Swal.fire(`Failed to create ${roomEntityName}`);
+      toast.error(`Failed to create ${roomEntityName}`);
     }
   };
 
-    const handleDeleteWard = async (id, name, isDepartment) => {
-      if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
-        try {
-          if (isDepartment) {
-            await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers });
-          } else {
-            await deleteWard(id);
-          }
-          if (selectedArea?.realId === id) setSelectedArea(null);
-          fetchInitialData();
-        } catch (error) {
-          Swal.fire(`Failed to delete ${isDepartment ? 'Department' : entityName}.`);
-        }
-      }
-    };
+  const handleDeleteWard = (id, name, isDepartment) => {
+    setDeleteWardTarget({ id, name, isDepartment });
+  };
 
-    const handleDeleteRoom = async (roomId, roomCategory) => {
-      if (window.confirm("Are you sure you want to delete this room?")) {
-        try {
-          if (roomCategory === "CONSULTATION_ROOM") {
-            // It has `consult_` prefix in UI
-            const actualId = String(roomId).replace("consult_", "");
-            await axios.delete(`${API_BASE_URL}/api/admin/consultation-rooms/${actualId}`, { headers });
-          } else {
-            await axios.delete(`${API_BASE_URL}/api/admin/beds/${roomId}`, { headers });
-          }
-          fetchInitialData();
-        } catch (error) {
-          Swal.fire("Failed to delete room. It might be occupied.");
-        }
+  const executeDeleteWard = async () => {
+    if (!deleteWardTarget) return;
+    const { id, name, isDepartment } = deleteWardTarget;
+    setDeleteWardTarget(null);
+
+    try {
+      if (isDepartment) {
+        await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers });
+      } else {
+        await deleteWard(id);
       }
-    };
+      if (selectedArea?.realId === id) setSelectedArea(null);
+      toast.success(`${isDepartment ? 'Department' : entityName} "${name}" deleted successfully`);
+      fetchInitialData();
+    } catch (error) {
+      toast.error(`Failed to delete ${isDepartment ? 'Department' : entityName}.`);
+    }
+  };
+
+  const handleDeleteRoom = (roomOrId, roomCategory) => {
+    if (roomOrId && typeof roomOrId === "object") {
+      setDeleteRoomTarget(roomOrId);
+    } else {
+      const allRooms = [...beds, ...consultationRooms];
+      const found = allRooms.find(r => r.id === roomOrId);
+      setDeleteRoomTarget(found || { id: roomOrId, roomCategory });
+    }
+  };
+
+  const executeDeleteRoom = async () => {
+    if (!deleteRoomTarget) return;
+    const roomId = deleteRoomTarget.id;
+    const roomCategory = deleteRoomTarget.roomCategory;
+    const roomLabel = deleteRoomTarget.bedNumber 
+      ? (String(deleteRoomTarget.bedNumber).toLowerCase().startsWith("room") ? deleteRoomTarget.bedNumber : `Room ${deleteRoomTarget.bedNumber}`)
+      : roomEntityName;
+    setDeleteRoomTarget(null);
+
+    try {
+      if (roomCategory === "CONSULTATION_ROOM" || (typeof roomId === "string" && roomId.startsWith("consult_"))) {
+        const actualId = String(roomId).replace("consult_", "");
+        await axios.delete(`${API_BASE_URL}/api/admin/consultation-rooms/${actualId}`, { headers });
+      } else {
+        await axios.delete(`${API_BASE_URL}/api/admin/beds/${roomId}`, { headers });
+      }
+      toast.success(`${roomLabel} deleted successfully`);
+      fetchInitialData();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to delete room. It might be occupied.");
+    }
+  };
 
   const handleOpenAddRoomModal = async () => {
-    if (!selectedArea) return Swal.fire(`Select a ${entityName} first`);
+    if (!selectedArea) return toast.error(`Select a ${entityName} first`);
     try {
       const defaultFloor = selectedArea.floor || "1";
       const res = await axios.get(`${API_BASE_URL}/api/admin/settings/next-room-number?floor=${defaultFloor}`, { headers });
@@ -304,49 +333,49 @@ const AdminWard = () => {
   const occupiedRooms = currentAreaBeds.filter(b => b.status === 'Occupied').length;
   const availableRooms = currentAreaBeds.filter(b => b.status === 'Available').length;
 
-  if (loading) return <div className="p-8 text-center font-medium text-gray-500">Loading Clinical Areas...</div>;
+  if (loading) return <div className="p-8 text-center text-xs font-bold text-slate-400">Loading Clinical Areas...</div>;
 
   return (
-    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-gray-50/30 p-2 flex flex-col gap-6">
+    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-[#F8FAFC]/50 p-2 flex flex-col gap-5">
       
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80">
         <div>
-          <h1 className="text-3xl font-bold text-[#0A1B44] tracking-tight">Clinical Area Management</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage inpatient wards, ICU units, and clinical service rooms</p>
+          <h1 className="text-xl font-bold text-slate-800 tracking-tight">Clinical Area Management</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Manage inpatient wards, ICU units, and clinical service rooms</p>
         </div>
-        <div className="flex gap-4">
+        <div className="flex gap-3">
           <button 
             onClick={handleOpenAddRoomModal}
-            className="px-6 py-3 bg-[#0A1B44] text-white rounded-lg font-bold text-sm hover:bg-[#061E8A] transition shadow-md flex items-center gap-2"
+            className="flex items-center gap-2 px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-md shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
-            <Plus size={16} /> Add {roomEntityName}
+            <Plus size={15} /> Add {roomEntityName}
           </button>
         </div>
       </div>
 
       {/* TABS */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-2 flex gap-2">
+      <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 p-1.5 flex gap-1.5">
         <button
           onClick={() => setActiveTab("INPATIENT_WARD")}
-          className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${
-            activeTab === "INPATIENT_WARD" ? "bg-blue-50 text-blue-700" : "text-gray-500 hover:bg-gray-50"
+          className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+            activeTab === "INPATIENT_WARD" ? "bg-[#061E8A] text-white shadow-xs" : "text-slate-600 hover:bg-slate-50"
           }`}
         >
           Inpatient Wards
         </button>
         <button
           onClick={() => setActiveTab("ICU_UNIT")}
-          className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${
-            activeTab === "ICU_UNIT" ? "bg-red-50 text-red-700" : "text-gray-500 hover:bg-gray-50"
+          className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+            activeTab === "ICU_UNIT" ? "bg-[#061E8A] text-white shadow-xs" : "text-slate-600 hover:bg-slate-50"
           }`}
         >
           ICU Units
         </button>
         <button
           onClick={() => setActiveTab("SERVICE_ROOMS")}
-          className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${
-            activeTab === "SERVICE_ROOMS" ? "bg-purple-50 text-purple-700" : "text-gray-500 hover:bg-gray-50"
+          className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+            activeTab === "SERVICE_ROOMS" ? "bg-[#061E8A] text-white shadow-xs" : "text-slate-600 hover:bg-slate-50"
           }`}
         >
           Service Rooms
@@ -355,35 +384,35 @@ const AdminWard = () => {
 
       {/* SUB-TABS FOR SERVICE ROOMS */}
       {activeTab === "SERVICE_ROOMS" && (
-        <div className="flex gap-4 border-b border-gray-200 pb-2">
+        <div className="flex gap-2 border-b border-slate-200/80 pb-2">
           <button
             onClick={() => setActiveServiceRoomTab("OPERATION_THEATRE_ROOM")}
-            className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
-              activeServiceRoomTab === "OPERATION_THEATRE_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+            className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              activeServiceRoomTab === "OPERATION_THEATRE_ROOM" ? "bg-[#061E8A] text-white shadow-xs" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
             }`}
           >
             Operation Theatre Rooms
           </button>
           <button
             onClick={() => setActiveServiceRoomTab("DRESSING_ROOM")}
-            className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
-              activeServiceRoomTab === "DRESSING_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+            className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              activeServiceRoomTab === "DRESSING_ROOM" ? "bg-[#061E8A] text-white shadow-xs" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
             }`}
           >
             Dressing Rooms
           </button>
           <button
             onClick={() => setActiveServiceRoomTab("OPD_ROOM")}
-            className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
-              activeServiceRoomTab === "OPD_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+            className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              activeServiceRoomTab === "OPD_ROOM" ? "bg-[#061E8A] text-white shadow-xs" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
             }`}
           >
             OPD Rooms
           </button>
           <button
             onClick={() => setActiveServiceRoomTab("CONSULTATION_ROOM")}
-            className={`px-4 py-2 text-sm font-bold rounded-full transition-all ${
-              activeServiceRoomTab === "CONSULTATION_ROOM" ? "bg-purple-600 text-white shadow" : "bg-white text-gray-600 border border-gray-200"
+            className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              activeServiceRoomTab === "CONSULTATION_ROOM" ? "bg-[#061E8A] text-white shadow-xs" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
             }`}
           >
             Consultation Rooms
@@ -392,34 +421,34 @@ const AdminWard = () => {
       )}
 
       {/* KPI SUMMARY CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-blue-500 hover:shadow-md transition-shadow group">
-          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total {entityName}s</div>
-          <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-[#061E8A] hover:shadow-sm transition-all group">
+          <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Total {entityName}s</div>
+          <div className="text-2xl font-black text-slate-800 flex justify-between items-center">
             {totalWards}
           </div>
         </div>
-        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-indigo-500 hover:shadow-md transition-shadow group">
-          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Total {roomEntityName}s</div>
-          <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
+        <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-blue-600 hover:shadow-sm transition-all group">
+          <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Total {roomEntityName}s</div>
+          <div className="text-2xl font-black text-slate-800 flex justify-between items-center">
             {totalRooms}
           </div>
         </div>
-        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-orange-500 hover:shadow-md transition-shadow group">
-          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Occupied {roomEntityName}s</div>
-          <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
+        <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-amber-500 hover:shadow-sm transition-all group">
+          <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Occupied {roomEntityName}s</div>
+          <div className="text-2xl font-black text-slate-800 flex justify-between items-center">
             {occupiedRooms}
           </div>
         </div>
-        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-green-500 hover:shadow-md transition-shadow group">
-          <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Available {roomEntityName}s</div>
-          <div className="text-3xl font-black text-gray-900 flex justify-between items-center">
+        <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-emerald-500 hover:shadow-sm transition-all group">
+          <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Available {roomEntityName}s</div>
+          <div className="text-2xl font-black text-slate-800 flex justify-between items-center">
             {availableRooms}
           </div>
         </div>
       </div>
 
-      <div className="flex gap-6 h-[600px] flex-1">
+      <div className="flex gap-5 h-[600px] flex-1">
         <WardSidebar 
           wards={displayAreas} 
           beds={beds} 
@@ -432,18 +461,18 @@ const AdminWard = () => {
           onAddClick={isRoomBased ? handleOpenAddRoomModal : null}
         />
 
-        <div className="flex-1 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
-          <div className="p-6 border-b border-gray-50 flex items-center justify-between bg-gray-50/50">
+        <div className="flex-1 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+          <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
             <div>
-              <h2 className="text-xl font-bold text-[#0A1B44]">
+              <h2 className="text-sm font-bold text-slate-800">
                 {selectedArea?.name || `Select a ${entityName}`}
               </h2>
-              <p className="text-xs text-gray-500 font-medium mt-1">{roomEntityName} Management</p>
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">{roomEntityName} Management</p>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-gray-50/30">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          <div className="flex-1 overflow-y-auto p-4 custom-scrollbar bg-[#F8FAFC]/30">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {filteredBeds.map(room => (
                   <RoomCard 
                     key={room.id} 
@@ -453,7 +482,7 @@ const AdminWard = () => {
                 ))}
             </div>
             {filteredBeds.length === 0 && (
-              <div className="w-full text-center p-12 text-gray-400 font-medium">
+              <div className="w-full text-center p-12 text-slate-400 font-medium text-xs">
                 No {roomEntityName.toLowerCase()}s configured for this {entityName.toLowerCase()} yet.
               </div>
             )}
@@ -463,15 +492,15 @@ const AdminWard = () => {
 
       {/* MODALS */}
       {showAddWardModal && (
-        <div className="fixed inset-0 z-[100] bg-black/40  flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
-            <h2 className="text-2xl font-black text-gray-900 mb-8">{addActionName}</h2>
-            <form onSubmit={handleCreateWard} className="space-y-6">
-              <div className="grid grid-cols-2 gap-6">
+        <div className="fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl border border-slate-100 animate-in zoom-in-95 duration-200">
+            <h2 className="text-base font-extrabold text-slate-900 mb-5">{addActionName}</h2>
+            <form onSubmit={handleCreateWard} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Department</label>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Department <span className="text-red-500">*</span></label>
                   <select 
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px] cursor-pointer"
                     value={newWardForm.departmentId}
                     onChange={e => setNewWardForm({...newWardForm, departmentId: e.target.value})}
                     required
@@ -485,40 +514,40 @@ const AdminWard = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">{entityName} Name (Optional)</label>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">{entityName} Name</label>
                   <input 
                     type="text"
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px]"
                     value={newWardForm.name}
                     onChange={e => setNewWardForm({...newWardForm, name: e.target.value})}
                     placeholder="Auto-generated if empty"
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Floor Number</label>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Floor Number <span className="text-red-500">*</span></label>
                   <input 
                     type="number" required min="1"
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px]"
                     value={newWardForm.floor}
                     onChange={e => setNewWardForm({...newWardForm, floor: e.target.value})}
                     placeholder="1"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Number of {roomEntityName}s</label>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Capacity ({roomEntityName}s) <span className="text-red-500">*</span></label>
                   <input 
                     type="number" required min="1" max="50"
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px]"
                     value={newWardForm.capacity}
                     onChange={e => setNewWardForm({...newWardForm, capacity: parseInt(e.target.value) || 0})}
                   />
                 </div>
               </div>
-              <div className="flex gap-4 pt-4">
-                <button type="button" onClick={() => setShowAddWardModal(false)} className="flex-1 py-4 font-bold text-gray-400">Cancel</button>
-                <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100">Create</button>
+              <div className="flex gap-3 pt-3 border-t border-slate-100">
+                <button type="button" onClick={() => setShowAddWardModal(false)} className="flex-1 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer">Cancel</button>
+                <button type="submit" className="flex-1 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl text-xs font-bold shadow-md shadow-[#061E8A]/15 transition-colors cursor-pointer">Create</button>
               </div>
             </form>
           </div>
@@ -526,40 +555,65 @@ const AdminWard = () => {
       )}
 
       {showAddBedModal && (
-        <div className="fixed inset-0 z-[100] bg-black/40  flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg p-10 shadow-2xl animate-in zoom-in-95 duration-200">
-            <h2 className="text-2xl font-black text-gray-900 mb-8">Create {roomEntityName}</h2>
-            <form onSubmit={handleCreateBed} className="space-y-6">
-              <div className="grid grid-cols-2 gap-6">
+        <div className="fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl border border-slate-100 animate-in zoom-in-95 duration-200">
+            <h2 className="text-base font-extrabold text-slate-900 mb-5">Create {roomEntityName}</h2>
+            <form onSubmit={handleCreateBed} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">Floor</label>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Floor</label>
                   <input 
                     type="number" min="1"
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px]"
                     value={newBedForm.floor}
                     onChange={e => handleBedFloorChange(e.target.value)}
                     placeholder="1"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-2">{roomEntityName} Number</label>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">{roomEntityName} Number <span className="text-red-500">*</span></label>
                   <input 
                     type="number"
-                    className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500 font-bold"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px]"
                     value={newBedForm.bedNumber}
                     onChange={e => setNewBedForm({...newBedForm, bedNumber: e.target.value})}
                     placeholder="101"
                   />
                 </div>
               </div>
-              <div className="flex gap-4 pt-4">
-                <button type="button" onClick={() => setShowAddBedModal(false)} className="flex-1 py-4 font-bold text-gray-400">Cancel</button>
-                <button type="submit" className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-100">Create {roomEntityName}</button>
+              <div className="flex gap-3 pt-3 border-t border-slate-100">
+                <button type="button" onClick={() => setShowAddBedModal(false)} className="flex-1 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer">Cancel</button>
+                <button type="submit" className="flex-1 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl text-xs font-bold shadow-md shadow-[#061E8A]/15 transition-colors cursor-pointer">Create {roomEntityName}</button>
               </div>
             </form>
           </div>
         </div>
       )}
+      {/* Delete Room Confirmation Modal */}
+      <AdminConfirmModal
+        open={!!deleteRoomTarget}
+        title={`Delete ${deleteRoomTarget?.bedNumber ? (String(deleteRoomTarget.bedNumber).toLowerCase().startsWith('room') ? deleteRoomTarget.bedNumber : `Room ${deleteRoomTarget.bedNumber}`) : roomEntityName}`}
+        message={`Are you sure you want to delete ${deleteRoomTarget?.bedNumber ? (String(deleteRoomTarget.bedNumber).toLowerCase().startsWith('room') ? deleteRoomTarget.bedNumber : `Room ${deleteRoomTarget.bedNumber}`) : 'this room'}? This action cannot be undone.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        onConfirm={executeDeleteRoom}
+        onCancel={() => setDeleteRoomTarget(null)}
+      />
+
+      {/* Delete Ward/Department Confirmation Modal */}
+      <AdminConfirmModal
+        open={!!deleteWardTarget}
+        title={`Delete ${deleteWardTarget?.isDepartment ? 'Department' : entityName}`}
+        message={`Are you sure you want to permanently delete "${deleteWardTarget?.name}"? All associated rooms and data will be affected.`}
+        confirmText="Confirm Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        onConfirm={executeDeleteWard}
+        onCancel={() => setDeleteWardTarget(null)}
+      />
     </div>
   );
 };

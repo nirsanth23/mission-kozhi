@@ -1,1 +1,0 @@
-import requests; r = requests.post("http://localhost:8081/api/auth/login", json={"username":"HMS-DOC-002", "password":"password123"}); print(r.status_code); token = r.json().get("token"); r2 = requests.get("http://localhost:8081/api/admin/surgeries", headers={"Authorization": f"Bearer {token}"}); print(r2.status_code); print(len(r2.json()));

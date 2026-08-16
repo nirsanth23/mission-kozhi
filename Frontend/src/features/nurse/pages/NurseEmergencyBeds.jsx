@@ -74,11 +74,11 @@ export default function NurseEmergencyBeds() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4 font-sans">
+      <div className="flex flex-col gap-6 font-sans">
         {/* Header */}
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-[28px] font-bold text-[#061E8A]">Emergency Rooms</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Emergency Rooms</h1>
             <p className="text-sm text-gray-500 mt-1">Monitor emergency bed availability and update room statuses in real-time.</p>
           </div>
           <button onClick={fetchBeds} className="px-5 py-2.5 rounded-[10px] bg-[#061E8A] text-white text-sm font-semibold hover:bg-[#04155f] transition-colors shadow-sm flex items-center gap-2">

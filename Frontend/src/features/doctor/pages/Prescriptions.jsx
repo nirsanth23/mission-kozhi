@@ -284,7 +284,6 @@ const Prescriptions = () => {
               >
                 <option value="ALL">All Priorities</option>
                 <option value="ROUTINE">Routine</option>
-                <option value="URGENT">Urgent</option>
                 <option value="CRITICAL">Critical</option>
               </select>
               <ChevronDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />

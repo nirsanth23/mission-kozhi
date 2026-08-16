@@ -224,7 +224,7 @@ export default function Dashboard() {
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Pharmacy Intelligence</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Dashboard</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Overview for {formatOverviewDate()}
           </p>

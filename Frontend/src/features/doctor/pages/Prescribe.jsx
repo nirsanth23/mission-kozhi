@@ -574,7 +574,6 @@ const Prescribe = () => {
                   className="w-full h-[36px] rounded-xl bg-white/10 border border-white/20 text-white text-[12.5px] font-semibold px-3 outline-none cursor-pointer appearance-none"
                 >
                   <option value="ROUTINE" className="text-gray-900 bg-white">Routine</option>
-                  <option value="URGENT" className="text-gray-900 bg-white">Urgent</option>
                   <option value="CRITICAL" className="text-gray-900 bg-white">Critical</option>
                 </select>
                 <ChevronDown size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 pointer-events-none" />

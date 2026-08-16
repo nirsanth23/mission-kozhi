@@ -38,11 +38,8 @@ public class DoctorDutyTrackerService {
         
         // Java DayOfWeek: 1 = Monday, 7 = Sunday
         DayOfWeek currentDay = now.getDayOfWeek();
-        
-        // Match frontend assumption: 0 = Monday, 1 = Tuesday, ..., 6 = Sunday
-        int currentDayIndex = currentDay.getValue() - 1;
-        
-        // String representation for Consultation table (e.g., "Monday")
+
+        // String representation for day column (e.g., "MONDAY")
         String currentDayStr = currentDay.name();
 
         // 1. Check Ward

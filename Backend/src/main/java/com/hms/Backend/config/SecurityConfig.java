@@ -49,23 +49,26 @@ public class SecurityConfig {
                                 "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**",
                                 "/uploads/**")
                         .permitAll()
+                        // Security policy accessible by all authenticated staff
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/security/policy", "/api/admin/security/policy/**").authenticated()
                         // Allow specific roles to access shared admin endpoints
-                        .requestMatchers("/api/admin/surgeries/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/blood-units/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "LAB_TECHNICIAN")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/beds/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/wards/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/consultation-rooms/**").hasAnyRole("ADMIN", "RECEPTIONIST")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/service-other-pricing/**").hasAnyRole("ADMIN", "RECEPTIONIST")
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/doctor-duty-fee/**").hasAnyRole("ADMIN", "RECEPTIONIST")
-                        .requestMatchers("/api/admin/ambulance/**").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers("/api/admin/surgeries", "/api/admin/surgeries/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/blood-units", "/api/admin/blood-units/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "LAB_TECHNICIAN")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/beds", "/api/admin/beds/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/wards", "/api/admin/wards/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/consultation-rooms", "/api/admin/consultation-rooms/**").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/service-other-pricing", "/api/admin/service-other-pricing/**").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/doctor-duty-fee", "/api/admin/doctor-duty-fee/**").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers("/api/admin/ambulance", "/api/admin/ambulance/**").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers("/api/pharmacist/prescriptions", "/api/pharmacist/prescriptions/**").hasAnyRole("PHARMACIST", "ADMIN", "DOCTOR", "RECEPTIONIST", "NURSE")
                         // Role-based access control per URL prefix
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/doctor/**").hasRole("DOCTOR")
-                        .requestMatchers("/api/nurse/**").hasRole("NURSE")
-                        .requestMatchers("/api/pharmacist/**").hasRole("PHARMACIST")
-                        .requestMatchers("/api/lab/**").hasRole("LAB_TECHNICIAN")
-                        .requestMatchers("/api/receptionist/**").hasRole("RECEPTIONIST")
-                        .requestMatchers("/api/user/**").authenticated()
+                        .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/doctor", "/api/doctor/**").hasAnyRole("DOCTOR", "ADMIN")
+                        .requestMatchers("/api/nurse", "/api/nurse/**").hasAnyRole("NURSE", "ADMIN")
+                        .requestMatchers("/api/pharmacist", "/api/pharmacist/**").hasAnyRole("PHARMACIST", "ADMIN", "DOCTOR", "RECEPTIONIST", "NURSE")
+                        .requestMatchers("/api/lab", "/api/lab/**").hasAnyRole("LAB_TECHNICIAN", "ADMIN", "DOCTOR", "NURSE")
+                        .requestMatchers("/api/receptionist", "/api/receptionist/**").hasAnyRole("RECEPTIONIST", "ADMIN")
+                        .requestMatchers("/api/user", "/api/user/**").authenticated()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter,
                         org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
@@ -75,6 +78,18 @@ public class SecurityConfig {
                             response.setContentType("application/json");
                             response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \""
                                     + authException.getMessage() + "\"}");
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+                            if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+                                response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
+                                response.setContentType("application/json");
+                                response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"Full authentication is required to access this resource\"}");
+                            } else {
+                                response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
+                                response.setContentType("application/json");
+                                response.getWriter().write("{\"error\": \"Forbidden\", \"message\": \"" + accessDeniedException.getMessage() + "\"}");
+                            }
                         }))
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable());

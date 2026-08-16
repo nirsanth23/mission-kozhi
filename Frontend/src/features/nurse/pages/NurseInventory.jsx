@@ -211,11 +211,11 @@ export default function NurseInventory() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4">
+      <div className="flex flex-col gap-6">
         {/* ─── Header ─── */}
         <div className="flex justify-between items-start mb-2">
           <div>
-            <h1 className="text-2xl font-black text-[#061E8A]">Resources Hub</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Resources Hub</h1>
             <p className="text-sm text-gray-400 mt-1">Floor 4: Cardiology & Critical Care Unit</p>
           </div>
           <div className="flex gap-3">

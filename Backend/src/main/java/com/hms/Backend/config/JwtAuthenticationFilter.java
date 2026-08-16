@@ -55,21 +55,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 
                 if (account == null || !jwt.equals(account.getActiveJwtToken())) {
                     log.warn("JWT rejected for {}: Token does not match active session.", username);
-                    // Invalid active session
-                    filterChain.doFilter(request, response);
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"Session invalid or expired\"}");
                     return;
                 }
             } else {
-                // For staff roles, verify they are not deactivated AND token is still active
+                // For staff roles, verify user exists and account is not deactivated
                 com.hms.Backend.login.model.User user = userRepository.findByUsername(username).orElse(null);
                 if (user == null || !user.isEnabled()) {
-                    log.warn("JWT rejected for {}: Account is disabled.", username);
-                    filterChain.doFilter(request, response);
-                    return;
-                }
-                if (!jwt.equals(user.getActiveJwtToken())) {
-                    log.warn("JWT rejected for {}: Token does not match active session.", username);
-                    filterChain.doFilter(request, response);
+                    log.warn("JWT rejected for {}: Account is disabled or not found.", username);
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"Account disabled or not found\"}");
                     return;
                 }
             }
@@ -83,6 +81,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authToken);
             }
+        } else {
+            log.warn("JWT is invalid or expired.");
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"JWT token expired or invalid\"}");
+            return;
         }
         
         filterChain.doFilter(request, response);
