@@ -3,6 +3,8 @@ package com.hms.Backend.nurse.service;
 import com.hms.Backend.admin.model.Bed;
 import com.hms.Backend.admin.repository.BedRepository;
 import com.hms.Backend.admin.repository.NurseRoomAssignmentRepository;
+import com.hms.Backend.admin.repository.NurseRepository;
+import com.hms.Backend.admin.model.Nurse;
 import com.hms.Backend.doctor.model.DoctorInpatient;
 import com.hms.Backend.doctor.repository.DoctorInpatientRepository;
 import com.hms.Backend.nurse.dto.NurseContextDto;
@@ -44,6 +46,7 @@ public class NursePatientServiceTest {
     @Mock private NurseRoomAssignmentRepository nurseRoomAssignmentRepository;
     @Mock private PatientCleanupService patientCleanupService;
     @Mock private NurseContextService nurseContextService;
+    @Mock private NurseRepository nurseRepository;
 
     @Test
     void testGetPatientsForNurse_Admin_Success() {
@@ -73,6 +76,7 @@ public class NursePatientServiceTest {
         p.setWard("WARD_B");
 
         when(nurseContextService.getContextForNurse("nurse1")).thenReturn(context);
+        when(nurseRepository.findByNurseId("nurse1")).thenReturn(Optional.of(new Nurse()));
         when(doctorInpatientRepository.findActiveByWard("WARD_B")).thenReturn(Collections.singletonList(p));
 
         List<NursePatientResponseDto> result = nursePatientService.getPatientsForNurse("nurse1");
@@ -106,6 +110,11 @@ public class NursePatientServiceTest {
         newBed.setBedNumber(202);
         newBed.setStatus("Available");
 
+        DoctorInpatient docInpatient = new DoctorInpatient();
+        docInpatient.setPatientId("P100");
+        docInpatient.setPatientName("Alice");
+
+        when(doctorInpatientRepository.findFirstByPatientIdOrderByIdDesc("P100")).thenReturn(Optional.of(docInpatient));
         when(inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc("P100", "DISCHARGED"))
                 .thenReturn(Optional.of(inpatient));
         when(bedRepository.findByWardUnitAndBedNumber("WARD_A", 101)).thenReturn(Optional.of(oldBed));
@@ -130,14 +139,13 @@ public class NursePatientServiceTest {
         NurseTransfer transfer = new NurseTransfer();
         transfer.setPatientId("P100");
 
-        when(inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc("P100", "DISCHARGED"))
-                .thenReturn(Optional.empty());
+        when(doctorInpatientRepository.findFirstByPatientIdOrderByIdDesc("P100")).thenReturn(Optional.empty());
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> {
             nursePatientService.transferPatient(transfer);
         });
 
-        assertEquals("Patient not found or already discharged", ex.getMessage());
+        assertEquals("Patient not found in Doctor records", ex.getMessage());
     }
 
     @Test
@@ -155,6 +163,11 @@ public class NursePatientServiceTest {
         oldBed.setBedNumber(101);
         oldBed.setStatus("Occupied");
 
+        DoctorInpatient docInpatient = new DoctorInpatient();
+        docInpatient.setPatientId("P100");
+        docInpatient.setPatientName("Alice");
+
+        when(doctorInpatientRepository.findFirstByPatientIdOrderByIdDesc("P100")).thenReturn(Optional.of(docInpatient));
         when(inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc("P100", "DISCHARGED"))
                 .thenReturn(Optional.of(inpatient));
         when(bedRepository.findByWardUnitAndBedNumber("WARD_A", 101)).thenReturn(Optional.of(oldBed));
@@ -182,6 +195,11 @@ public class NursePatientServiceTest {
         oldBed.setBedNumber(101);
         oldBed.setStatus("Occupied");
 
+        DoctorInpatient docInpatient = new DoctorInpatient();
+        docInpatient.setPatientId("P100");
+        docInpatient.setPatientName("Alice");
+
+        when(doctorInpatientRepository.findFirstByPatientIdOrderByIdDesc("P100")).thenReturn(Optional.of(docInpatient));
         when(inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc("P100", "DISCHARGED"))
                 .thenReturn(Optional.of(inpatient));
         when(bedRepository.findByWardUnitAndBedNumber("WARD_A", 101)).thenReturn(Optional.of(oldBed));

@@ -20,6 +20,9 @@ import com.hms.Backend.admin.repository.InventoryItemRepository;
 import com.hms.Backend.admin.repository.StockMovementRepository;
 import com.hms.Backend.admin.repository.DepartmentRepository;
 import com.hms.Backend.admin.model.Department;
+import com.hms.Backend.admin.repository.InventoryItemStockBatchRepository;
+import com.hms.Backend.admin.model.InventoryItemStockBatch;
+import java.util.Collections;
 
 import java.util.ArrayList;
 import java.util.Optional;
@@ -45,6 +48,9 @@ class NurseSupplyRequestServiceTests {
     @Mock
     private DepartmentRepository departmentRepository;
 
+    @Mock
+    private InventoryItemStockBatchRepository inventoryItemStockBatchRepository;
+
     @Test
     void testApproveRequestFailsWhenInsufficientStock() {
         NurseSupplyRequest req = new NurseSupplyRequest();
@@ -56,8 +62,12 @@ class NurseSupplyRequestServiceTests {
         item.setId(10L);
         item.setStock(30); // Less than 50
 
+        InventoryItemStockBatch batch = new InventoryItemStockBatch();
+        batch.setQuantity(30);
+
         when(requestRepository.findById(1L)).thenReturn(Optional.of(req));
         when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(item));
+        when(inventoryItemStockBatchRepository.findByInventoryItemId(10L)).thenReturn(Collections.singletonList(batch));
 
         RuntimeException exception = assertThrows(RuntimeException.class, () -> {
             service.approveRequest(1L, 50, "admin_user");
@@ -79,8 +89,12 @@ class NurseSupplyRequestServiceTests {
         item.setName("Syringes");
         item.setStock(100);
 
+        InventoryItemStockBatch batch = new InventoryItemStockBatch();
+        batch.setQuantity(100);
+
         when(requestRepository.findById(1L)).thenReturn(Optional.of(req));
         when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(item));
+        when(inventoryItemStockBatchRepository.findByInventoryItemId(10L)).thenReturn(Collections.singletonList(batch));
         when(requestRepository.save(any(NurseSupplyRequest.class))).thenReturn(req);
         when(inventoryRepository.findAll()).thenReturn(new ArrayList<>());
 

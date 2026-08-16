@@ -10,6 +10,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.hms.Backend.admin.annotation.Auditable;
 import jakarta.validation.Valid;
 
 @RestController
@@ -23,6 +24,7 @@ public class AdminBillingController {
     }
 
     @GetMapping("/dashboard")
+    @Auditable(action = "VIEW", module = "Billing")
     public ResponseEntity<AdminBillingDashboardDto> getDashboardStats() {
         return ResponseEntity.ok(billingService.getDashboardStats());
     }
@@ -49,6 +51,7 @@ public class AdminBillingController {
     }
 
     @GetMapping("/invoices/{id}")
+    @Auditable(action = "VIEW", module = "Billing")
     public ResponseEntity<AdminInvoiceDto> getInvoice(@PathVariable Long id) {
         AdminInvoiceDto dto = billingService.getInvoice(id);
         return dto != null ? ResponseEntity.ok(dto) : ResponseEntity.notFound().build();
@@ -84,6 +87,7 @@ public class AdminBillingController {
     }
 
     @GetMapping("/transactions/{transactionId}/receipt")
+    @Auditable(action = "VIEW", module = "Billing")
     public ResponseEntity<AdminReceiptDto> getReceipt(@PathVariable String transactionId) {
         return ResponseEntity.ok(billingService.getReceiptForTransaction(transactionId));
     }

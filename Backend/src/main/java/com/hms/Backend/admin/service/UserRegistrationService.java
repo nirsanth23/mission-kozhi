@@ -386,6 +386,10 @@ public class UserRegistrationService {
         java.util.Optional<com.hms.Backend.login.model.User> optUser = userRepository.findByUsername(staffId);
         if (optUser.isPresent()) {
             com.hms.Backend.login.model.User u = optUser.get();
+            
+            // Add lastLogin to profile
+            profile.put("lastLogin", u.getLastLoginAt());
+
             boolean globalMfa = false;
             try {
                 com.hms.Backend.admin.model.PasswordPolicy policy = passwordPolicyRepository.findAll().stream()
