@@ -9,7 +9,7 @@ import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorsDirectory } from '../api/doctorReferralsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 
 const getAuthHeader = () => {
   try {

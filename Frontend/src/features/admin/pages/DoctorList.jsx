@@ -4,6 +4,7 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, X, Loader2,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import Swal from 'sweetalert2';
 import {
   getDoctors, addDoctor, updateDoctor, deleteDoctor,
 } from "../services/doctorService";
@@ -57,7 +58,7 @@ const DoctorList = () => {
       await deleteDoctor(deleteTarget);
       setDoctors((prev) => prev.filter((d) => d.id !== deleteTarget));
     } catch {
-      alert("Failed to delete doctor.");
+      Swal.fire("Failed to delete doctor.");
     } finally {
       setDeleteTarget(null);
     }

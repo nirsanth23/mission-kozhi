@@ -19,6 +19,7 @@ import {
 import bgImage from "../../../assets/login-bg.png";
 import docImage from "../../../assets/doc.jpg";
 import logoImage from "../../../assets/healing_nest_logo.png";
+import Swal from 'sweetalert2';
 
 export default function PatientRegister() {
   const navigate = useNavigate();
@@ -402,7 +403,7 @@ export default function PatientRegister() {
                   <Camera className="w-3.5 h-3.5" /> Scan ID
                   <input type="file" className="hidden" accept="image/*,application/pdf" onChange={(e) => {
                     if (e.target.files && e.target.files[0]) {
-                      alert(`Document "${e.target.files[0].name}" uploaded for ID scanning.`);
+                      Swal.fire(`Document "${e.target.files[0].name}" uploaded for ID scanning.`);
                     }
                   }} />
                 </label>

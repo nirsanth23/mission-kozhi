@@ -30,6 +30,8 @@ import BloodBank from './pages/BloodBank';
 import Prescriptions from './pages/Prescriptions';
 import OTManagement from './pages/OTManagement';
 
+import PatientMedicalRecord from './pages/PatientMedicalRecord';
+
 const PlaceholderPage = ({ title }) => (
   <div className="p-8 bg-white rounded-3xl border border-gray-200 shadow-sm">
     <h2 className="text-xl font-bold text-gray-900 tracking-tight">{title}</h2>
@@ -37,10 +39,16 @@ const PlaceholderPage = ({ title }) => (
   </div>
 );
 
+import { DoctorModalProvider } from './context/DoctorModalContext';
+
 function DoctorRoutes() {
   return (
     <>
-      <Route path="/doctor" element={<Layout />}>
+      <Route path="/doctor" element={
+        <DoctorModalProvider>
+          <Layout />
+        </DoctorModalProvider>
+      }>
         <Route index element={<Dashboard />} />
         <Route path="appointments" element={<Appointments />} />
         <Route path="surgeries" element={<Surgeries />} />
@@ -64,6 +72,7 @@ function DoctorRoutes() {
         <Route path="profile" element={<Navigate to="/doctor/settings" replace />} />
 
         <Route path="patients/:id" element={<PatientDetails />} />
+        <Route path="patients/:id/medical-record" element={<PatientMedicalRecord />} />
         <Route path="patients/:id/history/:date" element={<PatientDailyHistory />} />
         <Route path="patients/:id/consultation" element={<Navigate to="../" relative="path" replace />} />
         <Route path="patients/:id/admit" element={<AdmitToWard />} />

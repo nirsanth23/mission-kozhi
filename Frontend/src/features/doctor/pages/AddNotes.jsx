@@ -6,7 +6,7 @@ import { getDoctorProfile } from '../api/doctorProfileApi';
 import { createConsultationVisit, addVisitNote } from '../api/patientVisitsApi';
 import { getReferableDoctors, createDoctorReferral } from '../api/doctorReferralsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 
 const AddNotes = () => {
   const { id } = useParams();

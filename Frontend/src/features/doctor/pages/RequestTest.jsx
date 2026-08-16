@@ -7,6 +7,7 @@ import {
 import { getDoctorPatient } from '../api/patientsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { createDoctorLabRequest, getDoctorLabTests } from '../api/requestTestsApi';
+import Swal from '../utils/DoctorSwal';
 
 // ─── ID generator ────────────────────────────────────────────────────────────
 const buildFlowRequestId = () =>
@@ -682,61 +683,6 @@ const RequestTest = () => {
 
           {/* Right Sidebar */}
           <div className="flex flex-col gap-4">
-            {/* ── LAB PROTOCOL ALERTS ── */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={15} className="text-amber-500" />
-                <h3 className="text-[13.5px] font-extrabold text-gray-900">Lab Protocol Alerts</h3>
-              </div>
-              <div className="flex flex-col gap-2.5">
-                {LAB_ALERTS.map((alert, i) => (
-                  <div
-                    key={i}
-                    className={`rounded-xl border px-3.5 py-3 ${
-                      alert.type === 'moderate'
-                        ? 'border-amber-200 bg-amber-50/60'
-                        : 'border-blue-100 bg-blue-50/40'
-                    }`}
-                  >
-                    <p
-                      className={`text-[11.5px] font-extrabold mb-0.5 ${
-                        alert.type === 'moderate' ? 'text-amber-700' : 'text-[#061E8A]'
-                      }`}
-                    >
-                      {alert.title}
-                    </p>
-                    <p className="text-[12px] text-gray-600 font-medium leading-relaxed">{alert.body}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* ── SAFETY CHECKLIST ── */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-col gap-3">
-              <h3 className="text-[13.5px] font-extrabold text-gray-900">Safety Checklist</h3>
-              <div className="flex flex-col gap-2.5">
-                {checklist.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => toggleCheck(item.id)}
-                    className="flex items-start gap-2.5 text-left outline-none cursor-pointer bg-transparent border-none w-full"
-                  >
-                    {item.checked ? (
-                      <CheckSquare size={16} className="text-[#061E8A] shrink-0 mt-0.5" />
-                    ) : (
-                      <Square size={16} className="text-gray-300 shrink-0 mt-0.5" />
-                    )}
-                    <span
-                      className={`text-[12.5px] font-semibold leading-snug ${
-                        item.checked ? 'text-gray-700 font-bold' : 'text-gray-400 font-medium'
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
 
             {/* ── REQUEST SUMMARY CARD ── */}
             <div className="bg-[#061E8A] rounded-2xl p-5 flex flex-col gap-4">
@@ -771,7 +717,7 @@ const RequestTest = () => {
                   {isSubmitting ? 'Requesting…' : isFlowSubmitted ? 'Requested ✓' : 'Confirm Request'}
                 </button>
                 <button
-                  onClick={() => alert('Draft saved locally. Connect a draft endpoint to persist it.')}
+                  onClick={() => Swal.fire('Draft saved locally. Connect a draft endpoint to persist it.')}
                   disabled={isSubmitting || isFlowSubmitted}
                   className="w-full py-2.5 bg-transparent border border-white/30 text-white rounded-xl font-extrabold text-[13px] hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors outline-none cursor-pointer"
                 >

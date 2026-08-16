@@ -23,12 +23,22 @@ const isRetryableApiError = (error) => {
   return status === 404 || (status >= 500 && status <= 599);
 };
 
+const getAuthHeader = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 const requestDoctorApi = async (requestFn) => {
   let lastError;
+  const headers = getAuthHeader();
 
   for (const baseUrl of API_BASE_CANDIDATES) {
     try {
-      return await requestFn(baseUrl);
+      return await requestFn(baseUrl, headers);
     } catch (error) {
       lastError = error;
       if (!isRetryableApiError(error)) {
@@ -41,7 +51,8 @@ const requestDoctorApi = async (requestFn) => {
 };
 
 export const getDoctorLabTests = async (query = '') => {
-  const response = await requestDoctorApi((base) => axios.get(buildUrl(base, LAB_TESTS_PATH), {
+  const response = await requestDoctorApi((base, headers) => axios.get(buildUrl(base, LAB_TESTS_PATH), {
+    headers: { ...headers },
     params: query ? { query } : {},
     timeout: 5000
   }));
@@ -50,7 +61,8 @@ export const getDoctorLabTests = async (query = '') => {
 };
 
 export const createDoctorLabRequest = async (payload) => {
-  const response = await requestDoctorApi((base) => axios.post(buildUrl(base, LAB_REQUESTS_PATH), payload, {
+  const response = await requestDoctorApi((base, headers) => axios.post(buildUrl(base, LAB_REQUESTS_PATH), payload, {
+    headers: { ...headers },
     timeout: 8000
   }));
 

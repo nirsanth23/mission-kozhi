@@ -1188,7 +1188,7 @@ function SuppliersTab() {
       setEditing(null);
     } catch (err) {
       console.error(err);
-      alert(err?.response?.data?.message || "Failed to update supplier");
+      Swal.fire(err?.response?.data?.message || "Failed to update supplier");
     } finally {
       setIsSaving(false);
     }
@@ -1201,7 +1201,7 @@ function SuppliersTab() {
       setDeleteTarget(null);
     } catch (err) {
       console.error(err);
-      alert(err?.response?.data?.message || "Failed to delete supplier");
+      Swal.fire(err?.response?.data?.message || "Failed to delete supplier");
     }
   };
 

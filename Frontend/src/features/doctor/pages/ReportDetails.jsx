@@ -13,7 +13,7 @@ import {
   TrendingUp, 
   Check 
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 
 // ─── Complete Mock Data Registry for 12 Requests (3 Pages of 4 Items) ───
 const ALL_TEST_REQUESTS = [

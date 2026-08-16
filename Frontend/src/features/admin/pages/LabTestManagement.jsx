@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FlaskConical, Pencil, Trash2, Plus, ChevronRight, AlertCircle, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
+import Swal from 'sweetalert2';
 
 const STATUS_ACTIVE = "#2EB67D";
 const STATUS_INACTIVE = "#E89929";
@@ -355,14 +356,14 @@ export default function LabTestManagement() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        alert(errorData.message || "Failed to create lab test.");
+        Swal.fire(errorData.message || "Failed to create lab test.");
         return;
       }
 
       setAddModalOpen(false);
       fetchTests();
     } catch {
-      alert("Error occurred. Please verify backend connectivity.");
+      Swal.fire("Error occurred. Please verify backend connectivity.");
     }
   };
 
@@ -389,14 +390,14 @@ export default function LabTestManagement() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        alert(errorData.message || "Failed to update lab test.");
+        Swal.fire(errorData.message || "Failed to update lab test.");
         return;
       }
 
       setEditModalItem(null);
       fetchTests();
     } catch {
-      alert("Error occurred. Please verify backend connectivity.");
+      Swal.fire("Error occurred. Please verify backend connectivity.");
     }
   };
 
@@ -413,7 +414,7 @@ export default function LabTestManagement() {
       setDeleteConfirmItem(null);
       fetchTests();
     } catch (e) {
-      alert(e.message || "Failed to delete test.");
+      Swal.fire(e.message || "Failed to delete test.");
     }
   };
 

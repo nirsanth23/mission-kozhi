@@ -20,6 +20,7 @@ import {
   User
 } from "lucide-react";
 import { logout } from "../../auth/services/authService";
+import Swal from 'sweetalert2';
 
 export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect, patientName = "Dinira Perera", profilePic }) {
   const navigate = useNavigate();
@@ -115,7 +116,7 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
             <button
               onClick={() => {
                 setIsDropdownOpen(false);
-                alert("Settings panel is coming soon!");
+                Swal.fire("Settings panel is coming soon!");
               }}
               className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all text-left cursor-pointer"
             >

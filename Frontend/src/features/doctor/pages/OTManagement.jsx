@@ -15,7 +15,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorPatients } from '../api/patientsApi';
 
