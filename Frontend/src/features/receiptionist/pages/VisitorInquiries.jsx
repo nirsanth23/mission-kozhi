@@ -142,7 +142,36 @@ export default function VisitorInquiries() {
     return "";
   };
 
+  const getMinDateTime = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
   const handleChange = (field, value) => {
+    if (field === "scheduledTime" && value) {
+      const selectedDate = new Date(value);
+      const now = new Date();
+      if (selectedDate < now) {
+        if (dateInputRef.current) dateInputRef.current.blur();
+        if (document.activeElement) document.activeElement.blur();
+        setForm((prev) => ({ ...prev, scheduledTime: "" }));
+        setErrors((prev) => ({ ...prev, scheduledTime: "You cannot select a past date or time." }));
+        setTimeout(() => {
+          Swal.fire({
+            title: "Invalid Scheduled Time",
+            text: "You cannot select a past date or time for scheduled visit.",
+            icon: "warning",
+            confirmButtonColor: "#061E8A"
+          });
+        }, 100);
+        return;
+      }
+    }
     setForm((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
   };
@@ -177,6 +206,13 @@ export default function VisitorInquiries() {
     }
     setSaving(true);
     try {
+      let passNumber = null;
+      let status = "Pending";
+      if (form.visitorPassRequest) {
+        passNumber = await fetchNextPassNumber();
+        status = "Approved";
+      }
+
       const res = await fetch("/api/visitor-inquiries", {
         method: "POST",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
@@ -185,13 +221,19 @@ export default function VisitorInquiries() {
           personOrDepartmentToMeet: selectedPatient?.name || selectedPatient?.patientName || "",
           wardNo: selectedPatient?.ward || selectedPatient?.wardNo || "",
           bedNo: selectedPatient?.bed || selectedPatient?.bedNo || "",
-          patientId: selectedPatient?.patientId || selectedPatient?.id,
+          patientId: selectedPatient?.patientId,
+          patientName: selectedPatient?.name || selectedPatient?.patientName || "",
+          departmentCategory: selectedPatient?.departmentCategory || "",
+          passNumber: passNumber,
+          status: status,
         }),
       });
       if (res.ok) {
         Swal.fire({ title: "Inquiry Saved!", icon: "success", timer: 1800, showConfirmButton: false });
         setForm(initialForm);
         setDateType("text");
+        setSelectedPatient(null);
+        setPatientSearch("");
         setErrors({});
         fetchVisitorHistory();
       } else {
@@ -304,13 +346,13 @@ export default function VisitorInquiries() {
     // ── Visit Details ────────────────────────────────────────────
     drawSection("VISIT DETAILS");
     drawRow("Purpose of Visit", formData.purposeOfVisit, "Expected Duration", formData.expectedDuration || "—");
-    drawRow("Person / Department to Meet", formData.personOrDepartmentToMeet, "Scheduled Time", formData.scheduledTime ? new Date(formData.scheduledTime).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Walk-in");
+    drawRow("Person / Department to Meet", formData.personOrDepartmentToMeet || patient?.name || patient?.patientName || "", "Scheduled Time", formData.scheduledTime ? new Date(formData.scheduledTime).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Walk-in");
 
     // ── Patient Information (if selected) ────────────────────────
     if (patient) {
       drawSection("PATIENT BEING VISITED");
-      drawRow("Patient Name", patient.name, "Patient ID", patient.patientId);
-      drawRow("Ward / Bed", patient.wardNo || "—", "Gender / Age", `${patient.gender || "—"} / ${patient.age || "—"} yrs`);
+      drawRow("Patient Name", patient.name || patient.patientName, "Patient ID", patient.patientId);
+      drawRow("Ward / Bed", patient.wardNo || patient.ward || "—", "Gender / Age", `${patient.gender || "—"} / ${patient.age || "—"} yrs`);
     }
 
     // ── Issued info strip ────────────────────────────────────────
@@ -384,7 +426,7 @@ export default function VisitorInquiries() {
         if (data.nextPassNumber) return data.nextPassNumber;
       }
     } catch (e) {}
-    const passes = (historyRecords || []).filter(r => r.passNumber && r.passNumber.startsWith("VP-"));
+    const passes = (visitorHistory || []).filter(r => r.passNumber && r.passNumber.startsWith("VP-"));
     return `VP-${passes.length + 1}`;
   };
 
@@ -398,37 +440,16 @@ export default function VisitorInquiries() {
     setGenerating(true);
     try {
       const passNumber = await fetchNextPassNumber();
-      const res = await fetch("/api/visitor-inquiries", {
-        method: "POST",
-        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          personOrDepartmentToMeet: selectedPatient?.name || selectedPatient?.patientName || "",
-          wardNo: selectedPatient?.ward || selectedPatient?.wardNo || "",
-          bedNo: selectedPatient?.bed || selectedPatient?.bedNo || "",
-          patientId: selectedPatient?.patientId || selectedPatient?.id,
-          passNumber,
-          status: "Approved",
-        }),
+      generateVisitorPassPDF(passNumber, form, selectedPatient);
+      Swal.fire({
+        title: "Visitor Pass Generated!",
+        html: `<p style="font-size:15px;color:#374151">Pass <strong style="color:#061E8A;letter-spacing:1px">${passNumber}</strong> PDF has been generated and downloaded.<br/><span style="font-size:13px;color:#6B7280;margin-top:6px;display:block;">Click "Save Inquiry" to save this record to history.</span></p>`,
+        icon: "success",
+        confirmButtonColor: "#061E8A",
+        confirmButtonText: "OK",
       });
-      if (res.ok) {
-        generateVisitorPassPDF(passNumber, form, selectedPatient);
-        Swal.fire({
-          title: "Visitor Pass Generated!",
-          html: `<p style="font-size:15px;color:#374151">Pass <strong style="color:#061E8A;letter-spacing:1px">${passNumber}</strong> has been saved and the PDF is downloading.</p>`,
-          icon: "success",
-          confirmButtonColor: "#061E8A",
-          confirmButtonText: "OK",
-        });
-        setForm(initialForm);
-        setDateType("text");
-        setErrors({});
-        fetchVisitorHistory();
-      } else {
-        Swal.fire({ title: "Error", text: "Failed to save pass record", icon: "error" });
-      }
     } catch (err) {
-      Swal.fire({ title: "Error", text: "Network error", icon: "error" });
+      Swal.fire({ title: "Error", text: "Failed to generate pass", icon: "error" });
     } finally {
       setGenerating(false);
     }
@@ -608,8 +629,13 @@ export default function VisitorInquiries() {
             {/* Scheduled Time */}
             <div className="vi-field">
               <label className="vi-label">Scheduled Time</label>
+              {errors.scheduledTime && (
+                <div style={{ color: "#DC2626", fontSize: 12, fontWeight: 600, marginTop: 2, marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                  <span>⚠️ {errors.scheduledTime}</span>
+                </div>
+              )}
               <div 
-                className="vi-input-wrap"
+                className={`vi-input-wrap ${errors.scheduledTime ? "vi-input-error" : ""}`}
                 style={{ cursor: "pointer", position: "relative" }}
                 onClick={() => {
                   if (dateInputRef.current && dateInputRef.current.showPicker) {
@@ -638,6 +664,7 @@ export default function VisitorInquiries() {
                 <input
                   ref={dateInputRef}
                   type="datetime-local"
+                  min={getMinDateTime()}
                   value={form.scheduledTime}
                   onChange={(e) => handleChange("scheduledTime", e.target.value)}
                   style={{ position: "absolute", opacity: 0, width: 0, height: 0, pointerEvents: "none" }}
@@ -824,18 +851,19 @@ export default function VisitorInquiries() {
             <thead>
               <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
                 <th className="vh-th-dark">Visitor Name</th>
-                <th className="vh-th-dark">Contact Number</th>
-                <th className="vh-th-dark">Date</th>
-                <th className="vh-th-dark">Time</th>
-                <th className="vh-th-dark">Person Visited</th>
-                <th className="vh-th-dark">Ward/ICU</th>
+                <th className="vh-th-dark">NIC</th>
+                <th className="vh-th-dark">Contact</th>
+                <th className="vh-th-dark">Patient ID</th>
+                <th className="vh-th-dark">Patient Name</th>
+                <th className="vh-th-dark">Ward / ICU</th>
                 <th className="vh-th-dark">Bed No</th>
+                <th className="vh-th-dark">Date & Time</th>
               </tr>
             </thead>
             <tbody>
               {historyLoading ? (
                 <tr>
-                  <td colSpan={7} className="vh-empty-cell">
+                  <td colSpan={8} className="vh-empty-cell">
                     <div className="vh-loading-row">
                       <div className="vh-spinner" />
                       <span>Loading visitor history...</span>
@@ -847,11 +875,14 @@ export default function VisitorInquiries() {
                   !historySearch ||
                   v.visitorFullName?.toLowerCase().includes(historySearch.toLowerCase()) ||
                   v.personOrDepartmentToMeet?.toLowerCase().includes(historySearch.toLowerCase()) ||
-                  v.contactNumber?.includes(historySearch)
+                  v.patientId?.toLowerCase().includes(historySearch.toLowerCase()) ||
+                  v.patientName?.toLowerCase().includes(historySearch.toLowerCase()) ||
+                  v.contactNumber?.includes(historySearch) ||
+                  v.idNumber?.includes(historySearch)
                 );
                 return filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="vh-empty-cell">
+                    <td colSpan={8} className="vh-empty-cell">
                       <div className="vh-empty-state">
                         <FileText size={36} className="vh-empty-icon" />
                         <p className="vh-empty-title">No visitor records found</p>
@@ -861,24 +892,20 @@ export default function VisitorInquiries() {
                   </tr>
                 ) : (
                   filtered.map((v, i) => {
-                    const dt = v.scheduledTime ? new Date(v.scheduledTime) : (v.createdAt ? new Date(v.createdAt) : null);
-                    const dateStr = dt ? dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
-                    const timeStr = dt ? dt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—";
-                    const status = v.status || (v.visitorPassRequest ? "Approved" : "Pending");
-                    const statusClass = status === "Approved" ? "vh-badge-approved" : status === "Pending" ? "vh-badge-pending" : "vh-badge-default";
+                    const dt = v.createdAt ? new Date(v.createdAt) : (v.scheduledTime ? new Date(v.scheduledTime) : null);
+                    const dateTimeStr = dt
+                      ? dt.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })
+                      : "—";
                     return (
                       <tr key={v.id || i} className="vh-tr">
-                        <td className="vh-td">
-                          <div className="vh-name-cell">
-                            <span className="vh-name-text">{v.visitorFullName || "—"}</span>
-                          </div>
-                        </td>
+                        <td className="vh-td"><span className="vh-name-text">{v.visitorFullName || "—"}</span></td>
+                        <td className="vh-td vh-td-contact">{v.idNumber || "—"}</td>
                         <td className="vh-td vh-td-contact">{v.contactNumber || "—"}</td>
-                        <td className="vh-td">{dateStr}</td>
-                        <td className="vh-td">{timeStr}</td>
-                        <td className="vh-td vh-td-person">{v.personOrDepartmentToMeet || "—"}</td>
+                        <td className="vh-td vh-td-center">{v.patientId || "—"}</td>
+                        <td className="vh-td vh-td-person">{v.patientName || v.personOrDepartmentToMeet || "—"}</td>
                         <td className="vh-td vh-td-center">{v.wardNo || "—"}</td>
                         <td className="vh-td vh-td-center">{v.bedNo || "—"}</td>
+                        <td className="vh-td" style={{whiteSpace: "nowrap", fontSize: 11}}>{dateTimeStr}</td>
                       </tr>
                     );
                   })

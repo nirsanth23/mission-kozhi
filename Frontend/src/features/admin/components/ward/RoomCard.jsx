@@ -1,7 +1,7 @@
 import React from "react";
-import { Bed as BedIcon } from "lucide-react";
+import { Bed as BedIcon, Trash2 } from "lucide-react";
 
-const RoomCard = ({ room }) => {
+const RoomCard = ({ room, onDelete }) => {
   return (
     <div className="group relative bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-xl hover:shadow-blue-50 transition-all duration-300">
       <div className="flex items-start justify-between mb-6">
@@ -12,12 +12,23 @@ const RoomCard = ({ room }) => {
         }`}>
           <BedIcon size={20} />
         </div>
-        <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-          room.status === 'Available' ? 'bg-green-50 text-green-600' : 
-          room.status === 'Occupied' ? 'bg-red-50 text-red-600' :
-          'bg-orange-50 text-orange-600'
-        }`}>
-          {room.status}
+        <div className="flex gap-2 items-center">
+          <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+            room.status === 'Available' ? 'bg-green-50 text-green-600' : 
+            room.status === 'Occupied' ? 'bg-red-50 text-red-600' :
+            'bg-orange-50 text-orange-600'
+          }`}>
+            {room.status}
+          </div>
+          {onDelete && (
+            <button
+              onClick={() => onDelete(room.id, room.roomCategory)}
+              className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+              title="Delete Room"
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
         </div>
       </div>
 

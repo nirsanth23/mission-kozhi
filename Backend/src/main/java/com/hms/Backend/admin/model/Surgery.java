@@ -58,6 +58,15 @@ public class Surgery {
     @Column(name = "status", nullable = false, length = 30)
     private String status = "Scheduled"; // "Scheduled", "In Progress", "Completed", "Cancelled"
 
+    @Column(name = "actual_start_time")
+    private LocalDateTime actualStartTime;
+
+    @Column(name = "actual_end_time")
+    private LocalDateTime actualEndTime;
+
+    @Column(name = "total_duration", length = 20)
+    private String totalDuration;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

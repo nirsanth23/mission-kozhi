@@ -9,6 +9,7 @@ import { getDoctorProfile } from '../api/doctorProfileApi';
 import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
 import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
 import { dischargePatient } from '../api/inpatientApi';
+import axios from 'axios';
 import Swal from 'sweetalert2';
 
 const getAuthHeader = () => {
@@ -37,6 +38,13 @@ export default function Consultation() {
   const appointmentId = location.state?.appointmentId || (isCurrentPatient ? storedOngoing.appointmentId : null) || null;
   const fromLabel = location.state?.fromLabel || (isCurrentPatient ? storedOngoing.fromLabel : 'Appointments');
   const fromPath = location.state?.fromPath || (isCurrentPatient ? storedOngoing.fromPath : '/doctor/appointments');
+
+  const [visitNotes, setVisitNotes] = useState('');
+  const [addingNote, setAddingNote] = useState(false);
+
+  // Surgery Tracking State
+  const [activeSurgery, setActiveSurgery] = useState(null);
+  const [surgeryDurationStr, setSurgeryDurationStr] = useState('');
 
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -71,6 +79,70 @@ export default function Consultation() {
 
   // Activity tracking
   const [activities, setActivities] = useState([]);
+
+  useEffect(() => {
+    let intervalId;
+    if (activeSurgery?.status === 'In Progress' && activeSurgery.actualStartTime) {
+      const startTime = new Date(activeSurgery.actualStartTime).getTime();
+      intervalId = setInterval(() => {
+        const now = new Date().getTime();
+        const diff = now - startTime;
+        if (diff < 0) {
+          setSurgeryDurationStr('00:00:00');
+          return;
+        }
+        const h = Math.floor(diff / (1000 * 60 * 60));
+        const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const s = Math.floor((diff % (1000 * 60)) / 1000);
+        setSurgeryDurationStr(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
+      }, 1000);
+    } else {
+      setSurgeryDurationStr('');
+    }
+    return () => clearInterval(intervalId);
+  }, [activeSurgery]);
+
+  const handleSurgeryAction = async (action) => {
+    if (!activeSurgery) return;
+    try {
+      const isStart = action === 'start';
+      const confirmText = isStart ? 'Yes, Start Surgery' : 'Yes, Complete Surgery';
+      const actionText = isStart ? 'Begin Surgery?' : 'Complete Surgery?';
+      
+      const result = await Swal.fire({
+        title: actionText,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: isStart ? '#D97706' : '#DC2626',
+        cancelButtonColor: '#6B7280',
+        confirmButtonText: confirmText
+      });
+
+      if (result.isConfirmed) {
+        Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        const endpoint = `/api/admin/surgeries/${activeSurgery.id}/${action}`;
+        const res = await axios.put(endpoint, {}, getAuthHeader());
+        setActiveSurgery(res.data);
+        
+        if (isStart) {
+          localStorage.setItem('ongoingSurgery', JSON.stringify({
+            patientId: id,
+            surgeryId: activeSurgery.id,
+            startTime: new Date().getTime(),
+            path: `/doctor/patients/${id}`
+          }));
+        } else {
+          localStorage.removeItem('ongoingSurgery');
+        }
+        window.dispatchEvent(new Event('surgeryStatusChanged'));
+        
+        Swal.fire('Success', `Surgery ${isStart ? 'started' : 'ended'} successfully!`, 'success');
+      }
+    } catch (err) {
+      console.error(`Failed to ${action} surgery`, err);
+      Swal.fire('Error', `Failed to ${action} surgery. Please try again.`, 'error');
+    }
+  };
 
   // Timer
   useEffect(() => {
@@ -109,10 +181,45 @@ export default function Consultation() {
   useEffect(() => {
     const fetchPatient = async () => {
       try {
-        // dynamically import getDoctorPatient if not imported at top
+        setLoading(true);
         const { getDoctorPatient } = await import('../api/patientsApi');
         const data = await getDoctorPatient(id);
         setPatient(data || { id, patientCode: `P${String(id).padStart(3, '0')}`, name: 'Unknown Patient' });
+        
+        if (data?.patientCode) {
+          try {
+            const h = getAuthHeader();
+            const config = h.Authorization ? { headers: h } : { headers: {} };
+            const surgRes = await axios.get(`/api/admin/surgeries/patient/${data.patientCode}`, config);
+            const active = surgRes.data.find(s => s.status === 'Scheduled' || s.status === 'In Progress');
+            setActiveSurgery(active || null);
+            
+            if (active && active.status === 'In Progress') {
+              const currentOngoing = localStorage.getItem('ongoingSurgery');
+              if (!currentOngoing) {
+                localStorage.setItem('ongoingSurgery', JSON.stringify({
+                  patientId: id,
+                  surgeryId: active.id,
+                  startTime: active.actualStartTime ? new Date(active.actualStartTime).getTime() : new Date().getTime(),
+                  path: `/doctor/patients/${id}`
+                }));
+                window.dispatchEvent(new Event('surgeryStatusChanged'));
+              }
+            } else if (!active || active.status !== 'In Progress') {
+               const currentOngoing = localStorage.getItem('ongoingSurgery');
+               if (currentOngoing) {
+                  const parsed = JSON.parse(currentOngoing);
+                  if (parsed.patientId === id) {
+                      localStorage.removeItem('ongoingSurgery');
+                      window.dispatchEvent(new Event('surgeryStatusChanged'));
+                  }
+               }
+            }
+          } catch (err) {
+            console.error('Failed to fetch surgeries for patient', err);
+          }
+        }
+        setLoading(false);
       } catch (err) {
         console.error('Error fetching patient:', err);
         setPatient({ id, patientCode: `P${String(id).padStart(3, '0')}`, name: 'Unknown Patient' });
@@ -405,25 +512,36 @@ export default function Consultation() {
             </div>
           </div>
 
-          {/* Quick Actions */}
-          <div className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100">
-            <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-3">Quick Actions</h4>
-            <div className="flex flex-col gap-2">
-              {[
-                { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
-                { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
-                { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
-                { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' },
-                { label: 'Request Dressing', icon: ClipboardList, path: `/doctor/patients/${id}/request-dressing`, color: 'text-[#0EA5E9]' },
-                ...(patient?.isInpatient ? [
-                  { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },
-                  { label: 'Discharge Patient', icon: AlertTriangle, action: handleDischarge, color: 'text-[#BA1A1A]' }
-                ] : [
-                  { label: 'Admit to Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' }
-                ])
-              ].map((action) => (
+          {/* Quick Actions Component */}
+          <div className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100 flex-1">
+            <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-4">Quick Actions</h4>
+            <div className="flex flex-col gap-3">
+              {(() => {
+                let surgeryAction = { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' };
+                if (activeSurgery) {
+                  if (activeSurgery.status === 'Scheduled') {
+                    surgeryAction = { label: 'Start Surgery', icon: Activity, action: () => handleSurgeryAction('start'), color: 'text-amber-600' };
+                  } else if (activeSurgery.status === 'In Progress') {
+                    surgeryAction = { label: `End Surgery (${surgeryDurationStr})`, icon: CheckCircle, action: () => handleSurgeryAction('end'), color: 'text-red-600' };
+                  }
+                }
+                return [
+                  { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
+                  { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
+                  { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
+                  surgeryAction,
+                  { label: 'Request Dressing', icon: ClipboardList, path: `/doctor/patients/${id}/request-dressing`, color: 'text-[#0EA5E9]' },
+                  ...(patient?.isInpatient ? [
+                    { label: 'Move Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' },
+                    { label: 'Discharge Patient', icon: AlertTriangle, action: handleDischarge, color: 'text-[#BA1A1A]' }
+                  ] : [
+                    { label: 'Admit to Ward', icon: CheckCircle, path: `/doctor/patients/${id}/admit`, color: 'text-[#EF4444]' }
+                  ])
+                ];
+              })().map((action) => (
                 <button
                   key={action.label}
+                  type="button"
                   onClick={() => {
                     if (action.action) {
                       action.action();
@@ -432,25 +550,23 @@ export default function Consultation() {
                         state: {
                           fromLabel: 'Consultation',
                           fromPath: `/doctor/patients/${id}/consultation`,
+                          appointmentId: appointmentId,
+                          visitId: visitId,
                           breadcrumbs: [
-                            ...(location.state?.breadcrumbs || [{ label: fromLabel, path: fromPath }]),
+                            { label: 'Doctor', path: '/doctor/dashboard' },
+                            { label: fromLabel, path: fromPath },
                             { label: 'Consultation', path: `/doctor/patients/${id}/consultation` }
-                          ],
-                          appointmentId,
-                          visitId,
-                          consultationActivity: { chiefComplaint, symptoms, diagnosis, treatmentPlan, notes, vitals },
-                          isInpatient: patient?.isInpatient
+                          ]
                         }
                       });
                     }
                   }}
-                  className="flex items-center justify-between w-full px-4 py-3 bg-gray-50 hover:bg-gray-100 rounded-xl transition-all group"
+                  className={`flex items-center gap-3 p-3.5 bg-gray-50 hover:bg-gray-100 rounded-xl transition-all cursor-pointer text-left border border-gray-100 group`}
                 >
-                  <div className="flex items-center gap-3">
-                    <action.icon size={16} className={action.color} />
-                    <span className="text-[13px] font-bold text-gray-700">{action.label}</span>
+                  <div className={`p-2 bg-white rounded-lg shadow-sm border border-gray-100 group-hover:scale-105 transition-transform ${action.color}`}>
+                    <action.icon size={18} strokeWidth={2.5} />
                   </div>
-                  <ChevronRight size={14} className="text-gray-400 group-hover:text-gray-600 transition-colors" />
+                  <span className="font-bold text-[14px] text-gray-800 group-hover:text-gray-900">{action.label}</span>
                 </button>
               ))}
             </div>

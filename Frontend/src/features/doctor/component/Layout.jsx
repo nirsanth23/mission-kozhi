@@ -296,6 +296,8 @@ const Layout = () => {
   const unseenCount = notifications.filter(n => !n.seenByReceiver).length;
 
   const [ongoingConsultation, setOngoingConsultation] = useState(null);
+  const [ongoingSurgery, setOngoingSurgery] = useState(null);
+  const [surgeryDurationStr, setSurgeryDurationStr] = useState('');
 
   useEffect(() => {
     const checkConsultation = () => {
@@ -306,9 +308,26 @@ const Layout = () => {
         setOngoingConsultation(null);
       }
     };
+    
+    const checkSurgery = () => {
+      try {
+        const stored = localStorage.getItem('ongoingSurgery');
+        setOngoingSurgery(stored ? JSON.parse(stored) : null);
+      } catch (e) {
+        setOngoingSurgery(null);
+      }
+    };
+
     checkConsultation();
+    checkSurgery();
+    
     window.addEventListener('consultationStatusChanged', checkConsultation);
-    return () => window.removeEventListener('consultationStatusChanged', checkConsultation);
+    window.addEventListener('surgeryStatusChanged', checkSurgery);
+    
+    return () => {
+      window.removeEventListener('consultationStatusChanged', checkConsultation);
+      window.removeEventListener('surgeryStatusChanged', checkSurgery);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -361,7 +380,7 @@ const Layout = () => {
         </div>
 
         {/* ONGOING CONSULTATION, NOTIFICATIONS & EMERGENCY ALERT */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center justify-end gap-4 min-w-[280px] lg:min-w-[420px] xl:min-w-[450px]">
           {ongoingConsultation && (
             <button 
               onClick={() => navigate(ongoingConsultation.path || `/doctor/patients/${ongoingConsultation.patientId}`)}
@@ -370,6 +389,20 @@ const Layout = () => {
             >
               <div className="w-2 h-2 rounded-full bg-[#E65100] animate-pulse"></div>
               Ongoing Consultation
+            </button>
+          )}
+
+          {ongoingSurgery && (
+            <button 
+              onClick={() => navigate(ongoingSurgery.path || `/doctor/patients/${ongoingSurgery.patientId}`)}
+              className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-full font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer shrink-0"
+              title="Click to return to active surgery"
+            >
+              <div className="w-2 h-2 rounded-full bg-[#E65100] animate-pulse"></div>
+              <span className="flex items-center gap-1.5">
+                Ongoing Surgery 
+                <span className="bg-white/60 px-1.5 py-0.5 rounded text-[11px] tabular-nums tracking-wider text-[#E65100] inline-block text-center w-[54px] shrink-0">{surgeryDurationStr || '00:00:00'}</span>
+              </span>
             </button>
           )}
 

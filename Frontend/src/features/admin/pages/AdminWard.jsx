@@ -93,7 +93,8 @@ const AdminWard = () => {
         };
       });
       setBeds(mergedBeds);
-      setConsultationRooms((consultRes.data || []).map(r => ({ id: `consult_${r.id}`, bedNumber: r.roomNumber, status: "Available", roomCategory: "CONSULTATION_ROOM", departmentId: (deptsRes.data || []).find(d => d.type === "Outpatient & Ambulatory Care")?.id, wardUnit: "Consultation" })));
+      const defaultOpdDeptId = (deptsRes.data || []).find(d => d.type === "Outpatient & Ambulatory Care")?.id;
+      setConsultationRooms((consultRes.data || []).map(r => ({ id: `consult_${r.id}`, bedNumber: r.roomNumber, status: r.status || "Available", roomCategory: "CONSULTATION_ROOM", departmentId: r.departmentId || defaultOpdDeptId, wardUnit: "Consultation" })));
     } catch (error) {
       console.error("Error fetching data:", error);
     } finally {
@@ -238,17 +239,38 @@ const AdminWard = () => {
     }
   };
 
-  const handleDeleteWard = async (id, name) => {
-    if (window.confirm(`Delete "${name}"?`)) {
-      try {
-        await deleteWard(id);
-        if (selectedArea?.realId === id) setSelectedArea(null);
-        fetchInitialData();
-      } catch (error) {
-        alert(`Failed to delete ${entityName}.`);
+    const handleDeleteWard = async (id, name, isDepartment) => {
+      if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
+        try {
+          if (isDepartment) {
+            await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers });
+          } else {
+            await deleteWard(id);
+          }
+          if (selectedArea?.realId === id) setSelectedArea(null);
+          fetchInitialData();
+        } catch (error) {
+          alert(`Failed to delete ${isDepartment ? 'Department' : entityName}.`);
+        }
       }
-    }
-  };
+    };
+
+    const handleDeleteRoom = async (roomId, roomCategory) => {
+      if (window.confirm("Are you sure you want to delete this room?")) {
+        try {
+          if (roomCategory === "CONSULTATION_ROOM") {
+            // It has `consult_` prefix in UI
+            const actualId = String(roomId).replace("consult_", "");
+            await axios.delete(`${API_BASE_URL}/api/admin/consultation-rooms/${actualId}`, { headers });
+          } else {
+            await axios.delete(`${API_BASE_URL}/api/admin/beds/${roomId}`, { headers });
+          }
+          fetchInitialData();
+        } catch (error) {
+          alert("Failed to delete room. It might be occupied.");
+        }
+      }
+    };
 
   const handleOpenAddRoomModal = async () => {
     if (!selectedArea) return alert(`Select a ${entityName} first`);
@@ -421,12 +443,13 @@ const AdminWard = () => {
 
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-gray-50/30">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {filteredBeds.map(room => (
-                <RoomCard 
-                  key={room.id} 
-                  room={room} 
-                />
-              ))}
+                {filteredBeds.map(room => (
+                  <RoomCard 
+                    key={room.id} 
+                    room={room} 
+                    onDelete={handleDeleteRoom}
+                  />
+                ))}
             </div>
             {filteredBeds.length === 0 && (
               <div className="w-full text-center p-12 text-gray-400 font-medium">

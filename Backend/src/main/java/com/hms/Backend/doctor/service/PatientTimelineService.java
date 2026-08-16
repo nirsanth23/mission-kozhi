@@ -11,8 +11,11 @@ import com.hms.Backend.admin.model.Surgery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -154,6 +157,7 @@ public class PatientTimelineService {
         // 6. Surgeries
         List<Surgery> surgeries = surgeryRepository.findByPatientIdOrderBySurgeryDateDesc(patientCode);
         for (Surgery sg : surgeries) {
+            // Scheduled Event
             PatientTimelineDto dto = new PatientTimelineDto();
             dto.setEventType("surgery schedule");
             dto.setTimestamp(sg.getCreatedAt() != null ? sg.getCreatedAt() : LocalDateTime.of(sg.getSurgeryDate(), sg.getStartTime()));
@@ -161,6 +165,29 @@ public class PatientTimelineService {
             dto.setStatus(sg.getStatus());
             dto.setReferenceId(String.valueOf(sg.getId()));
             timeline.add(dto);
+
+            // Start Event
+            if (sg.getActualStartTime() != null) {
+                PatientTimelineDto startDto = new PatientTimelineDto();
+                startDto.setEventType("surgery started");
+                startDto.setTimestamp(sg.getActualStartTime());
+                startDto.setDescription("Surgery started: " + sg.getProcedureName());
+                startDto.setStatus("In Progress");
+                startDto.setReferenceId(String.valueOf(sg.getId()) + "_start");
+                timeline.add(startDto);
+            }
+
+            // Complete Event
+            if (sg.getActualEndTime() != null) {
+                PatientTimelineDto endDto = new PatientTimelineDto();
+                endDto.setEventType("surgery completed");
+                endDto.setTimestamp(sg.getActualEndTime());
+                endDto.setDescription("Surgery completed: " + sg.getProcedureName() + 
+                    (sg.getTotalDuration() != null ? " (Duration: " + sg.getTotalDuration() + ")" : ""));
+                endDto.setStatus("Completed");
+                endDto.setReferenceId(String.valueOf(sg.getId()) + "_end");
+                timeline.add(endDto);
+            }
         }
 
         Collections.sort(timeline);
@@ -292,6 +319,7 @@ public class PatientTimelineService {
         // 7. Surgeries - with full details
         List<Surgery> surgeries = surgeryRepository.findByPatientIdOrderBySurgeryDateDesc(patientCode);
         for (Surgery sg : surgeries) {
+            // Scheduled Event
             PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
             dto.setEventType("surgery schedule");
             dto.setTimestamp(sg.getCreatedAt() != null ? sg.getCreatedAt() : LocalDateTime.of(sg.getSurgeryDate(), sg.getStartTime()));
@@ -308,6 +336,53 @@ public class PatientTimelineService {
             dto.setPreOpInstructions(sg.getPreOpInstructions());
             dto.setSurgeryDoctorName(sg.getDoctorName());
             timeline.add(dto);
+
+            // Start Event
+            if (sg.getActualStartTime() != null) {
+                PatientVisitDetailedTimelineDto startDto = new PatientVisitDetailedTimelineDto();
+                startDto.setEventType("surgery started");
+                startDto.setTimestamp(sg.getActualStartTime());
+                startDto.setDescription("Surgery started: " + sg.getProcedureName());
+                startDto.setStatus("In Progress");
+                startDto.setReferenceId(String.valueOf(sg.getId()) + "_start");
+                startDto.setProcedureName(sg.getProcedureName());
+                startDto.setOtRoom(sg.getOtRoom());
+                startDto.setSurgeryDoctorName(sg.getDoctorName());
+                timeline.add(startDto);
+            }
+
+            // Complete Event
+            if (sg.getActualEndTime() != null) {
+                PatientVisitDetailedTimelineDto endDto = new PatientVisitDetailedTimelineDto();
+                endDto.setEventType("surgery completed");
+                endDto.setTimestamp(sg.getActualEndTime());
+                endDto.setDescription("Surgery completed: " + sg.getProcedureName() + 
+                    (sg.getTotalDuration() != null ? " (Duration: " + sg.getTotalDuration() + ")" : ""));
+                endDto.setStatus("Completed");
+                endDto.setReferenceId(String.valueOf(sg.getId()) + "_end");
+                endDto.setProcedureName(sg.getProcedureName());
+                endDto.setOtRoom(sg.getOtRoom());
+                endDto.setSurgeryDoctorName(sg.getDoctorName());
+                if(sg.getActualStartTime() != null) {
+                    endDto.setSurgeryActualStartTime(sg.getActualStartTime().toLocalTime());
+                }
+                endDto.setSurgeryActualEndTime(sg.getActualEndTime().toLocalTime());
+                
+                String durationStr = sg.getTotalDuration();
+                if (durationStr == null && sg.getActualStartTime() != null && sg.getActualEndTime() != null) {
+                    long totalSeconds = ChronoUnit.SECONDS.between(sg.getActualStartTime(), sg.getActualEndTime());
+                    long hours = totalSeconds / 3600;
+                    long minutes = (totalSeconds % 3600) / 60;
+                    long seconds = totalSeconds % 60;
+                    if (hours > 0) {
+                        durationStr = String.format("%02d:%02d:%02d", hours, minutes, seconds);
+                    } else {
+                        durationStr = String.format("%02d:%02d", minutes, seconds);
+                    }
+                }
+                endDto.setTotalDuration(durationStr);
+                timeline.add(endDto);
+            }
         }
 
         Collections.sort(timeline);

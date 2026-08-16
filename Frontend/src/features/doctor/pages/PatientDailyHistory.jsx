@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Stethoscope, Pill, FlaskConical, Calendar, ClipboardList, Bed, Clock, User, AlertTriangle, FileText, Loader2 } from 'lucide-react';
+import { ArrowLeft, Stethoscope, Pill, FlaskConical, Calendar, ClipboardList, Bed, Clock, User, AlertTriangle, FileText, Loader2, Activity } from 'lucide-react';
 import { getDetailedPatientTimeline } from '../api/patientVisitsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
+
 const formatSafeDate = (value) => {
   if (!value) return '-';
   if (Array.isArray(value)) {
@@ -28,6 +29,14 @@ const formatTime = (value) => {
   if (Array.isArray(value)) {
     const [h = 0, m = 0] = value;
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  if (typeof value === 'string') {
+    const parts = value.split(':');
+    if (parts.length >= 2) {
+      const h = parseInt(parts[0], 10) || 0;
+      const m = parts[1];
+      return `${String(h).padStart(2, '0')}:${m}`;
+    }
   }
   return String(value);
 };
@@ -125,6 +134,7 @@ export default function PatientDailyHistory() {
   const labRequests = detailedEvents.filter(e => (e.eventType || '').toLowerCase().includes('lab request'));
   const dressings = detailedEvents.filter(e => (e.eventType || '').toLowerCase().includes('dressing request'));
   const surgeries = detailedEvents.filter(e => (e.eventType || '').toLowerCase().includes('surgery schedule'));
+  const completedSurgeries = detailedEvents.filter(e => (e.eventType || '').toLowerCase().includes('surgery completed'));
   const inpatientHistory = detailedEvents.filter(e => {
     const type = (e.eventType || '').toLowerCase();
     return type.includes('admitted') || type.includes('moved') || type.includes('discharged') || type.includes('ward');
@@ -140,6 +150,7 @@ export default function PatientDailyHistory() {
   if (labRequests.length > 0) overviewItems.push({ label: 'Test Requested', icon: FlaskConical, color: 'text-amber-600' });
   if (referrals.length > 0) overviewItems.push({ label: 'Doctor Referred', icon: User, color: 'text-orange-600' });
   if (surgeries.length > 0) overviewItems.push({ label: 'Surgery Scheduled', icon: Calendar, color: 'text-purple-600' });
+  if (completedSurgeries.length > 0) overviewItems.push({ label: 'Surgery Completed', icon: Activity, color: 'text-green-600' });
   if (dressings.length > 0) overviewItems.push({ label: 'Dressing Requested', icon: ClipboardList, color: 'text-sky-600' });
   if (isAdmitted) overviewItems.push({ label: 'Admitted to ward', icon: Bed, color: 'text-indigo-600' });
   if (isMoved) overviewItems.push({ label: 'Moved ward', icon: Bed, color: 'text-indigo-600' });
@@ -383,6 +394,36 @@ export default function PatientDailyHistory() {
                         <p className="text-[13px] font-semibold text-gray-800 mt-1 whitespace-pre-wrap">{s.preOpInstructions}</p>
                       </div>
                     )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* COMPLETED SURGERIES */}
+          {completedSurgeries.length > 0 && (
+            <div className="bg-white rounded-[1.5rem] p-6 shadow-sm border border-gray-150 flex flex-col gap-4">
+              <h3 className="text-[15px] font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-3">
+                <Activity size={18} className="text-green-600" />
+                Completed Surgeries
+              </h3>
+              <div className="flex flex-col gap-5">
+                {completedSurgeries.map((s, i) => (
+                  <div key={i} className="bg-gray-50 rounded-xl p-5 border border-gray-100 flex flex-col gap-3">
+                    <div className="flex justify-between items-start">
+                      <span className="text-xs font-bold text-green-700 uppercase tracking-wider">Surgery #{i + 1}</span>
+                      <StatusBadge status="Completed" color="green" />
+                    </div>
+
+                    {/* Completed Surgery Details Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 mt-1">
+                      <DetailRow label="Procedure" value={s.procedureName} />
+                      <DetailRow label="Doctor" value={s.surgeryDoctorName || '-'} />
+                      <DetailRow label="Actual Start" value={s.surgeryActualStartTime ? formatTime(s.surgeryActualStartTime) : '-'} />
+                      <DetailRow label="Actual End" value={s.surgeryActualEndTime ? formatTime(s.surgeryActualEndTime) : '-'} />
+                      <DetailRow label="Total Duration" value={s.totalDuration ? s.totalDuration : '-'} />
+                      <DetailRow label="OT Room" value={s.otRoom || '-'} />
+                    </div>
                   </div>
                 ))}
               </div>
