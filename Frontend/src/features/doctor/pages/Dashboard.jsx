@@ -44,6 +44,40 @@ const Dashboard = () => {
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [lastVisitDate, setLastVisitDate] = useState('New Patient');
   const [selectedScheduleTab, setSelectedScheduleTab] = useState('Daily');
+  const [currentDuty, setCurrentDuty] = useState('Loading...');
+
+  // Load current duty
+  useEffect(() => {
+    if (!doctor) return;
+    
+    let isMounted = true;
+    const fetchDuty = async () => {
+      try {
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+        const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+        const doctorId = doctor.doctorId || doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`;
+        
+        // Use generic fetch to avoid Axios retry loops from custom API wrapper
+        const response = await fetch(`/api/doctor/current-duty?doctorId=${doctorId}`, { headers });
+        if (response.ok) {
+          const data = await response.json();
+          if (isMounted) setCurrentDuty(data.currentDuty);
+        } else {
+          if (isMounted) setCurrentDuty('Unassigned');
+        }
+      } catch (err) {
+        if (isMounted) setCurrentDuty('Unassigned');
+      }
+    };
+
+    fetchDuty();
+    // Poll every 60 seconds
+    const interval = setInterval(fetchDuty, 60000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [doctor]);
 
   // Load patients
   useEffect(() => {
@@ -346,15 +380,15 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Ward Duty / Consultation Room */}
+        {/* Current Duty */}
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow duration-300">
           <div>
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-              {doctor?.consultationRoom ? 'Consultation Room' : 'Ward Duty'}
+              Current Duty
             </h3>
             <div className="flex items-baseline gap-1.5 mt-2">
               <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">
-                {doctor?.consultationRoom || doctor?.wardNumber || 'Unassigned'}
+                {currentDuty}
               </span>
             </div>
           </div>
