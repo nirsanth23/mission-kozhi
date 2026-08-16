@@ -47,6 +47,8 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: UserPlus, label: "Ward Admission", path: "/nurse/ward-admission" },
     { icon: BedDouble, label: "Ward & Beds", path: "/nurse/beds" },
     { icon: Scissors, label: "OT Schedule", path: "/nurse/ot-schedule" },
+    { icon: HeartPulse, label: "Intraoperative Care", path: "/nurse/intraoperative-care" },
+    { icon: History, label: "Surgery History", path: "/nurse/surgery-history" },
     { icon: Users, label: "Patient Care", path: "/nurse/patients" },
     { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
