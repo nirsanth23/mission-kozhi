@@ -33,8 +33,9 @@ import {
   X,
   Camera,
   ChevronRight,
+  Smartphone,
 } from "lucide-react";
-import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp } from "../../../services/adminService";
+import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice } from "../../../services/adminService";
 import Swal from "sweetalert2";
 
 // ── Role config (only used for role badge label + icon + id key) ──────────────
@@ -241,6 +242,65 @@ const UserProfile = () => {
     load();
   }, [id, role, nameFromUrl]);
 
+  const [trustedDevices, setTrustedDevices] = useState([]);
+  const [loadingDevices, setLoadingDevices] = useState(false);
+
+  const loadDevices = async () => {
+    try {
+      setLoadingDevices(true);
+      const staffId = user?.[cfg.idKey] || user?.id || id;
+      const res = await getUserTrustedDevices(staffId);
+      setTrustedDevices(res.data || []);
+    } catch (err) {
+      console.error("Failed to load user trusted devices:", err);
+    } finally {
+      setLoadingDevices(false);
+    }
+  };
+
+  const handleRevokeDevice = async (deviceId) => {
+    try {
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: "Revoke trust for this device? The user will have to complete MFA again.",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#0A1B44',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, revoke it!'
+      });
+
+      if (result.isConfirmed) {
+        const staffId = user?.[cfg.idKey] || user?.id || id;
+        await revokeUserTrustedDevice(staffId, deviceId);
+        Swal.fire({
+          icon: 'success',
+          title: 'Revoked!',
+          text: 'Device trust has been revoked.',
+          timer: 2000,
+          showConfirmButton: false,
+          toast: true,
+          position: 'top-end'
+        });
+        loadDevices();
+      }
+    } catch (err) {
+      console.error("Failed to revoke user device:", err);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to revoke trusted device.',
+        confirmButtonColor: '#0A1B44'
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "account") {
+      loadDevices();
+    }
+  }, [activeTab, id]);
+
   async function handleToggleStatus() {
     if (!user) return;
     setStatusLoading(true);
@@ -262,10 +322,29 @@ const UserProfile = () => {
     setTogglingMfa(true);
     try {
       const { toggleUserMfa } = await import("../../../services/adminService");
-      await toggleUserMfa(id, !mfaEnabled, role);
-    } catch { /* best-effort */ }
-    finally {
-      setMfaEnabled((v) => !v);
+      const staffId = user?.[cfg.idKey] || user?.id || id;
+      const res = await toggleUserMfa(staffId, !mfaEnabled, role);
+      const updatedVal = (res && typeof res.mfaEnabled === 'boolean') ? res.mfaEnabled : !mfaEnabled;
+      setMfaEnabled(updatedVal);
+      if (user) {
+        setUser((u) => ({ ...u, mfaEnabled: updatedVal }));
+      }
+      Swal.fire({
+        title: 'Success',
+        text: `MFA has been ${updatedVal ? 'enabled' : 'disabled'} successfully.`,
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      });
+    } catch (err) {
+      console.error("Failed to toggle MFA", err);
+      Swal.fire({
+        title: 'Error',
+        text: err.response?.data?.error || err.message || 'Failed to update MFA status.',
+        icon: 'error',
+        confirmButtonColor: '#0A1B44'
+      });
+    } finally {
       setTogglingMfa(false);
     }
   }
@@ -723,6 +802,46 @@ const UserProfile = () => {
                       {isResettingPassword ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />}
                       {isResettingPassword ? "Sending..." : "Send Link"}
                     </button>
+                  </div>
+
+                  {/* Remembered / Trusted Devices List */}
+                  <div className="flex flex-col gap-4 border border-slate-200/70 rounded-xl p-4 bg-white text-left mt-2 shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-sm">
+                        <Smartphone size={16} />
+                      </div>
+                      <div>
+                        <p className="text-[13px] font-bold text-slate-800">Remembered / Trusted Devices</p>
+                        <p className="text-[11.5px] text-slate-505 mt-0.5 leading-snug">
+                          Devices registered by this user that bypass the MFA challenge
+                        </p>
+                      </div>
+                    </div>
+
+                    {loadingDevices ? (
+                      <p className="text-sm text-gray-500 animate-pulse">Loading trusted devices...</p>
+                    ) : trustedDevices.length === 0 ? (
+                      <p className="text-xs text-gray-400 italic">No trusted devices registered.</p>
+                    ) : (
+                      <div className="flex flex-col gap-3 mt-2">
+                        {trustedDevices.map((device) => (
+                          <div key={device.id} className="flex justify-between items-center p-3 bg-[#F8FAFC] rounded-xl border border-slate-200/60">
+                            <div className="flex flex-col gap-0.5">
+                              <p className="text-[13.5px] font-bold text-slate-800">{device.deviceLabel || 'Unknown Device'}</p>
+                              <p className="text-[11px] text-slate-500">
+                                IP: {device.lastUsedIp || 'N/A'} • Expires: {device.expiresAt ? formatDateTime(device.expiresAt) : 'N/A'}
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => handleRevokeDevice(device.id)}
+                              className="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border border-red-205 cursor-pointer"
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

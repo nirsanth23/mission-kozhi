@@ -24,6 +24,12 @@ public class DoctorProfileService {
     @Autowired
     private com.hms.Backend.admin.repository.ConsultationRoomRepository consultationRoomRepository;
 
+    @Autowired
+    private com.hms.Backend.login.repository.UserRepository userRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.PasswordPolicyRepository passwordPolicyRepository;
+
     /**
      * Get doctor profile by ID.
      */
@@ -151,14 +157,10 @@ public class DoctorProfileService {
 
             return doctorRepository.findByDoctorId(username)
                 .or(() -> doctorRepository.findByEmailIgnoreCase(username))
-                .or(() -> doctorRepository.findByDoctorId(DEFAULT_DOCTOR_CODE))
-                .or(() -> doctorRepository.findTopByOrderByIdAsc())
                 .orElse(null);
         }
 
-        return doctorRepository.findByDoctorId(DEFAULT_DOCTOR_CODE)
-            .or(() -> doctorRepository.findTopByOrderByIdAsc())
-            .orElse(null);
+        return null;
     }
 
     private DoctorProfileDto toDoctorProfileDto(Doctor doctor) {
@@ -174,6 +176,7 @@ public class DoctorProfileService {
         dto.setProfilePicture(doctor.getProfilePic());
         dto.setActive(true); // Default to active for admin model
         dto.setWardNumber(doctor.getWardNumber());
+        dto.setMfaEnabled(checkMfaRequired(doctor.getDoctorId(), "DOCTOR"));
         
         // Find assigned consultation room number matching doctor's ID
         if (doctor.getDoctorId() != null) {
@@ -182,5 +185,37 @@ public class DoctorProfileService {
         }
         
         return dto;
+    }
+
+    private boolean checkMfaRequired(String username, String role) {
+        if (username == null) return false;
+        com.hms.Backend.login.model.User user = userRepository.findByUsername(username).orElse(null);
+        if (user == null) return false;
+        
+        com.hms.Backend.admin.model.PasswordPolicy policy = passwordPolicyRepository.findAll().stream()
+                .filter(com.hms.Backend.admin.model.PasswordPolicy::isActive)
+                .findFirst()
+                .orElse(null);
+
+        boolean mfaRequired = false;
+        if (policy != null && policy.isMfaEnabledGlobally()) {
+            boolean roleEnforced = false;
+            if (policy.getMfaEnforcedRoles() != null && !policy.getMfaEnforcedRoles().isEmpty()) {
+                String[] roles = policy.getMfaEnforcedRoles().split(",");
+                for (String r : roles) {
+                    if (r.trim().equalsIgnoreCase(role)) {
+                        roleEnforced = true;
+                        break;
+                    }
+                }
+            }
+            if (roleEnforced && !user.isMfaExempt()) {
+                mfaRequired = true;
+            }
+        }
+        if (!mfaRequired && user.isMfaEnabled() && !user.isMfaExempt()) {
+            mfaRequired = true;
+        }
+        return mfaRequired;
     }
 }

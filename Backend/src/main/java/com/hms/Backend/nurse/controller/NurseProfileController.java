@@ -16,6 +16,7 @@ import java.util.Map;
 public class NurseProfileController {
 
     private final NurseProfileService nurseProfileService;
+    private final com.hms.Backend.login.service.MfaService mfaService;
 
     @GetMapping
     public Map<String, Object> getProfile() {
@@ -34,6 +35,7 @@ public class NurseProfileController {
         profile.put("nurseType", nurse.getNurseType());
         profile.put("nurseCategory", nurse.getNurseCategory());
         profile.put("departmentName", nurse.getDepartmentName());
+        profile.put("mfaEnabled", mfaService.checkMfaRequired(nurse.getNurseId(), "NURSE"));
         return profile;
     }
 }

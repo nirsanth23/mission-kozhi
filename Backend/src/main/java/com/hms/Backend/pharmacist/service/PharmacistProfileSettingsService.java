@@ -14,10 +14,12 @@ import com.hms.Backend.pharmacist.dto.PharmacistProfileSettingsDto;
 public class PharmacistProfileSettingsService {
 
     private final PharmacistRepository pharmacistRepository;
+    private final com.hms.Backend.login.service.MfaService mfaService;
 
     @Autowired
-    public PharmacistProfileSettingsService(PharmacistRepository pharmacistRepository) {
+    public PharmacistProfileSettingsService(PharmacistRepository pharmacistRepository, com.hms.Backend.login.service.MfaService mfaService) {
         this.pharmacistRepository = pharmacistRepository;
+        this.mfaService = mfaService;
     }
 
     @Transactional
@@ -162,6 +164,7 @@ public class PharmacistProfileSettingsService {
         dto.setNotifSound(pharmacist.getNotifSound());
         dto.setSessionTimeout(pharmacist.getSessionTimeout());
         dto.setTwoFactor(pharmacist.getTwoFactor());
+        dto.setMfaEnabled(mfaService.checkMfaRequired(pharmacist.getPharmacistId(), "PHARMACIST"));
         dto.setReadNotificationIds(pharmacist.getReadNotificationIds());
         return dto;
     }

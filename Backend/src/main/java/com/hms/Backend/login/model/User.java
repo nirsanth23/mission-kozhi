@@ -56,4 +56,19 @@ public class User {
 
     @Column(name = "locked_until")
     private java.time.LocalDateTime lockedUntil;
+
+    // ── MFA State ────────────────────────────────────────────────────────────
+    @Column(name = "mfa_enabled", nullable = false, columnDefinition = "boolean default false")
+    private boolean mfaEnabled = false;
+
+    @Column(name = "mfa_failed_attempts", nullable = false, columnDefinition = "integer default 0")
+    private Integer mfaFailedAttempts = 0;
+
+    @Column(name = "mfa_locked_until")
+    private java.time.LocalDateTime mfaLockedUntil;
+
+    // When an admin explicitly turns OFF MFA for a specific user whose role is org-enforced,
+    // this flag exempts that user from the global policy (e.g. "lost phone" exception).
+    @Column(name = "mfa_exempt", nullable = false, columnDefinition = "boolean default false")
+    private boolean mfaExempt = false;
 }

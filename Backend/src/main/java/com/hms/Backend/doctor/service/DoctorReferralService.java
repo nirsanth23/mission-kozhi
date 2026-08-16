@@ -224,13 +224,9 @@ public class DoctorReferralService {
 
             return doctorRepository.findByDoctorId(username)
                 .or(() -> doctorRepository.findByEmailIgnoreCase(username))
-                .or(() -> doctorRepository.findByDoctorId(DEFAULT_DOCTOR_CODE))
-                .or(() -> doctorRepository.findTopByOrderByIdAsc())
                 .orElse(null);
         }
 
-        return doctorRepository.findByDoctorId(DEFAULT_DOCTOR_CODE)
-            .or(() -> doctorRepository.findTopByOrderByIdAsc())
-            .orElse(null);
+        return null;
     }
 }
