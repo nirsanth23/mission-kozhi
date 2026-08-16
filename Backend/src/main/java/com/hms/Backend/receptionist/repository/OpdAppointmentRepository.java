@@ -14,4 +14,6 @@ public interface OpdAppointmentRepository extends JpaRepository<OpdAppointment, 
 
     @Query("SELECT COUNT(o) FROM OpdAppointment o WHERE o.date = :date")
     long countByDate(@Param("date") String date);
+
+    List<OpdAppointment> findByRoomNoIgnoreCaseAndDate(String roomNo, String date);
 }

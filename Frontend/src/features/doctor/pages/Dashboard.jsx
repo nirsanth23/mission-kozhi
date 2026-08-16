@@ -28,6 +28,23 @@ const StarOfLifeIcon = ({ className }) => (
   </svg>
 );
 
+const OTIcon = ({ className }) => (
+  <svg
+    width="22"
+    height="22"
+    viewBox="32 300 16 16"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M46 310H42V314H38V310H34V306H38V302H42V306H46"
+      fill="currentColor"
+    />
+  </svg>
+);
+
 // No default mock data fallbacks for appointments and next patients to keep it clean for new doctors
 
 const Dashboard = () => {
@@ -149,6 +166,42 @@ const Dashboard = () => {
     loadAppointments();
   }, [doctor?.doctorCode]);
 
+  const [surgeriesCount, setSurgeriesCount] = useState(0);
+  const [surgeryRoom, setSurgeryRoom] = useState('');
+
+  // Load surgeries for today
+  useEffect(() => {
+    if (!doctor) return;
+    const fetchSurgeries = async () => {
+      try {
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+        const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+        const response = await fetch('/api/admin/surgeries', { headers });
+        if (response.ok) {
+          const allSurgeries = await response.json();
+          const today = new Date().toISOString().split('T')[0];
+          const doctorId = doctor.doctorId || doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`;
+          
+          let todaySurgeries = allSurgeries.filter(s => s.surgeryDate === today && s.status !== 'Cancelled');
+          const roomStr = currentDuty && currentDuty.includes(': ') ? currentDuty.split(': ')[1] : currentDuty;
+          const isOTRoom = roomStr && roomStr.toLowerCase().includes('room');
+          
+          if (isOTRoom) {
+             todaySurgeries = todaySurgeries.filter(s => s.otRoom && s.otRoom.toLowerCase().includes(roomStr.toLowerCase()));
+          } else {
+             todaySurgeries = todaySurgeries.filter(s => s.doctorId === doctorId);
+          }
+          
+          setSurgeriesCount(todaySurgeries.length);
+          setSurgeryRoom(isOTRoom ? roomStr : (todaySurgeries.length > 0 ? todaySurgeries[0].otRoom || '' : ''));
+        }
+      } catch (err) {
+        console.error('Failed to fetch surgeries', err);
+      }
+    };
+    fetchSurgeries();
+  }, [doctor, currentDuty]);
+
   const upcomingAppointments = getTodaysRemainingAppointments(appointments);
   const nextAppt = upcomingAppointments[0];
 
@@ -188,10 +241,8 @@ const Dashboard = () => {
 
   // ─── Calculations based on API data (NO Mock Fallbacks) ───
   const patientsSeenCount = useMemo(() => {
-    return getTodaysAppointments(appointments).filter(
-      (a) => String(a.status || '').trim().toLowerCase() === 'completed'
-    ).length;
-  }, [appointments]);
+    return patients ? patients.length : 0;
+  }, [patients]);
 
   const avgWaitTimeStr = useMemo(() => {
     const remainingCount = upcomingAppointments.length;
@@ -366,50 +417,52 @@ const Dashboard = () => {
       {/* ================= STATISTICS CARDS ================= */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         
-        {/* Patients Seen */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow duration-300">
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Patients Seen</h3>
-            <div className="flex items-baseline gap-1.5 mt-2">
-              <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">{patientsSeenCount}</span>
-              {patientsSeenCount > 0 && <span className="text-[12px] font-bold text-blue-500">today</span>}
+        {/* Today's Patient */}
+        <div className="bg-white rounded-[20px] p-5 border border-gray-100 flex flex-col justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-[130px] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)] transition-all duration-300 transform hover:-translate-y-1 relative">
+          <div className="flex justify-between items-start">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Today's Patient</h3>
+            <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
+              <Users size={16} />
             </div>
           </div>
-          <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
-            <Users size={20} />
+          <div className="flex items-baseline gap-1.5 mt-auto relative z-10">
+            <span className="text-[36px] font-extrabold text-[#061E8A] leading-none">{patientsSeenCount}</span>
           </div>
         </div>
 
         {/* Current Duty */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow duration-300">
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-              Current Duty
-            </h3>
-            <div className="flex items-baseline gap-1.5 mt-2">
-              <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">
-                {currentDuty}
-              </span>
+        <div className="bg-white rounded-[20px] p-5 border border-gray-100 flex flex-col justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-[130px] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)] transition-all duration-300 transform hover:-translate-y-1 relative">
+          <div className="flex justify-between items-start">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Current Duty</h3>
+            <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
+              <OTIcon className="w-4 h-4" />
             </div>
           </div>
-          <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
-            <Clock size={20} />
+          <div className="flex flex-col justify-end mt-auto relative z-10">
+            <span className="text-[32px] font-extrabold text-[#061E8A] leading-none">
+              {currentDuty && currentDuty.includes(': ') ? currentDuty.split(': ')[1] : currentDuty}
+            </span>
+          </div>
+          {currentDuty && currentDuty.includes(': ') && (
+            <span className="absolute bottom-5 right-5 text-[12px] font-bold text-gray-400 uppercase tracking-wider">
+              {currentDuty.split(': ')[0]}
+            </span>
+          )}
+        </div>
+
+        {/* Surgeries */}
+        <div className="bg-white rounded-[20px] p-5 border border-gray-100 flex flex-col justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-[130px] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)] transition-all duration-300 transform hover:-translate-y-1 relative overflow-hidden group">
+          <div className="flex justify-between items-start relative z-10">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Surgeries</h3>
+            <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
+              <OTIcon className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-1.5 mt-auto relative z-10">
+            <span className="text-[36px] font-extrabold text-[#061E8A] leading-none">{surgeriesCount}</span>
           </div>
         </div>
 
-        {/* Efficiency Score */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow duration-300">
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Efficiency Score</h3>
-            <div className="flex items-baseline gap-1.5 mt-2">
-              <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">{efficiencyScorePercent}</span>
-              {efficiencyScorePercent !== '0%' && <span className="text-[12px] font-bold text-blue-500">today</span>}
-            </div>
-          </div>
-          <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
-            <TrendingUp size={20} />
-          </div>
-        </div>
       </div>
 
       {/* ================= MAIN COLUMN GRID ================= */}

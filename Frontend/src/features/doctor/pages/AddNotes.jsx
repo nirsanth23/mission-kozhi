@@ -224,7 +224,7 @@ const AddNotes = () => {
       });
       Swal.fire({
         title: 'Success!',
-        html: 'Reference sent to<br/>the Specialist successfully',
+        text: 'Reference sent to the Specialist successfully',
         icon: 'success',
         confirmButtonColor: '#061E8A',
         confirmButtonText: 'Done'

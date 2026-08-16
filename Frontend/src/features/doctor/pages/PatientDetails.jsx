@@ -278,7 +278,7 @@ const PatientDetails = () => {
     if (!activeSurgery) return;
     try {
       const isStart = action === 'start';
-      const confirmText = isStart ? 'Yes, Start Surgery' : 'Yes, Complete Surgery';
+      const confirmText = 'Yes';
       const actionText = isStart ? 'Begin Surgery?' : 'Complete Surgery?';
       
       const result = await Swal.fire({
@@ -291,7 +291,6 @@ const PatientDetails = () => {
       });
 
       if (result.isConfirmed) {
-        Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         const endpoint = `/api/admin/surgeries/${activeSurgery.id}/${action}`;
         const res = await axios.put(endpoint, {}, getAuthHeader());
         setActiveSurgery(res.data);
@@ -313,7 +312,7 @@ const PatientDetails = () => {
           const timelineData = await getPatientTimeline(patient.patientCode);
           setVisits(timelineData);
         }
-        Swal.fire('Success', `Surgery ${isStart ? 'started' : 'ended'} successfully!`, 'success');
+        window.dispatchEvent(new Event('surgeryStatusChanged'));
       }
     } catch (err) {
       console.error(`Failed to ${action} surgery`, err);
@@ -601,9 +600,9 @@ const PatientDetails = () => {
         {/* RIGHT COLUMN: Urgent Escalation, Recent Lab Results, Patient Roster */}
         <div className="flex flex-col gap-6 w-full">
           
-          {/* Quick Actions */}
-          <div className="bg-white rounded-[1.5rem] p-5 shadow-sm border border-gray-100">
-            <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-3">Quick Actions</h4>
+          {/* Consultation */}
+          <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm relative z-10">
+            <h4 className="text-[12px] font-bold text-gray-900 uppercase tracking-wider mb-3">Consultation</h4>
             <div className="flex flex-col gap-2">
               {
                 (() => {
