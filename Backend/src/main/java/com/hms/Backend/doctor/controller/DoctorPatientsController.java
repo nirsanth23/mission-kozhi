@@ -63,7 +63,7 @@ public class DoctorPatientsController {
             @RequestParam(name = "filter", required = false) String filter) {
         
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String currentDoctorCode = "HMS-DOC-002"; // default/fallback
+        String currentDoctorCode = ""; // no default — must resolve from auth
         if (authentication != null && authentication.isAuthenticated()
                 && authentication.getName() != null
                 && !"anonymousUser".equalsIgnoreCase(authentication.getName())) {

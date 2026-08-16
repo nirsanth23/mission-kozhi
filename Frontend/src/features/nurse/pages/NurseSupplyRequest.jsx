@@ -408,10 +408,10 @@ const NurseSupplyRequest = () => {
 
   return (
     <NurseLayout>
-      <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <div className="space-y-6 max-w-7xl mx-auto">
         <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Supply Request</h1>
+          <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Supply Request</h1>
           <p className="text-gray-500 text-sm mt-1">
             Nurse: {context.nurseName} ({context.nurseId}) | Role: {context.nurseCategory}
             {context.assignedWard && ` | Unit: ${context.assignedWard}`}
@@ -483,7 +483,7 @@ const NurseSupplyRequest = () => {
         <div className="lg:col-span-1">
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <PackageSearch className="w-5 h-5 text-indigo-500" />
+              <PackageSearch className="w-5 h-5 text-[#061E8A]" />
               New Request
             </h2>
 
@@ -494,7 +494,7 @@ const NurseSupplyRequest = () => {
                   <button
                     type="button"
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-left bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none flex justify-between items-center transition-all duration-200"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-left bg-white focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none flex justify-between items-center transition-all duration-200"
                   >
                     {(() => {
                       const selectedItem = items.find(item => Number(item.id) === Number(formData.itemId));
@@ -520,7 +520,7 @@ const NurseSupplyRequest = () => {
                               type="button"
                               onClick={() => setSelectedCategory(cat)}
                               className={`px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wide rounded-lg whitespace-nowrap transition-all duration-200 ${selectedCategory === cat
-                                  ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/10'
+                                  ? 'bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/10'
                                   : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'
                                 }`}
                             >
@@ -569,7 +569,7 @@ const NurseSupplyRequest = () => {
                                   setIsDropdownOpen(false);
                                 }}
                                 className={`w-full text-left px-4 py-2.5 text-xs flex justify-between items-center transition-all ${isChosen
-                                    ? 'bg-indigo-50/70 text-indigo-700 font-bold'
+                                    ? 'bg-blue-50/80 text-[#061E8A] font-bold'
                                     : 'hover:bg-slate-50/70 text-gray-700'
                                   }`}
                               >
@@ -579,7 +579,7 @@ const NurseSupplyRequest = () => {
                                     Category: {item.category || 'General'} | Available: {item.availableStock || 0} {item.unit || ''}
                                   </div>
                                 </div>
-                                {isChosen && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                                {isChosen && <Check className="w-3.5 h-3.5 text-[#061E8A] shrink-0" />}
                               </button>
                             );
                           })
@@ -602,7 +602,7 @@ const NurseSupplyRequest = () => {
                   min="1"
                   value={formData.quantity}
                   onChange={handleInputChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
                   required
                 />
               </div>
@@ -613,7 +613,7 @@ const NurseSupplyRequest = () => {
                   name="priority"
                   value={formData.priority}
                   onChange={handleInputChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
                 >
                   <option value="ROUTINE">Routine</option>
                   <option value="URGENT">Urgent</option>
@@ -629,7 +629,7 @@ const NurseSupplyRequest = () => {
                   value={formData.reason}
                   onChange={handleInputChange}
                   placeholder="Why is this supply needed?"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none resize-none"
                   required
                 />
               </div>
@@ -637,7 +637,7 @@ const NurseSupplyRequest = () => {
               <button
                 type="submit"
                 disabled={loading || items.length === 0}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition-colors disabled:opacity-50"
+                className="w-full bg-[#061E8A] hover:bg-[#04155f] text-white font-bold py-2.5 px-4 rounded-xl transition-all shadow-sm disabled:opacity-50"
               >
                 {loading ? 'Submitting...' : 'Submit Request'}
               </button>

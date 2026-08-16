@@ -4,7 +4,7 @@ import { ArrowLeft, User, Calendar, Clock, Activity, AlertCircle, CheckCircle } 
 import { getDoctorPatient, getDoctorPatients } from '../api/patientsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 
 const getAuthHeader = () => {
   try {

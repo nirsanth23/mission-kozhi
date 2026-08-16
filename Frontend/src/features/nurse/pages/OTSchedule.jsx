@@ -171,9 +171,9 @@ export default function OTSchedule() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4">
+      <div className="flex flex-col gap-6">
         {/* Title */}
-        <h1 className="text-2xl font-black text-[#061E8A]">Ward Overview</h1>
+        <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Ward Overview</h1>
 
         {/* ─── Top Row: 3 Stat Cards ─── */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

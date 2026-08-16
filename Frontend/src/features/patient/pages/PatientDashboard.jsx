@@ -20,6 +20,7 @@ import LabResultsView from "../components/LabResultsView";
 import MedicalRecordsView from "./MedicalRecordsView";
 import PatientProfilePicModal from "../components/PatientProfilePicModal";
 import { getSession } from "../../auth/services/authService";
+import Swal from 'sweetalert2';
 
 export default function PatientDashboard() {
   const [patient, setPatient] = useState({
@@ -423,7 +424,7 @@ export default function PatientDashboard() {
 
             <div className="flex gap-4 w-full md:w-auto">
               <button 
-                onClick={() => alert("Calling Emergency Service: +94 11 234 5678")}
+                onClick={() => Swal.fire("Calling Emergency Service: +94 11 234 5678")}
                 className="flex-1 md:flex-none px-6 py-3 bg-white text-[#002094] rounded-xl font-bold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 hover:bg-blue-50 cursor-pointer"
               >
                 <PhoneCall className="w-4 h-4" />
@@ -431,7 +432,7 @@ export default function PatientDashboard() {
               </button>
 
               <button 
-                onClick={() => alert("Connecting you with the on-duty Physician...")}
+                onClick={() => Swal.fire("Connecting you with the on-duty Physician...")}
                 className="flex-1 md:flex-none px-6 py-3 bg-[#001773] hover:bg-[#00115c] text-white border border-blue-900 rounded-xl font-bold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4" />
