@@ -172,9 +172,7 @@ public class DoctorDutyFeeService {
                     duty.setMaxSlots(0);
                 } else {
                     String timeRange = "";
-                    if (dayNode.has("timeRange") && !dayNode.path("timeRange").asText().isBlank()) {
-                        timeRange = dayNode.path("timeRange").asText();
-                    } else if (dayNode.has("slots") && dayNode.path("slots").isArray() && !dayNode.path("slots").isEmpty()) {
+                    if (dayNode.has("slots") && dayNode.path("slots").isArray() && !dayNode.path("slots").isEmpty()) {
                         JsonNode slot0 = dayNode.path("slots").get(0);
                         String from = slot0.path("from").asText("");
                         String to = slot0.path("to").asText("");
@@ -184,6 +182,8 @@ public class DoctorDutyFeeService {
                         if (slot0.has("maxSlots")) {
                             duty.setMaxSlots(slot0.path("maxSlots").asInt(20));
                         }
+                    } else if (dayNode.has("timeRange") && !dayNode.path("timeRange").asText().isBlank()) {
+                        timeRange = dayNode.path("timeRange").asText();
                     }
 
                     if (duty.getMaxSlots() == null || duty.getMaxSlots() == 0) {

@@ -944,37 +944,46 @@ export default function DutySchedule() {
     setDraftFees(savedFees);
   };
 
-  const handleSaveAddedSlot = () => {
+  const handleSaveAddedSlot = async () => {
     if (!addSlotModal || !newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo)
       return;
 
     const { dayIndex, slotIndex } = addSlotModal;
+    const fromStr = formatTimeTo12Hour(newSlotFrom);
+    const toStr = formatTimeTo12Hour(newSlotTo);
+    const mSlots = parseInt(newSlotMaxSlots, 10) || 10;
+
     const newSlot = {
-      from: formatTimeTo12Hour(newSlotFrom),
-      to: formatTimeTo12Hour(newSlotTo),
-      maxSlots: parseInt(newSlotMaxSlots, 10) || 10,
+      from: fromStr,
+      to: toStr,
+      maxSlots: mSlots,
       active: true,
     };
 
-    setSchedule((prev) =>
-      prev.map((item, index) => {
-        if (index !== dayIndex) return item;
+    const nextSchedule = (schedule || []).map((item, index) => {
+      if (index !== dayIndex) return item;
 
-        const updatedSlots = [...item.slots];
-        if (slotIndex !== undefined) {
-            updatedSlots[slotIndex] = newSlot;
-        } else {
-            updatedSlots.push(newSlot);
-        }
+      const updatedSlots = [...(item.slots || [])];
+      if (slotIndex !== undefined) {
+        updatedSlots[slotIndex] = newSlot;
+      } else {
+        updatedSlots.push(newSlot);
+      }
 
-        return {
-          ...item,
-          slots: updatedSlots,
-          offDuty: false,
-          active: true,
-        };
-      })
-    );
+      return {
+        ...item,
+        timeRange: `${fromStr} TO ${toStr}`,
+        slots: updatedSlots,
+        slotsCount: mSlots,
+        offDuty: false,
+        active: true,
+      };
+    });
+
+    setSchedule(nextSchedule);
+    try {
+      await upsertDoctorConfig(savedFees, nextSchedule);
+    } catch (e) {}
 
     setAddSlotModal(null);
     setNewSlotFrom("");
@@ -2050,6 +2059,11 @@ function WardDutyView({
                         <button
                           type="button"
                           onClick={() => {
+                            const dateStr = getDayDateStr(day.logicalIndex);
+                            if (checkPastSlot(dateStr)) {
+                              if (typeof showPastWarning === "function") showPastWarning();
+                              return;
+                            }
                             setWardAddModal({ wardId: wardKey, shift: "Day Shift", dayIndex: day.logicalIndex });
                             setWardDoctorSearch("");
                           }}
@@ -2137,6 +2151,8 @@ function WardDutyView({
           wards={wards}
           currentWeekStart={currentWeekStart}
           getDateStringForDayIndex={getDateStringForDayIndex}
+          checkPastSlot={checkPastSlot}
+          showPastWarning={showPastWarning}
         />
       )}
     </div>
@@ -2146,7 +2162,7 @@ function WardDutyView({
 function WardAssignDoctorModal({
   wardAddModal, setWardAddModal, generalDoctors,
   wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY, unitType, wards,
-  currentWeekStart, getDateStringForDayIndex,
+  currentWeekStart, getDateStringForDayIndex, checkPastSlot, showPastWarning,
 }) {
   const getDocId = (doc) => {
     if (!doc) return "HMS-DOC-001";
@@ -2181,6 +2197,13 @@ function WardAssignDoctorModal({
     if (!selectedDoctorId) return;
     const { wardId, dayIndex } = wardAddModal;
     const dateStr = getDayDateStr(dayIndex);
+
+    if (checkPastSlot && checkPastSlot(dateStr)) {
+      if (typeof showPastWarning === "function") showPastWarning();
+      setWardAddModal(null);
+      return;
+    }
+
     const foundDoc = generalDoctors.find(d => getDocId(d) === selectedDoctorId) || { doctorId: selectedDoctorId, doctorName: selectedDoctorId };
     const doctorRecord = {
       doctorId: getDocId(foundDoc),
