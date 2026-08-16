@@ -2204,24 +2204,34 @@ function WardAssignDoctorModal({
 
     const shiftsToAssign = selectedShift === "ALL" ? ["Day Shift", "Night Shift"] : [selectedShift];
 
-    // Conflict Check: A doctor can only be assigned to ONE shift per day across ALL rooms and ALL shifts
     const ALL_SHIFTS = ["Day Shift", "Night Shift"];
     let conflictFound = false;
     let conflictingRoomName = "";
     let conflictingShift = "";
 
+    const isSameDoc = (d, targetDoc) => {
+      if (!d || !targetDoc) return false;
+      const dId = typeof d === "string" ? d : (d.doctorId || d.doctor_id || d.id || "");
+      const dName = typeof d === "string" ? d : (d.doctorName || d.doctor_name || d.name || "");
+      const tId = targetDoc.doctorId || targetDoc.doctor_id || targetDoc.id || "";
+      const tName = targetDoc.doctorName || targetDoc.doctor_name || targetDoc.name || "";
+      
+      if (tId && dId && String(dId).trim().toLowerCase() === String(tId).trim().toLowerCase()) return true;
+      if (tName && dName && String(dName).trim().toLowerCase() === String(tName).trim().toLowerCase()) return true;
+      if (typeof d === "string") {
+        if (tId && d.includes(tId)) return true;
+        if (tName && d.includes(tName)) return true;
+      }
+      return false;
+    };
+
     Object.entries(wardAssignments || {}).forEach(([targetWardId, wardObj]) => {
       ALL_SHIFTS.forEach(sName => {
-        // Skip exact same ward and shift being assigned
-        if (String(targetWardId) === String(wardId) && shiftsToAssign.includes(sName)) {
-          return;
-        }
-
         const docList = (wardObj[sName] || {})[dateStr] || (wardObj[sName] || {})[dayIndex] || [];
-        if (docList.some(d => (typeof d === "string" ? d : d.doctorId) === doctorRecord.doctorId)) {
+        if (docList.some(d => isSameDoc(d, doctorRecord))) {
           conflictFound = true;
-          const matchingRoom = (wards || []).find(w => String(w.id || w.name) === String(targetWardId));
-          conflictingRoomName = matchingRoom ? matchingRoom.name : targetWardId;
+          const matchingRoom = (wards || []).find(w => String(w.id || w.name || w.roomNumber) === String(targetWardId));
+          conflictingRoomName = matchingRoom ? (matchingRoom.name || matchingRoom.roomNumber || matchingRoom.id) : targetWardId;
           conflictingShift = sName;
         }
       });
@@ -2235,7 +2245,7 @@ function WardAssignDoctorModal({
         shiftsToAssign.forEach(sName => {
           const shiftData = updatedShifts[sName] || {};
           const existing = shiftData[dateStr] || shiftData[dayIndex] || [];
-          if (!existing.some(d => (typeof d === "string" ? d : d.doctorId) === doctorRecord.doctorId)) {
+          if (!existing.some(d => isSameDoc(d, doctorRecord))) {
             updatedShifts[sName] = {
               ...shiftData,
               [dateStr]: [...existing, doctorRecord],
@@ -2260,18 +2270,12 @@ function WardAssignDoctorModal({
         html: `
           <div class="text-left text-slate-600 text-sm space-y-2 mt-2">
             <p>Doctor <strong class="text-slate-800">${doctorRecord.doctorName} (${doctorRecord.doctorId})</strong> is currently assigned to <strong class="text-slate-800">${conflictingRoomName}</strong> for the <strong>${conflictingShift}</strong> on this date.</p>
-            <p class="pt-2 font-medium text-slate-700">Would you still like to proceed with this assignment?</p>
+            <p class="pt-2 font-medium text-slate-700">Cannot assign doctor to multiple duties on the same date.</p>
           </div>
         `,
-        showCancelButton: true,
-        confirmButtonText: "Yes, Assign anyway",
-        cancelButtonText: "Cancel",
+        confirmButtonText: "OK",
         confirmButtonColor: "#061E8A",
-        cancelButtonColor: "#64748b",
-      }).then((result) => {
-        if (result.isConfirmed) {
-          executeAssign();
-        }
+        showCancelButton: false,
       });
       return;
     }
