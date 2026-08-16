@@ -82,46 +82,46 @@ export default function HeadNurseDashboard() {
   };
 
   return (
-    <div className="flex flex-col gap-6 font-['Inter',sans-serif]">
+    <div className="flex flex-col gap-6 font-sans">
       
       {/* ================= HEADER ================= */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-extrabold text-[#061E8A] tracking-tight leading-tight">
+          <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight leading-tight">
             Good {now.getHours() < 12 ? 'Morning' : now.getHours() < 18 ? 'Afternoon' : 'Evening'}, {formatName(profile?.name)}
           </h1>
-          <p className="text-[14px] text-gray-500 font-medium mt-1 flex items-center gap-2">
+          <p className="text-xs text-slate-500 font-medium mt-1 flex items-center gap-2">
             {loading ? (
               <span className="animate-pulse bg-gray-200 h-4 w-48 rounded"></span>
             ) : !stats?.assignedUnit || stats.assignedUnit === "No active shift" || stats.assignedUnit.includes("No active") ? (
               <>
-                <span className="font-bold text-gray-700">Head Nurse</span>
-                <span className="text-gray-300">•</span>
+                <span className="font-bold text-slate-700">Head Nurse</span>
+                <span className="text-slate-300">•</span>
                 <span>No active unit assignment for this shift</span>
               </>
             ) : (
               <>
-                <span className="font-bold text-gray-700">Head Nurse</span>
-                <span className="text-gray-300">•</span>
+                <span className="font-bold text-slate-700">Head Nurse</span>
+                <span className="text-slate-300">•</span>
                 <span>{stats?.assignedUnit === 'Global View' ? 'Global Administration' : stats?.assignedUnit}</span>
-                <span className="text-gray-300">•</span>
+                <span className="text-slate-300">•</span>
                 <span>{stats?.currentShiftLabel || "No Active Shift"}</span>
               </>
             )}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100">
-            <Clock size={18} className="text-[#061E8A]" />
-            <span className="text-[13px] font-bold text-gray-700">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+          <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-xl shadow-sm border border-slate-200">
+            <Clock size={16} className="text-[#061E8A]" />
+            <span className="text-xs font-bold text-slate-700">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
           </div>
           <div className="flex items-center gap-2 mt-1 px-2">
             {!loading && stats?.assignedUnit && (
-              <span className="text-[10px] font-bold text-[#061E8A] bg-[#EAF6FF] px-2 py-0.5 rounded uppercase tracking-widest">
+              <span className="text-[10px] font-bold text-[#061E8A] bg-[#EAF6FF] px-2 py-0.5 rounded uppercase tracking-wider">
                 {stats.assignedUnit === 'Global View' ? 'Global Administration' : 'Unit Administration'}
               </span>
             )}
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
               Last updated {now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
             </span>
           </div>
@@ -131,18 +131,18 @@ export default function HeadNurseDashboard() {
       {/* ================= KPI CARDS ================= */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* Unit Status */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Unit Occupancy</h3>
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Unit Occupancy</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
               {loading ? (
-                <span className="text-[28px] font-extrabold text-gray-400 leading-none">—</span>
+                <span className="text-2xl font-black text-slate-400 leading-none">—</span>
               ) : !stats?.assignedUnit || stats?.assignedUnit === "Loading..." ? (
-                <span className="text-[28px] font-extrabold text-gray-400 leading-none">—</span>
+                <span className="text-2xl font-black text-slate-400 leading-none">—</span>
               ) : (
                 <>
-                  <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">{stats.bedOccupancyPercent}%</span>
-                  <span className="text-[12px] font-bold text-gray-400">{stats.unitBedsOccupied} of {stats.unitBedsTotal} Beds</span>
+                  <span className="text-2xl font-black text-[#061E8A] leading-none">{stats.bedOccupancyPercent}%</span>
+                  <span className="text-xs font-bold text-slate-400">{stats.unitBedsOccupied} of {stats.unitBedsTotal} Beds</span>
                 </>
               )}
             </div>
@@ -155,13 +155,13 @@ export default function HeadNurseDashboard() {
         {/* Assigned Staff */}
         <div 
           onClick={() => handleCardClick('onduty')}
-          className={`bg-white rounded-2xl p-5 border shadow-sm flex items-center justify-between cursor-pointer transition-all duration-300 ${activeDetail === 'onduty' ? 'border-[#061E8A] shadow-md ring-1 ring-[#061E8A]/20' : 'border-gray-200 hover:border-[#061E8A]/50'}`}
+          className={`bg-white rounded-2xl p-5 border shadow-sm flex items-center justify-between cursor-pointer transition-all duration-300 ${activeDetail === 'onduty' ? 'border-[#061E8A] shadow-md ring-1 ring-[#061E8A]/20' : 'border-slate-200 hover:border-[#061E8A]/50'}`}
         >
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">On Duty Staff</h3>
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">On Duty Staff</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
-              <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">{loading ? "-" : stats?.todayAssignedNurses || 0}</span>
-              <span className="text-[12px] font-bold text-gray-400">Nurses</span>
+              <span className="text-2xl font-black text-[#061E8A] leading-none">{loading ? "-" : stats?.todayAssignedNurses || 0}</span>
+              <span className="text-xs font-bold text-slate-400">Nurses</span>
             </div>
           </div>
           <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
@@ -170,17 +170,17 @@ export default function HeadNurseDashboard() {
         </div>
 
         {/* Critical Cases */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Critical Cases</h3>
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Critical Cases</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
-              <span className={`text-[28px] font-extrabold leading-none ${!loading && stats?.criticalCasesCount > 0 ? 'text-rose-600' : 'text-gray-400'}`}>
+              <span className={`text-2xl font-black leading-none ${!loading && stats?.criticalCasesCount > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
                 {loading ? "-" : stats?.criticalCasesCount || 0}
               </span>
-              <span className="text-[12px] font-bold text-gray-400">Patients</span>
+              <span className="text-xs font-bold text-slate-400">Patients</span>
             </div>
           </div>
-          <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${!loading && stats?.criticalCasesCount > 0 ? 'bg-rose-100 text-rose-600' : 'bg-gray-100 text-gray-400'}`}>
+          <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${!loading && stats?.criticalCasesCount > 0 ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-400'}`}>
             <AlertTriangle size={20} />
           </div>
         </div>

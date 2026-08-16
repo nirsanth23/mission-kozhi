@@ -242,11 +242,11 @@ export default function PatientDischargeManagement() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4">
+      <div className="flex flex-col gap-6">
         {/* ─── Header ─── */}
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-2xl font-black text-[#061E8A]">Patient Discharge Management</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Patient Discharge Management</h1>
             <p className="text-sm text-gray-400 mt-1">Manage clinical and administrative workflows for patient checkout.</p>
           </div>
           <div className="flex gap-3">

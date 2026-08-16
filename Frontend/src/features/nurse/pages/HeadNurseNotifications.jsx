@@ -125,11 +125,11 @@ export default function HeadNurseNotifications() {
 
   return (
     <NurseLayout>
-      <div className="max-w-6xl mx-auto px-4 py-8 font-sans">
-        
-        <div className="flex justify-between items-start mb-8">
+      <div className="max-w-6xl mx-auto font-sans space-y-6">
+        {/* Header Section */}
+        <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-black text-[#041B83] mb-2">Nursing Administration Alerts</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-1">Nursing Administration Alerts</h1>
             <p className="text-sm font-medium text-gray-500">
               Real-time staffing and compliance alerts generated from the active Duty Schedule.
             </p>
