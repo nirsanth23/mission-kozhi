@@ -23,7 +23,7 @@ function normalizePreferences(data = {}, fallback = DEFAULT_PREFERENCES) {
     notifPrescriptionQueue:
       data.notifPrescriptionQueue ?? fallback.notifPrescriptionQueue,
     notifSound: data.notifSound ?? fallback.notifSound,
-    twoFactor: data.twoFactor ?? fallback.twoFactor,
+    twoFactor: data.mfaEnabled ?? data.twoFactor ?? fallback.twoFactor,
   };
 }
 
@@ -50,8 +50,9 @@ export default function usePharmacistPreferences(initialPreferences = {}) {
   // Save merged values to backend so partial updates do not reset other preferences.
   const savePreferences = useCallback(
     async (nextValues = {}) => {
+      const { twoFactor, ...rest } = nextValues;
       const payload = normalizePreferences(
-        { ...preferences, ...nextValues },
+        { ...preferences, ...rest },
         defaults
       );
 

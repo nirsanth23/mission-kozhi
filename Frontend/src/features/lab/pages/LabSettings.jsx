@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, RefreshCw, Settings } from 'lucide-react';
 import { getLabProfile, updateLabProfile, getMySignature, uploadSignature, getLabDashboardStats } from '../services/labService';
-import { changePassword, logout, getSecurityPolicy } from '../../auth/services/authService';
+import { changePassword, logout, getSecurityPolicy, getMyTrustedDevices, revokeMyTrustedDevice } from '../../auth/services/authService';
 import { useNavigate, Link } from 'react-router-dom';
 import SignatureCanvas from 'react-signature-canvas';
 import Swal from 'sweetalert2';
@@ -44,7 +44,8 @@ const LabSettings = () => {
 
   // Security settings state
   const [policyTimeout, setPolicyTimeout] = useState("30");
-  const [twoFactor, setTwoFactor] = useState(true);
+  const [trustedDevices, setTrustedDevices] = useState([]);
+  const [loadingDevices, setLoadingDevices] = useState(false);
 
   // Signature state
   const [signatureUrl, setSignatureUrl] = useState('');
@@ -156,6 +157,60 @@ const LabSettings = () => {
       pending: s?.pendingTests || 0
     })).catch(() => {});
   }, []);
+
+  const loadDevices = async () => {
+    try {
+      setLoadingDevices(true);
+      const data = await getMyTrustedDevices();
+      setTrustedDevices(data || []);
+    } catch (err) {
+      console.error('Failed to load trusted devices:', err);
+    } finally {
+      setLoadingDevices(false);
+    }
+  };
+
+  const handleRevokeDevice = async (deviceId) => {
+    try {
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: "This device will no longer be trusted for MFA bypass.",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#061E8A',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, remove it!'
+      });
+
+      if (result.isConfirmed) {
+        await revokeMyTrustedDevice(deviceId);
+        Swal.fire({
+          icon: 'success',
+          title: 'Removed!',
+          text: 'Trusted device has been removed.',
+          timer: 2000,
+          showConfirmButton: false,
+          toast: true,
+          position: 'top-end'
+        });
+        loadDevices();
+      }
+    } catch (err) {
+      console.error('Failed to revoke device:', err);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to remove trusted device.',
+        confirmButtonColor: '#061E8A'
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'privacy') {
+      loadDevices();
+    }
+  }, [activeTab]);
 
   const tabs = [
     { id: 'profile', name: 'Profile', icon: User },
@@ -775,15 +830,53 @@ const LabSettings = () => {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                        <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl text-left">
                           <div className="flex gap-4 items-center">
                             <Shield className="text-[#061E8A]" size={22} />
                             <div>
                               <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
-                              <p className="text-[12px] text-gray-500">Add an extra layer of security to your account.</p>
+                              <p className="text-[12px] text-gray-550 mt-1 font-semibold">
+                                {profile?.mfaEnabled 
+                                  ? "Two-Step Verification: Enabled — required by your organization" 
+                                  : "Two-Step Verification: Disabled — contact your administrator"}
+                              </p>
                             </div>
                           </div>
-                          <input type="checkbox" checked={twoFactor} onChange={() => setTwoFactor(!twoFactor)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                        </div>
+
+                        <div className="flex flex-col gap-4 border border-gray-100 rounded-2xl p-5 bg-white text-left">
+                          <div className="flex items-center gap-3">
+                            <Smartphone className="text-[#061E8A]" size={22} />
+                            <div>
+                              <p className="text-[14px] font-bold text-gray-800">Remembered / Trusted Devices</p>
+                              <p className="text-[12px] text-gray-550">Devices that skip the MFA prompt when logging in.</p>
+                            </div>
+                          </div>
+
+                          {loadingDevices ? (
+                            <p className="text-sm text-gray-500 animate-pulse">Loading trusted devices...</p>
+                          ) : trustedDevices.length === 0 ? (
+                            <p className="text-xs text-gray-450 italic">No trusted devices registered.</p>
+                          ) : (
+                            <div className="flex flex-col gap-3 mt-2">
+                              {trustedDevices.map((device) => (
+                                <div key={device.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                  <div className="flex flex-col gap-0.5">
+                                    <p className="text-[13px] font-bold text-gray-800">{device.deviceLabel || 'Unknown Device'}</p>
+                                    <p className="text-[11px] text-gray-500">
+                                      IP: {device.lastUsedIp || 'N/A'} • Expires: {device.expiresAt ? new Date(device.expiresAt).toLocaleDateString() : 'N/A'}
+                                    </p>
+                                  </div>
+                                  <button
+                                    onClick={() => handleRevokeDevice(device.id)}
+                                    className="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border-none cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
 
                         <div className="p-5 bg-blue-50/50 rounded-2xl flex gap-4 items-start border border-blue-100">

@@ -14,4 +14,4 @@ fi
 
 # Navigate to backend and run
 cd Backend
-./mvnw spring-boot:run -Dspring-boot.run.jvmArguments="-Dapp.data.seed.enabled=true" -Denforcer.skip=true
+./mvnw compile spring-boot:run -Dmaven.test.skip=true -Dspring-boot.run.jvmArguments="-Dapp.data.seed.enabled=true" -Denforcer.skip=true

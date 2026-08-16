@@ -6,9 +6,12 @@ import com.hms.Backend.admin.model.*;
 import com.hms.Backend.admin.repository.*;
 import com.hms.Backend.login.model.User;
 import com.hms.Backend.login.repository.UserRepository;
+import com.hms.Backend.admin.repository.PasswordPolicyRepository;
+import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.mail.SimpleMailMessage;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
@@ -36,10 +39,16 @@ public class UserRegistrationService {
   private UserRepository userRepository;
 
   @Autowired
+  private PasswordPolicyRepository passwordPolicyRepository;
+
+  @Autowired
   private PasswordEncoder passwordEncoder;
 
   @Autowired
   private JavaMailSender mailSender;
+
+  @Value("${spring.mail.username:noreply@healingnestcare.com}")
+  private String fromEmail;
 
   @Autowired
   private UserValidationService validationService;
@@ -363,8 +372,42 @@ public class UserRegistrationService {
         throw new IllegalArgumentException("Invalid role specified.");
     }
 
-    // Default fields since they aren't modeled dynamically yet
-    profile.put("mfaEnabled", false);
+    // Compute dynamic MFA state
+    boolean mfaEnabled = false;
+    String staffId = "";
+    
+    if (role.equals("Doctor")) staffId = (String) profile.get("doctorId");
+    else if (role.equals("Nurse")) staffId = (String) profile.get("nurseId");
+    else if (role.equals("Pharmacist")) staffId = (String) profile.get("pharmacistId");
+    else if (role.equals("Lab Technician")) staffId = (String) profile.get("labTechId");
+    else if (role.equals("Receptionist")) staffId = (String) profile.get("receptionistId");
+    
+    if (staffId != null && !staffId.isEmpty()) {
+        java.util.Optional<com.hms.Backend.login.model.User> optUser = userRepository.findByUsername(staffId);
+        if (optUser.isPresent()) {
+            com.hms.Backend.login.model.User u = optUser.get();
+            boolean globalMfa = false;
+            try {
+                com.hms.Backend.admin.model.PasswordPolicy policy = passwordPolicyRepository.findAll().stream()
+                        .filter(com.hms.Backend.admin.model.PasswordPolicy::isActive)
+                        .findFirst()
+                        .orElse(null);
+                
+                if (policy != null && policy.isMfaEnabledGlobally()) {
+                    if (policy.getMfaEnforcedRoles() != null && policy.getMfaEnforcedRoles().contains(u.getRole())) {
+                        globalMfa = true;
+                    }
+                }
+            } catch (Exception e) {
+                // Ignore
+            }
+            
+            // True if globally enforced and not exempt, OR individually enabled
+            mfaEnabled = u.isMfaEnabled() || (globalMfa && !u.isMfaExempt());
+        }
+    }
+
+    profile.put("mfaEnabled", mfaEnabled);
     profile.put("emailVerified", true);
 
     return profile;
@@ -578,14 +621,55 @@ public class UserRegistrationService {
 
   private void sendEmailChangeAlert(String oldEmail, String newEmail, String role) {
     try {
-      org.springframework.mail.SimpleMailMessage message = new org.springframework.mail.SimpleMailMessage();
-      message.setTo(oldEmail);
-      message.setSubject("Security Alert: Your Email Address Was Changed");
-      message.setText("Hello,\n\n" +
-          "This is an automated security alert. Your account email address for the " + role + " portal was recently changed to: " + newEmail + " by an Administrator.\n\n" +
-          "If you requested this change, no further action is needed.\n" +
-          "If you did NOT request this change, please contact your IT administrator immediately as your account may be compromised.\n\n" +
-          "Regards,\nHospital Management System");
+      String htmlBody = """
+          <!DOCTYPE html>
+          <html>
+          <head><meta charset="UTF-8"></head>
+          <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;">
+            <table width="100%%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:40px 0;">
+              <tr><td align="center">
+                <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.07);">
+                  <!-- Header -->
+                  <tr>
+                    <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
+                      <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
+                      <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
+                    </td>
+                  </tr>
+                  <!-- Body -->
+                  <tr>
+                    <td style="padding:40px;">
+                      <h2 style="color:#0f172a;font-size:20px;margin:0 0 8px;">Security Alert</h2>
+                      <p style="color:#64748b;font-size:15px;margin:0 0 20px;">Hello,</p>
+                      <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 32px;">
+                        This is an automated security alert. Your account email address for the %s portal was recently changed to: <strong style="color:#0f172a;">%s</strong> by an Administrator.
+                        <br><br>
+                        If you requested this change, no further action is needed.
+                        <br>
+                        If you did NOT request this change, please contact your IT administrator immediately as your account may be compromised.
+                      </p>
+                    </td>
+                  </tr>
+                  <!-- Footer -->
+                  <tr>
+                    <td style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;text-align:center;">
+                      <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Healing NestCare. All rights reserved.</p>
+                    </td>
+                  </tr>
+                </table>
+              </td></tr>
+            </table>
+          </body>
+          </html>
+          """.formatted(role, newEmail);
+
+      MimeMessage message = mailSender.createMimeMessage();
+      MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+      helper.setFrom(fromEmail, "Healing NestCare");
+      helper.setTo(oldEmail);
+      helper.setSubject("Security Alert: Your Email Address Was Changed");
+      helper.setText(htmlBody, true);
+
       mailSender.send(message);
     } catch (Exception e) {
       System.err.println("Failed to send security alert to old email: " + e.getMessage());
@@ -597,16 +681,59 @@ public class UserRegistrationService {
     // Fire and forget using a new thread so it doesn't block the UI
     new Thread(() -> {
       try {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setTo(email);
-        message.setSubject("Welcome to HMS - Your Login Credentials");
-        message.setText("Dear " + fullName + ",\n\n"
-            + "An administrator has created your staff account for the Hospital Management System.\n\n"
-            + "Your login details are:\n"
-            + "Username: " + username + "\n"
-            + "Password: " + rawPassword + "\n\n"
-            + "Please log in and change your password as soon as possible.\n\n"
-            + "Best regards,\nHMS Administration");
+        String htmlBody = """
+            <!DOCTYPE html>
+            <html>
+            <head><meta charset="UTF-8"></head>
+            <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;">
+              <table width="100%%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:40px 0;">
+                <tr><td align="center">
+                  <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.07);">
+                    <!-- Header -->
+                    <tr>
+                      <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
+                        <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
+                        <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
+                      </td>
+                    </tr>
+                    <!-- Body -->
+                    <tr>
+                      <td style="padding:40px;">
+                        <h2 style="color:#0f172a;font-size:20px;margin:0 0 8px;">Welcome to HMS!</h2>
+                        <p style="color:#64748b;font-size:15px;margin:0 0 20px;">Dear %s,</p>
+                        <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 32px;">
+                          An administrator has created your staff account for the Hospital Management System.
+                          <br><br>
+                          Your login details are:
+                          <br>
+                          Username: <strong style="color:#0f172a;">%s</strong>
+                          <br>
+                          Password: <strong style="color:#0f172a;">%s</strong>
+                          <br><br>
+                          Please log in and change your password as soon as possible.
+                        </p>
+                      </td>
+                    </tr>
+                    <!-- Footer -->
+                    <tr>
+                      <td style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;text-align:center;">
+                        <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Healing NestCare. All rights reserved.</p>
+                      </td>
+                    </tr>
+                  </table>
+                </td></tr>
+              </table>
+            </body>
+            </html>
+            """.formatted(fullName, username, rawPassword);
+
+        MimeMessage message = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+        helper.setFrom(fromEmail, "Healing NestCare");
+        helper.setTo(email);
+        helper.setSubject("Welcome to HMS - Your Login Credentials");
+        helper.setText(htmlBody, true);
+
         mailSender.send(message);
         System.out.println("Welcome email sent to " + email);
       } catch (Exception e) {

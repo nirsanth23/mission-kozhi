@@ -30,7 +30,12 @@ function SecuritySettings() {
     requireLowercase: true,
     requireNumbers: true,
     requireSpecialChars: true,
-    sessionTimeoutMinutes: 30
+    sessionTimeoutMinutes: 30,
+    mfaEnabledGlobally: false,
+    mfaEnforcedRoles: '',
+    mfaMethod: 'EMAIL',
+    mfaCodeExpiryMinutes: 10,
+    trustedDeviceDays: 14
   });
 
   useEffect(() => {
@@ -61,8 +66,20 @@ function SecuritySettings() {
 
   const fetchPolicy = async () => {
     try {
-      const data = await getSecurityPolicy();
-      setPolicy(data);
+      const data = await getSecurityPolicy() || {};
+      setPolicy({
+        minLength: data.minLength ?? 8,
+        requireUppercase: data.requireUppercase ?? true,
+        requireLowercase: data.requireLowercase ?? true,
+        requireNumbers: data.requireNumbers ?? true,
+        requireSpecialChars: data.requireSpecialChars ?? true,
+        sessionTimeoutMinutes: data.sessionTimeoutMinutes ?? 30,
+        mfaEnabledGlobally: data.mfaEnabledGlobally ?? false,
+        mfaEnforcedRoles: data.mfaEnforcedRoles || '',
+        mfaMethod: data.mfaMethod || 'EMAIL',
+        mfaCodeExpiryMinutes: (data.mfaCodeExpiryMinutes !== undefined && data.mfaCodeExpiryMinutes !== null) ? data.mfaCodeExpiryMinutes : 10,
+        trustedDeviceDays: (data.trustedDeviceDays !== undefined && data.trustedDeviceDays !== null) ? data.trustedDeviceDays : 14
+      });
     } catch (err) {
       setError("Failed to load security policy.");
     } finally {
@@ -125,6 +142,12 @@ function SecuritySettings() {
               className={`px-5 py-2 text-[14px] font-semibold rounded-lg transition-all ${activeTab === 'session' ? 'bg-[#061E8A] text-white shadow-sm' : 'text-gray-500 hover:text-[#061E8A] hover:bg-slate-50'}`}
             >
               Session Security
+            </button>
+            <button 
+              onClick={() => setActiveTab('mfa')}
+              className={`px-5 py-2 text-[14px] font-semibold rounded-lg transition-all ${activeTab === 'mfa' ? 'bg-[#061E8A] text-white shadow-sm' : 'text-gray-500 hover:text-[#061E8A] hover:bg-slate-50'}`}
+            >
+              MFA Policy
             </button>
             <button 
               onClick={() => setActiveTab('locked')}
@@ -275,6 +298,136 @@ function SecuritySettings() {
           </div>
         )}
 
+        {/* MFA POLICY TAB */}
+        {activeTab === 'mfa' && (
+          <div className="rounded-3xl bg-white shadow-sm border border-slate-100 overflow-hidden">
+            <div className="px-8 py-6 border-b border-slate-50 flex items-center justify-between bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-purple-50/80 rounded-xl">
+                  <Shield className="text-purple-600" size={22} />
+                </div>
+                <div>
+                  <h2 className="text-[18px] font-extrabold text-slate-800">MFA Policy</h2>
+                  <p className="text-[13px] text-slate-500 mt-0.5">Configure multi-factor authentication requirements.</p>
+                </div>
+              </div>
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="flex items-center gap-2 bg-[#061E8A] text-white px-6 py-2.5 rounded-xl text-[14px] font-bold shadow hover:bg-[#04155f] hover:shadow-md transition active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+                Save Policy
+              </button>
+            </div>
+
+            <div className="p-8 space-y-8">
+              {/* Enable MFA */}
+              <div className="flex items-start justify-between pb-6 border-b border-slate-100">
+                <div className="max-w-[70%]">
+                  <h3 className="text-[15px] font-bold text-slate-800">Enable MFA</h3>
+                  <p className="text-[13px] text-slate-500 mt-1">Require multi-factor authentication organization-wide.</p>
+                </div>
+                <button
+                  onClick={() => setPolicy({...policy, mfaEnabledGlobally: !policy.mfaEnabledGlobally})}
+                  className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${policy.mfaEnabledGlobally ? 'bg-primary' : 'bg-slate-200'}`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${policy.mfaEnabledGlobally ? 'translate-x-5' : 'translate-x-0'}`}
+                  />
+                </button>
+              </div>
+
+              {/* Enforced Roles */}
+              <div className="pb-6 border-b border-slate-100">
+                <h3 className="text-[15px] font-bold text-slate-800">Enforced for Roles</h3>
+                <p className="text-[13px] text-slate-500 mt-1 mb-4">Select the user roles for which MFA will be enforced.</p>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  {['ADMIN', 'DOCTOR', 'NURSE', 'PHARMACIST', 'LAB_TECHNICIAN', 'RECEPTIONIST'].map((role) => {
+                    const rolesArray = typeof policy.mfaEnforcedRoles === 'string'
+                      ? policy.mfaEnforcedRoles.split(',').map(r => r.trim()).filter(Boolean)
+                      : [];
+                    const isChecked = rolesArray.includes(role);
+
+                    const handleRoleToggle = () => {
+                      let newRoles;
+                      if (isChecked) {
+                        newRoles = rolesArray.filter(r => r !== role);
+                      } else {
+                        newRoles = [...rolesArray, role];
+                      }
+                      setPolicy({ ...policy, mfaEnforcedRoles: newRoles.join(',') });
+                    };
+
+                    return (
+                      <label key={role} className="flex items-center gap-3 cursor-pointer p-3 bg-slate-50 border border-slate-100 rounded-xl hover:bg-slate-100/50 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={handleRoleToggle}
+                          className="w-4.5 h-4.5 text-[#061E8A] border-slate-300 rounded focus:ring-[#061E8A] accent-[#061E8A]"
+                        />
+                        <span className="text-[13px] font-semibold text-slate-700">{role.replace('_', ' ')}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Verification Method */}
+              <div className="flex flex-col gap-3 max-w-xl pb-6 border-b border-slate-100">
+                <label className="text-[15px] font-bold text-slate-800">Verification Method</label>
+                <p className="text-[13px] text-slate-500 leading-relaxed">
+                  Select the default delivery method for multi-factor authentication codes.
+                </p>
+                <div className="mt-1">
+                  <select
+                    value={policy.mfaMethod || 'EMAIL'}
+                    onChange={(e) => setPolicy({...policy, mfaMethod: e.target.value})}
+                    className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+                  >
+                    <option value="EMAIL">Email OTP</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Code Expiry & Remember Device */}
+              <div className="grid md:grid-cols-2 gap-8 pb-4">
+                <div className="flex flex-col gap-3">
+                  <label className="text-[15px] font-bold text-slate-800">Code Expiry (Minutes)</label>
+                  <p className="text-[13px] text-slate-500 leading-relaxed">
+                    Set the validity period of the generated verification code.
+                  </p>
+                  <input
+                    type="number"
+                    min="1"
+                    max="60"
+                    value={policy.mfaCodeExpiryMinutes !== undefined ? policy.mfaCodeExpiryMinutes : 10}
+                    onChange={(e) => setPolicy({...policy, mfaCodeExpiryMinutes: Math.max(1, parseInt(e.target.value) || 1)})}
+                    className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  <label className="text-[15px] font-bold text-slate-800">Remember Device (Days)</label>
+                  <p className="text-[13px] text-slate-500 leading-relaxed">
+                    Set how long a user's device will be trusted after a successful MFA validation.
+                  </p>
+                  <input
+                    type="number"
+                    min="1"
+                    max="365"
+                    value={policy.trustedDeviceDays !== undefined ? policy.trustedDeviceDays : 14}
+                    onChange={(e) => setPolicy({...policy, trustedDeviceDays: Math.max(1, parseInt(e.target.value) || 1)})}
+                    className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+                  />
+                </div>
+              </div>
+
+            </div>
+          </div>
+        )}
+
         {/* LOCKED ACCOUNTS TAB */}
         {activeTab === 'locked' && (
           <div className="rounded-3xl bg-white shadow-sm border border-slate-100 overflow-hidden">
@@ -320,9 +473,16 @@ function SecuritySettings() {
                         <tr key={acc.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="py-5 px-8 text-[15px] font-bold text-slate-800">{acc.username}</td>
                           <td className="py-5 px-8 text-[14px] text-slate-600">
-                            <span className="px-2.5 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold">
-                              {acc.role}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="px-2.5 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold">
+                                {acc.role}
+                              </span>
+                              {acc.lockType && (
+                                <span className={`px-2 py-1.5 rounded-lg text-xs font-bold ${acc.lockType === 'MFA' ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-red-100 text-red-700 border border-red-200'}`}>
+                                  {acc.lockType}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-5 px-8 text-[15px] font-extrabold text-red-500">{acc.failedLoginAttempts}</td>
                           <td className="py-5 px-8 text-[14px] font-medium text-slate-600">{new Date(acc.lockedUntil).toLocaleString()}</td>

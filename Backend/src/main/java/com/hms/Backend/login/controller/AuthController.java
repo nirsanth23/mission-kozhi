@@ -23,11 +23,35 @@ public class AuthController {
     private final StaffPasswordResetService staffPasswordResetService;
     private final UserRepository userRepository;
 
-    //Catch the incoming JSON and maps it to LoginRequest DTO
+    @lombok.Data
+    @lombok.EqualsAndHashCode(callSuper = true)
+    public static class ExtendedLoginRequest extends com.hms.Backend.login.dto.LoginRequest {
+        private String deviceToken;
+    }
+
+    //Catch the incoming JSON and maps it to ExtendedLoginRequest DTO
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@Valid @RequestBody ExtendedLoginRequest request) {
         try {
-            LoginResponse response = authService.login(request);
+            Object response = authService.login(request, request.getDeviceToken());
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(401).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/verify-mfa")
+    public ResponseEntity<?> verifyMfa(@RequestBody Map<String, Object> payload) {
+        try {
+            String username = (String) payload.get("username");
+            String code = (String) payload.get("code");
+            Boolean rememberDevice = (Boolean) payload.get("rememberDevice");
+            if (rememberDevice == null) {
+                rememberDevice = false;
+            }
+            String deviceLabel = (String) payload.get("deviceLabel");
+
+            Object response = authService.verifyMfa(username, code, rememberDevice, deviceLabel);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             return ResponseEntity.status(401).body(Map.of("message", e.getMessage()));
