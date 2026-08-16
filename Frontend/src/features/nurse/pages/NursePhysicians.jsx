@@ -112,11 +112,11 @@ export default function NursePhysicians() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4">
+      <div className="flex flex-col gap-6">
         {/* ─── Header ─── */}
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-2xl font-black text-[#061E8A]">Shift Assignment Module</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Shift Assignment Module</h1>
             <p className="text-sm text-gray-400 mt-1">
               Current: Day Shift (07:00 - 19:00) • {currentFormattedDate}
             </p>

@@ -255,11 +255,11 @@ export default function NurseInpatientServices() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4 font-sans">
+      <div className="flex flex-col gap-6 font-sans">
         {/* Header */}
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-[28px] font-bold text-[#061E8A]">Patient Services</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Patient Services</h1>
             <p className="text-sm text-gray-500 mt-1">Manage inpatient visits, extra services, billing, discharge, and re-admission.</p>
           </div>
           <button

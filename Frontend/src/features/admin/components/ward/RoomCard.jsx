@@ -3,55 +3,55 @@ import { Bed as BedIcon, Trash2 } from "lucide-react";
 
 const RoomCard = ({ room, onDelete }) => {
   return (
-    <div className="group relative bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-xl hover:shadow-blue-50 transition-all duration-300">
-      <div className="flex items-start justify-between mb-6">
-        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
-          room.roomCategory === 'Dressing' ? 'bg-orange-50 text-orange-500' :
-          room.roomCategory === 'Injection' ? 'bg-pink-50 text-pink-500' :
-          room.roomCategory === 'Consultant' ? 'bg-purple-50 text-purple-500' : 'bg-blue-50 text-blue-500'
+    <div className="group relative bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs hover:shadow-md hover:border-[#061E8A]/30 transition-all duration-200">
+      <div className="flex items-start justify-between mb-3.5">
+        <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+          room.roomCategory === 'Dressing' ? 'bg-orange-50 text-orange-600' :
+          room.roomCategory === 'Injection' ? 'bg-pink-50 text-pink-600' :
+          room.roomCategory === 'Consultant' ? 'bg-blue-50 text-[#061E8A]' : 'bg-blue-50 text-[#061E8A]'
         }`}>
-          <BedIcon size={20} />
+          <BedIcon size={16} />
         </div>
         <div className="flex gap-2 items-center">
-          <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-            room.status === 'Available' ? 'bg-green-50 text-green-600' : 
-            room.status === 'Occupied' ? 'bg-red-50 text-red-600' :
-            'bg-orange-50 text-orange-600'
+          <div className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+            room.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 
+            room.status === 'Occupied' ? 'bg-rose-50 text-rose-700 border border-rose-100' :
+            'bg-amber-50 text-amber-700 border border-amber-100'
           }`}>
             {room.status}
           </div>
           {onDelete && (
             <button
-              onClick={() => onDelete(room.id, room.roomCategory)}
-              className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+              onClick={() => onDelete(room)}
+              className="p-1 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
               title="Delete Room"
             >
-              <Trash2 size={16} />
+              <Trash2 size={14} />
             </button>
           )}
         </div>
       </div>
 
-      <h4 className="text-lg font-black text-gray-900 mb-1">
+      <h4 className="text-sm font-bold text-slate-800 mb-0.5">
         {String(room.bedNumber || '').toLowerCase().startsWith('room') ? room.bedNumber : `Room ${room.bedNumber}`}
       </h4>
-      <div className="flex flex-col gap-2 mt-4">
-        <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">{room.roomCategory} Unit</p>
+      <div className="flex flex-col gap-2 mt-2">
+        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{room.roomCategory} Unit</p>
         
         {room.status === 'Occupied' ? (
-          <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100">
-            <p className="text-xs font-bold text-blue-800">
+          <div className="p-2.5 bg-blue-50/40 rounded-lg border border-blue-100/60">
+            <p className="text-xs font-bold text-[#061E8A]">
               Patient: {room.patientName || 'Occupied - patient details unavailable'}
             </p>
             {room.patientId && (
-              <p className="text-[10px] font-bold text-blue-600 mt-1">
+              <p className="text-[10px] font-medium text-slate-500 mt-0.5">
                 ID: {room.patientId}
               </p>
             )}
           </div>
         ) : (
-          <div className="p-3 bg-gray-50/50 rounded-xl border border-gray-100">
-            <p className="text-xs font-bold text-gray-400">
+          <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100">
+            <p className="text-[11px] font-medium text-slate-400">
               No active patient assigned
             </p>
           </div>

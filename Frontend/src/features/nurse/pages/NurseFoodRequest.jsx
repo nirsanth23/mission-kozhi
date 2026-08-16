@@ -64,21 +64,21 @@ const NurseFoodRequest = () => {
   }
 
   return (
-    <div className="p-6 bg-gray-50/50 min-h-[calc(100vh-80px)] rounded-3xl font-['Inter',sans-serif]">
-      <div className="mb-8">
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 mb-2 flex items-center gap-3">
-          <Utensils className="w-8 h-8 text-indigo-600" /> 
+    <div className="flex flex-col gap-6 font-sans">
+      <div className="mb-2">
+        <h1 className="text-2xl font-bold tracking-tight text-[#061E8A] mb-1 flex items-center gap-2.5">
+          <Utensils className="w-6 h-6 text-[#061E8A]" /> 
           Food Requests
         </h1>
-        <p className="text-gray-500 font-medium text-sm flex items-center gap-2">
-          Scope: <span className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-md">{profile?.wardNumber || profile?.targetName || 'Assigned Unit'}</span>
+        <p className="text-slate-500 font-medium text-xs flex items-center gap-2">
+          Scope: <span className="bg-[#EAF6FF] text-[#061E8A] px-2 py-0.5 rounded-md font-bold text-[11px]">{profile?.wardNumber || profile?.targetName || 'Assigned Unit'}</span>
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1">
-          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm sticky top-6">
-            <h2 className="text-xl font-bold text-gray-800 mb-6">Create Request</h2>
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm sticky top-6">
+            <h2 className="text-sm font-bold text-slate-800 mb-4">Create Request</h2>
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Meal Type</label>

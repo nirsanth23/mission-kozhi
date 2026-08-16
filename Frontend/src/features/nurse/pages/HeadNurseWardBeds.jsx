@@ -114,8 +114,8 @@ export default function HeadNurseWardBeds() {
   }
 
   return (
-    <div className="flex flex-col gap-6 px-2 py-4">
-      <h1 className="text-2xl font-black text-[#061E8A] mb-2">Clinical Area & Bed Coverage</h1>
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-2">Clinical Area & Bed Coverage</h1>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-5">

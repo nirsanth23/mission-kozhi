@@ -130,10 +130,10 @@ function NurseScheduleInternal() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4 font-sans">
+      <div className="flex flex-col gap-6 font-sans">
         {/* Header */}
         <div>
-          <h1 className="text-[28px] font-bold text-[#061E8A]">Schedule & Staff Hub</h1>
+          <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Schedule & Staff Hub</h1>
           <p className="text-sm text-gray-500 mt-1">View your past, current, and upcoming ward assignments.</p>
         </div>
 
