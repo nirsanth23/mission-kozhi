@@ -3,23 +3,23 @@ import { Layout, Plus, Trash2 } from "lucide-react";
 
 const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWardModal, handleDeleteWard, titleOverride, addBtnOverride, onAddClick }) => {
   return (
-    <div className="w-80 flex flex-col gap-6 overflow-hidden">
+    <div className="w-80 flex flex-col gap-4 overflow-hidden">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-          <Layout className="text-blue-600" /> {titleOverride || "Wards"}
+        <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+          <Layout size={18} className="text-[#061E8A]" /> {titleOverride || "Wards"}
         </h2>
         {addBtnOverride !== "HIDDEN" && (
           <button 
             onClick={onAddClick || (() => setShowAddWardModal(true))}
-            className="p-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition"
+            className="p-1.5 bg-blue-50 text-[#061E8A] rounded-lg hover:bg-blue-100 transition cursor-pointer"
             title={addBtnOverride}
           >
-            <Plus size={20} />
+            <Plus size={16} />
           </button>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-4 pr-2 custom-scrollbar">
+      <div className="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
         {wards.map(ward => {
           const wardBeds = beds.filter(b => ward.isDepartment ? b.departmentId === ward.realId || b.wardUnit === ward.name : b.wardUnit === ward.name || b.wardId === ward.realId);
           const total = wardBeds.length;
@@ -30,33 +30,33 @@ const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWar
             <div 
               key={ward.id}
               onClick={() => setSelectedWard(ward)}
-              className={`p-5 rounded-xl border-2 cursor-pointer transition-all relative group shadow-sm ${
-                selectedWard?.id === ward.id ? 'border-[#0A1B44] bg-blue-50/50' : 'border-gray-100 bg-white hover:border-[#0A1B44]/30'
+              className={`p-3.5 rounded-xl border cursor-pointer transition-all relative group shadow-xs ${
+                selectedWard?.id === ward.id ? 'border-[#061E8A] bg-blue-50/40 ring-1 ring-[#061E8A]' : 'border-slate-200/80 bg-white hover:border-[#061E8A]/40'
               }`}
             >
               <div className="flex justify-between items-start">
                 <div>
-                  <h3 className="font-bold text-gray-800">{ward.name}</h3>
-                  <p className="text-xs text-gray-500 font-medium mt-1">{ward.category} • Floor {ward.floor}</p>
+                  <h3 className="font-bold text-xs text-slate-800">{ward.name}</h3>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">{ward.category} • Floor {ward.floor}</p>
                 </div>
                 <button 
                   onClick={(e) => {
                     e.stopPropagation();
                     handleDeleteWard(ward.realId, ward.name, ward.isDepartment);
                   }}
-                  className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                  className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={14} />
                 </button>
               </div>
-              <div className="mt-4 flex items-center gap-2">
-                <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+              <div className="mt-3 flex items-center gap-2">
+                <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                   <div 
-                    className={`h-full transition-all duration-500 ${percent > 80 ? 'bg-red-500' : 'bg-blue-500'}`} 
+                    className={`h-full transition-all duration-500 ${percent > 80 ? 'bg-red-500' : 'bg-[#061E8A]'}`} 
                     style={{ width: `${percent}%` }}
                   ></div>
                 </div>
-                <span className="text-[10px] font-bold text-gray-400">{percent}% FULL</span>
+                <span className="text-[10px] font-bold text-slate-400">{percent}% FULL</span>
               </div>
             </div>
           );

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMedicineGroups } from "../context/MedicineGroupContext";
 import { FolderPlus, Save, X } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import Swal from 'sweetalert2';
 
 export default function EditGroup() {
     const navigate = useNavigate();
@@ -24,7 +25,7 @@ export default function EditGroup() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!groupName.trim()) {
-            alert("Please satisfy all mandatory definition fields.");
+            Swal.fire("Please satisfy all mandatory definition fields.");
             return;
         }
         try {

@@ -47,15 +47,14 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: UserPlus, label: "Ward Admission", path: "/nurse/ward-admission" },
     { icon: BedDouble, label: "Ward & Beds", path: "/nurse/beds" },
     { icon: Scissors, label: "OT Schedule", path: "/nurse/ot-schedule" },
+    { icon: HeartPulse, label: "Intraoperative Care", path: "/nurse/intraoperative-care" },
+    { icon: History, label: "Surgery History", path: "/nurse/surgery-history" },
     { icon: Users, label: "Patient Care", path: "/nurse/patients" },
     { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
-    { icon: ClipboardCheck, label: "Ward In-charge Assignment", path: "/nurse/head-nurse/ward-incharge" },
     { icon: Users, label: "Administration Schedule", path: "/nurse/head-nurse/schedule" },
-    { icon: Package, label: "Resources", path: "/nurse/inventory" },
     { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },
-    { icon: ClipboardCheck, label: "Food Requests", path: "/nurse/food-requests" },
     { icon: FileText, label: "Outpatient Requests", path: "/nurse/dressing-requests" },
     { icon: Bell, label: "Notifications", path: "/nurse/notifications" }
   ];
@@ -64,9 +63,7 @@ const Sidebar = ({ variant = "full" }) => {
   const alternateMenuItems = [
     { icon: Scissors, label: "OPERATION THEATER SCHEDULE", path: "/nurse/ot-schedule" },
     { icon: UserPlus, label: "PATIENTS ADMISSION", path: "/nurse/admissions" },
-    { icon: ClipboardCheck, label: "PATIENTS DISCHARGE", path: "/nurse/discharge-management" },
     { icon: Users, label: "PHYSICIANS", path: "/nurse/physicians" },
-    { icon: Package, label: "INVENTORY", path: "/nurse/inventory" },
     { icon: Package, label: "SUPPLY REQUEST", path: "/nurse/supply-request" },
   ];
 
@@ -81,16 +78,16 @@ const Sidebar = ({ variant = "full" }) => {
   const menuItems = getSidebarItemsForAssignment(assignmentType, hasReliableContext, rawMenuItems);
 
   return (
-    <aside className="h-full w-64 bg-gradient-to-b from-[#061E8A] to-[#041B83] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
+    <aside className="h-full w-64 bg-[#061E8A] text-slate-300 flex flex-col pt-6 pb-6 no-print overflow-hidden shadow-2xl font-sans border-r border-white/10 select-none">
       {/* Menu Section */}
-      <nav className="flex-1 overflow-y-auto pr-1">
+      <nav className="flex-1 overflow-y-auto px-3.5">
         {/* Only render menu items for "full" and "alternate" variants */}
         {variant !== "minimal" && (
-          <ul className="space-y-1">
+          <ul className="space-y-1.5">
             {menuItems.map((item, index) => {
               if (item.isHeader) {
                 return (
-                  <li key={`header-${index}`} className="px-6 py-2 mt-4 text-[10px] font-bold text-white/50 uppercase tracking-widest">
+                  <li key={`header-${index}`} className="px-3.5 py-2 mt-2 text-[11px] font-bold text-blue-300/60 uppercase tracking-widest block">
                     {item.label}
                   </li>
                 );
@@ -100,20 +97,20 @@ const Sidebar = ({ variant = "full" }) => {
               const isPathActive = location.pathname === item.path || (item.path !== "/nurse" && location.pathname.startsWith(item.path));
               
               return (
-                <li key={item.label} className="pl-4">
+                <li key={item.label}>
                   <NavLink
                     to={item.path}
                     onClick={(e) => {
                       e.preventDefault();
                       navigate(item.path);
                     }}
-                    className={`flex items-center gap-4 py-2.5 px-6 transition-all duration-300 rounded-l-[12px]
+                    className={`flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[13px] font-bold transition-all
                       ${isPathActive 
-                        ? "bg-white text-[#061E8A] font-bold shadow-lg" 
-                        : "text-white/80 hover:text-white hover:bg-white/10"}`}
+                        ? "bg-white text-[#061E8A] shadow-md shadow-black/10 font-bold" 
+                        : "text-white/85 hover:text-white hover:bg-white/10"}`}
                   >
-                    <Icon size={16} className={isPathActive ? "text-[#061E8A]" : "text-white/80"} />
-                    <span className="text-[11px] font-bold tracking-wider">{item.label}</span>
+                    <Icon size={18} className={isPathActive ? "text-[#061E8A]" : "text-white/85"} />
+                    <span className="text-[13px] font-bold">{item.label}</span>
                   </NavLink>
                 </li>
               );

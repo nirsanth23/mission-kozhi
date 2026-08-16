@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   getHeadNurseOnDuty,
-  getHeadNurseWardsWithoutIncharge,
   getHeadNurseUnassigned
 } from "../../../services/nurseService";
 import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, Users, Activity } from "lucide-react";
@@ -28,7 +27,6 @@ const LiveClock = () => {
 export default function HeadNurseSchedule() {
   const [loading, setLoading] = useState(true);
   const [onDuty, setOnDuty] = useState([]);
-  const [withoutIncharge, setWithoutIncharge] = useState([]);
   const [unassigned, setUnassigned] = useState([]);
 
   useEffect(() => {
@@ -39,14 +37,12 @@ export default function HeadNurseSchedule() {
     setLoading(true);
     try {
       const today = toLocalDateString();
-      const [dutyRes, noInchargeRes, unassignedRes] = await Promise.all([
+      const [dutyRes, unassignedRes] = await Promise.all([
         getHeadNurseOnDuty(today).catch(() => ({ data: [] })),
-        getHeadNurseWardsWithoutIncharge(today).catch(() => ({ data: [] })),
         getHeadNurseUnassigned(today).catch(() => ({ data: [] }))
       ]);
 
       setOnDuty(dutyRes.data || []);
-      setWithoutIncharge(noInchargeRes.data || []);
       setUnassigned(unassignedRes.data || []);
     } catch (e) {
       console.error(e);
@@ -66,15 +62,10 @@ export default function HeadNurseSchedule() {
           shiftLabel: assignment.shiftLabel,
           shiftId: assignment.shiftId,
           shiftTime: `${assignment.shiftStart || ''} - ${assignment.shiftEnd || ''}`,
-          staffCount: 0,
-          inchargeName: null
+          staffCount: 0
         };
       }
       summaryMap[key].staffCount += assignment.assignedNurses?.length || 0;
-      const incharge = assignment.assignedNurses?.find(n => n.incharge);
-      if (incharge) {
-        summaryMap[key].inchargeName = incharge.nurseName;
-      }
     });
     return Object.values(summaryMap);
   };
@@ -83,10 +74,10 @@ export default function HeadNurseSchedule() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4 font-sans">
+      <div className="flex flex-col gap-6 font-sans">
         <div className="flex justify-between items-center flex-wrap gap-4">
           <div>
-            <h1 className="text-[28px] font-bold text-[#061E8A]">Nursing Administration Schedule</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Nursing Administration Schedule</h1>
             <p className="text-sm text-gray-500 mt-1">Real-time overview of clinical area staffing and shift assignments.</p>
           </div>
           <div className="flex gap-3 items-center">
@@ -94,9 +85,6 @@ export default function HeadNurseSchedule() {
             <button onClick={fetchData} className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm rounded-lg transition-colors border border-gray-200">
               Refresh
             </button>
-            <Link to="/nurse/head-nurse/ward-incharge" className="px-4 py-2 bg-[#061E8A] hover:bg-blue-900 text-white font-bold text-sm rounded-lg transition-colors">
-              Manage In-charge
-            </Link>
             <Link to="/nurse/beds" className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-lg transition-colors">
               View Ward & Beds
             </Link>
@@ -125,7 +113,6 @@ export default function HeadNurseSchedule() {
                       <th className="p-4 pl-6">Ward / Area</th>
                       <th className="p-4">Shift</th>
                       <th className="p-4 text-center">Assigned Staff</th>
-                      <th className="p-4">In-charge Nurse</th>
                       <th className="p-4">Status</th>
                     </tr>
                   </thead>
@@ -149,20 +136,13 @@ export default function HeadNurseSchedule() {
                             </span>
                           </td>
                           <td className="p-4">
-                            {s.inchargeName ? (
-                              <span className="text-sm font-bold text-gray-700">{s.inchargeName}</span>
-                            ) : (
-                              <span className="text-sm font-medium text-gray-400 italic">--</span>
-                            )}
-                          </td>
-                          <td className="p-4">
-                            {!s.inchargeName && s.staffCount > 0 ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-50 text-red-600 text-[10px] font-black uppercase tracking-wider border border-red-100">
-                                <AlertCircle size={12} /> Missing In-charge
-                              </span>
-                            ) : (
+                            {s.staffCount > 0 ? (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-wider border border-emerald-100">
                                 <CheckCircle2 size={12} /> Covered
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-50 text-red-600 text-[10px] font-black uppercase tracking-wider border border-red-100">
+                                <AlertCircle size={12} /> No Staff
                               </span>
                             )}
                           </td>
@@ -201,7 +181,6 @@ export default function HeadNurseSchedule() {
                             <td className="p-4 pl-6">
                               <p className="text-sm font-bold text-gray-800 flex items-center gap-2">
                                 {nurse.nurseName}
-                                {nurse.incharge && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-black uppercase tracking-wider">In-charge</span>}
                               </p>
                               <p className="text-[10px] font-semibold text-gray-400 mt-0.5">{nurse.nurseId}</p>
                             </td>

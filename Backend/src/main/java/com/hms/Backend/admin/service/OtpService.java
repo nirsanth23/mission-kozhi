@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.beans.factory.annotation.Value;
+
 @Service
 public class OtpService {
 
@@ -82,6 +84,7 @@ public class OtpService {
     } catch (Exception e) {
       System.err.println("Failed to send OTP email to " + email + ". (SMTP may be down). The OTP is: " + otp);
       e.printStackTrace();
+      throw new RuntimeException("Email delivery failed: " + e.getMessage(), e);
     }
   }
   //Verify otp

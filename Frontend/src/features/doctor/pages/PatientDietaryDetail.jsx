@@ -9,7 +9,7 @@ import {
   Calendar,
   Eye
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import nutritionalExcellenceImg from '../../../assets/nutritional_excellence.png';
 
 const PatientDietaryDetail = () => {

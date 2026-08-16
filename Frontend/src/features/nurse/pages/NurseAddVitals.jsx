@@ -204,11 +204,11 @@ export default function NurseAddVitals() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4 font-sans max-w-6xl mx-auto">
+      <div className="flex flex-col gap-6 font-sans max-w-6xl mx-auto">
         {/* Header */}
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-[28px] font-bold text-[#061E8A]">Clinical Intake & Vitals</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Clinical Intake & Vitals</h1>
             <p className="text-sm text-gray-500 mt-1">Record patient vitals, clinical checks, and nursing assessments.</p>
           </div>
         </div>

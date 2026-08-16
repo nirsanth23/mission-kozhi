@@ -19,7 +19,7 @@ const NurseLayout = ({ children, sidebarVariant = "full" }) => {
       <Navbar />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar variant={sidebarVariant} className="w-64" />
-        <main className="flex-1 overflow-y-auto p-6 bg-[#F8FAFC]">
+        <main className="flex-1 overflow-y-auto p-8 bg-[#F8FAFC]">
           {!isAllowed ? (
             <div className="flex flex-col items-center justify-center h-full text-center">
               <div className="bg-white p-8 rounded-2xl shadow-xl flex flex-col items-center max-w-md w-full">

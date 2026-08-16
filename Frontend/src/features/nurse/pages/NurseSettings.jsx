@@ -272,7 +272,7 @@ export default function NurseSettings() {
           {/* Title */}
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+              <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight flex items-center gap-2">
                 <SettingsIcon className="text-[#061E8A]" size={26} />
                 Settings
               </h1>

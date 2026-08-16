@@ -12,7 +12,7 @@ import {
   History,
   ArrowRight
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import dietaryKitchenImg from '../../../assets/dietary_guidelines.png';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorRoster } from '../api/inpatientApi';

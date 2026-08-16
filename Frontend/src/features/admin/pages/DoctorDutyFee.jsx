@@ -821,10 +821,6 @@ export default function DutySchedule() {
     if (!slot) return;
     
     const dateStr = getDateStringForDayIndex(dayIndex);
-    if (isPastSlot(dateStr, `${slot.from} - ${slot.to}`)) {
-      showPastWarning();
-      return;
-    }
 
     const key = `${dateStr}_${slot.from}_${slot.to}`;
     
@@ -867,10 +863,6 @@ export default function DutySchedule() {
 
   const handleOpenAddSlotModal = (dayIndex) => {
     const dateStr = getDateStringForDayIndex(dayIndex);
-    if (isPastSlot(dateStr)) {
-      showPastWarning();
-      return;
-    }
     setAddSlotModal({ dayIndex });
     setNewSlotFrom("");
     setNewSlotTo("");
@@ -944,37 +936,46 @@ export default function DutySchedule() {
     setDraftFees(savedFees);
   };
 
-  const handleSaveAddedSlot = () => {
+  const handleSaveAddedSlot = async () => {
     if (!addSlotModal || !newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo)
       return;
 
     const { dayIndex, slotIndex } = addSlotModal;
+    const fromStr = formatTimeTo12Hour(newSlotFrom);
+    const toStr = formatTimeTo12Hour(newSlotTo);
+    const mSlots = parseInt(newSlotMaxSlots, 10) || 10;
+
     const newSlot = {
-      from: formatTimeTo12Hour(newSlotFrom),
-      to: formatTimeTo12Hour(newSlotTo),
-      maxSlots: parseInt(newSlotMaxSlots, 10) || 10,
+      from: fromStr,
+      to: toStr,
+      maxSlots: mSlots,
       active: true,
     };
 
-    setSchedule((prev) =>
-      prev.map((item, index) => {
-        if (index !== dayIndex) return item;
+    const nextSchedule = (schedule || []).map((item, index) => {
+      if (index !== dayIndex) return item;
 
-        const updatedSlots = [...item.slots];
-        if (slotIndex !== undefined) {
-            updatedSlots[slotIndex] = newSlot;
-        } else {
-            updatedSlots.push(newSlot);
-        }
+      const updatedSlots = [...(item.slots || [])];
+      if (slotIndex !== undefined) {
+        updatedSlots[slotIndex] = newSlot;
+      } else {
+        updatedSlots.push(newSlot);
+      }
 
-        return {
-          ...item,
-          slots: updatedSlots,
-          offDuty: false,
-          active: true,
-        };
-      })
-    );
+      return {
+        ...item,
+        timeRange: `${fromStr} TO ${toStr}`,
+        slots: updatedSlots,
+        slotsCount: mSlots,
+        offDuty: false,
+        active: true,
+      };
+    });
+
+    setSchedule(nextSchedule);
+    try {
+      await upsertDoctorConfig(savedFees, nextSchedule);
+    } catch (e) {}
 
     setAddSlotModal(null);
     setNewSlotFrom("");
@@ -1014,12 +1015,37 @@ export default function DutySchedule() {
           </div>
           {/* CATEGORY Dropdown (Consultation, Ward, OPD, ICU, Operation Theater) */}
           <div className="flex items-end gap-3 mt-1 mr-6">
+            {/* Week Date Picker (Left of Current Time for Ward, OPD, ICU, OT) */}
+            {activeView !== "consultation" && (
+              <div className="flex items-center justify-between w-[210px] rounded-xl border border-gray-200 px-3 py-2 bg-white shadow-sm h-[42px] shrink-0">
+                <button
+                  type="button"
+                  onClick={goToPreviousWeek}
+                  className="text-[#425a75] hover:text-[#061E8A] transition-colors cursor-pointer"
+                  title="Previous Week"
+                >
+                  <ChevronLeft size={16} className="stroke-[2px]" />
+                </button>
+                <span className="text-[13px] font-semibold text-[#425a75] tracking-wide">
+                  {getWeekRangeStr(currentWeekStart)}
+                </span>
+                <button
+                  type="button"
+                  onClick={goToNextWeek}
+                  className="text-[#425a75] hover:text-[#061E8A] transition-colors cursor-pointer"
+                  title="Next Week"
+                >
+                  <ChevronRight size={16} className="stroke-[2px]" />
+                </button>
+              </div>
+            )}
+
             {/* Current Time Widget */}
-            <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
+            <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3 h-[42px]">
               <Clock size={18} className="text-[#061E8A]" />
               <div>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Current Time</p>
-                <p className="text-sm font-bold text-gray-800">{currentTime.toLocaleTimeString()} <span className="text-gray-500 text-xs font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
+                <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-0.5">Current Time</p>
+                <p className="text-xs font-bold text-gray-800 leading-none">{currentTime.toLocaleTimeString()} <span className="text-gray-500 text-[11px] font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
               </div>
             </div>
             <div className="relative w-[200px] shrink-0" ref={categoryDropdownRef}>
@@ -1585,6 +1611,13 @@ export default function DutySchedule() {
           setWardDoctorSearch={setWardDoctorSearch}
           getAuthHeader={getAuthHeader}
           API_HOST={API_HOST}
+          currentWeekStart={currentWeekStart}
+          getWeekRangeStr={getWeekRangeStr}
+          goToPreviousWeek={goToPreviousWeek}
+          goToNextWeek={goToNextWeek}
+          getDateStringForDayIndex={getDateStringForDayIndex}
+          isPastSlot={isPastSlot}
+          showPastWarning={showPastWarning}
         />
       )}
 
@@ -1605,6 +1638,13 @@ export default function DutySchedule() {
           getAuthHeader={getAuthHeader}
           API_HOST={API_HOST}
           unitType="OPD"
+          currentWeekStart={currentWeekStart}
+          getWeekRangeStr={getWeekRangeStr}
+          goToPreviousWeek={goToPreviousWeek}
+          goToNextWeek={goToNextWeek}
+          getDateStringForDayIndex={getDateStringForDayIndex}
+          isPastSlot={isPastSlot}
+          showPastWarning={showPastWarning}
         />
       )}
 
@@ -1625,6 +1665,13 @@ export default function DutySchedule() {
           getAuthHeader={getAuthHeader}
           API_HOST={API_HOST}
           unitType="ICU"
+          currentWeekStart={currentWeekStart}
+          getWeekRangeStr={getWeekRangeStr}
+          goToPreviousWeek={goToPreviousWeek}
+          goToNextWeek={goToNextWeek}
+          getDateStringForDayIndex={getDateStringForDayIndex}
+          isPastSlot={isPastSlot}
+          showPastWarning={showPastWarning}
         />
       )}
 
@@ -1645,6 +1692,13 @@ export default function DutySchedule() {
           getAuthHeader={getAuthHeader}
           API_HOST={API_HOST}
           unitType="OT"
+          currentWeekStart={currentWeekStart}
+          getWeekRangeStr={getWeekRangeStr}
+          goToPreviousWeek={goToPreviousWeek}
+          goToNextWeek={goToNextWeek}
+          getDateStringForDayIndex={getDateStringForDayIndex}
+          isPastSlot={isPastSlot}
+          showPastWarning={showPastWarning}
         />
       )}
     </div>
@@ -1665,15 +1719,35 @@ function WardDutyView({
   wardAddModal, setWardAddModal,
   wardDoctorSearch, setWardDoctorSearch,
   unitType = "Ward",
+  currentWeekStart, getWeekRangeStr,
+  goToPreviousWeek, goToNextWeek,
+  getDateStringForDayIndex, isPastSlot, showPastWarning,
 }) {
+  const getDayDateStr = (dayIndex) => {
+    if (typeof getDateStringForDayIndex === "function") {
+      return getDateStringForDayIndex(dayIndex);
+    }
+    const start = new Date(currentWeekStart || new Date());
+    start.setDate(start.getDate() + dayIndex);
+    const y = start.getFullYear();
+    const m = String(start.getMonth() + 1).padStart(2, '0');
+    const d = String(start.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const checkPastSlot = (dateStr) => {
+    if (typeof isPastSlot === "function") {
+      return isPastSlot(dateStr);
+    }
+    if (!dateStr) return false;
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return dateStr < todayStr;
+  };
+
   // Generate Mon-Sun days with dates for current week
   const weekDays = useMemo(() => {
-    const today = new Date();
-    const dayOfWeek = today.getDay(); // 0 (Sun) to 6 (Sat)
-    const startOfWeek = new Date(today);
-    const daysToSubtract = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-    startOfWeek.setDate(today.getDate() - daysToSubtract);
-
+    const startOfWeek = new Date(currentWeekStart || new Date());
     const dayNames = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
     return dayNames.map((name, i) => {
       const d = new Date(startOfWeek);
@@ -1684,7 +1758,7 @@ function WardDutyView({
         logicalIndex: i,
       };
     });
-  }, []);
+  }, [currentWeekStart]);
 
   // Load assignments from PostgreSQL database tables (doctor_duty_ward, doctor_duty_icu, etc.)
   useEffect(() => {
@@ -1699,15 +1773,23 @@ function WardDutyView({
           if (Array.isArray(data) && data.length > 0) {
             const fetchedMap = {};
             data.forEach(row => {
-              const uId = String(row.unitId);
+              const uKey = String(row.unitName || row.unitId);
               const sName = row.shiftName || "Day Shift";
-              const dIdx = row.dayIndex;
-              const docName = row.doctorName;
-              if (!fetchedMap[uId]) fetchedMap[uId] = { "Day Shift": {}, "Night Shift": {} };
-              if (!fetchedMap[uId][sName]) fetchedMap[uId][sName] = {};
-              if (!fetchedMap[uId][sName][dIdx]) fetchedMap[uId][sName][dIdx] = [];
-              if (!fetchedMap[uId][sName][dIdx].includes(docName)) {
-                fetchedMap[uId][sName][dIdx].push(docName);
+              const dateKey = row.dutyDate;
+              if (!dateKey) return;
+
+              const docItem = {
+                doctorId: row.doctorId || row.doctor_id || "HMS-DOC-001",
+                doctorName: row.doctorName || row.doctor_name || row.doctorId || "Doctor",
+                day: row.day,
+                dutyDate: row.dutyDate
+              };
+
+              if (!fetchedMap[uKey]) fetchedMap[uKey] = { "Day Shift": {}, "Night Shift": {} };
+              if (!fetchedMap[uKey][sName]) fetchedMap[uKey][sName] = {};
+              if (!fetchedMap[uKey][sName][dateKey]) fetchedMap[uKey][sName][dateKey] = [];
+              if (!fetchedMap[uKey][sName][dateKey].some(d => (typeof d === "string" ? d : d.doctorId) === docItem.doctorId)) {
+                fetchedMap[uKey][sName][dateKey].push(docItem);
               }
             });
             setWardAssignments(prev => ({ ...prev, ...fetchedMap }));
@@ -1744,21 +1826,21 @@ function WardDutyView({
   const handleAddDoctor = (doctorName) => {
     if (!wardAddModal) return;
     const { wardId, shift, dayIndex } = wardAddModal;
-    const dateStr = getDateStringForDayIndex(dayIndex);
-    if (isPastSlot(dateStr)) {
-      showPastWarning();
+    const dateStr = getDayDateStr(dayIndex);
+    if (checkPastSlot(dateStr)) {
+      if (typeof showPastWarning === "function") showPastWarning();
       return;
     }
     setWardAssignments(prev => {
       const ward = prev[wardId] || { "Day Shift": {}, "Night Shift": {} };
       const shiftData = ward[shift] || {};
-      const existing = shiftData[dayIndex] || [];
+      const existing = shiftData[dateStr] || [];
       if (existing.includes(doctorName)) return prev;
       const updatedWard = {
         ...prev,
         [wardId]: {
           ...ward,
-          [shift]: { ...shiftData, [dayIndex]: [...existing, doctorName] },
+          [shift]: { ...shiftData, [dateStr]: [...existing, doctorName] },
         },
       };
       try {
@@ -1770,30 +1852,38 @@ function WardDutyView({
     setWardDoctorSearch("");
   };
 
-  const handleRemoveDoctor = (wardId, shift, dayIndex, doctorName) => {
-    const dateStr = getDateStringForDayIndex(dayIndex);
-    if (isPastSlot(dateStr)) {
-      showPastWarning();
+  const handleRemoveDoctor = (wardId, shift, dayIndex, doctorTarget) => {
+    const dateStr = getDayDateStr(dayIndex);
+    if (checkPastSlot(dateStr)) {
+      if (typeof showPastWarning === "function") showPastWarning();
       return;
     }
+
+    const targetId = typeof doctorTarget === "string" ? doctorTarget : doctorTarget.doctorId;
+    const targetName = typeof doctorTarget === "string" ? doctorTarget : (doctorTarget.doctorName || targetId);
+
     Swal.fire({
       icon: "warning",
       title: "Remove Doctor Assignment",
-      text: `Are you sure you want to remove ${doctorName} from this shift assignment?`,
+      text: `Are you sure you want to remove ${targetName} from this shift assignment?`,
       showCancelButton: true,
       confirmButtonText: "Yes, Remove",
       cancelButtonText: "Cancel",
       confirmButtonColor: "#dc2626",
       cancelButtonColor: "#64748b",
+      borderRadius: "15px"
     }).then((result) => {
       if (result.isConfirmed) {
         setWardAssignments(prev => {
           const ward = prev[wardId] || {};
           const shiftData = ward[shift] || {};
-          const updated = (shiftData[dayIndex] || []).filter(d => d !== doctorName);
+          const currentList = shiftData[dateStr] || shiftData[dayIndex] || [];
+          const updated = currentList.filter(d => (typeof d === "string" ? d : d.doctorId) !== targetId && (typeof d === "string" ? d : d.doctorName) !== targetName);
+          const updatedShift = { ...shiftData, [dateStr]: updated };
+          delete updatedShift[dayIndex];
           const updatedWard = {
             ...prev,
-            [wardId]: { ...ward, [shift]: { ...shiftData, [dayIndex]: updated } },
+            [wardId]: { ...ward, [shift]: updatedShift },
           };
           try {
             localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
@@ -1804,31 +1894,44 @@ function WardDutyView({
     });
   };
 
-  const handleSaveWard = async (wardId) => {
+  const handleSaveWard = async (wardKey, wardName) => {
+    const targetUnitName = String(wardName || wardKey);
     const dbCategory = (unitType || "ward").toLowerCase();
     try {
       localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(wardAssignments));
       const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
       const headers = session?.token ? { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
       
-      // Delete existing assignments for unitId first
-      await fetch(`/api/admin/doctor-duty/${dbCategory}/${encodeURIComponent(wardId)}`, {
+      // Delete existing assignments for targetUnitName first
+      await fetch(`/api/admin/doctor-duty/${dbCategory}/${encodeURIComponent(targetUnitName)}`, {
         method: 'DELETE',
         headers,
       });
 
-      // Prepare batch payload for doctor_duty_ward / doctor_duty_icu table
-      const wardData = wardAssignments[wardId] || {};
+      // Prepare batch payload for doctor_duty_ward / doctor_duty_icu / opd / ot table
+      const wardData = wardAssignments[wardKey] || wardAssignments[targetUnitName] || {};
       const batchRows = [];
-      Object.entries(wardData).forEach(([shiftName, dayObj]) => {
-        Object.entries(dayObj || {}).forEach(([dayIndex, docList]) => {
-          (docList || []).forEach(docName => {
+      Object.entries(wardData).forEach(([shiftName, dateObj]) => {
+        Object.entries(dateObj || {}).forEach(([dateKey, docList]) => {
+          (docList || []).forEach(docItem => {
+            const dId = typeof docItem === "string" ? docItem : (docItem.doctorId || docItem.doctor_id || "HMS-DOC-001");
+            const dName = typeof docItem === "string" ? docItem : (docItem.doctorName || docItem.doctor_name || dId);
+            
+            let dayName = "Monday";
+            let dDate = dateKey;
+            if (typeof dateKey === "string" && dateKey.includes("-")) {
+              const parts = dateKey.split("-").map(Number);
+              const dObj = new Date(parts[0], parts[1] - 1, parts[2]);
+              dayName = dObj.toLocaleDateString("en-US", { weekday: "long" });
+            }
+
             batchRows.push({
-              unitId: String(wardId),
-              unitName: String(wardId),
+              unitName: targetUnitName,
               shiftName: shiftName,
-              dayIndex: parseInt(dayIndex, 10),
-              doctorName: docName,
+              day: dayName,
+              dutyDate: dDate,
+              doctorId: dId,
+              doctorName: dName,
               specialization: "General Medicine"
             });
           });
@@ -1894,30 +1997,31 @@ function WardDutyView({
   return (
     <div className="px-6 flex flex-col gap-6">
       {wards.map((ward, wi) => {
-        const wardId = String(ward.id || ward.name);
+        const wardKey = String(ward.name || ward.roomNumber || ward.id);
+        const wardName = String(ward.name || ward.roomNumber || wardKey);
         const isEditing = wardEditingIndex === wi;
-        const wardData = wardAssignments[wardId] || {};
+        const wardData = wardAssignments[wardKey] || wardAssignments[ward.id] || {};
         const deptCode = ward.departmentCode || ward.wardCode || `DEP-${String(ward.id || (wi + 1)).padStart(3, '0')}`;
 
         return (
-          <article key={wardId} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0">
+          <article key={wardKey} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0">
             {/* Ward Header Bar */}
             <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
               <div className="flex items-center gap-3">
                 <h3 className="text-[17px] font-semibold text-slate-800">
-                  {ward.name}
+                  {wardName}
                 </h3>
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
-                  {getAssignedCount(wardId)} Staff Assigned
+                  {getAssignedCount(wardKey)} Staff Assigned
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => isEditing ? handleSaveWard(wardId) : setWardEditingIndex(wi)}
+                  onClick={() => isEditing ? handleSaveWard(wardKey, wardName) : setWardEditingIndex(wi)}
                   className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
                   style={{ color: isEditing ? '#22c55e' : '#E4A812' }}
-                  aria-label={isEditing ? "Save Schedule" : `Edit ${ward.name}`}
+                  aria-label={isEditing ? "Save Schedule" : `Edit ${wardName}`}
                   title={isEditing ? "Save Schedule" : "Edit Schedule"}
                 >
                   {isEditing ? (
@@ -1947,7 +2051,12 @@ function WardDutyView({
                         <button
                           type="button"
                           onClick={() => {
-                            setWardAddModal({ wardId, shift: "Day Shift", dayIndex: day.logicalIndex });
+                            const dateStr = getDayDateStr(day.logicalIndex);
+                            if (checkPastSlot(dateStr)) {
+                              if (typeof showPastWarning === "function") showPastWarning();
+                              return;
+                            }
+                            setWardAddModal({ wardId: wardKey, shift: "Day Shift", dayIndex: day.logicalIndex });
                             setWardDoctorSearch("");
                           }}
                           className="p-1 hover:bg-slate-200 rounded-md text-blue-500 transition-colors cursor-pointer"
@@ -1976,30 +2085,36 @@ function WardDutyView({
                     {/* Day Columns */}
                     {weekDays.map((day) => {
                       const di = day.logicalIndex;
-                      const doctors = (wardData[shift] || {})[di] || [];
+                      const dateStr = getDayDateStr(di);
+                      const shiftObj = wardData[shift] || {};
+                      const doctors = shiftObj[dateStr] || [];
                       return (
                         <div
                           key={di}
                           className="px-2 py-4 text-center border-l border-slate-100"
                         >
                           <div className="flex flex-col items-center gap-1">
-                            {doctors.map((doc, docIdx) => (
-                              <div key={`${doc}-${docIdx}`} className="inline-flex items-center gap-1">
-                                <span className="inline-flex rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600 border border-blue-100">
-                                  {doc}
-                                </span>
-                                {isEditing && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveDoctor(wardId, shift, di, doc)}
-                                    className="text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
-                                    aria-label={`Remove ${doc}`}
-                                  >
-                                    <X size={12} />
-                                  </button>
-                                )}
-                              </div>
-                            ))}
+                            {doctors.map((doc, docIdx) => {
+                              const dId = typeof doc === "string" ? doc : (doc.doctorId || doc.doctor_id || "HMS-DOC-001");
+                              const dName = typeof doc === "string" ? doc : (doc.doctorName || doc.doctor_name || dId);
+                              return (
+                                <div key={`${dId}-${docIdx}`} className="inline-flex items-center gap-1">
+                                  <span className="inline-flex rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600 border border-blue-100" title={`ID: ${dId}`}>
+                                    {dName} ({dId})
+                                  </span>
+                                  {isEditing && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveDoctor(wardKey, shift, di, doc)}
+                                      className="text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+                                      aria-label={`Remove ${dName}`}
+                                    >
+                                      <X size={12} />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
                             {doctors.length === 0 && (
                               <span className="text-[12px] italic text-slate-300">No staff</span>
                             )}
@@ -2026,6 +2141,10 @@ function WardDutyView({
           WARD_DOCTOR_ASSIGNMENTS_KEY={WARD_DOCTOR_ASSIGNMENTS_KEY}
           unitType={unitType}
           wards={wards}
+          currentWeekStart={currentWeekStart}
+          getDateStringForDayIndex={getDateStringForDayIndex}
+          checkPastSlot={checkPastSlot}
+          showPastWarning={showPastWarning}
         />
       )}
     </div>
@@ -2035,43 +2154,84 @@ function WardDutyView({
 function WardAssignDoctorModal({
   wardAddModal, setWardAddModal, generalDoctors,
   wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY, unitType, wards,
+  currentWeekStart, getDateStringForDayIndex, checkPastSlot, showPastWarning,
 }) {
-  const getDocValue = (doc) => {
+  const getDocId = (doc) => {
+    if (!doc) return "HMS-DOC-001";
+    if (typeof doc === "string") return doc;
     return doc.doctorId || doc.doctor_id || (doc.id ? `HMS-DOC-00${doc.id}` : doc.name);
   };
 
-  const getDocLabel = (doc) => {
-    return doc.doctorId || doc.doctor_id || (doc.id ? `HMS-DOC-00${doc.id}` : doc.name);
+  const getDocName = (doc) => {
+    if (!doc) return "";
+    if (typeof doc === "string") return doc;
+    return doc.name || doc.doctorName || doc.fullName || doc.doctor_name || getDocId(doc);
   };
 
-  const [selectedDoctorName, setSelectedDoctorName] = useState(
-    generalDoctors.length > 0 ? getDocValue(generalDoctors[0]) : ""
+  const getDayDateStr = (dayIndex) => {
+    if (typeof getDateStringForDayIndex === "function") {
+      return getDateStringForDayIndex(dayIndex);
+    }
+    const start = new Date(currentWeekStart || new Date());
+    start.setDate(start.getDate() + dayIndex);
+    const y = start.getFullYear();
+    const m = String(start.getMonth() + 1).padStart(2, '0');
+    const d = String(start.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const [selectedDoctorId, setSelectedDoctorId] = useState(
+    generalDoctors.length > 0 ? getDocId(generalDoctors[0]) : ""
   );
   const [selectedShift, setSelectedShift] = useState(wardAddModal?.shift || "Day Shift");
 
   const handleAssign = () => {
-    if (!selectedDoctorName) return;
+    if (!selectedDoctorId) return;
     const { wardId, dayIndex } = wardAddModal;
+    const dateStr = getDayDateStr(dayIndex);
+
+    if (checkPastSlot && checkPastSlot(dateStr)) {
+      if (typeof showPastWarning === "function") showPastWarning();
+      setWardAddModal(null);
+      return;
+    }
+
+    const foundDoc = generalDoctors.find(d => getDocId(d) === selectedDoctorId) || { doctorId: selectedDoctorId, doctorName: selectedDoctorId };
+    const doctorRecord = {
+      doctorId: getDocId(foundDoc),
+      doctorName: getDocName(foundDoc)
+    };
+
     const shiftsToAssign = selectedShift === "ALL" ? ["Day Shift", "Night Shift"] : [selectedShift];
 
-    // Conflict Check: A doctor can only be assigned to ONE shift per day across ALL rooms and ALL shifts
     const ALL_SHIFTS = ["Day Shift", "Night Shift"];
     let conflictFound = false;
     let conflictingRoomName = "";
     let conflictingShift = "";
 
+    const isSameDoc = (d, targetDoc) => {
+      if (!d || !targetDoc) return false;
+      const dId = typeof d === "string" ? d : (d.doctorId || d.doctor_id || d.id || "");
+      const dName = typeof d === "string" ? d : (d.doctorName || d.doctor_name || d.name || "");
+      const tId = targetDoc.doctorId || targetDoc.doctor_id || targetDoc.id || "";
+      const tName = targetDoc.doctorName || targetDoc.doctor_name || targetDoc.name || "";
+      
+      if (tId && dId && String(dId).trim().toLowerCase() === String(tId).trim().toLowerCase()) return true;
+      if (tName && dName && String(dName).trim().toLowerCase() === String(tName).trim().toLowerCase()) return true;
+      if (typeof d === "string") {
+        if (tId && d.includes(tId)) return true;
+        if (tName && d.includes(tName)) return true;
+      }
+      return false;
+    };
+
     Object.entries(wardAssignments || {}).forEach(([targetWardId, wardObj]) => {
       ALL_SHIFTS.forEach(sName => {
-        // Skip exact same ward and shift being assigned
-        if (String(targetWardId) === String(wardId) && shiftsToAssign.includes(sName)) {
-          return;
-        }
-
-        const docList = (wardObj[sName] || {})[dayIndex] || [];
-        if (docList.includes(selectedDoctorName)) {
+        const docList = (wardObj[sName] || {})[dateStr] || (wardObj[sName] || {})[dayIndex] || [];
+        if (docList.some(d => isSameDoc(d, doctorRecord))) {
           conflictFound = true;
-          const matchingRoom = (wards || []).find(w => String(w.id || w.name) === String(targetWardId));
-          conflictingRoomName = matchingRoom ? matchingRoom.name : targetWardId;
+          const matchingRoom = (wards || []).find(w => String(w.id || w.name || w.roomNumber) === String(targetWardId));
+          conflictingRoomName = matchingRoom ? (matchingRoom.name || matchingRoom.roomNumber || matchingRoom.id) : targetWardId;
           conflictingShift = sName;
         }
       });
@@ -2084,11 +2244,11 @@ function WardAssignDoctorModal({
 
         shiftsToAssign.forEach(sName => {
           const shiftData = updatedShifts[sName] || {};
-          const existing = shiftData[dayIndex] || [];
-          if (!existing.includes(selectedDoctorName)) {
+          const existing = shiftData[dateStr] || shiftData[dayIndex] || [];
+          if (!existing.some(d => isSameDoc(d, doctorRecord))) {
             updatedShifts[sName] = {
               ...shiftData,
-              [dayIndex]: [...existing, selectedDoctorName],
+              [dateStr]: [...existing, doctorRecord],
             };
           }
         });
@@ -2109,19 +2269,13 @@ function WardAssignDoctorModal({
         title: "Schedule Conflict Warning",
         html: `
           <div class="text-left text-slate-600 text-sm space-y-2 mt-2">
-            <p>Doctor <strong class="text-slate-800">${selectedDoctorName}</strong> is currently assigned to <strong class="text-slate-800">${conflictingRoomName}</strong> for the <strong>${conflictingShift}</strong> on this date.</p>
-            <p class="pt-2 font-medium text-slate-700">Would you still like to proceed with this assignment?</p>
+            <p>Doctor <strong class="text-slate-800">${doctorRecord.doctorName} (${doctorRecord.doctorId})</strong> is currently assigned to <strong class="text-slate-800">${conflictingRoomName}</strong> for the <strong>${conflictingShift}</strong> on this date.</p>
+            <p class="pt-2 font-medium text-slate-700">Cannot assign doctor to multiple duties on the same date.</p>
           </div>
         `,
-        showCancelButton: true,
-        confirmButtonText: "Yes, Assign anyway",
-        cancelButtonText: "Cancel",
+        confirmButtonText: "OK",
         confirmButtonColor: "#061E8A",
-        cancelButtonColor: "#64748b",
-      }).then((result) => {
-        if (result.isConfirmed) {
-          executeAssign();
-        }
+        showCancelButton: false,
       });
       return;
     }
@@ -2150,16 +2304,20 @@ function WardAssignDoctorModal({
               Select Doctor
             </label>
             <select
-              value={selectedDoctorName}
-              onChange={(e) => setSelectedDoctorName(e.target.value)}
+              value={selectedDoctorId}
+              onChange={(e) => setSelectedDoctorId(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all cursor-pointer"
             >
               <option value="">Choose Doctor...</option>
-              {generalDoctors.map((doc, idx) => (
-                <option key={doc.id || idx} value={getDocValue(doc)}>
-                  {getDocLabel(doc)}
-                </option>
-              ))}
+              {generalDoctors.map((doc, idx) => {
+                const dId = getDocId(doc);
+                const dName = getDocName(doc);
+                return (
+                  <option key={doc.id || idx} value={dId}>
+                    {dId} - {dName}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -2191,7 +2349,7 @@ function WardAssignDoctorModal({
           <button
             type="button"
             onClick={handleAssign}
-            disabled={!selectedDoctorName}
+            disabled={!selectedDoctorId}
             className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all disabled:opacity-50"
           >
             Assign Doctor

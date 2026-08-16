@@ -11,7 +11,7 @@ import {
   Clock,
   Save
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 
 // ─── Mock Data ─────────────────────────────────────────────

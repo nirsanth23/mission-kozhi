@@ -94,6 +94,16 @@ public class NurseDashboardService {
             activeAssignment = todayAssignments.get(0);
         }
 
+        com.hms.Backend.admin.model.Nurse nurseObj = nurseRepository.findByNurseId(nurseId).orElse(null);
+        String realTimeRole = "Nurse";
+        if (nurseObj != null) {
+            if (nurseObj.getNurseCategory() != null && !nurseObj.getNurseCategory().isEmpty()) {
+                realTimeRole = nurseObj.getNurseCategory();
+            } else if (nurseObj.getNurseType() != null && !nurseObj.getNurseType().isEmpty()) {
+                realTimeRole = nurseObj.getNurseType();
+            }
+        }
+
         if (activeAssignment == null) {
             Map<String, Object> emptyStats = new HashMap<>();
             emptyStats.put("assignedWard", null);
@@ -103,7 +113,8 @@ public class NurseDashboardService {
             emptyStats.put("bedsTotal", 0);
             emptyStats.put("criticalPatientsCount", 0);
             emptyStats.put("pendingTasksCount", 0);
-            emptyStats.put("role", "IDLE_NURSE");
+            emptyStats.put("role", realTimeRole);
+            emptyStats.put("nurseCategory", realTimeRole);
             emptyStats.put("patientsInAssignedArea", new java.util.ArrayList<>());
             emptyStats.put("criticalAlerts", new java.util.ArrayList<>());
             emptyStats.put("recentWardActivity", new java.util.ArrayList<>());
@@ -113,7 +124,7 @@ public class NurseDashboardService {
 
         String assignedWard = "Assigned Ward";
         String shiftLabel = "Active Shift";
-        String role = "Assigned Nurse";
+        String role = realTimeRole;
 
         if (activeAssignment.getShift() != null) {
             shiftLabel = activeAssignment.getShift().getShiftLabel() != null ? activeAssignment.getShift().getShiftLabel() : "Active Shift";
@@ -126,14 +137,9 @@ public class NurseDashboardService {
             }
         }
         
-        // Fetch role from Nurse table
-        com.hms.Backend.admin.model.Nurse nurseObj = nurseRepository.findByNurseId(nurseId).orElse(null);
-        if (nurseObj != null && nurseObj.getNurseType() != null) {
-            role = nurseObj.getNurseType();
-        }
-        
         Map<String, Object> stats = new HashMap<>();
         stats.put("role", role);
+        stats.put("nurseCategory", role);
         stats.put("shiftLabel", shiftLabel);
         stats.put("assignedWard", assignedWard);
         

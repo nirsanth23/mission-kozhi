@@ -16,7 +16,7 @@ import {
   ShieldCheck, 
   Bell 
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import { getDoctorPatients } from '../api/patientsApi';
 
 const MedicalRecords = () => {
@@ -77,34 +77,10 @@ const MedicalRecords = () => {
   };
 
   const handleViewDetails = (patient) => {
-    const dept = patient.isInpatient ? (patient.department || 'General') : 'Outpatient';
-    const securityStatus = patient.isInpatient ? 'Confidential' : 'Standard';
-    const dischargeStatus = patient.isInpatient ? 'Active' : 'Discharged';
-
-    Swal.fire({
-      title: `Medical Record Summary`,
-      html: `
-        <div class="text-left text-sm space-y-2.5 border-t border-b border-gray-100 py-3 my-2">
-          <p><strong>Patient Name:</strong> ${patient.name}</p>
-          <p><strong>Record ID:</strong> ${patient.patientCode}</p>
-          <p><strong>Department:</strong> ${dept}</p>
-          <p><strong>Registered Date:</strong> ${patient.registeredDate}</p>
-          <p><strong>Security Level:</strong> <span class="uppercase font-bold">${securityStatus}</span></p>
-          <p><strong>Discharge Status:</strong> <span class="uppercase font-bold">${dischargeStatus}</span></p>
-        </div>
-      `,
-      showCancelButton: true,
-      confirmButtonColor: '#061E8A',
-      confirmButtonText: 'Access Full Records',
-      cancelButtonText: 'Close'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        navigate(`/doctor/patients/${patient.id}`, {
-          state: {
-            fromLabel: 'Medical Records',
-            fromPath: '/doctor/records'
-          }
-        });
+    navigate(`/doctor/patients/${patient.id}/medical-record`, {
+      state: {
+        fromLabel: 'Medical Records',
+        fromPath: '/doctor/records'
       }
     });
   };
@@ -259,44 +235,7 @@ const MedicalRecords = () => {
           />
         </div>
 
-        {/* Dropdowns */}
-        <div className="flex items-center gap-3 w-full sm:w-auto shrink-0 justify-end">
-          <div className="relative">
-            <select
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              className="appearance-none bg-white border border-gray-200 rounded-lg pl-3.5 pr-8 py-2 text-[12.5px] font-bold text-gray-700 outline-none cursor-pointer hover:bg-gray-50 bg-none"
-            >
-              <option>All Departments</option>
-              <option>Neurology</option>
-              <option>Cardiology</option>
-              <option>Emergency Room</option>
-              <option>Pathology</option>
-              <option>Outpatient</option>
-            </select>
-            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={14} />
-          </div>
 
-          <div className="relative">
-            <select
-              value={selectedPrivacy}
-              onChange={(e) => setSelectedPrivacy(e.target.value)}
-              className="appearance-none bg-white border border-gray-200 rounded-lg pl-3.5 pr-8 py-2 text-[12.5px] font-bold text-gray-700 outline-none cursor-pointer hover:bg-gray-50 bg-none"
-            >
-              <option>Privacy Level</option>
-              <option>Standard</option>
-              <option>Confidential</option>
-            </select>
-            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={14} />
-          </div>
-
-          <button 
-            onClick={() => Swal.fire('More Filters', 'Advanced search parameters panel opening...', 'info')}
-            className="h-[36px] w-[36px] flex items-center justify-center border border-gray-200 rounded-lg text-gray-400 bg-white hover:bg-gray-55 transition-colors shadow-xs cursor-pointer outline-none shrink-0"
-          >
-            <SlidersHorizontal size={15} />
-          </button>
-        </div>
 
       </div>
 
@@ -309,7 +248,7 @@ const MedicalRecords = () => {
                 <th className="py-4 px-6 font-semibold">Patient Identity</th>
                 <th className="py-4 px-6 font-semibold">Department</th>
                 <th className="py-4 px-6 font-semibold">Registered Date</th>
-                <th className="py-4 px-6 font-semibold">Security Status</th>
+
                 <th className="py-4 px-6 font-semibold">Discharge</th>
                 <th className="py-4 px-6 font-semibold">Actions</th>
               </tr>
@@ -356,10 +295,6 @@ const MedicalRecords = () => {
                         <div className="font-bold text-gray-900 text-[13px] leading-tight">{rec.registeredDate}</div>
                       </td>
 
-                      {/* Security Status */}
-                      <td className="py-4 px-6">
-                        {renderSecurityStatusBadge(securityStatus)}
-                      </td>
 
                       {/* Discharge Status */}
                       <td className="py-4 px-6">
@@ -386,7 +321,7 @@ const MedicalRecords = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan="6" className="text-center py-12 text-gray-400 italic font-medium">
+                  <td colSpan="5" className="text-center py-12 text-gray-400 italic font-medium">
                     No medical records matching your filter parameters.
                   </td>
                 </tr>

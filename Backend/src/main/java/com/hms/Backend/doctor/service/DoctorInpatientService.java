@@ -144,6 +144,12 @@ public class DoctorInpatientService {
             }
             historyRepository.save(history);
             
+            try {
+                inpatientBillingService.syncNurseServicesToBilling(savedAdmission.getPatientId());
+            } catch (Exception e) {
+                System.err.println("Error syncing multi-ward billing on move: " + e.getMessage());
+            }
+
             return savedAdmission;
         }
 

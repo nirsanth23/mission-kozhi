@@ -5,7 +5,7 @@ import { getDoctorPatients, getDoctorEmergencyPatients } from '../api/patientsAp
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorAppointments, getTodaysRemainingAppointments, getTodaysAppointments } from '../api/appointmentsApi';
 import { getPatientVisits } from '../api/patientVisitsApi';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 
 // ─── Default Mock Data for Fallback (Matching the Figma Mockup) ───
 const StarOfLifeIcon = ({ className }) => (
@@ -44,6 +44,40 @@ const Dashboard = () => {
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [lastVisitDate, setLastVisitDate] = useState('New Patient');
   const [selectedScheduleTab, setSelectedScheduleTab] = useState('Daily');
+  const [currentDuty, setCurrentDuty] = useState('Loading...');
+
+  // Load current duty
+  useEffect(() => {
+    if (!doctor) return;
+    
+    let isMounted = true;
+    const fetchDuty = async () => {
+      try {
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+        const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+        const doctorId = doctor.doctorId || doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`;
+        
+        // Use generic fetch to avoid Axios retry loops from custom API wrapper
+        const response = await fetch(`/api/doctor/current-duty?doctorId=${doctorId}`, { headers });
+        if (response.ok) {
+          const data = await response.json();
+          if (isMounted) setCurrentDuty(data.currentDuty);
+        } else {
+          if (isMounted) setCurrentDuty('Unassigned');
+        }
+      } catch (err) {
+        if (isMounted) setCurrentDuty('Unassigned');
+      }
+    };
+
+    fetchDuty();
+    // Poll every 60 seconds
+    const interval = setInterval(fetchDuty, 60000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [doctor]);
 
   // Load patients
   useEffect(() => {
@@ -175,7 +209,7 @@ const Dashboard = () => {
   }, [appointments]);
 
   const admissionsByDay = useMemo(() => {
-    const days = ['MON', 'TUE', 'ЛЕД', 'THU', 'FRI', 'SAT', 'SUN'];
+    const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
     const admissionCounts = [0, 0, 0, 0, 0, 0, 0];
     const dischargeCounts = [0, 0, 0, 0, 0, 0, 0];
     
@@ -325,7 +359,7 @@ const Dashboard = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-extrabold text-[#061E8A] tracking-tight leading-tight">Clinical Dashboard</h1>
-          <p className="text-[13px] text-gray-500 font-medium mt-1">Daily overview and operational insights for Oct 24, 2023.</p>
+          <p className="text-[13px] text-gray-500 font-medium mt-1">Daily overview and operational insights for {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.</p>
         </div>
       </div>
 
@@ -338,7 +372,7 @@ const Dashboard = () => {
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Patients Seen</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
               <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">{patientsSeenCount}</span>
-              <span className="text-[12px] font-bold text-blue-500">+4 today</span>
+              {patientsSeenCount > 0 && <span className="text-[12px] font-bold text-blue-500">today</span>}
             </div>
           </div>
           <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
@@ -346,15 +380,15 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Ward Duty / Consultation Room */}
+        {/* Current Duty */}
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow duration-300">
           <div>
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-              {doctor?.consultationRoom ? 'Consultation Room' : 'Ward Duty'}
+              Current Duty
             </h3>
             <div className="flex items-baseline gap-1.5 mt-2">
               <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">
-                {doctor?.consultationRoom || doctor?.wardNumber || 'Unassigned'}
+                {currentDuty}
               </span>
             </div>
           </div>
@@ -369,7 +403,7 @@ const Dashboard = () => {
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Efficiency Score</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
               <span className="text-[28px] font-extrabold text-[#061E8A] leading-none">{efficiencyScorePercent}</span>
-              <span className="text-[12px] font-bold text-blue-500">Top 5%</span>
+              {efficiencyScorePercent !== '0%' && <span className="text-[12px] font-bold text-blue-500">today</span>}
             </div>
           </div>
           <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
@@ -413,7 +447,7 @@ const Dashboard = () => {
                 <button className="w-7 h-7 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:border-gray-300 transition-colors cursor-pointer outline-none">
                   <ChevronLeft size={16} />
                 </button>
-                <span className="text-[13px] font-extrabold text-gray-800">October 24, 2023</span>
+                <span className="text-[13px] font-extrabold text-gray-800">{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
                 <button className="w-7 h-7 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:border-gray-300 transition-colors cursor-pointer outline-none">
                   <ChevronRight size={16} />
                 </button>

@@ -367,9 +367,9 @@ function NurseBedWardInternal() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4">
+      <div className="flex flex-col gap-6">
         {/* Title */}
-        <h1 className="text-2xl font-black text-[#061E8A] mb-2">Ward & Beds Hub</h1>
+        <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-2">Ward & Beds Hub</h1>
 
         {!assignedWardCode ? (
           <div className="bg-white rounded-2xl p-16 text-center border-2 border-dashed border-gray-200 mt-10">

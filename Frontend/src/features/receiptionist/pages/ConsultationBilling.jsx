@@ -320,10 +320,8 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
                 <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Payment Method</label>
                 <select name="method" value={editForm.method} onChange={handleEditInputChange}
                   className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer">
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="Insurance (Aetna)">Insurance (Aetna)</option>
-                  <option value="Insurance (Medicare)">Insurance (Medicare)</option>
-                  <option value="Cash Deposit">Cash Deposit</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Card">Card</option>
                 </select>
               </div>
               <div className="space-y-1.5">

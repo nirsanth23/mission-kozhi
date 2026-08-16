@@ -30,6 +30,10 @@ import Swal from "sweetalert2";
 export default function PatientRegistration() {
   const navigate = useNavigate();
 
+  const goCreateAppointment = () => {
+    navigate("/receptionist/appointments/new");
+  };
+
   // Next Patient ID fetched from backend in background
   const [nextPatientId, setNextPatientId] = useState("Loading...");
 

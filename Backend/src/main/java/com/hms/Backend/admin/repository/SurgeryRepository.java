@@ -11,9 +11,11 @@ import java.util.List;
 public interface SurgeryRepository extends JpaRepository<Surgery, Long> {
     List<Surgery> findBySurgeryDate(LocalDate surgeryDate);
     List<Surgery> findByOtRoomAndSurgeryDate(String otRoom, LocalDate surgeryDate);
+    List<Surgery> findByOtRoom(String otRoom);
     List<Surgery> findByDoctorNameContainingIgnoreCase(String doctorName);
     List<Surgery> findByDoctorIdOrderBySurgeryDateDesc(String doctorId);
     List<Surgery> findByPatientIdOrderBySurgeryDateDesc(String patientId);
     List<Surgery> findByPatientId(String patientId);
     List<Surgery> findByPatientIdContainingIgnoreCaseOrPatientNameContainingIgnoreCase(String patientId, String patientName);
+    List<Surgery> findByStatusOrderBySurgeryDateDesc(String status);
 }
