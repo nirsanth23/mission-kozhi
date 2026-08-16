@@ -17,6 +17,7 @@ public class PasswordPolicy {
     private boolean requireLowercase = true;
     private boolean requireNumbers = true;
     private boolean requireSpecialChars = true;
+    @Column(name = "session_timeout_minutes", nullable = false, columnDefinition = "integer default 30")
     private int sessionTimeoutMinutes = 30;
 
     // We can have multiple policies maybe, but for now we'll just use the first/active one.

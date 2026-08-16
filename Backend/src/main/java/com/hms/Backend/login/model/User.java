@@ -51,7 +51,7 @@ public class User {
     private String activeJwtToken;
 
     // ── Account lockout ──────────────────────────────────────────────────────
-    @Column(name = "failed_login_attempts", nullable = false)
+    @Column(name = "failed_login_attempts", nullable = false, columnDefinition = "integer default 0")
     private int failedLoginAttempts = 0;
 
     @Column(name = "locked_until")

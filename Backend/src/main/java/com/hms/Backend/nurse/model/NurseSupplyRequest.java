@@ -12,16 +12,16 @@ public class NurseSupplyRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "item_id", nullable = false)
+    @Column(name = "item_id", nullable = false, columnDefinition = "bigint default 0")
     private Long itemId;
 
     @Column(name = "item_name", nullable = false)
     private String itemName;
 
-    @Column(name = "requested_quantity", nullable = false)
+    @Column(name = "requested_quantity", nullable = false, columnDefinition = "integer default 0")
     private Integer requestedQuantity;
 
-    @Column(columnDefinition = "TEXT", nullable = false)
+    @Column(columnDefinition = "TEXT default ''", nullable = false)
     private String reason;
 
     private String priority; // ROUTINE / URGENT
