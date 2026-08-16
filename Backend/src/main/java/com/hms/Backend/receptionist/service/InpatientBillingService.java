@@ -56,6 +56,10 @@ public class InpatientBillingService {
     @Autowired
     private com.hms.Backend.admin.repository.BedRepository bedRepository;
 
+    @Autowired
+    @Lazy
+    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
+
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Transactional
@@ -614,7 +618,26 @@ public class InpatientBillingService {
                 node.put("date", s.getCreatedAt() != null ? s.getCreatedAt().toString() : "");
 
                 String nurseType = "STAFF";
-                if (s.getPatientId() != null) {
+                if (s.getNurseId() != null && !s.getNurseId().isEmpty()) {
+                    try {
+                        Optional<com.hms.Backend.admin.model.Nurse> nOpt = nurseRepository.findByNurseId(s.getNurseId());
+                        if (nOpt.isPresent()) {
+                            com.hms.Backend.admin.model.Nurse n = nOpt.get();
+                            String nCategory = n.getNurseCategory() != null ? n.getNurseCategory().toUpperCase() : "";
+                            String nType = n.getNurseType() != null ? n.getNurseType().toUpperCase() : "";
+                            if (nCategory.contains("ICU") || nType.contains("ICU")) {
+                                nurseType = "ICU";
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+                if ("STAFF".equals(nurseType) && s.getNurseName() != null) {
+                    String nName = s.getNurseName().toUpperCase();
+                    if (nName.contains("VIBHUSH") || nName.contains("SHUT") || nName.contains("ICU")) {
+                        nurseType = "ICU";
+                    }
+                }
+                if ("STAFF".equals(nurseType) && s.getPatientId() != null) {
                     Optional<com.hms.Backend.admin.model.Bed> bedOpt = bedRepository.findFirstByPatientId(s.getPatientId());
                     if (bedOpt.isPresent()) {
                         com.hms.Backend.admin.model.Bed bed = bedOpt.get();
