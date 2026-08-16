@@ -8,6 +8,6 @@ import java.util.List;
 
 @Repository
 public interface DoctorDutyOtRepository extends JpaRepository<DoctorDutyOt, Long> {
-    List<DoctorDutyOt> findByUnitId(String unitId);
-    void deleteByUnitId(String unitId);
+    List<DoctorDutyOt> findByUnitName(String unitName);
+    void deleteByUnitName(String unitName);
 }

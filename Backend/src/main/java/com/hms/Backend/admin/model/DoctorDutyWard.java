@@ -15,10 +15,7 @@ public class DoctorDutyWard {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "unit_id", nullable = false, length = 100)
-    private String unitId;
-
-    @Column(name = "unit_name", length = 150)
+    @Column(name = "unit_name", nullable = false, length = 150)
     private String unitName;
 
     @Column(name = "shift_name", nullable = false, length = 50)
@@ -30,8 +27,11 @@ public class DoctorDutyWard {
     @Column(name = "end_time", length = 20)
     private String endTime;
 
-    @Column(name = "day_index", nullable = false)
-    private Integer dayIndex;
+    @Column(name = "day", length = 50)
+    private String day;
+
+    @Column(name = "duty_date", length = 30)
+    private String dutyDate;
 
     @Column(name = "doctor_id", length = 100)
     private String doctorId;
