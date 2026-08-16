@@ -48,7 +48,15 @@ public class SecurityConfig {
                                 "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**",
                                 "/uploads/**")
                         .permitAll()
-                        // .requestMatchers("/api/**").permitAll() // Keeping this for now
+                        // Allow specific roles to access shared admin endpoints
+                        .requestMatchers("/api/admin/surgeries/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/blood-units/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "LAB_TECHNICIAN")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/beds/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/wards/**").hasAnyRole("ADMIN", "DOCTOR", "NURSE", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/consultation-rooms/**").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/service-other-pricing/**").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/doctor-duty-fee/**").hasAnyRole("ADMIN", "RECEPTIONIST")
+                        .requestMatchers("/api/admin/ambulance/**").hasAnyRole("ADMIN", "RECEPTIONIST")
                         // Role-based access control per URL prefix
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/doctor/**").hasRole("DOCTOR")
