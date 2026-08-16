@@ -53,7 +53,6 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
     { icon: Users, label: "Administration Schedule", path: "/nurse/head-nurse/schedule" },
-    { icon: Package, label: "Resources", path: "/nurse/inventory" },
     { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },
     { icon: FileText, label: "Outpatient Requests", path: "/nurse/dressing-requests" },
@@ -65,7 +64,6 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Scissors, label: "OPERATION THEATER SCHEDULE", path: "/nurse/ot-schedule" },
     { icon: UserPlus, label: "PATIENTS ADMISSION", path: "/nurse/admissions" },
     { icon: Users, label: "PHYSICIANS", path: "/nurse/physicians" },
-    { icon: Package, label: "INVENTORY", path: "/nurse/inventory" },
     { icon: Package, label: "SUPPLY REQUEST", path: "/nurse/supply-request" },
   ];
 

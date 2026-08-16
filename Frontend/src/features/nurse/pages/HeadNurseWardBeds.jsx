@@ -65,6 +65,7 @@ export default function HeadNurseWardBeds() {
       };
     });
 
+    return {
       totalWards: dashboardData.totalWards,
       wardsWithStaff,
       totalBeds,
