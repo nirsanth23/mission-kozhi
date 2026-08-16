@@ -166,9 +166,8 @@ public class PrescriptionService {
 
     public List<PrescriptionDto> getFinishedPrescriptions() {
         return prescriptionRepository
-                .findByStatusOrderBySentToPharmacyAtDesc("DISPENSED")
+                .findByStatusInOrderBySentToPharmacyAtDesc(List.of("DISPENSED", "CANCELLED", "REJECTED"))
                 .stream()
-                .filter(p -> p.getDeleted() == null || !p.getDeleted())
                 .map(this::toDto)
                 .toList();
     }
@@ -306,10 +305,10 @@ public class PrescriptionService {
 
     public void deletePrescription(Long id, String reason) {
         Prescription p = prescriptionRepository.findById(id)
-                .filter(pres -> pres.getDeleted() == null || !pres.getDeleted())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription not found"));
         
-        p.setDeleted(true);
+        p.setStatus("CANCELLED");
+        p.setDeleted(false);
         p.setUpdatedAt(LocalDateTime.now());
         prescriptionRepository.save(p);
 

@@ -319,15 +319,22 @@ export function PrescriptionProvider({ children }) {
     try {
       const header = getAuthHeader();
       const queryParam = reason ? `?reason=${encodeURIComponent(reason)}` : "";
-      const response = await requestPrescriptionApi(`/${dbId}${queryParam}`, {
+      await requestPrescriptionApi(`/${dbId}${queryParam}`, {
         method: "DELETE",
         headers: {
           ...(header || {}),
         },
       });
 
-      setPendingPrescriptions((prev) => prev.filter((p) => p.dbId !== dbId));
-      setPatientHistory((prev) => prev.filter((p) => p.dbId !== dbId));
+      // Optimistically move cancelled prescription to patientHistory with status 'CANCELLED'
+      setPendingPrescriptions((prev) => {
+        const found = prev.find((p) => p.dbId === dbId);
+        if (found) {
+          const cancelledEntry = { ...found, status: "CANCELLED", notes: reason || found.notes || "Cancelled" };
+          setPatientHistory((hist) => [cancelledEntry, ...hist.filter((h) => h.dbId !== dbId)]);
+        }
+        return prev.filter((p) => p.dbId !== dbId);
+      });
 
       try {
         await reloadPrescriptions();

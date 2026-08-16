@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   Users,
   Wallet,
+  TrendingUp,
   Download,
   Eye,
 } from "lucide-react";
@@ -121,35 +122,49 @@ export default function ReportDetails() {
       .sort((a, b) => a.localeCompare(b));
   }, [patientHistory]);
 
-  // Helper to calculate revenue for a list of medicine items (Selling Amount - Spent Amount)
+  // Helper to calculate revenue for a list of medicine items (Quantity * Selling Price)
   const getRevenueForItems = useCallback((items) => {
     return (items || []).reduce((sum, item) => {
       if (selectedMedicine && item.medicine !== selectedMedicine) {
         return sum;
       }
-      const med = (medicines || []).find((m) => m.name === item.medicine);
       const qty = parseQuantity(item.qty);
+      const med = (medicines || []).find((m) => m.name === item.medicine);
 
-      let sellingPrice = 0;
-      if (med) {
-        sellingPrice = Number(med.price);
-      } else {
-        sellingPrice = Number(item.unitPrice);
-      }
-      if (Number.isNaN(sellingPrice) || sellingPrice === undefined || sellingPrice === null) {
+      let sellingPrice = Number(item.unitPrice || med?.price || 0);
+      if (Number.isNaN(sellingPrice)) {
         sellingPrice = 0;
       }
 
-      let contractPrice = sellingPrice;
+      const itemRevenue = item.lineTotal ? Number(item.lineTotal) : sellingPrice * qty;
+      return sum + itemRevenue;
+    }, 0);
+  }, [medicines, selectedMedicine]);
+
+  // Helper to calculate profit for a list of medicine items ((Selling Price - Contract Price) * Quantity)
+  const getProfitForItems = useCallback((items) => {
+    return (items || []).reduce((sum, item) => {
+      if (selectedMedicine && item.medicine !== selectedMedicine) {
+        return sum;
+      }
+      const qty = parseQuantity(item.qty);
+      const med = (medicines || []).find((m) => m.name === item.medicine);
+
+      let sellingPrice = Number(item.unitPrice || med?.price || 0);
+      if (Number.isNaN(sellingPrice)) {
+        sellingPrice = 0;
+      }
+
+      let contractPrice = 0;
       if (med && med.contractPrice !== undefined && med.contractPrice !== null && med.contractPrice !== "") {
         contractPrice = Number(med.contractPrice);
       }
-      if (Number.isNaN(contractPrice) || contractPrice === undefined || contractPrice === null) {
-        contractPrice = sellingPrice;
+      if (Number.isNaN(contractPrice)) {
+        contractPrice = 0;
       }
 
-      const revenue = (sellingPrice - contractPrice) * qty;
-      return sum + revenue;
+      const profit = (sellingPrice - contractPrice) * qty;
+      return sum + profit;
     }, 0);
   }, [medicines, selectedMedicine]);
 
@@ -159,47 +174,48 @@ export default function ReportDetails() {
     return (patientHistory || []).filter(matchesActiveFilters);
   }, [patientHistory, matchesActiveFilters]);
 
-  // Calculate yesterday's revenue and unique customers so the pharmacist sees key performance metrics.
-  // Also find the most recent transaction date to show when the report was last updated.
-  // Recalculate when filtered data changes to always show current numbers.
-  const { lastDayRevenue, lastDayCustomers, lastUpdated } = useMemo(() => {
+  // Calculate today's revenue, profit, and unique customers so the pharmacist sees current day performance metrics.
+  // If no transactions exist for today yet, it defaults to 0.
+  const { lastDayRevenue, lastDayProfit, lastDayCustomers, lastUpdated } = useMemo(() => {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+
     const latestDispensedDate = filteredHistory
       .map((entry) => parseDispensedDate(entry))
       .filter(Boolean)
       .sort((a, b) => b.getTime() - a.getTime())[0];
 
-    const updatedLabel = latestDispensedDate
-      ? latestDispensedDate.toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      })
-      : "-";
+    const updatedLabel = (latestDispensedDate || now).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
 
-    let lastDayEntries = [];
-    if (latestDispensedDate) {
-      const lastDayStart = new Date(latestDispensedDate.getFullYear(), latestDispensedDate.getMonth(), latestDispensedDate.getDate(), 0, 0, 0, 0);
-      const lastDayEnd = new Date(latestDispensedDate.getFullYear(), latestDispensedDate.getMonth(), latestDispensedDate.getDate() + 1, 0, 0, 0, 0);
+    const todayEntries = filteredHistory.filter((entry) => {
+      const dispensedDate = parseDispensedDate(entry);
+      return dispensedDate && dispensedDate >= todayStart && dispensedDate < todayEnd;
+    });
 
-      lastDayEntries = filteredHistory.filter((entry) => {
-        const dispensedDate = parseDispensedDate(entry);
-        return dispensedDate && dispensedDate >= lastDayStart && dispensedDate < lastDayEnd;
-      });
-    }
-
-    const revenue = lastDayEntries.reduce(
+    const revenue = todayEntries.reduce(
       (sum, entry) => sum + getRevenueForItems(entry.items),
       0
     );
 
-    const customers = new Set(lastDayEntries.map((entry) => entry.pid)).size;
+    const profit = todayEntries.reduce(
+      (sum, entry) => sum + getProfitForItems(entry.items),
+      0
+    );
+
+    const customers = new Set(todayEntries.map((entry) => entry.pid)).size;
 
     return {
       lastDayRevenue: revenue,
+      lastDayProfit: profit,
       lastDayCustomers: customers,
       lastUpdated: updatedLabel,
     };
-  }, [filteredHistory, getRevenueForItems]);
+  }, [filteredHistory, getRevenueForItems, getProfitForItems]);
 
 
   // Group transactions by selected date range and aggregate Spent and Selling amounts.
@@ -488,12 +504,18 @@ export default function ReportDetails() {
         </div>
 
         {/* Summary Stat Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 max-w-4xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           <StatCard
             label="Total Revenue"
             value={formatBillAmount(lastDayRevenue)}
             subtext="Current Day"
             icon={<Wallet size={20} className="text-slate-300" />}
+          />
+          <StatCard
+            label="Total Profit"
+            value={formatBillAmount(lastDayProfit)}
+            subtext="Current Day"
+            icon={<TrendingUp size={20} className="text-slate-300" />}
           />
           <StatCard
             label="Total Customers"
