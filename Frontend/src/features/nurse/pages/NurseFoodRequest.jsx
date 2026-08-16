@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Utensils, CheckCircle, Clock } from 'lucide-react';
 import { useNurseProfile } from '../context/NurseProfileContext';
+import Swal from 'sweetalert2';
 
 const NurseFoodRequest = () => {
   const { profile, assignmentType, hasReliableContext } = useNurseProfile();
@@ -35,13 +36,13 @@ const NurseFoodRequest = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (formData.patientCount <= 0) return alert("Please enter a valid patient count.");
+    if (formData.patientCount <= 0) return Swal.fire("Please enter a valid patient count.");
     try {
       await axios.post(`${API_BASE_URL}/api/nurse/food-requests?nurseId=${profile.nurseId}`, formData);
       setFormData({ mealType: 'LUNCH', patientCount: 0, specialInstructions: '' });
       fetchRequests();
     } catch (err) {
-      alert("Failed to create request: " + (err.response?.data || err.message));
+      Swal.fire("Failed to create request: " + (err.response?.data || err.message));
     }
   };
 
@@ -50,7 +51,7 @@ const NurseFoodRequest = () => {
       await axios.patch(`${API_BASE_URL}/api/nurse/food-requests/${id}/received?nurseId=${profile.nurseId}`);
       fetchRequests();
     } catch (err) {
-      alert("Failed to mark received: " + (err.response?.data || err.message));
+      Swal.fire("Failed to mark received: " + (err.response?.data || err.message));
     }
   };
 

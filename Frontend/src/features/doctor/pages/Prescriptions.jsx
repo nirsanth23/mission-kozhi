@@ -12,7 +12,7 @@ import {
   AlertTriangle,
   ChevronDown
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import { getDoctorPrescriptions } from '../api/prescriptionsApi';
 
 const Prescriptions = () => {

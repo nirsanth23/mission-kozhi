@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8081/api/doctor/inpatients';
+const API_BASE_URL = '/api/doctor/inpatients';
 
 const getAuthHeader = () => {
   try {

@@ -10,7 +10,7 @@ import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppoi
 import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
 import { dischargePatient } from '../api/inpatientApi';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 
 const getAuthHeader = () => {
   try {

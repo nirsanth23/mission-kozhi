@@ -250,7 +250,7 @@ const UserProfile = () => {
       await updateUserStatus(id, next, role);
       setUser((u) => ({ ...u, status: next }));
     } catch (err) {
-      alert(err.message || "Failed to update user status.");
+      Swal.fire(err.message || "Failed to update user status.");
       setUser((u) => ({ ...u, status: u.status === "Active" ? "Deactivated" : "Active" }));
     } finally {
       setStatusLoading(false);
@@ -393,7 +393,7 @@ const UserProfile = () => {
       setPreviewUrl(null);
     } catch (err) {
       console.error("Save failed:", err);
-      alert("Failed to save changes: " + (err.response?.data?.error || err.message));
+      Swal.fire("Failed to save changes: " + (err.response?.data?.error || err.message));
     } finally {
       setSavingEdit(false);
     }

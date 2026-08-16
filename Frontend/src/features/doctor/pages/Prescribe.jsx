@@ -7,6 +7,7 @@ import {
 import { getDoctorPatient } from '../api/patientsApi';
 import { createDoctorPrescription, getDoctorMedicines } from '../api/prescriptionsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
+import Swal from '../utils/DoctorSwal';
 
 // ─── ID generator ────────────────────────────────────────────────────────────
 const buildFlowRequestId = () =>
@@ -165,11 +166,11 @@ const Prescribe = () => {
   // ── add medication to list ────────────────────────────────────────────────
   const handleAdd = () => {
     if (!isMedSelected || !selectedMedicine) {
-      alert('Please search and select a valid medicine from the list.');
+      Swal.fire('Please search and select a valid medicine from the list.');
       return;
     }
     if (!duration.trim()) {
-      alert('Please enter a duration (days).');
+      Swal.fire('Please enter a duration (days).');
       return;
     }
     const newItem = {
@@ -202,15 +203,15 @@ const Prescribe = () => {
     if (isSubmitting || isFlowSubmitted) return;
 
     if (!doctor) {
-      alert('Doctor profile not loaded. Please refresh.');
+      Swal.fire('Doctor profile not loaded. Please refresh.');
       return;
     }
     if (!patient) {
-      alert('Patient not loaded. Please refresh.');
+      Swal.fire('Patient not loaded. Please refresh.');
       return;
     }
     if (prescriptions.length === 0) {
-      alert('Please add at least one medication to the list before confirming.');
+      Swal.fire('Please add at least one medication to the list before confirming.');
       return;
     }
 
@@ -253,7 +254,7 @@ const Prescribe = () => {
       });
     } catch (err) {
       const msg = err?.response?.data?.message || 'Failed to send prescription. Please try again.';
-      alert(msg);
+      Swal.fire(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -262,7 +263,7 @@ const Prescribe = () => {
   // ── save as draft ─────────────────────────────────────────────────────────
   const handleSaveAsDraft = () => {
     // Draft saving is UI-only for now; backend can add a status=DRAFT field later
-    alert('Draft saved locally. Connect a draft endpoint to persist it.');
+    Swal.fire('Draft saved locally. Connect a draft endpoint to persist it.');
   };
 
   // ── loading / error states ────────────────────────────────────────────────
@@ -543,72 +544,7 @@ const Prescribe = () => {
         ═══════════════════════════════════════════════════════════════════ */}
         <div className="flex flex-col gap-4">
 
-          {/* ── DRUG INTERACTION ALERTS ── */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <AlertTriangle size={15} className="text-amber-500" />
-              <h3 className="text-[13.5px] font-extrabold text-gray-900">Drug Interaction Alerts</h3>
-            </div>
 
-            <div className="flex flex-col gap-2.5">
-              {DRUG_ALERTS.map((alert, i) => (
-                <div
-                  key={i}
-                  className={`rounded-xl border px-3.5 py-3 ${
-                    alert.type === 'moderate'
-                      ? 'border-amber-200 bg-amber-50/60'
-                      : 'border-blue-100 bg-blue-50/40'
-                  }`}
-                >
-                  <p className={`text-[11.5px] font-extrabold mb-0.5 ${
-                    alert.type === 'moderate' ? 'text-amber-700' : 'text-[#061E8A]'
-                  }`}>
-                    {alert.title}
-                  </p>
-                  <p className="text-[12px] text-gray-600 font-medium leading-relaxed">{alert.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* ── SAFETY CHECKLIST ── */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 flex flex-col gap-3">
-            <h3 className="text-[13.5px] font-extrabold text-gray-900">Safety Checklist</h3>
-            <div className="flex flex-col gap-2.5">
-              {checklist.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => toggleCheck(item.id)}
-                  className="flex items-start gap-2.5 text-left outline-none cursor-pointer bg-transparent border-none w-full"
-                >
-                  {item.checked ? (
-                    <CheckSquare size={16} className="text-[#061E8A] shrink-0 mt-0.5" />
-                  ) : (
-                    <Square size={16} className="text-gray-300 shrink-0 mt-0.5" />
-                  )}
-                  <span className={`text-[12.5px] font-semibold leading-snug ${
-                    item.checked ? 'text-gray-700' : 'text-gray-400'
-                  }`}>
-                    {item.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* ── INSURANCE PROVIDER ── */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 flex flex-col gap-2">
-            <p className="text-[10.5px] text-gray-400 font-semibold uppercase tracking-wider">Insurance Provider</p>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[13px] font-extrabold text-gray-900">BlueCross BlueShield</p>
-                <p className="text-[11px] text-gray-400 font-semibold mt-0.5">ID: BCBS-00921-X</p>
-              </div>
-              <span className="text-[10px] font-extrabold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full tracking-wider uppercase shrink-0">
-                ACTIVE
-              </span>
-            </div>
-          </div>
 
           <div className="bg-[#061E8A] rounded-2xl p-5 flex flex-col gap-4">
             <p className="text-[10px] font-extrabold text-white/60 uppercase tracking-widest">

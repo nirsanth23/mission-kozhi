@@ -16,6 +16,7 @@ import RoomCard from "../components/ward/RoomCard";
 
 // Services
 import { getAllBeds, getAllWards, createWard, createBed, deleteWard, getNextRoomNumber } from "../../../services/adminService";
+import Swal from 'sweetalert2';
 
 const AdminWard = () => {
   const [wards, setWards] = useState([]);
@@ -177,7 +178,7 @@ const AdminWard = () => {
   const handleCreateWard = async (e) => {
     e.preventDefault();
     if (!newWardForm.departmentId) {
-       alert("Please select a department");
+       Swal.fire("Please select a department");
        return;
     }
     try {
@@ -199,7 +200,7 @@ const AdminWard = () => {
       });
     } catch (error) {
       const errorMsg = error.response?.data?.message || error.message || "Unknown error";
-      alert(`Failed to create ${entityName}: ${errorMsg}`);
+      Swal.fire(`Failed to create ${entityName}: ${errorMsg}`);
     }
   };
 
@@ -207,7 +208,7 @@ const AdminWard = () => {
     e.preventDefault();
     const roomNum = parseInt(newBedForm.bedNumber);
     if (!roomNum || roomNum <= 0) {
-      alert(`Please enter a valid ${roomEntityName} number`);
+      Swal.fire(`Please enter a valid ${roomEntityName} number`);
       return;
     }
     try {
@@ -235,7 +236,7 @@ const AdminWard = () => {
       setShowAddBedModal(false);
       setNewBedForm({ bedNumber: "", roomCategory: "Inpatient", floor: "1" });
     } catch (error) {
-      alert(`Failed to create ${roomEntityName}`);
+      Swal.fire(`Failed to create ${roomEntityName}`);
     }
   };
 
@@ -250,7 +251,7 @@ const AdminWard = () => {
           if (selectedArea?.realId === id) setSelectedArea(null);
           fetchInitialData();
         } catch (error) {
-          alert(`Failed to delete ${isDepartment ? 'Department' : entityName}.`);
+          Swal.fire(`Failed to delete ${isDepartment ? 'Department' : entityName}.`);
         }
       }
     };
@@ -267,13 +268,13 @@ const AdminWard = () => {
           }
           fetchInitialData();
         } catch (error) {
-          alert("Failed to delete room. It might be occupied.");
+          Swal.fire("Failed to delete room. It might be occupied.");
         }
       }
     };
 
   const handleOpenAddRoomModal = async () => {
-    if (!selectedArea) return alert(`Select a ${entityName} first`);
+    if (!selectedArea) return Swal.fire(`Select a ${entityName} first`);
     try {
       const defaultFloor = selectedArea.floor || "1";
       const res = await axios.get(`${API_BASE_URL}/api/admin/settings/next-room-number?floor=${defaultFloor}`, { headers });

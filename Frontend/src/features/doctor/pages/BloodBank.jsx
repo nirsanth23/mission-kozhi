@@ -10,7 +10,7 @@ import {
   Droplet,
   Download
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import bloodLabImg from '../../../assets/blood_lab.png';
 
 import { getPendingTransfusionRequests, createTransfusionRequest, getBloodInventory } from '../api/bloodBankApi';

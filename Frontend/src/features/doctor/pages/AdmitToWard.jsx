@@ -4,7 +4,7 @@ import {
   ArrowLeft, User, Activity, AlertTriangle, FileText, CheckCircle, BedDouble
 } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import { admitToWard, getDoctorRoster } from '../api/inpatientApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 
@@ -45,7 +45,7 @@ export default function AdmitToWard() {
 
     const fetchWards = async () => {
       try {
-        const response = await axios.get('http://localhost:8081/api/admin/wards', getAuthHeader());
+        const response = await axios.get('/api/admin/wards', getAuthHeader());
         setWards(response.data || []);
       } catch (err) {
         console.error('Error fetching wards:', err);

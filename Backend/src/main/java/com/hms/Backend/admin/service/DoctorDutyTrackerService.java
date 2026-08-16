@@ -48,7 +48,7 @@ public class DoctorDutyTrackerService {
         // 1. Check Ward
         List<DoctorDutyWard> wardDuties = wardRepo.findAll();
         for (DoctorDutyWard w : wardDuties) {
-            if (doctorId.equals(w.getDoctorId()) && w.getDayIndex() != null && w.getDayIndex() == currentDayIndex) {
+            if (doctorId.equals(w.getDoctorId()) && w.getDay() != null && w.getDay().equalsIgnoreCase(currentDayStr)) {
                 if (isTimeBetween(currentTime, w.getStartTime(), w.getEndTime())) {
                     return "Ward: " + (w.getUnitName() != null ? w.getUnitName() : "Assigned");
                 }
@@ -58,7 +58,7 @@ public class DoctorDutyTrackerService {
         // 2. Check ICU
         List<DoctorDutyIcu> icuDuties = icuRepo.findAll();
         for (DoctorDutyIcu i : icuDuties) {
-            if (doctorId.equals(i.getDoctorId()) && i.getDayIndex() != null && i.getDayIndex() == currentDayIndex) {
+            if (doctorId.equals(i.getDoctorId()) && i.getDay() != null && i.getDay().equalsIgnoreCase(currentDayStr)) {
                 if (isTimeBetween(currentTime, i.getStartTime(), i.getEndTime())) {
                     return "ICU: " + (i.getUnitName() != null ? i.getUnitName() : "Assigned");
                 }
@@ -68,7 +68,7 @@ public class DoctorDutyTrackerService {
         // 3. Check OPD
         List<DoctorDutyOpd> opdDuties = opdRepo.findAll();
         for (DoctorDutyOpd o : opdDuties) {
-            if (doctorId.equals(o.getDoctorId()) && o.getDayIndex() != null && o.getDayIndex() == currentDayIndex) {
+            if (doctorId.equals(o.getDoctorId()) && o.getDay() != null && o.getDay().equalsIgnoreCase(currentDayStr)) {
                 if (isTimeBetween(currentTime, o.getStartTime(), o.getEndTime())) {
                     return "OPD: " + (o.getUnitName() != null ? o.getUnitName() : "Assigned");
                 }
@@ -78,7 +78,7 @@ public class DoctorDutyTrackerService {
         // 4. Check OT
         List<DoctorDutyOt> otDuties = otRepo.findAll();
         for (DoctorDutyOt ot : otDuties) {
-            if (doctorId.equals(ot.getDoctorId()) && ot.getDayIndex() != null && ot.getDayIndex() == currentDayIndex) {
+            if (doctorId.equals(ot.getDoctorId()) && ot.getDay() != null && ot.getDay().equalsIgnoreCase(currentDayStr)) {
                 if (isTimeBetween(currentTime, ot.getStartTime(), ot.getEndTime())) {
                     return "OT: " + (ot.getUnitName() != null ? ot.getUnitName() : "Assigned");
                 }

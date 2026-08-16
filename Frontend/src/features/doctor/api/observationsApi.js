@@ -6,7 +6,9 @@ const API_PATH = '/api/doctor/observations';
 const API_BASE_CANDIDATES = [
   API_BASE_URL,
   ''
-].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
+].filter((value, index, array) => value !== undefined && value !== null && value !== '' && array.indexOf(value) === index);
+
+if (API_BASE_CANDIDATES.length === 0) API_BASE_CANDIDATES.push('');
 
 const buildUrl = (base, path) => `${base}${path}`;
 

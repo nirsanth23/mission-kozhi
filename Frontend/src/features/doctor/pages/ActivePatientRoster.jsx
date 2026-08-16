@@ -10,7 +10,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { formatDoctorDisplayName } from '../utils/doctorName';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorRoster } from '../api/inpatientApi';
 
