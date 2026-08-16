@@ -7,6 +7,8 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "receptionist_nurse_service_payments")
@@ -23,12 +25,19 @@ public class NurseServicePayment {
 
     @Column(name = "patient_name", nullable = false)
     private String patientName;
+
+    @Column(name = "patient_code")
+    private String patientCode;
     
     @Column(name = "nurse_name", nullable = false)
     private String nurseName;
     
-    @Column(name = "service_type", nullable = false)
+    @Column(name = "service_type", nullable = false, length = 1000)
     private String serviceType;
+
+    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
+    @JoinColumn(name = "payment_id")
+    private List<NurseServicePaymentItem> items = new ArrayList<>();
 
     @Column(nullable = false)
     private LocalDate date;
@@ -37,10 +46,10 @@ public class NurseServicePayment {
     private Double amount;
 
     @Column(nullable = false)
-    private String method;
+    private String method = "-";
 
     @Column(nullable = false)
-    private String status;
+    private String status = "Pending";
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
