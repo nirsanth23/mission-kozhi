@@ -26,7 +26,6 @@ const AddUserRole = () => {
     width: '320px',
     padding: '1.5rem',
     color: '#0f172a',
-    borderRadius: '12px',
     confirmButtonColor: '#061E8A',
     confirmButtonText: 'Continue',
     customClass: {
