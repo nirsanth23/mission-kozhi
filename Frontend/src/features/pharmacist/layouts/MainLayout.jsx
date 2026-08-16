@@ -2,8 +2,10 @@ import React from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "../components/Sidebar.jsx";
 import Topbar from "../components/Topbar.jsx";
+import useStaffInactivityTimer from '../../../hooks/useStaffInactivityTimer';
 
 export default function MainLayout() {
+  useStaffInactivityTimer(undefined, '/login');
   return (
     // Keep shared shell here so pharmacist pages stay consistent without repeating layout code.
     <div className="min-h-screen bg-[#E6E8EB80]">

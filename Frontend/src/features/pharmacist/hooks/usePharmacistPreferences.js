@@ -13,7 +13,6 @@ const DEFAULT_PREFERENCES = {
   notifStockAlerts: true,
   notifPrescriptionQueue: true,
   notifSound: false,
-  sessionTimeout: 30,
   twoFactor: false,
 };
 
@@ -24,7 +23,6 @@ function normalizePreferences(data = {}, fallback = DEFAULT_PREFERENCES) {
     notifPrescriptionQueue:
       data.notifPrescriptionQueue ?? fallback.notifPrescriptionQueue,
     notifSound: data.notifSound ?? fallback.notifSound,
-    sessionTimeout: Number(data.sessionTimeout ?? fallback.sessionTimeout),
     twoFactor: data.twoFactor ?? fallback.twoFactor,
   };
 }

@@ -4,10 +4,12 @@ import com.hms.Backend.login.dto.LoginRequest;
 import com.hms.Backend.login.dto.LoginResponse;
 import com.hms.Backend.login.service.AuthService;
 import com.hms.Backend.login.service.StaffPasswordResetService;
+import com.hms.Backend.login.repository.UserRepository;
 import com.hms.Backend.admin.annotation.Auditable;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -19,6 +21,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final StaffPasswordResetService staffPasswordResetService;
+    private final UserRepository userRepository;
 
     //Catch the incoming JSON and maps it to LoginRequest DTO
     @PostMapping("/login")
@@ -34,6 +37,14 @@ public class AuthController {
     @PostMapping("/logout")
     @Auditable(action = "LOGOUT", module = "Authentication")
     public ResponseEntity<?> logout() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()) {
+            String username = authentication.getName();
+            userRepository.findByUsername(username).ifPresent(user -> {
+                user.setActiveJwtToken(null);
+                userRepository.save(user);
+            });
+        }
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
 

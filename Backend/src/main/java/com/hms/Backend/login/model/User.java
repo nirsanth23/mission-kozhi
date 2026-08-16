@@ -45,4 +45,15 @@ public class User {
 
     @Column(name = "reset_token_expires_at")
     private java.time.LocalDateTime resetTokenExpiresAt;
+
+    // ── Server-side token revocation ────────────────────────────────────────
+    @Column(name = "active_jwt_token", length = 1024)
+    private String activeJwtToken;
+
+    // ── Account lockout ──────────────────────────────────────────────────────
+    @Column(name = "failed_login_attempts", nullable = false)
+    private int failedLoginAttempts = 0;
+
+    @Column(name = "locked_until")
+    private java.time.LocalDateTime lockedUntil;
 }

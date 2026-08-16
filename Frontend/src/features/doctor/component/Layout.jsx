@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import useStaffInactivityTimer from '../../../hooks/useStaffInactivityTimer';
 import { ChevronLeft, ChevronDown, Accessibility, FolderHeart, Bell, Settings, LogOut } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
@@ -217,6 +218,7 @@ const Layout = () => {
   const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const location = useLocation();
   const navigate = useNavigate();
+  useStaffInactivityTimer(undefined, '/login');
   const [doctor, setDoctor] = useState(null);
   const [loadingDoctor, setLoadingDoctor] = useState(true);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -328,29 +330,9 @@ const Layout = () => {
     };
   }, []);
 
-  // Timer for ongoing surgery
-  useEffect(() => {
-    let intervalId;
-    if (ongoingSurgery && ongoingSurgery.startTime) {
-      intervalId = setInterval(() => {
-        const now = new Date().getTime();
-        const diff = now - ongoingSurgery.startTime;
-        if (diff < 0) {
-          setSurgeryDurationStr('00:00:00');
-          return;
-        }
-        const h = Math.floor(diff / (1000 * 60 * 60));
-        const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const s = Math.floor((diff % (1000 * 60)) / 1000);
-        setSurgeryDurationStr(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
-      }, 1000);
-    } else {
-      setSurgeryDurationStr('');
-    }
-    return () => clearInterval(intervalId);
-  }, [ongoingSurgery]);
-
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const { logout } = await import('../../auth/services/authService');
+    await logout();
     navigate('/login');
   };
 

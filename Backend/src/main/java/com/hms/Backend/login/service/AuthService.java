@@ -40,13 +40,23 @@ public class AuthService {
             throw new RuntimeException("Your account has been deactivated. Please contact your administrator.");
         }
 
-        log.info("Comparing passwords for user: {}", user.getUsername());
-        log.info("Raw password length: {}", request.getPassword() != null ? request.getPassword().length() : 0);
+        // ── Account lockout check ────────────────────────────────────────────
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(java.time.LocalDateTime.now())) {
+            log.warn("Login rejected for {}: Account is temporarily locked.", request.getUsername());
+            logLoginFailure(user.getUsername(), "Account temporarily locked");
+            throw new RuntimeException("Account temporarily locked. Please try again later.");
+        }
+
         
         //Password checking
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            log.info("Password mismatch details - Provided: [{}], Stored hash: [{}]", 
-                request.getPassword(), user.getPassword());
+            int attempts = user.getFailedLoginAttempts() + 1;
+            user.setFailedLoginAttempts(attempts);
+            if (attempts >= 5) {
+                user.setLockedUntil(java.time.LocalDateTime.now().plusMinutes(15));
+                log.warn("Account locked for {}: too many failed login attempts.", user.getUsername());
+            }
+            userRepository.save(user);
             logLoginFailure(user.getUsername(), "Invalid username or password");
             throw new RuntimeException("Invalid username or password");
         }
@@ -59,6 +69,9 @@ public class AuthService {
             createFirstLoginNotification(user);
         }
         
+        // ── Reset lockout state on successful login ───────────────────────────
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
         user.setLastLoginAt(java.time.LocalDateTime.now());
         userRepository.save(user);
 
@@ -78,6 +91,8 @@ public class AuthService {
         }
 
         String token = jwtUtil.generateToken(user.getUsername(), user.getRole());
+        user.setActiveJwtToken(token);
+        userRepository.save(user);
         return new LoginResponse(token, user.getRole(), user.getUsername(), user.getFullName());
     }
 

@@ -41,6 +41,7 @@ public class AdminSecurityController {
         existingPolicy.setRequireLowercase(newPolicy.isRequireLowercase());
         existingPolicy.setRequireNumbers(newPolicy.isRequireNumbers());
         existingPolicy.setRequireSpecialChars(newPolicy.isRequireSpecialChars());
+        existingPolicy.setSessionTimeoutMinutes(newPolicy.getSessionTimeoutMinutes());
         
         return ResponseEntity.ok(policyRepository.save(existingPolicy));
     }

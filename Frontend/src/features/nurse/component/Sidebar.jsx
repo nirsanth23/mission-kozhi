@@ -70,8 +70,8 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Package, label: "SUPPLY REQUEST", path: "/nurse/supply-request" },
   ];
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate("/login", { replace: true });
   };
 

@@ -3,7 +3,7 @@ import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphon
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
-import { changePassword, logout } from '../../auth/services/authService';
+import { changePassword, logout, getSecurityPolicy } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 
@@ -80,8 +80,23 @@ export default function NurseSettings() {
   const [notifMissing, setNotifMissing] = useState(false);
 
   // Privacy States
-  const [sessionTimeout, setSessionTimeout] = useState("30");
+  const [policyTimeout, setPolicyTimeout] = useState("30");
   const [twoFactor, setTwoFactor] = useState(true);
+
+  // Fetch security policy on mount
+  useEffect(() => {
+    const loadPolicy = async () => {
+      try {
+        const policyData = await getSecurityPolicy();
+        if (policyData && policyData.sessionTimeoutMinutes) {
+          setPolicyTimeout(policyData.sessionTimeoutMinutes);
+        }
+      } catch (err) {
+        console.error('Failed to load security policy:', err);
+      }
+    };
+    loadPolicy();
+  }, []);
 
   const tabs = [
     { id: 'profile', name: 'Profile', icon: User },
@@ -621,15 +636,10 @@ export default function NurseSettings() {
                       <div className="flex flex-col gap-3">
                         <label className="text-[14px] font-bold text-gray-700">Automatic Session Timeout</label>
                         <p className="text-[13px] text-gray-500 leading-relaxed">To protect sensitive patient data, your session will automatically end after a period of inactivity.</p>
-                        <select
-                          value={sessionTimeout}
-                          onChange={(e) => setSessionTimeout(e.target.value)}
-                          className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 text-[14px] outline-none max-w-xs focus:ring-2 focus:ring-blue-100 transition-all font-medium"
-                        >
-                          <option value="15">15 Minutes</option>
-                          <option value="30">30 Minutes</option>
-                          <option value="60">60 Minutes</option>
-                        </select>
+                        <div className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 max-w-sm transition-all flex items-center">
+                          <span className="text-[14px] font-bold text-gray-700">{policyTimeout} Minutes</span>
+                          <span className="text-[12px] text-gray-500 ml-2">— set by your administrator</span>
+                        </div>
                       </div>
 
                       <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">

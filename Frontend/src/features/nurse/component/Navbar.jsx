@@ -46,8 +46,8 @@ const Navbar = () => {
 
   const unreadNotifications = notifications.filter(n => !n.isRead);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login', { replace: true });
   };
 

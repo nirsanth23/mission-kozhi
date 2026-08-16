@@ -51,7 +51,7 @@ public class UserService {
     }
 
     // Validate password complexity against the provided policy
-    private void validatePassword(String password, PasswordPolicy policy) {
+    public void validatePassword(String password, PasswordPolicy policy) {
         if (password.length() < policy.getMinLength()) {
             throw new RuntimeException("Password must be at least " + policy.getMinLength() + " characters long");
         }
