@@ -55,8 +55,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Users, label: "Administration Schedule", path: "/nurse/head-nurse/schedule" },
     { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },
-    { icon: FileText, label: "Outpatient Requests", path: "/nurse/dressing-requests" },
-    { icon: Bell, label: "Notifications", path: "/nurse/notifications" }
+    { icon: FileText, label: "Outpatient Requests", path: "/nurse/dressing-requests" }
   ];
 
   // Alternate sidebar menu items — for Bed Transfer modal background

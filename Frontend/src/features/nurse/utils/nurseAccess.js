@@ -8,29 +8,29 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
 
   switch (assignmentType) {
     case 'HEAD_NURSE':
-      return filterPaths(['/nurse', '/nurse/surgery-history', '/nurse/schedule', '/nurse/head-nurse/schedule', '/nurse/beds', '/nurse/notifications']);
+      return filterPaths(['/nurse', '/nurse/surgery-history', '/nurse/schedule', '/nurse/head-nurse/schedule', '/nurse/beds']);
     case 'STAFF_NURSE':
     case 'WARD_NURSE':
-      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
     case 'ICU_NURSE':
-      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
     case 'OT_NURSE':
-      return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/intraoperative-care', '/nurse/surgery-history', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/intraoperative-care', '/nurse/surgery-history', '/nurse/schedule', '/nurse/supply-request', '/nurse/settings']);
     case 'DRESSING_NURSE':
-      return filterPaths(['/nurse', '/nurse/dressing-requests', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/dressing-requests', '/nurse/schedule', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
     case 'OUTPATIENT_NURSE':
     case 'OUTPATIENT_ASSISTANT_NURSE':
-      return filterPaths(['/nurse', '/nurse/patients', '/nurse/vitals', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/patients', '/nurse/vitals', '/nurse/schedule', '/nurse/supply-request', '/nurse/settings']);
     case 'GENERAL_NURSE':
     default:
-      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/notifications', '/nurse/supply-request', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/schedule', '/nurse/supply-request', '/nurse/settings']);
   }
 };
 
 export const canAccessNurseRoute = (path, assignmentType, hasReliableContext) => {
   if (!hasReliableContext) return true; // Fail open
   
-  const baseRoutes = ['/nurse', '/nurse/settings', '/nurse/notifications', '/nurse/admissions', '/nurse/ward-admission'];
+  const baseRoutes = ['/nurse', '/nurse/settings', '/nurse/admissions', '/nurse/ward-admission'];
   if (baseRoutes.includes(path) || path === '/nurse/') return true;
 
   switch (assignmentType) {
