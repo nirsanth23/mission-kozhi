@@ -19,7 +19,7 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
     case 'ICU_NURSE':
       return filterPaths(['/nurse', '/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/inventory', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
     case 'OT_NURSE':
-      return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/daily-notes', '/nurse/schedule', '/nurse/notifications', '/nurse/inventory', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/ot-schedule', '/nurse/schedule', '/nurse/notifications', '/nurse/inventory', '/nurse/supply-request', '/nurse/settings']);
     case 'DRESSING_NURSE':
       return filterPaths(['/nurse', '/nurse/dressing-requests', '/nurse/schedule', '/nurse/notifications', '/nurse/inventory', '/nurse/supply-request', '/nurse/service-charges', '/nurse/settings']);
     case 'OUTPATIENT_NURSE':
@@ -50,7 +50,7 @@ export const canAccessNurseRoute = (path, assignmentType, hasReliableContext) =>
     case 'ICU_NURSE':
       return ['/nurse/beds', '/nurse/patients', '/nurse/vitals', '/nurse/daily-notes', '/nurse/schedule', '/nurse/emergency-beds', '/nurse/inpatient-services', '/nurse/inventory', '/nurse/supply-request', '/nurse/service-charges'].some(p => path.startsWith(p));
     case 'OT_NURSE':
-      return ['/nurse/ot-schedule', '/nurse/daily-notes', '/nurse/schedule', '/nurse/inventory', '/nurse/supply-request', '/nurse/service-charges'].some(p => path.startsWith(p));
+      return ['/nurse/ot-schedule', '/nurse/schedule', '/nurse/inventory', '/nurse/supply-request'].some(p => path.startsWith(p));
     case 'DRESSING_NURSE':
       return ['/nurse/dressing-requests', '/nurse/schedule', '/nurse/inventory', '/nurse/supply-request', '/nurse/service-charges'].some(p => path.startsWith(p));
     case 'OUTPATIENT_NURSE':
