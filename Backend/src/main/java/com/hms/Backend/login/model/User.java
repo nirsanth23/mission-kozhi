@@ -71,4 +71,10 @@ public class User {
     // this flag exempts that user from the global policy (e.g. "lost phone" exception).
     @Column(name = "mfa_exempt", nullable = false, columnDefinition = "boolean default false")
     private boolean mfaExempt = false;
+
+    @Column(name = "mfa_code")
+    private String mfaCode;
+
+    @Column(name = "mfa_code_expires_at")
+    private java.time.LocalDateTime mfaCodeExpiresAt;
 }

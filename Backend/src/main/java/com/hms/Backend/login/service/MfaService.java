@@ -45,30 +45,12 @@ public class MfaService {
     @Autowired
     private com.hms.Backend.login.repository.UserRepository userRepository;
 
-    // Temporary memory storage for MFA codes: map of Username -> MfaCodeEntry
-    private final Map<String, MfaCodeEntry> mfaStorage = new ConcurrentHashMap<>();
-
-    public static class MfaCodeEntry {
-        private final String code;
-        private final LocalDateTime expiresAt;
-
-        public MfaCodeEntry(String code, LocalDateTime expiresAt) {
-            this.code = code;
-            this.expiresAt = expiresAt;
-        }
-
-        public String getCode() {
-            return code;
-        }
-
-        public LocalDateTime getExpiresAt() {
-            return expiresAt;
-        }
-    }
+    // Removed temporary memory storage for MFA codes in favor of database storage
 
     public void generateAndSendCode(User user) {
-        // Generate a 6-digit MFA code
-        String code = String.format("%06d", new Random().nextInt(999999));
+        // Generate a 6-digit MFA code using SecureRandom
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        String code = String.format("%06d", random.nextInt(1000000));
 
         // Fetch expiry minutes from PasswordPolicy
         int expiryMinutes = 10; // Default fallback
@@ -86,8 +68,10 @@ public class MfaService {
 
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(expiryMinutes);
 
-        // Save to our temporary memory storage
-        mfaStorage.put(user.getUsername(), new MfaCodeEntry(code, expiresAt));
+        // Save to User entity
+        user.setMfaCode(code);
+        user.setMfaCodeExpiresAt(expiresAt);
+        userRepository.save(user);
 
         // Resolve user's actual email address based on role
         String email = null;
@@ -117,7 +101,7 @@ public class MfaService {
         }
 
         if (email == null || email.isEmpty()) {
-            email = username;
+            throw new RuntimeException("Invalid role or missing email for MFA verification: " + role);
         }
 
         String htmlBody = """
@@ -177,19 +161,23 @@ public class MfaService {
     }
 
     public String verifyCode(String username, String submittedCode) {
-        MfaCodeEntry entry = mfaStorage.get(username);
+        User user = userRepository.findByUsername(username).orElse(null);
 
-        if (entry == null) {
+        if (user == null || user.getMfaCode() == null || user.getMfaCodeExpiresAt() == null) {
             return "EXPIRED_OR_NOT_FOUND";
         }
 
-        if (LocalDateTime.now().isAfter(entry.getExpiresAt())) {
-            mfaStorage.remove(username);
+        if (LocalDateTime.now().isAfter(user.getMfaCodeExpiresAt())) {
+            user.setMfaCode(null);
+            user.setMfaCodeExpiresAt(null);
+            userRepository.save(user);
             return "EXPIRED";
         }
 
-        if (entry.getCode().equals(submittedCode)) {
-            mfaStorage.remove(username);
+        if (user.getMfaCode().equals(submittedCode)) {
+            user.setMfaCode(null);
+            user.setMfaCodeExpiresAt(null);
+            userRepository.save(user);
             return "VALID";
         }
 
