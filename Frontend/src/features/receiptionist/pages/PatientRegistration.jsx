@@ -23,7 +23,11 @@ import {
   Plus,
   Eye,
   FileText,
-  ClipboardList
+  ClipboardList,
+  CheckCircle2,
+  ArrowLeft,
+  Building2,
+  DoorOpen
 } from "lucide-react";
 import Swal from "sweetalert2";
 
@@ -220,6 +224,10 @@ export default function PatientRegistration() {
   // OPD Appointment Modal State & Sequence
   const [doctors, setDoctors] = useState([]);
   const [opdModalOpen, setOpdModalOpen] = useState(false);
+  const [opdRoomModalOpen, setOpdRoomModalOpen] = useState(false);
+  const [opdRoomsList, setOpdRoomsList] = useState([]);
+  const [selectedOpdRoom, setSelectedOpdRoom] = useState("Room 121");
+  const [isLoadingOpdRooms, setIsLoadingOpdRooms] = useState(false);
   const [opdAppointmentSeq, setOpdAppointmentSeq] = useState(1);
   const [isSavingOpdAppt, setIsSavingOpdAppt] = useState(false);
   const [opdAppointmentForm, setOpdAppointmentForm] = useState({
@@ -227,7 +235,7 @@ export default function PatientRegistration() {
     patientName: "",
     appointmentNo: 1,
     doctorName: "",
-    roomNo: "OPD Room 1",
+    roomNo: "Room 121",
     purpose: "General OPD Checkup",
     totalAmount: "500.00",
     paymentStatus: "Pending"
@@ -517,7 +525,7 @@ export default function PatientRegistration() {
           appointmentNo: String(nextNo),
           purpose: "",
           totalAmount: feeAmount,
-          paymentStatus: "Paid",
+          paymentStatus: "Pending",
           paymentMethod: "Cash"
         });
         setOpdModalOpen(true);
@@ -624,65 +632,171 @@ export default function PatientRegistration() {
     });
   };
 
+  const fetchOpdRooms = async () => {
+    setIsLoadingOpdRooms(true);
+    try {
+      const [bedsRes, wardsRes] = await Promise.all([
+        fetch("/api/admin/beds", { headers: getAuthHeaders() }),
+        fetch("/api/admin/wards", { headers: getAuthHeaders() })
+      ]);
+      
+      const allRooms = [];
+      if (bedsRes.ok) {
+        const beds = await bedsRes.json();
+        const opdBeds = (beds || []).filter(b => 
+          b.roomCategory === "OPD_ROOM" || 
+          b.roomCategory === "OPD" ||
+          (b.departmentCategory && b.departmentCategory.toLowerCase().includes("outpatient"))
+        );
+        opdBeds.forEach(b => {
+          const rNum = String(b.bedNumber || b.roomNumber || b.id).trim();
+          const rTitle = rNum.toLowerCase().startsWith("room") ? rNum : `Room ${rNum}`;
+          allRooms.push({
+            id: b.id,
+            name: rTitle,
+            roomNumber: b.bedNumber,
+            unit: b.wardUnit || "Unit F",
+            department: b.departmentCategory || "Outpatient & Ambulatory Care",
+            status: b.status || "Available",
+            patientName: b.patientName || null
+          });
+        });
+      }
+      
+      if (wardsRes.ok) {
+        const wards = await wardsRes.json();
+        const opdWards = (wards || []).filter(w => w.clinicalAreaType === "OPD_ROOM");
+        opdWards.forEach(w => {
+          if (!allRooms.some(r => r.name.toLowerCase() === w.name.toLowerCase())) {
+            allRooms.push({
+              id: `ward_${w.id}`,
+              name: w.name,
+              roomNumber: w.name,
+              unit: w.name,
+              department: w.department?.name || "Outpatient & Ambulatory Care",
+              status: "Available",
+              patientName: null
+            });
+          }
+        });
+      }
+
+      // If no rooms found, fallback to Room 121
+      if (allRooms.length === 0) {
+        allRooms.push({
+          id: "default_121",
+          name: "Room 121",
+          roomNumber: "121",
+          unit: "Unit F",
+          department: "Outpatient & Ambulatory Care",
+          status: "Available",
+          patientName: null
+        });
+      }
+
+      setOpdRoomsList(allRooms);
+      const firstAvailable = allRooms.find(r => (r.status || "").toLowerCase() === "available") || allRooms[0];
+      if (firstAvailable) {
+        setSelectedOpdRoom(firstAvailable.name);
+      }
+      return allRooms;
+    } catch (e) {
+      console.error("Error fetching OPD rooms:", e);
+      return [];
+    } finally {
+      setIsLoadingOpdRooms(false);
+    }
+  };
+
+  const handleOpenOpdRoomAssignment = async (e) => {
+    if (e) e.preventDefault();
+    if (!opdAppointmentForm.purpose || !opdAppointmentForm.purpose.trim()) {
+      Swal.fire({
+        title: "Purpose of Visit Required",
+        text: "Please enter the purpose of visit to proceed with room assignment.",
+        icon: "warning",
+        confirmButtonColor: "#001261"
+      });
+      return;
+    }
+    await fetchOpdRooms();
+    setOpdModalOpen(false);
+    setOpdRoomModalOpen(true);
+  };
+
   const handleSaveOpdAppointment = async (e) => {
     if (e) e.preventDefault();
     setIsSavingOpdAppt(true);
     try {
-      // 1. Register the Patient FIRST in the database
-      const patientPayload = {
-        patientId: nextPatientId,
-        nic: form.nic.trim(),
-        name: form.fullName.trim(),
-        email: form.email.trim(),
-        mobileNumber: form.phoneNumber.trim(),
-        address: form.address.trim(),
-        gender: form.gender,
-        age: calculateAge(form.dob),
-        dob: form.dob.trim(),
-        allergies: "",
-        emergencyContact: form.emergencyPhone.trim(),
-        emergencyName: form.emergencyName.trim(),
-        emergencyRelationship: form.emergencyRelationship,
-        insuranceProvider: form.insuranceProvider.trim(),
-        insurancePolicyNumber: form.insurancePolicyNumber.trim(),
-        category: registrationCategory,
-      };
+      let finalPatientId = opdAppointmentForm.patientId || nextPatientId;
+      let finalPatientName = opdAppointmentForm.patientName || form.fullName.trim();
 
-      const regRes = await fetch("/api/patients/register", {
-        method: "POST",
-        headers: {
-          ...getAuthHeaders(),
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(patientPayload)
-      });
+      // Check if patient is an existing registered patient from Registered Patients modal
+      const isExistingPatient = opdAppointmentForm.patientId && opdAppointmentForm.patientId !== nextPatientId && String(opdAppointmentForm.patientId).startsWith("HMS");
 
-      if (!regRes.ok) {
-        if (regRes.status === 409) {
-          const existingData = await regRes.json();
-          setExistingPatient(existingData);
-          setExistingModalOpen(true);
-          setOpdModalOpen(false);
-          return;
+      // 1. If it's a new patient being registered, register in database first
+      if (!isExistingPatient && form.fullName.trim()) {
+        const patientPayload = {
+          patientId: nextPatientId,
+          nic: form.nic.trim(),
+          name: form.fullName.trim(),
+          email: form.email.trim(),
+          mobileNumber: form.phoneNumber.trim(),
+          address: form.address.trim(),
+          gender: form.gender,
+          age: calculateAge(form.dob),
+          dob: form.dob.trim(),
+          allergies: "",
+          emergencyContact: form.emergencyPhone.trim(),
+          emergencyName: form.emergencyName.trim(),
+          emergencyRelationship: form.emergencyRelationship,
+          insuranceProvider: form.insuranceProvider.trim(),
+          insurancePolicyNumber: form.insurancePolicyNumber.trim(),
+          category: registrationCategory,
+        };
+
+        const regRes = await fetch("/api/patients/register", {
+          method: "POST",
+          headers: {
+            ...getAuthHeaders(),
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(patientPayload)
+        });
+
+        if (!regRes.ok) {
+          if (regRes.status === 409) {
+            const existingData = await regRes.json();
+            setExistingPatient(existingData);
+            setExistingModalOpen(true);
+            setOpdModalOpen(false);
+            setOpdRoomModalOpen(false);
+            return;
+          }
+          const errMsg = await regRes.text();
+          throw new Error(errMsg || "Patient registration failed");
         }
-        const errMsg = await regRes.text();
-        throw new Error(errMsg || "Patient registration failed");
-      }
 
-      const savedPatient = await regRes.json();
+        const savedPatient = await regRes.json();
+        finalPatientId = savedPatient.patientId || nextPatientId;
+        finalPatientName = savedPatient.name || form.fullName.trim();
+        setLastRegistered({ id: savedPatient.patientId, name: savedPatient.name });
+      }
 
       // 2. Save OPD Appointment to opd_appointments database table
       const todayStr = new Date().toISOString().split("T")[0];
+      const assignedRoom = selectedOpdRoom || opdAppointmentForm.roomNo || "Room 121";
+
       const payload = {
-        patientId: savedPatient.patientId || nextPatientId,
-        patientName: savedPatient.name || form.fullName.trim(),
+        patientId: finalPatientId,
+        patientName: finalPatientName,
         doctorName: opdAppointmentForm.doctorName || "OPD Doctor",
         date: todayStr,
         appointmentNo: String(opdAppointmentForm.appointmentNo || "1"),
         purposeOfVisit: opdAppointmentForm.purpose ? opdAppointmentForm.purpose.trim() : "",
-        roomNo: opdAppointmentForm.roomNo || "OPD Room 1",
+        roomNo: assignedRoom,
         totalPayment: parseFloat(opdAppointmentForm.totalAmount) || 2000.00,
-        paymentStatus: opdAppointmentForm.paymentStatus || "Paid",
+        paymentStatus: opdAppointmentForm.paymentStatus || "Pending",
         paymentMethod: opdAppointmentForm.paymentMethod || "Cash"
       };
 
@@ -697,13 +811,13 @@ export default function PatientRegistration() {
 
       // 3. Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
       const billingPayload = {
-        patientName: savedPatient.name || form.fullName.trim(),
+        patientName: finalPatientName,
         doctorName: "OPD",
-        appointmentId: savedPatient.patientId || nextPatientId,
+        appointmentId: finalPatientId,
         date: todayStr,
         amount: parseFloat(opdAppointmentForm.totalAmount) || 2000.00,
         method: opdAppointmentForm.paymentMethod || "Cash",
-        status: "Paid"
+        status: opdAppointmentForm.paymentStatus || "Pending"
       };
 
       try {
@@ -719,38 +833,39 @@ export default function PatientRegistration() {
         console.error("Error saving consultation billing transaction for OPD:", billingErr);
       }
 
-
-
       if (res.ok) {
-        setLastRegistered({ id: savedPatient.patientId, name: savedPatient.name });
         Swal.fire({
-          title: "Patient Registered & OPD Appointment Saved!",
-          text: `Patient ${savedPatient.name} registered and OPD Appointment #${opdAppointmentForm.appointmentNo} saved successfully.`,
+          title: isExistingPatient ? "OPD Room Assigned & Appointment Saved!" : "Patient Registered & OPD Room Assigned!",
+          text: `OPD Appointment #${opdAppointmentForm.appointmentNo} successfully assigned to ${assignedRoom} for ${finalPatientName}.`,
           icon: "success",
-          timer: 2000,
+          timer: 2500,
           showConfirmButton: false
         });
 
-        // Reset form
-        setForm({
-          fullName: "",
-          dob: "",
-          nic: "",
-          gender: "",
-          phoneNumber: "",
-          email: "",
-          address: "",
-          emergencyName: "",
-          emergencyRelationship: "",
-          emergencyPhone: "",
-          insuranceProvider: "",
-          insurancePolicyNumber: "",
-        });
-        setInsuranceVerified(false);
-        setErrors({});
-        fetchNextId();
+        // Reset form if a new patient was registered
+        if (!isExistingPatient) {
+          setForm({
+            fullName: "",
+            dob: "",
+            nic: "",
+            gender: "",
+            phoneNumber: "",
+            email: "",
+            address: "",
+            emergencyName: "",
+            emergencyRelationship: "",
+            emergencyPhone: "",
+            insuranceProvider: "",
+            insurancePolicyNumber: "",
+          });
+          setInsuranceVerified(false);
+          setErrors({});
+          fetchNextId();
+        }
+
         setOpdAppointmentSeq(prev => prev + 1);
         setOpdModalOpen(false);
+        setOpdRoomModalOpen(false);
       } else {
         throw new Error("Failed to save OPD appointment");
       }
@@ -758,7 +873,7 @@ export default function PatientRegistration() {
       console.error(err);
       Swal.fire({
         title: "Error",
-        text: err.message || "Could not complete registration and OPD appointment.",
+        text: err.message || "Could not complete OPD appointment.",
         icon: "error",
         confirmButtonColor: "#001261"
       });
@@ -796,11 +911,11 @@ export default function PatientRegistration() {
         </button>
       </div>
 
-      {/* Main Flex Content */}
-      <div className="max-w-[1400px] mx-auto px-8 mt-3 flex flex-col lg:flex-row gap-8 items-start justify-center">
+      {/* Main Centered Content */}
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-8 mt-3 flex justify-center">
         
-        {/* Left Column (The Form) */}
-        <div className="flex-1 max-w-[867px] w-full">
+        {/* Form Container */}
+        <div className="w-full">
           <form onSubmit={handleRegister} autoComplete="off" className="w-full bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] space-y-6">
             
             {/* Section 1: Basic Information */}
@@ -1153,63 +1268,6 @@ export default function PatientRegistration() {
 
           </form>
         </div>
-
-        {/* Right Column (Stats & Guidelines) */}
-        <div className="flex flex-col gap-6 shrink-0 w-[273px]">
-          
-          {/* Card 1: System Integration */}
-          <div className="w-[273px] h-[209px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-[#001261]">
-              <Network size={20} />
-              <h2 className="text-[16px] font-bold text-[#0F172A] font-['Inter',sans-serif]">System Integration</h2>
-            </div>
-            <div className="flex flex-col gap-4">
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">Identity API</span>
-                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  ONLINE
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif] max-w-[150px] leading-tight">Insurance Gateway</span>
-                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  VERIFIED
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">EHR Sync</span>
-                <span className="flex items-center justify-center px-4 py-1.5 bg-[#EAF2FC] text-[#2B6CB0] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  READY
-                </span>
-              </div>
-            </div>
-          </div>
-
-
-
-          {/* Card 3: Registration Guidelines */}
-          <div className="w-[273px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)]">
-            <h2 className="text-[15px] font-bold text-[#0F172A] mb-5 font-['Inter',sans-serif]">Registration Guidelines</h2>
-            <div className="space-y-4">
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Verified government ID is required for identity validation.</p>
-              </div>
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Emergency contact must be reachable via the provided phone.</p>
-              </div>
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Ensure insurance policy is active for the current fiscal period.</p>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
       </div>
 
       {/* Success Modal */}
@@ -1351,7 +1409,7 @@ export default function PatientRegistration() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveOpdAppointment} className="space-y-4">
+            <form onSubmit={handleOpenOpdRoomAssignment} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 {/* 1. Patient Name (Autofilled) */}
                 <div className="space-y-1 col-span-2">
@@ -1429,12 +1487,12 @@ export default function PatientRegistration() {
                     Payment Status
                   </label>
                   <select
-                    value={opdAppointmentForm.paymentStatus || "Paid"}
+                    value={opdAppointmentForm.paymentStatus || "Pending"}
                     onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, paymentStatus: e.target.value }))}
                     className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   >
-                    <option value="Paid">Paid</option>
                     <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
                   </select>
                 </div>
               </div>
@@ -1444,19 +1502,19 @@ export default function PatientRegistration() {
                 <button
                   type="button"
                   onClick={() => setOpdModalOpen(false)}
-                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors"
+                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingOpdAppt || !opdAppointmentForm.purpose}
-                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+                  disabled={isSavingOpdAppt || !opdAppointmentForm.purpose || opdAppointmentForm.paymentStatus !== "Paid"}
+                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isSavingOpdAppt ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      <span>Saving...</span>
+                      <span>Loading...</span>
                     </>
                   ) : (
                     <span>Save OPD Appointment</span>
@@ -1464,6 +1522,148 @@ export default function PatientRegistration() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── OPD ROOM ASSIGNMENT MODAL ── */}
+      {opdRoomModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <DoorOpen size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[18px] font-bold text-slate-900">OPD Room Assignment</h3>
+                  <p className="text-xs text-slate-500 font-medium">Select an OPD Service Room for this appointment</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpdRoomModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Room Selection Area */}
+            <div className="space-y-2 mb-6">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Available OPD Rooms ({opdRoomsList.length})
+                </label>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  Configured in Ward Management &bull; Service Rooms
+                </span>
+              </div>
+
+              {isLoadingOpdRooms ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2">
+                  <Loader2 size={24} className="animate-spin text-[#061E8A]" />
+                  <span className="text-xs text-slate-500 font-medium">Loading OPD Rooms...</span>
+                </div>
+              ) : opdRoomsList.length === 0 ? (
+                <div className="py-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  <p className="text-xs text-slate-500 font-medium">No OPD Rooms found in system.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[280px] overflow-y-auto p-1 custom-scrollbar">
+                  {opdRoomsList.map((room) => {
+                    const isSelected = selectedOpdRoom === room.name;
+                    const isAvailable = (room.status || "").toLowerCase() === "available";
+
+                    return (
+                      <div
+                        key={room.id}
+                        onClick={() => setSelectedOpdRoom(room.name)}
+                        className={`relative p-3.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between h-[105px] ${
+                          isSelected
+                            ? "border-[#061E8A] bg-blue-50/60 shadow-sm ring-2 ring-[#061E8A]/20"
+                            : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className={`p-1.5 rounded-lg ${isSelected ? "bg-[#061E8A] text-white" : "bg-slate-100 text-slate-600"}`}>
+                              <Bed size={15} />
+                            </div>
+                            <div>
+                              <h4 className="text-xs font-bold text-slate-900 leading-none">{room.name}</h4>
+                              <p className="text-[10px] text-slate-400 font-medium mt-1">{room.unit || "OPD Unit"}</p>
+                            </div>
+                          </div>
+                          {isSelected && (
+                            <CheckCircle2 size={16} className="text-[#061E8A] shrink-0" />
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-100/80">
+                          <span className="text-[9px] font-bold text-slate-400 uppercase truncate max-w-[90px]">
+                            {room.department || "OPD"}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
+                              isAvailable
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                            }`}
+                          >
+                            {room.status || "AVAILABLE"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpdRoomModalOpen(false);
+                  setOpdModalOpen(true);
+                }}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft size={14} />
+                <span>Back</span>
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setOpdRoomModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveOpdAppointment}
+                  disabled={isSavingOpdAppt || !selectedOpdRoom}
+                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-xs font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {isSavingOpdAppt ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" />
+                      <span>Assigning Room...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={15} />
+                      <span>Confirm & Assign OPD Room</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1604,7 +1804,7 @@ export default function PatientRegistration() {
                                             appointmentNo: String(nextNo),
                                             purpose: "",
                                             totalAmount: feeAmount,
-                                            paymentStatus: "Paid",
+                                            paymentStatus: "Pending",
                                             paymentMethod: "Cash"
                                           });
                                           setOpdModalOpen(true);
@@ -1722,21 +1922,6 @@ export default function PatientRegistration() {
                   <div>
                     <span className="text-slate-400 font-bold block mb-0.5">PHONE NUMBER</span>
                     <span className="text-slate-800 font-semibold">{selectedPatientForView.emergencyContact || "—"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Insurance Details */}
-              <div>
-                <h4 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-3">Insurance Details</h4>
-                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
-                  <div>
-                    <span className="text-slate-400 font-bold block mb-0.5">PROVIDER NAME</span>
-                    <span className="text-slate-800 font-semibold">{selectedPatientForView.insuranceProvider || "None"}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-bold block mb-0.5">POLICY NUMBER</span>
-                    <span className="text-slate-800 font-semibold">{selectedPatientForView.insurancePolicyNumber || "—"}</span>
                   </div>
                 </div>
               </div>

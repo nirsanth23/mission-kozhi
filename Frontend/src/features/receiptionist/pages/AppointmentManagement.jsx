@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Calendar, Plus, RefreshCw, Search, ChevronDown, MoreVertical,
   User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight,
   Activity, ChevronLeft, ChevronRight, Wifi, WifiOff, ListFilter, TrendingUp,
-  X, Loader2, UserPlus
+  X, Loader2, UserPlus, Bed, DoorOpen, CheckCircle2, ArrowLeft
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getAuthHeaders } from "../services/receptionistService";
@@ -192,6 +192,10 @@ export default function AppointmentManagement() {
   const [viewMode, setViewMode] = useState("Daily");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [doctorFilter, setDoctorFilter] = useState("All");
+  const [dateFilter, setDateFilter] = useState("");
+  const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const filterDropdownRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -209,6 +213,10 @@ export default function AppointmentManagement() {
   const [doctorsList, setDoctorsList] = useState([]);
 
   const [opdCreateModalOpen, setOpdCreateModalOpen] = useState(false);
+  const [opdRoomModalOpen, setOpdRoomModalOpen] = useState(false);
+  const [opdRoomsList, setOpdRoomsList] = useState([]);
+  const [selectedOpdRoom, setSelectedOpdRoom] = useState("Room 121");
+  const [isLoadingOpdRooms, setIsLoadingOpdRooms] = useState(false);
   const [isSavingOpd, setIsSavingOpd] = useState(false);
   const [opdApptSeq, setOpdApptSeq] = useState(1);
   const [opdForm, setOpdForm] = useState({
@@ -216,7 +224,7 @@ export default function AppointmentManagement() {
     patientName: "",
     doctorName: "",
     appointmentNo: "",
-    roomNo: "",
+    roomNo: "Room 121",
     purpose: "",
     totalAmount: "500.00",
     paymentStatus: "Pending"
@@ -333,10 +341,110 @@ export default function AppointmentManagement() {
       appointmentNo: String(nextNo),
       purpose: "",
       totalAmount: feeAmount,
-      paymentStatus: "Paid",
+      paymentStatus: "Pending",
       paymentMethod: "Cash"
     });
     setOpdCreateModalOpen(true);
+  };
+
+  const fetchOpdRooms = async () => {
+    setIsLoadingOpdRooms(true);
+    try {
+      const [bedsRes, wardsRes] = await Promise.all([
+        fetch("/api/admin/beds", { headers: getAuthHeaders() }),
+        fetch("/api/admin/wards", { headers: getAuthHeaders() })
+      ]);
+      
+      const allRooms = [];
+      if (bedsRes.ok) {
+        const beds = await bedsRes.json();
+        const opdBeds = (beds || []).filter(b => 
+          b.roomCategory === "OPD_ROOM" || 
+          b.roomCategory === "OPD" ||
+          (b.departmentCategory && b.departmentCategory.toLowerCase().includes("outpatient"))
+        );
+        opdBeds.forEach(b => {
+          const rNum = String(b.bedNumber || b.roomNumber || b.id).trim();
+          const rTitle = rNum.toLowerCase().startsWith("room") ? rNum : `Room ${rNum}`;
+          allRooms.push({
+            id: b.id,
+            name: rTitle,
+            roomNumber: b.bedNumber,
+            unit: b.wardUnit || "Unit F",
+            department: b.departmentCategory || "Outpatient & Ambulatory Care",
+            status: b.status || "Available",
+            patientName: b.patientName || null
+          });
+        });
+      }
+      
+      if (wardsRes.ok) {
+        const wards = await wardsRes.json();
+        const opdWards = (wards || []).filter(w => w.clinicalAreaType === "OPD_ROOM");
+        opdWards.forEach(w => {
+          if (!allRooms.some(r => r.name.toLowerCase() === w.name.toLowerCase())) {
+            allRooms.push({
+              id: `ward_${w.id}`,
+              name: w.name,
+              roomNumber: w.name,
+              unit: w.name,
+              department: w.department?.name || "Outpatient & Ambulatory Care",
+              status: "Available",
+              patientName: null
+            });
+          }
+        });
+      }
+
+      if (allRooms.length === 0) {
+        allRooms.push({
+          id: "default_121",
+          name: "Room 121",
+          roomNumber: "121",
+          unit: "Unit F",
+          department: "Outpatient & Ambulatory Care",
+          status: "Available",
+          patientName: null
+        });
+      }
+
+      setOpdRoomsList(allRooms);
+      const firstAvailable = allRooms.find(r => (r.status || "").toLowerCase() === "available") || allRooms[0];
+      if (firstAvailable) {
+        setSelectedOpdRoom(firstAvailable.name);
+      }
+      return allRooms;
+    } catch (e) {
+      console.error("Error fetching OPD rooms:", e);
+      return [];
+    } finally {
+      setIsLoadingOpdRooms(false);
+    }
+  };
+
+  const handleOpenOpdRoomAssignmentInMgmt = async (e) => {
+    if (e) e.preventDefault();
+    if (!opdForm.patientName) {
+      Swal.fire({
+        title: "Patient Required",
+        text: "Please enter or select a patient name.",
+        icon: "warning",
+        confirmButtonColor: "#001261"
+      });
+      return;
+    }
+    if (!opdForm.purpose || !opdForm.purpose.trim()) {
+      Swal.fire({
+        title: "Purpose Required",
+        text: "Please enter the purpose of visit to proceed with room assignment.",
+        icon: "warning",
+        confirmButtonColor: "#001261"
+      });
+      return;
+    }
+    await fetchOpdRooms();
+    setOpdCreateModalOpen(false);
+    setOpdRoomModalOpen(true);
   };
 
   const handleSaveOpdAppointmentInMgmt = async (e) => {
@@ -344,6 +452,8 @@ export default function AppointmentManagement() {
     setIsSavingOpd(true);
     try {
       const todayStr = new Date().toISOString().split("T")[0];
+      const assignedRoom = selectedOpdRoom || opdForm.roomNo || "Room 121";
+
       const payload = {
         patientId: opdForm.patientId || "HMS-PAT-001",
         patientName: opdForm.patientName,
@@ -351,7 +461,7 @@ export default function AppointmentManagement() {
         date: todayStr,
         appointmentNo: String(opdForm.appointmentNo || "1"),
         purposeOfVisit: opdForm.purpose ? opdForm.purpose.trim() : "",
-        roomNo: opdForm.roomNo || "OPD Room 1",
+        roomNo: assignedRoom,
         totalPayment: parseFloat(opdForm.totalAmount) || 2000.00,
         paymentStatus: opdForm.paymentStatus || "Paid",
         paymentMethod: opdForm.paymentMethod || "Cash"
@@ -375,7 +485,7 @@ export default function AppointmentManagement() {
         date: todayStr,
         amount: parseFloat(opdForm.totalAmount) || 2000.00,
         method: opdForm.paymentMethod || "Cash",
-        status: "Paid"
+        status: opdForm.paymentStatus || "Paid"
       };
 
       try {
@@ -391,21 +501,19 @@ export default function AppointmentManagement() {
         console.error("Error saving consultation billing transaction for OPD:", bErr);
       }
 
-
-
       if (res.ok) {
         const newRecord = await res.json();
-        // Insert newly created OPD appointment at top of list
         setOpdAppointmentsList(prev => [newRecord, ...prev]);
         setOpdApptSeq(prev => prev + 1);
         setOpdCreateModalOpen(false);
+        setOpdRoomModalOpen(false);
         fetchDashboard();
 
         Swal.fire({
-          title: "OPD Appointment Saved!",
-          text: `OPD Appointment #${opdForm.appointmentNo} saved to database for ${opdForm.patientName}.`,
+          title: "OPD Room Assigned & Appointment Saved!",
+          text: `OPD Appointment #${opdForm.appointmentNo} assigned to ${assignedRoom} for ${opdForm.patientName}.`,
           icon: "success",
-          timer: 2000,
+          timer: 2500,
           showConfirmButton: false
         });
       } else {
@@ -502,9 +610,14 @@ export default function AppointmentManagement() {
     fetchDoctorSchedules();
   }, [selectedDate, selectedDept]);
 
-  // Close action menu on outside click
+  // Close action menu and filter dropdown on outside click
   useEffect(() => {
-    const handler = () => setActionMenuOpen(null);
+    const handler = (e) => {
+      setActionMenuOpen(null);
+      if (filterDropdownRef.current && !filterDropdownRef.current.contains(e.target)) {
+        setIsFilterDropdownOpen(false);
+      }
+    };
     document.addEventListener("click", handler);
     return () => document.removeEventListener("click", handler);
   }, []);
@@ -514,6 +627,18 @@ export default function AppointmentManagement() {
   const onDutyDoctors = dashboard?.onDutyDoctors || [];
   const queueStatus = dashboard?.queueStatus || {};
   const schedulingAlerts = dashboard?.schedulingAlerts || [];
+
+  const uniqueDoctors = useMemo(() => {
+    const set = new Set();
+    allAppointments.forEach(a => {
+      const dName = a.doctorName || a.doctor?.name || "";
+      if (dName) {
+        const clean = dName.startsWith("Dr.") ? dName : `Dr. ${dName}`;
+        set.add(clean);
+      }
+    });
+    return Array.from(set).sort();
+  }, [allAppointments]);
 
   const appointmentsWithNo = useMemo(() => {
     // Sort all appointments by id/createdAt to preserve booking order
@@ -608,22 +733,36 @@ export default function AppointmentManagement() {
 
   const filteredAppointments = useMemo(() => {
     return allAppointments.filter(a => {
-      const pName = a.patientName || a.patient?.name || "";
-      const pId = a.patientId || a.patient?.patientId || "";
-      const dName = a.doctorName || a.doctor?.name || "";
+      const pName = (a.patientName || a.patient?.name || "").toLowerCase();
+      const pId = (a.patientId || a.patient?.patientId || "").toLowerCase();
+      const dName = (a.doctorName || a.doctor?.name || "").toLowerCase();
+      const dDate = a.appointmentDate || "";
+      const status = a.status || "Scheduled";
       
-      const matchSearch = !searchQuery ||
-        pName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        pId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        dName.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchStatus = statusFilter === "All" || a.status === statusFilter;
-      return matchSearch && matchStatus;
+      // 1. Patient search
+      const q = searchQuery.toLowerCase().trim();
+      const matchSearch = !q || pName.includes(q) || pId.includes(q);
+
+      // 2. Doctor filter
+      let matchDoctor = true;
+      if (doctorFilter && doctorFilter !== "All") {
+        const cleanFilter = doctorFilter.replace(/^Dr\.\s*/i, "").toLowerCase();
+        matchDoctor = dName.includes(cleanFilter);
+      }
+
+      // 3. Date filter
+      const matchDate = !dateFilter || dDate === dateFilter;
+
+      // 4. Status filter
+      const matchStatus = !statusFilter || statusFilter === "All" || status.toLowerCase() === statusFilter.toLowerCase();
+
+      return matchSearch && matchDoctor && matchDate && matchStatus;
     }).sort((a, b) => {
        const noA = appointmentsWithNo[a.appointmentId || a.id] || 999;
        const noB = appointmentsWithNo[b.appointmentId || b.id] || 999;
        return noA - noB;
     });
-  }, [allAppointments, searchQuery, statusFilter, appointmentsWithNo]);
+  }, [allAppointments, searchQuery, doctorFilter, dateFilter, statusFilter, appointmentsWithNo]);
 
   const totalPages = Math.ceil(filteredAppointments.length / itemsPerPage);
   const pagedAppointments = filteredAppointments.slice(
@@ -913,8 +1052,153 @@ export default function AppointmentManagement() {
 
           {/* All Appointments Table */}
           <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
-            <div className="px-6 pt-6 pb-4 border-b border-[#F1F5F9]">
-              <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
+            <div className="p-6 border-b border-[#F1F5F9] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="flex items-center gap-3">
+                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
+                <span className="px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#061E8A]/10 text-[#061E8A]">
+                  {filteredAppointments.length}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                {/* Search Bar */}
+                <div className="relative flex-1 sm:flex-initial">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                  <input
+                    type="text"
+                    placeholder="Search by Patient Name..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="pl-9 pr-8 h-[36px] w-full sm:w-[240px] text-[12px] font-medium border border-[#C5C5D4] rounded-[8px] outline-none focus:border-[#061E8A] transition bg-white text-[#0B1C30]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Filter Dropdown */}
+                <div className="relative" ref={filterDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterDropdownOpen(prev => !prev)}
+                    className={`flex items-center justify-center border rounded-[8px] h-[36px] px-3 gap-2 transition cursor-pointer ${
+                      (doctorFilter !== "All" || dateFilter || statusFilter !== "All")
+                        ? "border-[#061E8A] bg-[#061E8A]/5 text-[#061E8A] font-semibold"
+                        : "border-[#C5C5D4] bg-white text-[#0B1C30] hover:bg-gray-50 font-medium"
+                    }`}
+                    title="Filters"
+                  >
+                    <ListFilter size={15} className={(doctorFilter !== "All" || dateFilter || statusFilter !== "All") ? "text-[#061E8A]" : "text-[#0B1C30]"} />
+                    <span className="text-[12px]">Filters</span>
+                    {(doctorFilter !== "All" || dateFilter || statusFilter !== "All") && (
+                      <span className="w-2 h-2 rounded-full bg-[#061E8A]"></span>
+                    )}
+                  </button>
+
+                  {isFilterDropdownOpen && (
+                    <div className="absolute right-0 mt-2 w-[290px] bg-white border border-gray-200 rounded-[12px] shadow-xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150 space-y-3.5">
+                      <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                        <span className="text-[13px] font-bold text-[#0F172A]">Filter Appointments</span>
+                        {(doctorFilter !== "All" || dateFilter || statusFilter !== "All") && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDoctorFilter("All");
+                              setDateFilter("");
+                              setStatusFilter("All");
+                              setCurrentPage(1);
+                            }}
+                            className="text-[11px] font-semibold text-red-500 hover:text-red-700 cursor-pointer"
+                          >
+                            Reset All
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Doctor Filter */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                          Doctor
+                        </label>
+                        <select
+                          value={doctorFilter}
+                          onChange={(e) => {
+                            setDoctorFilter(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
+                        >
+                          <option value="All">All Doctors</option>
+                          {uniqueDoctors.map(doc => (
+                            <option key={doc} value={doc}>{doc}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Date Filter */}
+                      <div>
+                        <div className="flex justify-between items-center mb-1">
+                          <label className="text-[11px] font-bold text-gray-500 uppercase">
+                            Date
+                          </label>
+                          {dateFilter && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDateFilter("");
+                                setCurrentPage(1);
+                              }}
+                              className="text-[10px] text-gray-400 hover:text-gray-600 cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="date"
+                          value={dateFilter}
+                          onChange={(e) => {
+                            setDateFilter(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
+                        />
+                      </div>
+
+                      {/* Status Filter */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                          Status
+                        </label>
+                        <select
+                          value={statusFilter}
+                          onChange={(e) => {
+                            setStatusFilter(e.target.value);
+                            setCurrentPage(1);
+                          }}
+                          className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
+                        >
+                          <option value="All">All Statuses</option>
+                          <option value="Scheduled">Scheduled</option>
+                          <option value="Confirmed">Confirmed</option>
+                          <option value="Checked In">Checked In</option>
+                          <option value="Completed">Completed</option>
+                          <option value="Cancelled">Cancelled</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
              <table className="w-full text-left border-collapse">
@@ -1230,7 +1514,7 @@ export default function AppointmentManagement() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveOpdAppointmentInMgmt} className="space-y-4">
+            <form onSubmit={handleOpenOpdRoomAssignmentInMgmt} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 {/* 1. Patient Name */}
                 <div className="space-y-1 col-span-2">
@@ -1331,12 +1615,12 @@ export default function AppointmentManagement() {
                     Payment Status
                   </label>
                   <select
-                    value={opdForm.paymentStatus || "Paid"}
+                    value={opdForm.paymentStatus || "Pending"}
                     onChange={(e) => setOpdForm(prev => ({ ...prev, paymentStatus: e.target.value }))}
                     className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   >
-                    <option value="Paid">Paid</option>
                     <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
                   </select>
                 </div>
               </div>
@@ -1346,19 +1630,19 @@ export default function AppointmentManagement() {
                 <button
                   type="button"
                   onClick={() => setOpdCreateModalOpen(false)}
-                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors"
+                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingOpd || !opdForm.purpose || !opdForm.patientName}
-                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+                  disabled={isSavingOpd || !opdForm.purpose || !opdForm.patientName || opdForm.paymentStatus !== "Paid"}
+                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isSavingOpd ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      <span>Saving...</span>
+                      <span>Loading...</span>
                     </>
                   ) : (
                     <span>Save OPD Appointment</span>
@@ -1366,6 +1650,148 @@ export default function AppointmentManagement() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── OPD ROOM ASSIGNMENT MODAL (MANAGEMENT) ── */}
+      {opdRoomModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <DoorOpen size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[18px] font-bold text-slate-900">OPD Room Assignment</h3>
+                  <p className="text-xs text-slate-500 font-medium">Select an OPD Service Room for this appointment</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpdRoomModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Room Selection Area */}
+            <div className="space-y-2 mb-6">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Available OPD Rooms ({opdRoomsList.length})
+                </label>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  Configured in Ward Management &bull; Service Rooms
+                </span>
+              </div>
+
+              {isLoadingOpdRooms ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2">
+                  <Loader2 size={24} className="animate-spin text-[#061E8A]" />
+                  <span className="text-xs text-slate-500 font-medium">Loading OPD Rooms...</span>
+                </div>
+              ) : opdRoomsList.length === 0 ? (
+                <div className="py-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  <p className="text-xs text-slate-500 font-medium">No OPD Rooms found in system.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[280px] overflow-y-auto p-1 custom-scrollbar">
+                  {opdRoomsList.map((room) => {
+                    const isSelected = selectedOpdRoom === room.name;
+                    const isAvailable = (room.status || "").toLowerCase() === "available";
+
+                    return (
+                      <div
+                        key={room.id}
+                        onClick={() => setSelectedOpdRoom(room.name)}
+                        className={`relative p-3.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between h-[105px] ${
+                          isSelected
+                            ? "border-[#061E8A] bg-blue-50/60 shadow-sm ring-2 ring-[#061E8A]/20"
+                            : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className={`p-1.5 rounded-lg ${isSelected ? "bg-[#061E8A] text-white" : "bg-slate-100 text-slate-600"}`}>
+                              <Bed size={15} />
+                            </div>
+                            <div>
+                              <h4 className="text-xs font-bold text-slate-900 leading-none">{room.name}</h4>
+                              <p className="text-[10px] text-slate-400 font-medium mt-1">{room.unit || "OPD Unit"}</p>
+                            </div>
+                          </div>
+                          {isSelected && (
+                            <CheckCircle2 size={16} className="text-[#061E8A] shrink-0" />
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-100/80">
+                          <span className="text-[9px] font-bold text-slate-400 uppercase truncate max-w-[90px]">
+                            {room.department || "OPD"}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
+                              isAvailable
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                            }`}
+                          >
+                            {room.status || "AVAILABLE"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpdRoomModalOpen(false);
+                  setOpdCreateModalOpen(true);
+                }}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft size={14} />
+                <span>Back</span>
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setOpdRoomModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveOpdAppointmentInMgmt}
+                  disabled={isSavingOpd || !selectedOpdRoom}
+                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-xs font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {isSavingOpd ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" />
+                      <span>Assigning Room...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={15} />
+                      <span>Confirm & Assign OPD Room</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

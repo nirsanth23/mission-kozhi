@@ -3,6 +3,9 @@ package com.hms.Backend.doctor.service;
 import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.ConsultationRoomRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.admin.repository.PasswordPolicyRepository;
+import com.hms.Backend.login.repository.UserRepository;
+import com.hms.Backend.login.model.User;
 import com.hms.Backend.doctor.dto.DoctorProfileDto;
 
 import org.junit.jupiter.api.Test;
@@ -34,6 +37,11 @@ class DoctorProfileServiceTest {
 
     @Mock private DoctorRepository doctorRepository;
     @Mock private ConsultationRoomRepository consultationRoomRepository;
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private PasswordPolicyRepository passwordPolicyRepository;
 
     private Doctor buildDoctor(Long id, String doctorId, String name) {
         Doctor d = new Doctor();
@@ -54,6 +62,7 @@ class DoctorProfileServiceTest {
         Doctor doctor = buildDoctor(1L, "HMS-DOC-001", "Dr. Silva");
         when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
         when(consultationRoomRepository.findByDoctorId("HMS-DOC-001")).thenReturn(Optional.empty());
+        when(userRepository.findByUsername("HMS-DOC-001")).thenReturn(Optional.of(new User()));
 
         DoctorProfileDto result = service.getDoctorProfile(1L);
 
@@ -85,6 +94,7 @@ class DoctorProfileServiceTest {
         when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(consultationRoomRepository.findByDoctorId(anyString())).thenReturn(Optional.empty());
+        when(userRepository.findByUsername("HMS-DOC-001")).thenReturn(Optional.of(new User()));
 
         DoctorProfileDto payload = new DoctorProfileDto();
         payload.setFullName("New Name");
@@ -123,6 +133,7 @@ class DoctorProfileServiceTest {
         when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(consultationRoomRepository.findByDoctorId(anyString())).thenReturn(Optional.empty());
+        when(userRepository.findByUsername("HMS-DOC-001")).thenReturn(Optional.of(new User()));
 
         // Provide only phone — name and email must remain unchanged
         DoctorProfileDto payload = new DoctorProfileDto();
@@ -144,6 +155,7 @@ class DoctorProfileServiceTest {
         when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(consultationRoomRepository.findByDoctorId(anyString())).thenReturn(Optional.empty());
+        when(userRepository.findByUsername("HMS-DOC-001")).thenReturn(Optional.of(new User()));
 
         DoctorProfileDto payload = new DoctorProfileDto();
         payload.setFullName("Dr. Test");

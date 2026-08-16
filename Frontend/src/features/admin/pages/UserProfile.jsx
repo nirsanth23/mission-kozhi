@@ -214,7 +214,6 @@ const UserProfile = () => {
   const [togglingMfa, setTogglingMfa] = useState(false);
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
-  const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
   const [docModal, setDocModal] = useState({ isOpen: false, url: "", title: "" });
 
   // ── Inline Edit State ──
@@ -314,7 +313,6 @@ const UserProfile = () => {
       setUser((u) => ({ ...u, status: u.status === "Active" ? "Deactivated" : "Active" }));
     } finally {
       setStatusLoading(false);
-      setShowDeactivateConfirm(false);
     }
   }
 
@@ -596,7 +594,7 @@ const UserProfile = () => {
           <div className="flex gap-4 text-center flex-shrink-0 sm:ml-auto">
             <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10  text-white min-w-[95px]">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8E6F8]/70">Staff ID</p>
-              <p className="text-[16px] font-black mt-1 font-mono">{staffId ? `#${staffId}` : "—"}</p>
+              <p className="text-[16px] font-black mt-1 font-mono">{staffId ? staffId : "—"}</p>
             </div>
             <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10  text-white min-w-[95px]">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8E6F8]/70">Joined</p>
@@ -738,7 +736,6 @@ const UserProfile = () => {
               {activeTab === "account" && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <InfoCard icon={<Hash size={14} />} label="System ID" value={user?.id || id} mono />
                     <InfoCard icon={<Clock size={14} />} label="Last Login" value={user?.lastLogin ? formatDateTime(user.lastLogin) : "N/A"} />
                     <InfoCard icon={<Mail size={14} />} label="Email Verified" value={
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${user?.emailVerified
@@ -748,14 +745,16 @@ const UserProfile = () => {
                         {user?.emailVerified ? "Verified ✓" : "Pending Verification"}
                       </span>
                     } />
-                    <InfoCard icon={<Shield size={14} />} label="MFA Status" value={
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${mfaEnabled
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-slate-50 text-slate-500 border-slate-200"
-                        }`}>
-                        {mfaEnabled ? "Enabled" : "Disabled"}
-                      </span>
-                    } />
+                    <div className="sm:col-span-2">
+                      <InfoCard icon={<Shield size={14} />} label="MFA Status" value={
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${mfaEnabled
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-slate-50 text-slate-500 border-slate-200"
+                          }`}>
+                          {mfaEnabled ? "Enabled" : "Disabled"}
+                        </span>
+                      } />
+                    </div>
                   </div>
 
                   {/* MFA toggle */}
@@ -771,13 +770,16 @@ const UserProfile = () => {
                         </p>
                       </div>
                     </div>
-                    <button onClick={handleToggleMfa} disabled={togglingMfa} className="flex-shrink-0">
-                      {togglingMfa
-                        ? <Loader2 size={22} className="animate-spin text-slate-400" />
-                        : mfaEnabled
-                          ? <ToggleRight size={32} className="text-[#0A1B44] cursor-pointer" />
-                          : <ToggleLeft size={32} className="text-slate-300 cursor-pointer" />
-                      }
+                    <button 
+                      onClick={handleToggleMfa} 
+                      disabled={togglingMfa} 
+                      className="relative inline-flex items-center cursor-pointer flex-shrink-0"
+                    >
+                      <div className={`w-11 h-6 rounded-full transition-colors duration-300 ease-in-out ${mfaEnabled ? 'bg-[#0A1B44]' : 'bg-slate-300'} relative`}>
+                        <div className={`absolute top-1/2 -translate-y-1/2 left-[2px] w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform duration-300 ease-in-out flex items-center justify-center ${mfaEnabled ? 'translate-x-[20px]' : 'translate-x-0'}`}>
+                          {togglingMfa && <Loader2 size={12} className="animate-spin text-[#0A1B44]" />}
+                        </div>
+                      </div>
                     </button>
                   </div>
 
@@ -894,7 +896,7 @@ const UserProfile = () => {
                   label={isActive ? "Deactivate Account" : "Activate Account"}
                   variant={isActive ? "danger" : "success"}
                   loading={statusLoading}
-                  onClick={() => isActive ? setShowDeactivateConfirm(true) : handleToggleStatus()}
+                  onClick={handleToggleStatus}
                 />
               </div>
             )}
@@ -913,37 +915,6 @@ const UserProfile = () => {
         </div>
       </div>
 
-      {/* Deactivate confirm modal */}
-      {showDeactivateConfirm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30  px-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-7 text-center">
-            <div className="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center mx-auto mb-4">
-              <AlertTriangle size={22} className="text-red-500" />
-            </div>
-            <h3 className="text-[18px] font-bold text-gray-900 mb-2">Deactivate Account?</h3>
-            <p className="text-[13px] text-gray-500 mb-6 leading-relaxed">
-              This will prevent <span className="font-semibold text-gray-700">{user?.name}</span> from logging in.
-              You can reactivate at any time.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowDeactivateConfirm(false)}
-                className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-[13px] font-semibold text-gray-700 hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleToggleStatus}
-                disabled={statusLoading}
-                className="flex-1 px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                {statusLoading && <Loader2 size={13} className="animate-spin" />}
-                Deactivate
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {/* Document Viewer Modal */}
       {docModal.isOpen && (
         <div

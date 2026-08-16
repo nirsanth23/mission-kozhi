@@ -6,6 +6,8 @@ import com.hms.Backend.admin.repository.AdminNotificationRepository;
 import com.hms.Backend.admin.repository.DepartmentRepository;
 import com.hms.Backend.admin.repository.InventoryItemRepository;
 import com.hms.Backend.admin.repository.StockMovementRepository;
+import com.hms.Backend.admin.repository.InventoryItemStockBatchRepository;
+import com.hms.Backend.admin.model.InventoryItemStockBatch;
 import com.hms.Backend.nurse.dto.CreateSupplyRequestDto;
 import com.hms.Backend.nurse.dto.NurseContextDto;
 import com.hms.Backend.nurse.dto.NurseSupplyRequestDto;
@@ -42,6 +44,7 @@ public class NurseSupplyRequestServiceTest {
     @Mock private StockMovementRepository stockMovementRepository;
     @Mock private NurseInventoryRepository inventoryRepository;
     @Mock private DepartmentRepository departmentRepository;
+    @Mock private InventoryItemStockBatchRepository inventoryItemStockBatchRepository;
 
     @Mock private SecurityContext securityContext;
     @Mock private Authentication authentication;
@@ -77,7 +80,7 @@ public class NurseSupplyRequestServiceTest {
         item.setId(10L);
         item.setName("Paracetamol 500mg");
         item.setStock(50);
-        item.setCategory("Medicine");
+        item.setCategory("Equipment");
 
         when(contextService.getContextForNurse(NURSE_USER)).thenReturn(contextDto);
         when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(item));
@@ -100,7 +103,7 @@ public class NurseSupplyRequestServiceTest {
         mockLoggedInUser(NURSE_USER);
 
         NurseContextDto contextDto = new NurseContextDto();
-        contextDto.setNurseCategory("TRAINEE_NURSE"); // Not allowed role
+        contextDto.setNurseCategory("HEAD_NURSE"); // Not allowed role
 
         CreateSupplyRequestDto dto = new CreateSupplyRequestDto();
 
@@ -110,7 +113,7 @@ public class NurseSupplyRequestServiceTest {
             nurseSupplyRequestService.createRequest(dto);
         });
 
-        assertTrue(ex.getMessage().contains("is not allowed to request supplies"));
+        assertTrue(ex.getMessage().contains("is not allowed to use supply requests."));
         verify(requestRepository, never()).save(any(NurseSupplyRequest.class));
     }
 
@@ -154,7 +157,7 @@ public class NurseSupplyRequestServiceTest {
     }
 
     @Test
-    void testCreateRequest_UnresolvedWard_ThrowsException() {
+    void testCreateRequest_UnresolvedWard_DefaultsToGeneralNursingUnit() {
         mockLoggedInUser(NURSE_USER);
 
         NurseContextDto contextDto = new NurseContextDto();
@@ -169,15 +172,16 @@ public class NurseSupplyRequestServiceTest {
         InventoryItem item = new InventoryItem();
         item.setId(10L);
         item.setName("Paracetamol 500mg");
+        item.setCategory("Equipment");
 
         when(contextService.getContextForNurse(NURSE_USER)).thenReturn(contextDto);
         when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(item));
+        when(requestRepository.save(any(NurseSupplyRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        RuntimeException ex = assertThrows(RuntimeException.class, () -> {
-            nurseSupplyRequestService.createRequest(dto);
-        });
+        NurseSupplyRequestDto result = nurseSupplyRequestService.createRequest(dto);
 
-        assertEquals("Cannot resolve assigned unit/ward for requester context.", ex.getMessage());
+        assertNotNull(result);
+        assertEquals("General Nursing Unit", result.getWardCode());
     }
 
     @Test
@@ -189,6 +193,10 @@ public class NurseSupplyRequestServiceTest {
         item.setCategory("Consumables");
         item.setBatchId("BATCH-123");
 
+        InventoryItemStockBatch batch = new InventoryItemStockBatch();
+        batch.setQuantity(100);
+        
+        when(inventoryItemStockBatchRepository.findByInventoryItemId(10L)).thenReturn(Collections.singletonList(batch));
         when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(item));
         when(requestRepository.save(any(NurseSupplyRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -213,6 +221,10 @@ public class NurseSupplyRequestServiceTest {
         item.setId(10L);
         item.setStock(15); // Available stock is 15
 
+        InventoryItemStockBatch batch = new InventoryItemStockBatch();
+        batch.setQuantity(15);
+
+        when(inventoryItemStockBatchRepository.findByInventoryItemId(10L)).thenReturn(Collections.singletonList(batch));
         when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(item));
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> {
@@ -240,6 +252,10 @@ public class NurseSupplyRequestServiceTest {
         item.setStock(50);
         item.setCategory("Equipment");
 
+        InventoryItemStockBatch batch = new InventoryItemStockBatch();
+        batch.setQuantity(50);
+
+        when(inventoryItemStockBatchRepository.findByInventoryItemId(10L)).thenReturn(Collections.singletonList(batch));
         when(requestRepository.findById(5L)).thenReturn(Optional.of(request));
         when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(item));
         when(requestRepository.save(any(NurseSupplyRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -268,6 +284,10 @@ public class NurseSupplyRequestServiceTest {
         item.setId(10L);
         item.setStock(5); // Stock is 5
 
+        InventoryItemStockBatch batch = new InventoryItemStockBatch();
+        batch.setQuantity(5);
+
+        when(inventoryItemStockBatchRepository.findByInventoryItemId(10L)).thenReturn(Collections.singletonList(batch));
         when(requestRepository.findById(5L)).thenReturn(Optional.of(request));
         when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(item));
 

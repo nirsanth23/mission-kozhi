@@ -321,10 +321,6 @@ export default function UserRoleManagement() {
               <span>View System Audit Details</span>
             </button>
 
-            {/* Filter Icon */}
-            <button className="p-1 text-gray-450 hover:text-gray-800 hover:bg-gray-50 rounded-lg transition-all">
-              <SlidersHorizontal size={13} />
-            </button>
 
             {/* Download Icon / Dropdown */}
             <div className="relative">
