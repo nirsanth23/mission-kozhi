@@ -98,6 +98,9 @@ public class AdminDutyScheduleService {
                 if (syncHeadNurseMonth(week)) {
                     weekRepository.save(week);
                 }
+            } else if ("Nurses".equalsIgnoreCase(staffType) && (("Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) || "CONSULTATION_NURSE".equalsIgnoreCase(mainCategory) || "OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory))) {
+                syncDoctorConsultation(week);
+                weekRepository.save(week);
             }
         });
         
@@ -578,7 +581,7 @@ public class AdminDutyScheduleService {
                 return newWeek;
             });
 
-        boolean isDocConsultation = "Nurses".equalsIgnoreCase(staffType) && (("Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) || "OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory));
+        boolean isDocConsultation = "Nurses".equalsIgnoreCase(staffType) && (("Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) || "OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory) || "CONSULTATION_NURSE".equalsIgnoreCase(mainCategory));
 
         if (week.getId() != null && !week.getUnits().isEmpty() && !isDocConsultation && !isStructureInvalid(week)) {
             if ("Nurses".equalsIgnoreCase(staffType) && ("Inpatient (IPD)".equalsIgnoreCase(mainCategory) || "STAFF_NURSE".equalsIgnoreCase(mainCategory))) {
@@ -1175,15 +1178,30 @@ public class AdminDutyScheduleService {
 
     private int getDayIndex(String dayName) {
         if (dayName == null) return -1;
-        switch (dayName.toLowerCase()) {
-            case "monday": return 1;
-            case "tuesday": return 2;
-            case "wednesday": return 3;
-            case "thursday": return 4;
-            case "friday": return 5;
-            case "saturday": return 6;
-            case "sunday": return 0;
-            default: return -1;
+        switch (dayName.trim().toLowerCase()) {
+            case "monday":
+            case "mon":
+                return 0;
+            case "tuesday":
+            case "tue":
+                return 1;
+            case "wednesday":
+            case "wed":
+                return 2;
+            case "thursday":
+            case "thu":
+                return 3;
+            case "friday":
+            case "fri":
+                return 4;
+            case "saturday":
+            case "sat":
+                return 5;
+            case "sunday":
+            case "sun":
+                return 6;
+            default:
+                return -1;
         }
     }
 

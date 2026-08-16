@@ -821,10 +821,6 @@ export default function DutySchedule() {
     if (!slot) return;
     
     const dateStr = getDateStringForDayIndex(dayIndex);
-    if (isPastSlot(dateStr, `${slot.from} - ${slot.to}`)) {
-      showPastWarning();
-      return;
-    }
 
     const key = `${dateStr}_${slot.from}_${slot.to}`;
     
@@ -867,10 +863,6 @@ export default function DutySchedule() {
 
   const handleOpenAddSlotModal = (dayIndex) => {
     const dateStr = getDateStringForDayIndex(dayIndex);
-    if (isPastSlot(dateStr)) {
-      showPastWarning();
-      return;
-    }
     setAddSlotModal({ dayIndex });
     setNewSlotFrom("");
     setNewSlotTo("");

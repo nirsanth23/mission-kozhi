@@ -42,3 +42,10 @@ export const createServiceCharge = async (data) => {
   });
   return response.data;
 };
+
+export const createBatchServiceCharges = async (dataList) => {
+  const response = await axios.post(`${API_BASE_URL}/api/nurse/service-charges/batch`, dataList, {
+    headers: getHeaders()
+  });
+  return response.data;
+};
