@@ -149,7 +149,7 @@ const OTManagement = () => {
 
   const fetchSurgeries = async (docData) => {
     try {
-      const docCode = docData?.doctorCode || `D${String(docData?.id || '001').padStart(3, '0')}`;
+      const docCode = docData?.doctorId || docData?.doctorCode || `D${String(docData?.id || '001').padStart(3, '0')}`;
       const response = await axios.get(`/api/admin/surgeries?doctorId=${docCode}`, getAuthHeader());
       const allSurgs = response.data || [];
       
