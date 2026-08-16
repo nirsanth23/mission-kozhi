@@ -322,7 +322,7 @@ export default function Prescriptions() {
         <StatCard
           title="CANCELLED"
           value={cancelledCount}
-          trend={`${onHoldCount} prescriptions on hold`}
+          trend={`${cancelledCount} prescription${cancelledCount === 1 ? '' : 's'} cancelled`}
         />
       </div>
 
@@ -336,7 +336,6 @@ export default function Prescriptions() {
             <FilterTab label="Pending" count={pendingCount} active={activeTab === "pending"} onClick={() => setTab("pending")} />
             <FilterTab label="Dispensed" count={finishedCount} active={activeTab === "finished"} onClick={() => setTab("finished")} />
             <FilterTab label="Cancelled" count={cancelledCount} active={activeTab === "cancelled"} onClick={() => setTab("cancelled")} />
-            <FilterTab label="On Hold" count={onHoldCount} active={activeTab === "onhold"} onClick={() => setTab("onhold")} />
           </div>
 
           <div className="flex items-center gap-2 max-w-md w-full">

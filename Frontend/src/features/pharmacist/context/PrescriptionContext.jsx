@@ -43,8 +43,28 @@ const parseJsonResponse = async (response) => {
   }
 };
 
+const getAuthHeaders = () => {
+  try {
+    const raw = localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session');
+    if (!raw) return {};
+    const session = JSON.parse(raw);
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 const requestPrescriptionApi = async (suffixPath, options = {}) => {
   let lastError;
+  const authHeaders = getAuthHeaders();
+  const mergedOptions = {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders,
+      ...(options.headers || {})
+    }
+  };
 
   // Try known base URLs and API prefixes so local/dev environment changes do not block the page.
   for (const baseUrl of API_BASE_CANDIDATES) {
@@ -52,7 +72,7 @@ const requestPrescriptionApi = async (suffixPath, options = {}) => {
       const url = buildUrl(baseUrl, `${basePath}${suffixPath}`);
 
       try {
-        const response = await fetch(url, options);
+        const response = await fetch(url, mergedOptions);
 
         if (!response.ok) {
           const error = new Error(`Prescription API request failed (${response.status}) at ${url}`);
@@ -299,15 +319,22 @@ export function PrescriptionProvider({ children }) {
     try {
       const header = getAuthHeader();
       const queryParam = reason ? `?reason=${encodeURIComponent(reason)}` : "";
-      const response = await requestPrescriptionApi(`/${dbId}${queryParam}`, {
+      await requestPrescriptionApi(`/${dbId}${queryParam}`, {
         method: "DELETE",
         headers: {
           ...(header || {}),
         },
       });
 
-      setPendingPrescriptions((prev) => prev.filter((p) => p.dbId !== dbId));
-      setPatientHistory((prev) => prev.filter((p) => p.dbId !== dbId));
+      // Optimistically move cancelled prescription to patientHistory with status 'CANCELLED'
+      setPendingPrescriptions((prev) => {
+        const found = prev.find((p) => p.dbId === dbId);
+        if (found) {
+          const cancelledEntry = { ...found, status: "CANCELLED", notes: reason || found.notes || "Cancelled" };
+          setPatientHistory((hist) => [cancelledEntry, ...hist.filter((h) => h.dbId !== dbId)]);
+        }
+        return prev.filter((p) => p.dbId !== dbId);
+      });
 
       try {
         await reloadPrescriptions();

@@ -83,10 +83,10 @@ export default function HeadNurseSchedule() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 px-2 py-4 font-sans">
+      <div className="flex flex-col gap-6 font-sans">
         <div className="flex justify-between items-center flex-wrap gap-4">
           <div>
-            <h1 className="text-[28px] font-bold text-[#061E8A]">Nursing Administration Schedule</h1>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Nursing Administration Schedule</h1>
             <p className="text-sm text-gray-500 mt-1">Real-time overview of clinical area staffing and shift assignments.</p>
           </div>
           <div className="flex gap-3 items-center">

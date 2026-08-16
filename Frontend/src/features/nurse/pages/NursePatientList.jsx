@@ -55,8 +55,8 @@ export default function NursePatientList() {
 
   return (
     <NurseLayout>
-      <div className="px-4 py-6">
-        <h1 className="text-2xl font-black text-[#061E8A] mb-2">Patient Care Hub</h1>
+      <div className="flex flex-col gap-6">
+        <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-2">Patient Care Hub</h1>
         
         {/* ─── Top Navigation ─── */}
         <div className="flex gap-3 mb-6 pb-3 border-b border-gray-100">
