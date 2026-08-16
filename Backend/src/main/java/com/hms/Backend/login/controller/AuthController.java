@@ -22,6 +22,8 @@ public class AuthController {
     private final AuthService authService;
     private final StaffPasswordResetService staffPasswordResetService;
     private final UserRepository userRepository;
+    private final com.hms.Backend.login.repository.StaffSessionRepository staffSessionRepository;
+    private final com.hms.Backend.login.util.JwtUtil jwtUtil;
 
     @lombok.Data
     @lombok.EqualsAndHashCode(callSuper = true)
@@ -60,7 +62,8 @@ public class AuthController {
 
     @PostMapping("/logout")
     @Auditable(action = "LOGOUT", module = "Authentication")
-    public ResponseEntity<?> logout() {
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> logout(jakarta.servlet.http.HttpServletRequest request) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.isAuthenticated()) {
             String username = authentication.getName();
@@ -68,6 +71,19 @@ public class AuthController {
                 user.setActiveJwtToken(null);
                 userRepository.save(user);
             });
+            
+            String authHeader = request.getHeader("Authorization");
+            if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                String jwt = authHeader.substring(7);
+                try {
+                    String jti = jwtUtil.extractJti(jwt);
+                    if (jti != null) {
+                        staffSessionRepository.deleteByJti(jti);
+                    }
+                } catch (Exception e) {
+                    // Ignore parsing errors on logout
+                }
+            }
         }
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }

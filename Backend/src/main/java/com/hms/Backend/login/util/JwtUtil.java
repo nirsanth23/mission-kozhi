@@ -22,13 +22,22 @@ public class JwtUtil {
     }
 
     public String generateToken(String username, String role) {
+        return generateToken(username, role, java.util.UUID.randomUUID().toString());
+    }
+
+    public String generateToken(String username, String role, String jti) {
         return Jwts.builder()
+                .setId(jti)
                 .setSubject(username)
                 .claim("role", role)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getKey(), SignatureAlgorithm.HS256)
                 .compact();
+    }
+
+    public String extractJti(String token) {
+        return getClaims(token).getId();
     }
 
     public String extractUsername(String token) {

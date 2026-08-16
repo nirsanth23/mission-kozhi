@@ -56,14 +56,16 @@ const NotificationsPage = () => {
   };
 
   const filtered = notifications.filter(n => 
-    (n.title || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (n.message || "").toLowerCase().includes(searchQuery.toLowerCase())
+    !n.read && (
+      (n.title || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (n.message || "").toLowerCase().includes(searchQuery.toLowerCase())
+    )
   );
 
   return (
     <div className="flex h-full flex-col gap-6 font-sans text-left">
       <div className="flex shrink-0 items-center justify-between">
-        <h1 className="text-[24px] font-bold tracking-tight text-gray-900">All Notifications</h1>
+        <h1 className="text-[24px] font-bold tracking-tight text-gray-900">Notifications</h1>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
           <input

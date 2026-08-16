@@ -141,10 +141,10 @@ const AdminNavbar = () => {
                 )}
               </div>
               <div className="max-h-80 overflow-y-auto divide-y divide-gray-50 text-left">
-                {notifications.length === 0 ? (
+                {notifications.filter(n => !n.read).length === 0 ? (
                   <div className="p-8 text-center text-gray-400 text-xs font-semibold">No notifications yet</div>
                 ) : (
-                  notifications.map((n) => (
+                  notifications.filter(n => !n.read).map((n) => (
                     <div 
                       key={n.id} 
                       className={`p-4 transition-colors flex gap-3 cursor-pointer ${!n.read ? "bg-[#061E8A]/5 hover:bg-[#061E8A]/10" : "hover:bg-slate-50"}`}
