@@ -12,7 +12,7 @@ import IntraoperativeCare from "./pages/IntraoperativeCare";
 import SurgeryHistory from "./pages/SurgeryHistory";
 import NursePatientList from "./pages/NursePatientList";
 import NursePhysicians from "./pages/NursePhysicians";
-import NurseInventory from "./pages/NurseInventory";
+    {/* removed NurseInventory import */}
 import HeadNurseSchedule from "./pages/HeadNurseSchedule";
 import WardInchargeInpatientRegistration from "./pages/WardInchargeInpatientRegistration";
 import NurseSupplyRequest from "./pages/NurseSupplyRequest";
@@ -47,7 +47,7 @@ export default function NurseRoutes() {
       <Route path="ward-admission" element={<WardInchargeInpatientRegistration />} />
       <Route path="beds" element={<NurseBedWard />} />
       <Route path="physicians" element={<NursePhysicians />} />
-      <Route path="inventory" element={<NurseInventory />} />
+      {/* removed inventory route */}
       <Route path="supply-request" element={<NurseSupplyRequest />} />
       <Route path="service-charges" element={<NurseServiceCharges />} />
       <Route path="dressing-requests" element={<NurseOutpatientDressing />} />
