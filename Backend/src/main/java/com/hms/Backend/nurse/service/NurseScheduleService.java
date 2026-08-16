@@ -25,6 +25,9 @@ public class NurseScheduleService {
     @Autowired
     private OutpatientRoomAssignmentRepository outpatientRoomAssignmentRepository;
 
+    @Autowired
+    private com.hms.Backend.login.repository.UserRepository userRepository;
+
     private NurseRoomAssignment mapDutyToNurseAssignment(AdminDutyShiftAssignment duty) {
         NurseRoomAssignment mapped = new NurseRoomAssignment();
         mapped.setId(duty.getId());
@@ -32,7 +35,23 @@ public class NurseScheduleService {
         mapped.setAssignmentDate(duty.getDutyDate());
         mapped.setStartDate(duty.getDutyDate());
         mapped.setEndDate(duty.getDutyDate());
-        mapped.setAssignmentCategory("Inpatient");
+        
+        String category = "INPATIENT";
+        if (duty.getStaffId() != null) {
+            java.util.Optional<com.hms.Backend.login.model.User> userOpt = userRepository.findByUsername(duty.getStaffId());
+            if (userOpt.isPresent()) {
+                String role = userOpt.get().getRole();
+                System.out.println("DEBUG_SCHEDULE: found user " + duty.getStaffId() + " with role " + role);
+                if (role != null && (role.contains("OUTPATIENT") || role.contains("DRESSING"))) {
+                    category = "OPD";
+                    System.out.println("DEBUG_SCHEDULE: assigned category OPD");
+                }
+            } else {
+                System.out.println("DEBUG_SCHEDULE: user " + duty.getStaffId() + " not found!");
+            }
+        }
+        
+        mapped.setAssignmentCategory(category);
         mapped.setStatus("Assigned");
         mapped.setCreatedAt(duty.getCreatedAt() != null ? duty.getCreatedAt() : LocalDateTime.now());
         mapped.setUpdatedAt(duty.getUpdatedAt() != null ? duty.getUpdatedAt() : LocalDateTime.now());

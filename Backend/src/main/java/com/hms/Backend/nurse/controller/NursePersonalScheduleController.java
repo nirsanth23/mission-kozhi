@@ -27,4 +27,16 @@ public class NursePersonalScheduleController {
     public Map<String, Object> getFutureSchedule(@RequestParam String nurseId) {
         return nurseScheduleService.getFutureSchedule(nurseId);
     }
+
+    @Autowired
+    private com.hms.Backend.login.repository.UserRepository userRepository;
+
+    @GetMapping("/debug/{nurseId}")
+    public String debugNurse(@PathVariable String nurseId) {
+        java.util.Optional<com.hms.Backend.login.model.User> u = userRepository.findByUsername(nurseId);
+        if (u.isPresent()) {
+            return "Role is: '" + u.get().getRole() + "'";
+        }
+        return "User not found";
+    }
 }
