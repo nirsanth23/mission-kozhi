@@ -45,4 +45,49 @@ public class AdminSecurityController {
         
         return ResponseEntity.ok(policyRepository.save(existingPolicy));
     }
+
+}
+
+@RestController
+@RequestMapping("/api/admin/security/locked-accounts")
+class LockedAccountsController {
+
+    @Autowired
+    private com.hms.Backend.login.repository.UserRepository userRepository;
+
+    @GetMapping
+    public ResponseEntity<java.util.List<java.util.Map<String, Object>>> getLockedAccounts() {
+        java.util.List<com.hms.Backend.login.model.User> lockedUsers = userRepository.findByLockedUntilAfter(java.time.LocalDateTime.now());
+        java.util.List<java.util.Map<String, Object>> result = new java.util.ArrayList<>();
+        for (com.hms.Backend.login.model.User user : lockedUsers) {
+            java.util.Map<String, Object> map = new java.util.HashMap<>();
+            map.put("id", user.getId());
+            map.put("username", user.getUsername());
+            map.put("role", user.getRole());
+            map.put("failedLoginAttempts", user.getFailedLoginAttempts());
+            map.put("lockedUntil", user.getLockedUntil());
+            result.add(map);
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/{id}/unlock")
+    @com.hms.Backend.admin.annotation.Auditable(action = "UNLOCK", module = "Account Security")
+    public ResponseEntity<java.util.Map<String, String>> unlockAccount(@PathVariable Long id) {
+        java.util.Optional<com.hms.Backend.login.model.User> optionalUser = userRepository.findById(id);
+        if (optionalUser.isPresent()) {
+            com.hms.Backend.login.model.User user = optionalUser.get();
+            user.setFailedLoginAttempts(0);
+            user.setLockedUntil(null);
+            userRepository.save(user);
+            
+            java.util.Map<String, String> response = new java.util.HashMap<>();
+            response.put("message", "Account unlocked successfully");
+            return ResponseEntity.ok(response);
+        } else {
+            java.util.Map<String, String> error = new java.util.HashMap<>();
+            error.put("error", "User not found");
+            return ResponseEntity.status(404).body(error);
+        }
+    }
 }
