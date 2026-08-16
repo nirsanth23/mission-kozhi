@@ -5,11 +5,11 @@ import {
   Users, AlertTriangle, Activity, Calendar, ShieldAlert, X, ChevronRight,
   BedDouble, Info, Clock, CheckCheck
 } from "lucide-react";
-import { 
   getHeadNurseDashboard, getHeadNurseStaff, getHeadNurseOnDuty, 
-  getHeadNurseUnassigned, getHeadNurseWardsWithoutIncharge 
+  getHeadNurseUnassigned
 } from "../../../services/nurseService";
 import toast from "react-hot-toast";
+import NurseLayout from "../component/layout/NurseLayout";
 
 export default function HeadNurseDashboard() {
   const { profile } = useNurseProfile();
@@ -17,7 +17,7 @@ export default function HeadNurseDashboard() {
   const [loading, setLoading] = useState(true);
 
   // Detail View State
-  const [activeDetail, setActiveDetail] = useState(null); // 'staff', 'onduty', 'unassigned', 'without-incharge'
+  const [activeDetail, setActiveDetail] = useState(null); // 'staff', 'onduty', 'unassigned'
   const [detailData, setDetailData] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -64,9 +64,6 @@ export default function HeadNurseDashboard() {
       } else if (type === 'unassigned') {
         const res = await getHeadNurseUnassigned(todayStr);
         setDetailData(res.data);
-      } else if (type === 'without-incharge') {
-        const res = await getHeadNurseWardsWithoutIncharge(todayStr);
-        setDetailData(res.data);
       }
     } catch (error) {
       toast.error("Failed to load details");
@@ -82,7 +79,8 @@ export default function HeadNurseDashboard() {
   };
 
   return (
-    <div className="flex flex-col gap-6 font-sans">
+    <NurseLayout>
+      <div className="flex flex-col gap-6 font-sans px-2 py-4 max-w-[1400px] mx-auto">
       
       {/* ================= HEADER ================= */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -210,12 +208,10 @@ export default function HeadNurseDashboard() {
               {activeDetail === 'staff' && <Users size={18} />}
               {activeDetail === 'onduty' && <Activity size={18} className="text-[#061E8A]" />}
               {activeDetail === 'unassigned' && <Calendar size={18} className="text-amber-500" />}
-              {activeDetail === 'without-incharge' && <ShieldAlert size={18} className="text-rose-600" />}
               
               {activeDetail === 'staff' && "Total Nursing Staff Details"}
               {activeDetail === 'onduty' && "Nurses On Duty"}
               {activeDetail === 'unassigned' && "Unassigned Staff Directory"}
-              {activeDetail === 'without-incharge' && "Wards Requiring In-charge Assignment"}
             </h3>
             <button 
               onClick={() => setActiveDetail(null)}
@@ -265,15 +261,6 @@ export default function HeadNurseDashboard() {
                           <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Reason</th>
                         </>
                       )}
-                      {activeDetail === 'without-incharge' && (
-                        <>
-                          <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Ward Code</th>
-                          <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Ward Name</th>
-                          <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Shift</th>
-                          <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Assigned Staff</th>
-                          <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest text-right">Action</th>
-                        </>
-                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -314,22 +301,6 @@ export default function HeadNurseDashboard() {
                             <td className="py-3.5 px-6 text-[13px] font-medium text-gray-700">{row.name}</td>
                             <td className="py-3.5 px-6 text-[12px] font-semibold text-gray-500">{row.category}</td>
                             <td className="py-3.5 px-6 text-[13px] font-semibold text-amber-600">{row.reason}</td>
-                          </>
-                        )}
-                        {activeDetail === 'without-incharge' && (
-                          <>
-                            <td className="py-3.5 px-6 text-[13px] font-bold text-rose-600">{row.wardCode}</td>
-                            <td className="py-3.5 px-6 text-[13px] font-medium text-gray-700">{row.wardName}</td>
-                            <td className="py-3.5 px-6 text-[13px] font-semibold text-gray-700">{row.shiftLabel}</td>
-                            <td className="py-3.5 px-6 text-[13px] font-bold text-gray-600">{row.assignedStaffCount} Staff</td>
-                            <td className="py-3.5 px-6 text-right">
-                              <Link 
-                                to={`/nurse/head-nurse/ward-incharge?wardCode=${row.wardCode}&date=${row.date}&shiftId=${row.shiftId}`}
-                                className="inline-flex items-center justify-center text-[11px] font-bold text-white bg-[#061E8A] hover:bg-[#041566] px-4 py-1.5 rounded-lg transition-colors uppercase tracking-widest"
-                              >
-                                Assign Now
-                              </Link>
-                            </td>
                           </>
                         )}
                       </tr>
@@ -476,9 +447,6 @@ export default function HeadNurseDashboard() {
               <Users className="text-[#061E8A]" size={18} />
               Coverage Snapshot
             </h3>
-            <Link to="/nurse/head-nurse/ward-incharge" className="text-[12px] font-bold text-[#061E8A] hover:underline flex items-center gap-1 transition-colors">
-              Manage <ChevronRight size={14} />
-            </Link>
           </div>
           
           <div className="p-0 flex-1">
@@ -495,7 +463,6 @@ export default function HeadNurseDashboard() {
                     <tr className="bg-[#F8FAFC] border-b border-gray-200">
                       <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Ward</th>
                       <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Staff</th>
-                      <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">In-charge</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -503,17 +470,6 @@ export default function HeadNurseDashboard() {
                       <tr key={idx} className="hover:bg-[#F8FAFC]/50 transition-colors">
                         <td className="py-4 px-6 text-[14px] font-extrabold text-[#061E8A]">{c.wardCode}</td>
                         <td className="py-4 px-6 text-[13px] font-bold text-gray-800">{c.assignedNursesCount} Staff</td>
-                        <td className="py-4 px-6">
-                          {c.hasIncharge ? (
-                            <div className="flex flex-col">
-                              <span className="text-[12px] font-bold text-gray-900 leading-tight">{c.inchargeNurseName}</span>
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 uppercase tracking-wider">
-                              <AlertTriangle size={10} /> None
-                            </span>
-                          )}
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -532,5 +488,6 @@ export default function HeadNurseDashboard() {
       </div>
 
     </div>
+    </NurseLayout>
   );
 }

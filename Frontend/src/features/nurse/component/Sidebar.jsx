@@ -50,12 +50,10 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: Users, label: "Patient Care", path: "/nurse/patients" },
     { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
-    { icon: ClipboardCheck, label: "Ward In-charge Assignment", path: "/nurse/head-nurse/ward-incharge" },
     { icon: Users, label: "Administration Schedule", path: "/nurse/head-nurse/schedule" },
     { icon: Package, label: "Resources", path: "/nurse/inventory" },
     { icon: Package, label: "Supply Request", path: "/nurse/supply-request" },
     { icon: ClipboardCheck, label: "Service Charges", path: "/nurse/service-charges" },
-    { icon: ClipboardCheck, label: "Food Requests", path: "/nurse/food-requests" },
     { icon: FileText, label: "Outpatient Requests", path: "/nurse/dressing-requests" },
     { icon: Bell, label: "Notifications", path: "/nurse/notifications" }
   ];
@@ -64,7 +62,6 @@ const Sidebar = ({ variant = "full" }) => {
   const alternateMenuItems = [
     { icon: Scissors, label: "OPERATION THEATER SCHEDULE", path: "/nurse/ot-schedule" },
     { icon: UserPlus, label: "PATIENTS ADMISSION", path: "/nurse/admissions" },
-    { icon: ClipboardCheck, label: "PATIENTS DISCHARGE", path: "/nurse/discharge-management" },
     { icon: Users, label: "PHYSICIANS", path: "/nurse/physicians" },
     { icon: Package, label: "INVENTORY", path: "/nurse/inventory" },
     { icon: Package, label: "SUPPLY REQUEST", path: "/nurse/supply-request" },

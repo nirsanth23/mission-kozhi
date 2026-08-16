@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { 
   getNurseNotifications, 
   markNotificationRead,
-  getHeadNurseWardsWithoutIncharge,
   getHeadNurseUnassigned,
   getHeadNurseOnDuty
 } from "../../../services/nurseService";
@@ -29,15 +28,13 @@ export default function HeadNurseNotifications() {
       if (!nurseId) return;
       const today = toLocalDateString();
       
-      const [dbNotifsRes, noInchargeRes, unassignedRes, onDutyRes] = await Promise.all([
+      const [dbNotifsRes, unassignedRes, onDutyRes] = await Promise.all([
         getNurseNotifications(nurseId).catch(() => ({ data: [] })),
-        getHeadNurseWardsWithoutIncharge(today).catch(() => ({ data: [] })),
         getHeadNurseUnassigned(today).catch(() => ({ data: [] })),
         getHeadNurseOnDuty(today).catch(() => ({ data: [] }))
       ]);
 
       const dbNotifs = dbNotifsRes.data || [];
-      const noIncharge = noInchargeRes.data || [];
       const unassigned = unassignedRes.data || [];
       const onDuty = onDutyRes.data || [];
 
@@ -57,18 +54,7 @@ export default function HeadNurseNotifications() {
         });
       }
 
-      if (noIncharge.length > 0) {
-        generatedAlerts.push({
-          id: alertIdCounter--,
-          type: "COMPLIANCE",
-          title: "Shifts Missing In-charge",
-          detail: `There are ${noIncharge.length} active shifts missing an assigned In-charge nurse. This violates nursing administration protocols.`,
-          createdAt: new Date().toISOString(),
-          isRead: false,
-          isCritical: true,
-          isGenerated: true
-        });
-      }
+
 
       if (onDuty.length === 0) {
         generatedAlerts.push({

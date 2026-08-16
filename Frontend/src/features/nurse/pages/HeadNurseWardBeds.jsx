@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { BedDouble, CheckCircle2, Users, AlertTriangle, ChevronRight } from "lucide-react";
-import { getHeadNurseDashboard, getNurseBeds, getHeadNurseOnDuty, getHeadNurseWardsWithoutIncharge } from "../../../services/nurseService";
+import { getHeadNurseDashboard, getNurseBeds, getHeadNurseOnDuty } from "../../../services/nurseService";
 
 export default function HeadNurseWardBeds() {
   const navigate = useNavigate();
   const [dashboardData, setDashboardData] = useState(null);
   const [bedsData, setBedsData] = useState([]);
   const [onDutyData, setOnDutyData] = useState([]);
-  const [needsInchargeData, setNeedsInchargeData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('TOTAL_WARDS');
 
@@ -24,16 +23,14 @@ export default function HeadNurseWardBeds() {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const [dashRes, bedsRes, onDutyRes, needsInchargeRes] = await Promise.all([
+        const [dashRes, bedsRes, onDutyRes] = await Promise.all([
           getHeadNurseDashboard(todayStr),
           getNurseBeds(),
-          getHeadNurseOnDuty(todayStr),
-          getHeadNurseWardsWithoutIncharge(todayStr)
+          getHeadNurseOnDuty(todayStr)
         ]);
         setDashboardData(dashRes.data);
         setBedsData(bedsRes.data);
         setOnDutyData(onDutyRes.data || []);
-        setNeedsInchargeData(needsInchargeRes.data || []);
       } catch (err) {
         console.error("Failed to load Head Nurse ward coverage data", err);
       } finally {
@@ -44,14 +41,13 @@ export default function HeadNurseWardBeds() {
   }, [todayStr]);
 
   const coverageStats = useMemo(() => {
-    if (!dashboardData) return { totalWards: 0, wardsWithStaff: 0, wardsNeedingIncharge: 0, totalBeds: 0, occupiedBeds: 0, availableBeds: 0, coverageData: [] };
+    if (!dashboardData) return { totalWards: 0, wardsWithStaff: 0, totalBeds: 0, occupiedBeds: 0, availableBeds: 0, coverageData: [] };
 
     const totalBeds = bedsData.length;
     const occupiedBeds = bedsData.filter(b => (b.status || "").toLowerCase() === "occupied").length;
     const availableBeds = bedsData.filter(b => (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant").length;
 
     let wardsWithStaff = 0;
-    let wardsNeedingIncharge = dashboardData.wardsWithoutIncharge || 0;
 
     const coverageData = dashboardData.coverage.map(ward => {
       if (ward.assignedNursesCount > 0) wardsWithStaff++;
@@ -69,10 +65,8 @@ export default function HeadNurseWardBeds() {
       };
     });
 
-    return {
       totalWards: dashboardData.totalWards,
       wardsWithStaff,
-      wardsNeedingIncharge,
       totalBeds,
       occupiedBeds,
       availableBeds,
@@ -174,18 +168,6 @@ export default function HeadNurseWardBeds() {
           <p className="text-3xl font-black text-[#041B83]">{coverageStats.wardsWithStaff}</p>
           <p className="text-xs text-gray-400 mt-1">Wards today</p>
         </div>
-
-        <div 
-          onClick={() => setActiveTab('NEEDS_INCHARGE')}
-          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'NEEDS_INCHARGE' ? 'ring-2 ring-red-600 bg-red-50' : 'bg-red-50 border-red-200 hover:bg-red-100/50'}`}
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <AlertTriangle size={18} className="text-red-600" />
-            <p className="text-[10px] font-bold text-red-700 uppercase tracking-widest">Needs In-charge</p>
-          </div>
-          <p className="text-3xl font-black text-red-700">{coverageStats.wardsNeedingIncharge}</p>
-          <p className="text-xs text-red-500 mt-1">Action required</p>
-        </div>
       </div>
 
       {/* Dynamic Detail Panel */}
@@ -197,7 +179,6 @@ export default function HeadNurseWardBeds() {
             {activeTab === 'OCCUPIED_BEDS' && "Occupied Beds Details"}
             {activeTab === 'AVAILABLE_BEDS' && "Available Beds Details"}
             {activeTab === 'STAFF_ASSIGNED' && "Wards with Active Staff Today"}
-            {activeTab === 'NEEDS_INCHARGE' && "Shifts Needing Ward In-charge"}
           </h2>
         </div>
         <div className="overflow-x-auto">
@@ -214,8 +195,6 @@ export default function HeadNurseWardBeds() {
                   <th className="py-3 px-6 text-center">Occupied</th>
                   <th className="py-3 px-6 text-center">Available</th>
                   <th className="py-3 px-6 text-center">Assigned Staff</th>
-                  <th className="py-3 px-6">Current In-charge</th>
-                  <th className="py-3 px-6 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -231,27 +210,6 @@ export default function HeadNurseWardBeds() {
                       <td className="py-4 px-6 text-sm text-[#061E8A] text-center font-bold">{row.occupiedBeds}</td>
                       <td className="py-4 px-6 text-sm text-green-600 text-center font-bold">{row.availableBeds}</td>
                       <td className="py-4 px-6 text-sm text-gray-700 text-center font-medium">{row.assignedNursesCount}</td>
-                      <td className="py-4 px-6">
-                        {row.hasIncharge ? (
-                          <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                            <span className="text-sm font-medium text-gray-800">{row.inchargeNurseName}</span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                            <span className="text-sm font-medium text-red-600">Pending Assignment</span>
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-4 px-6 text-right">
-                        <button 
-                          onClick={() => navigate(`/nurse/head-nurse/ward-incharge?wardCode=${row.wardCode}&date=${todayStr}`)}
-                          className="inline-flex items-center justify-center px-4 py-2 bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-200 text-gray-700 hover:text-[#061E8A] rounded-lg text-xs font-bold transition-all"
-                        >
-                          Manage In-charge <ChevronRight size={14} className="ml-1" />
-                        </button>
-                      </td>
                     </tr>
                   ))
                 )}
@@ -322,8 +280,8 @@ export default function HeadNurseWardBeds() {
                       <td className="py-4 px-6 text-xs text-gray-600">
                         <ul className="list-disc pl-4">
                           {g.nurses.map((n, idx) => (
-                            <li key={idx} className={n.workType === 'In-charge' ? 'text-[#061E8A] font-bold' : ''}>
-                              {n.id} - {n.name} {n.workType === 'In-charge' ? '(In-charge)' : ''}
+                            <li key={idx}>
+                              {n.id} - {n.name}
                             </li>
                           ))}
                         </ul>
@@ -335,44 +293,6 @@ export default function HeadNurseWardBeds() {
             </table>
           )}
 
-          {/* NEEDS_INCHARGE Table */}
-          {activeTab === 'NEEDS_INCHARGE' && (
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-gray-50/50">
-                  <th className="py-3 px-6">Ward Code</th>
-                  <th className="py-3 px-6">Ward Name</th>
-                  <th className="py-3 px-6">Date</th>
-                  <th className="py-3 px-6">Shift</th>
-                  <th className="py-3 px-6 text-center">Assigned Staff Count</th>
-                  <th className="py-3 px-6 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {needsInchargeData.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-8 text-xs text-gray-400 italic">All active wards have an In-charge assigned!</td></tr>
-                ) : (
-                  needsInchargeData.map((row, i) => (
-                    <tr key={i} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="py-4 px-6 text-sm font-bold text-red-600">{row.wardCode}</td>
-                      <td className="py-4 px-6 text-sm font-semibold text-gray-800">{row.wardName}</td>
-                      <td className="py-4 px-6 text-sm text-gray-700">{row.date}</td>
-                      <td className="py-4 px-6 text-sm text-gray-700">{row.shiftLabel || `Shift ${row.shiftId}`}</td>
-                      <td className="py-4 px-6 text-sm text-gray-700 text-center font-bold">{row.assignedStaffCount}</td>
-                      <td className="py-4 px-6 text-right">
-                        <button 
-                          onClick={() => navigate(`/nurse/head-nurse/ward-incharge?wardCode=${row.wardCode}&date=${row.date}&shiftId=${row.shiftId}`)}
-                          className="inline-flex items-center justify-center px-4 py-2 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 rounded-lg text-xs font-bold transition-all"
-                        >
-                          Assign In-charge <ChevronRight size={14} className="ml-1" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          )}
         </div>
       </div>
     </div>
