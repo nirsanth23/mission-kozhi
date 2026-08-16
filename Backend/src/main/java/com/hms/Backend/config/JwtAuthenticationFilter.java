@@ -60,10 +60,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
             } else {
-                // For staff roles, verify they are not deactivated
+                // For staff roles, verify they are not deactivated AND token is still active
                 com.hms.Backend.login.model.User user = userRepository.findByUsername(username).orElse(null);
                 if (user == null || !user.isEnabled()) {
                     log.warn("JWT rejected for {}: Account is disabled.", username);
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+                if (!jwt.equals(user.getActiveJwtToken())) {
+                    log.warn("JWT rejected for {}: Token does not match active session.", username);
                     filterChain.doFilter(request, response);
                     return;
                 }

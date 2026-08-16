@@ -36,27 +36,37 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Allow unauthenticated access to static assets and SPA entrypoints
                         .requestMatchers(
-                            "/", "/index.html", "/favicon.ico", "/manifest.json", "/robots.txt",
-                            "/static/**", "/assets/**", "/**/*.js", "/**/*.css", "/**/*.png", "/**/*.jpg", "/**/*.svg",
-                            "/pharmacist/**", "/pharmacist", "/error"
-                        ).permitAll()
+                                "/", "/index.html", "/favicon.ico", "/manifest.json", "/robots.txt",
+                                "/static/**", "/assets/**", "/**/*.js", "/**/*.css", "/**/*.png", "/**/*.jpg",
+                                "/**/*.svg",
+                                "/pharmacist/**", "/pharmacist", "/error")
+                        .permitAll()
                         .requestMatchers(
-                            "/api/auth/**",
-                            "/api/patient-portal/**",
-                            "/api/appointment-management/**",
-                            "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**",
-                            "/uploads/**"
-                        ).permitAll()
-                        //.requestMatchers("/api/**").permitAll() // Keeping this for now
+                                "/api/auth/**",
+                                "/api/patient-portal/**",
+                                "/api/appointment-management/**",
+                                "/api/lab/reports/file/**", "/api/lab/inventory/reports/file/**",
+                                "/uploads/**")
+                        .permitAll()
+                        // .requestMatchers("/api/**").permitAll() // Keeping this for now
+                        // Role-based access control per URL prefix
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/doctor/**").hasRole("DOCTOR")
+                        .requestMatchers("/api/nurse/**").hasRole("NURSE")
+                        .requestMatchers("/api/pharmacist/**").hasRole("PHARMACIST")
+                        .requestMatchers("/api/lab/**").hasRole("LAB_TECHNICIAN")
+                        .requestMatchers("/api/receptionist/**").hasRole("RECEPTIONIST")
+                        .requestMatchers("/api/user/**").authenticated()
                         .anyRequest().authenticated())
-                .addFilterBefore(jwtAuthenticationFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(jwtAuthenticationFilter,
+                        org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex
-                    .authenticationEntryPoint((request, response, authException) -> {
-                        response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
-                        response.setContentType("application/json");
-                        response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"" + authException.getMessage() + "\"}");
-                    })
-                )
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType("application/json");
+                            response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \""
+                                    + authException.getMessage() + "\"}");
+                        }))
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable());
 

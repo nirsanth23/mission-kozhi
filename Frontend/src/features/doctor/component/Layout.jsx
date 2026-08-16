@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import useStaffInactivityTimer from '../../../hooks/useStaffInactivityTimer';
 import { ChevronLeft, ChevronDown, Accessibility, FolderHeart, Bell, Settings, LogOut } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
@@ -217,6 +218,7 @@ const Layout = () => {
   const { logo: hospitalLogo, name: hospitalName } = useHospitalLogo();
   const location = useLocation();
   const navigate = useNavigate();
+  useStaffInactivityTimer(undefined, '/login');
   const [doctor, setDoctor] = useState(null);
   const [loadingDoctor, setLoadingDoctor] = useState(true);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -309,7 +311,9 @@ const Layout = () => {
     return () => window.removeEventListener('consultationStatusChanged', checkConsultation);
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const { logout } = await import('../../auth/services/authService');
+    await logout();
     navigate('/login');
   };
 

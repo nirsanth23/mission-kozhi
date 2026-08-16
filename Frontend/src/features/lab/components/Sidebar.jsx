@@ -88,9 +88,9 @@ const Sidebar = () => {
     { icon: Package, label: "Inventory", path: "/lab/inventory" },
   ];
 
-  const handleLogout = () => {
-    localStorage.removeItem("hms_session");
-    sessionStorage.removeItem("hms_session");
+  const handleLogout = async () => {
+    const { logout } = await import('../../auth/services/authService');
+    await logout();
     navigate("/login");
   };
 

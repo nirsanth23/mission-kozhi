@@ -2,6 +2,7 @@ import React from "react";
 import { Outlet } from "react-router-dom";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
+import useStaffInactivityTimer from '../../../hooks/useStaffInactivityTimer';
 
 /**
  * LabLayout — persistent shell for all lab portal pages.
@@ -15,6 +16,7 @@ import Sidebar from "./Sidebar";
  * (flex-1 overflow-auto) so the Outlet here sits directly inside the flex row.
  */
 const LabLayout = () => {
+  useStaffInactivityTimer(undefined, '/login');
   return (
     <div className="flex flex-col h-screen bg-[#F8F9FB] font-['Poppins',sans-serif]">
       <Navbar />

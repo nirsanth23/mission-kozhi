@@ -51,6 +51,10 @@ public class StaffPasswordResetService {
     private final ReceptionistRepository receptionistRepository;
     private final LabTechnicianRepository labTechnicianRepository;
 
+    // Shared password policy and validation
+    private final PasswordPolicyRepository policyRepository;
+    private final UserService userService;
+
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
 
@@ -103,8 +107,18 @@ public class StaffPasswordResetService {
         if (token == null || token.isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid reset token");
         }
-        if (newPassword == null || newPassword.length() < 8) {
-            throw new ResponseStatusException(BAD_REQUEST, "Password must be at least 8 characters");
+        if (newPassword == null || newPassword.isBlank()) {
+            throw new ResponseStatusException(BAD_REQUEST, "New password is required");
+        }
+
+        // Fetch the active password policy and validate the new password
+        // — the same check used by UserService.changePassword()
+        com.hms.Backend.admin.model.PasswordPolicy policy = policyRepository.findByActive(true)
+            .stream().findFirst().orElseGet(com.hms.Backend.admin.model.PasswordPolicy::new);
+        try {
+            userService.validatePassword(newPassword, policy);
+        } catch (RuntimeException ex) {
+            throw new ResponseStatusException(BAD_REQUEST, ex.getMessage());
         }
 
         User user = userRepository.findByResetPasswordToken(token)

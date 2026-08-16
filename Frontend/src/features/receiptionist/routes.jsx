@@ -1,5 +1,6 @@
 import React from "react";
 import { Routes, Route } from "react-router-dom";
+import useStaffInactivityTimer from '../../hooks/useStaffInactivityTimer';
 
 import Navbar from "./component/Navbar";
 import Sidebar from "./component/Sidebar";
@@ -20,6 +21,7 @@ import Billing from "./pages/Billing";
 import Insurance from "./pages/Insurance";
 
 function ReceptionistLayout() {
+  useStaffInactivityTimer(undefined, '/login');
   return (
     <div className="h-screen bg-[#F8FAFC] overflow-hidden flex flex-col">
       {/* Navbar (fixed) */}

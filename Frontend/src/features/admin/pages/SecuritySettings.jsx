@@ -24,7 +24,8 @@ function SecuritySettings() {
     requireUppercase: true,
     requireLowercase: true,
     requireNumbers: true,
-    requireSpecialChars: true
+    requireSpecialChars: true,
+    sessionTimeoutMinutes: 30
   });
 
   useEffect(() => {
@@ -161,6 +162,32 @@ function SecuritySettings() {
                 value={policy.requireSpecialChars}
                 onChange={(val) => setPolicy({...policy, requireSpecialChars: val})}
               />
+            </div>
+          </div>
+        </div>
+
+        {/* Automatic Session Timeout Card */}
+        <div className="rounded-3xl bg-white shadow-card overflow-hidden">
+          <div className="px-8 py-6 border-b border-slate-50 flex items-center gap-3 bg-slate-50/30">
+            <div className="p-2 bg-blue-50 rounded-xl">
+              <Shield className="text-primary" size={20} />
+            </div>
+            <h2 className="text-[17px] font-bold text-slate-800">Session Security</h2>
+          </div>
+
+          <div className="p-8">
+            <div className="flex flex-col gap-3">
+              <label className="text-[14px] font-bold text-slate-800">Automatic Session Timeout</label>
+              <p className="text-[13px] text-slate-400 leading-relaxed">To protect sensitive patient data, staff sessions will automatically end after a period of inactivity.</p>
+              <select
+                value={policy.sessionTimeoutMinutes || 30}
+                onChange={(e) => setPolicy({...policy, sessionTimeoutMinutes: parseInt(e.target.value)})}
+                className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 text-[14px] outline-none max-w-xs focus:ring-2 focus:ring-blue-100 transition-all"
+              >
+                <option value="15">15 Minutes</option>
+                <option value="30">30 Minutes</option>
+                <option value="60">60 Minutes</option>
+              </select>
             </div>
           </div>
         </div>

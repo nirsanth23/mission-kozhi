@@ -5,10 +5,12 @@ import Sidebar from "../Sidebar";
 import { useNurseProfile } from "../../context/NurseProfileContext";
 import { canAccessNurseRoute } from "../../utils/nurseAccess";
 import { AlertCircle } from "lucide-react";
+import useStaffInactivityTimer from '../../../../hooks/useStaffInactivityTimer';
 
 const NurseLayout = ({ children, sidebarVariant = "full" }) => {
   const location = useLocation();
   const { assignmentType, hasReliableContext } = useNurseProfile();
+  useStaffInactivityTimer(undefined, '/login');
 
   const isAllowed = canAccessNurseRoute(location.pathname, assignmentType, hasReliableContext);
 

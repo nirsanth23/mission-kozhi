@@ -38,6 +38,9 @@ export default function Login() {
   const [generalError, setGeneralError] = useState("");
   const [warningMessage, setWarningMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const MAX_ATTEMPTS = 5;
+  const WARN_AFTER = 3; // show warning when 2 attempts remain
 
   // Slideshow State
   const [activeSlide, setActiveSlide] = useState(0);
@@ -78,9 +81,27 @@ export default function Login() {
     setLoading(false);
 
     if (!result.ok) {
-      setGeneralError(result.message);
+      const newAttempts = failedAttempts + 1;
+      setFailedAttempts(newAttempts);
+
+      // Show lock message if backend says account is locked
+      if (result.message && result.message.toLowerCase().includes("temporarily locked")) {
+        setGeneralError("🔒 Your account is temporarily locked due to too many failed attempts. Please try again in 15 minutes.");
+        setWarningMessage("");
+      } else {
+        setGeneralError(result.message);
+        // Show warning banner when 2 attempts remain
+        if (newAttempts >= WARN_AFTER && newAttempts < MAX_ATTEMPTS) {
+          const remaining = MAX_ATTEMPTS - newAttempts;
+          setWarningMessage(`⚠️ Warning: ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before your account is locked for 15 minutes.`);
+        }
+      }
       return;
     }
+
+    // Successful login — reset counter
+    setFailedAttempts(0);
+    setWarningMessage("");
 
     const destination = ROLE_HOME[result.session.role];
     if (!destination) {
@@ -370,6 +391,7 @@ export default function Login() {
                     setUsername(e.target.value.toUpperCase());
                     setUsernameError("");
                     setGeneralError("");
+                    setWarningMessage("");
                   }}
                   onFocus={() => {
                     if (!username) {
@@ -409,6 +431,7 @@ export default function Login() {
                     setPassword(e.target.value);
                     setPasswordError("");
                     setGeneralError("");
+                    setWarningMessage("");
                   }}
                   autoComplete="current-password"
                 />

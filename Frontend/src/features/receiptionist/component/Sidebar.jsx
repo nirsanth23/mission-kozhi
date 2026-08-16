@@ -130,9 +130,9 @@ const Sidebar = () => {
             </button>
             <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
             <button
-              onClick={() => {
+              onClick={async () => {
                 setIsDropdownOpen(false);
-                logout();
+                await logout();
                 navigate("/login");
               }}
               className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all"
