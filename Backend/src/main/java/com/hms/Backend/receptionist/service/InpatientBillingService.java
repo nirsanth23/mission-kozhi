@@ -88,17 +88,7 @@ public class InpatientBillingService {
                 }
             }
 
-            // 3. Assign clean sequential invoice IDs: INV1, INV2, INV3... starting from 1 in order for discharged/billable records
-            List<InpatientBilling> billable = repository.findByStatusNotOrderByIdDesc("Admitted");
-            billable.sort((a, b) -> Long.compare(a.getId(), b.getId()));
-            int seq = 1;
-            for (InpatientBilling b : billable) {
-                String targetId = "INV" + seq++;
-                if (!targetId.equals(b.getInvoiceId())) {
-                    b.setInvoiceId(targetId);
-                    repository.save(b);
-                }
-            }
+            // 3. (Removed) Dangerous reassignment of invoice IDs based on sequential order
         } catch (Exception e) {
             System.err.println("Error syncing inpatient billings: " + e.getMessage());
         }

@@ -11,6 +11,27 @@ import Swal from '../utils/DoctorSwal';
 
 // The overarching layout template that provides the navigation sidebar and top menu.
 
+const RealTimeClock = () => {
+  const [time, setTime] = useState(new Date());
+
+  useEffect(() => {
+    const timerId = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timerId);
+  }, []);
+
+  return (
+    <div className="flex flex-col items-start justify-center bg-[#061E8A] text-white px-4 py-1.5 rounded-xl shadow-md shrink-0 min-w-[150px]">
+      <span className="text-[11px] text-blue-100 font-semibold uppercase tracking-wider">
+        {time.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+      </span>
+      <span className="text-[14px] font-bold">
+        {time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+      </span>
+    </div>
+  );
+};
+
+
 const DashboardIcon = ({ className }) => (
   <svg
     width="22"
@@ -463,19 +484,7 @@ const Layout = () => {
             )}
           </div>
 
-          <button 
-            onClick={() => Swal.fire({
-              title: 'Trigger Emergency Alert?',
-              text: 'This will notify the rapid response team immediately.',
-              icon: 'warning',
-              showCancelButton: true,
-              confirmButtonColor: '#BA1A1A',
-              confirmButtonText: 'Yes, trigger alert'
-            })}
-            className="bg-[#BA1A1A] hover:bg-[#A01212] text-white px-5 py-2.5 rounded-xl font-bold text-[13.5px] transition-all shadow-md cursor-pointer outline-none shrink-0"
-          >
-            Emergency Alert
-          </button>
+          <RealTimeClock />
         </div>
       </header>
 
