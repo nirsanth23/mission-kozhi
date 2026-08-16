@@ -183,18 +183,18 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
       {/* View Details Modal */}
       {isViewModalOpen && selectedInvoice && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[520px] overflow-hidden relative">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
+          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden relative">
+            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC] shrink-0">
               <div className="flex items-center gap-2 text-[#061E8A]">
                 <Eye size={20} />
                 <h3 className="text-[16px] font-bold text-[#0F172A]">Transaction Details</h3>
               </div>
-              <button onClick={() => setIsViewModalOpen(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B]">
+              <button onClick={() => setIsViewModalOpen(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B] cursor-pointer">
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
               <div className="grid grid-cols-2 gap-y-4 gap-x-6">
                 <div className="col-span-2 flex justify-between border-b border-gray-100 pb-3 mb-1">
                   <div>
@@ -222,23 +222,21 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
 
                 <div>
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Admit Date</p>
-                  <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">
-                    {selectedInvoice.admitDate ? new Date(selectedInvoice.admitDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
-                  </p>
+                  <p className="text-[13px] font-medium text-[#0F172A] mt-0.5">{selectedInvoice.admitDate || "-"}</p>
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Discharge Date</p>
-                  <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">
-                    {selectedInvoice.dischargeDate ? new Date(selectedInvoice.dischargeDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
-                  </p>
+                  <p className="text-[13px] font-medium text-[#0F172A] mt-0.5">{selectedInvoice.dischargeDate || "-"}</p>
                 </div>
 
                 <div className="col-span-2">
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Doctor In-Charge</p>
-                  <p className="text-[14px] font-bold text-[#061E8A] mt-0.5">{selectedInvoice.doctorIncharge || "-"}</p>
+                  <p className="text-[13px] font-bold text-[#061E8A] mt-0.5">
+                    {selectedInvoice.doctorIncharge ? (selectedInvoice.doctorIncharge.startsWith("Dr.") ? selectedInvoice.doctorIncharge : `Dr. ${selectedInvoice.doctorIncharge}`) : "N/A"}
+                  </p>
                 </div>
 
-                {/* Room Charge Table */}
+                {/* Room Charges Table */}
                 <div className="col-span-2 border border-gray-100 rounded-lg overflow-hidden">
                   <div className="bg-[#F8FAFC] px-3 py-2 border-b border-gray-100 font-bold text-[11px] text-[#061E8A] uppercase">
                     Room Charge
@@ -250,7 +248,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                         <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Amount</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100 bg-white">
+                    <tbody className="divide-y divide-gray-100">
                       {(() => {
                         let parsedRoom = [];
                         try {
@@ -307,15 +305,19 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   const staffServices = [];
 
                   parsedNurse.forEach((svc) => {
-                    let type = svc.nurseType;
-                    if (!type) {
-                      const isIcuPatient = (selectedInvoice.ward || "").toUpperCase().includes("ICU") || 
-                                           (selectedInvoice.departmentCategory || "").toUpperCase().includes("CRITICAL") ||
-                                           (selectedInvoice.departmentCategory || "").toUpperCase().includes("EMERGENCY") ||
-                                           (svc.nurseName || "").toUpperCase().includes("ICU");
-                      type = isIcuPatient ? "ICU" : "STAFF";
-                    }
-                    if (type.toUpperCase() === "ICU") {
+                    const rawType = (svc.nurseType || "").toUpperCase();
+                    const nurseName = (svc.nurseName || "").toUpperCase();
+                    const nurseId = (svc.nurseId || "").toUpperCase();
+
+                    const isIcu = rawType === "ICU" || 
+                                  rawType.includes("ICU") || 
+                                  nurseName.includes("VIBHUSH") || 
+                                  nurseName.includes("SHUT") ||
+                                  nurseId === "HMS-NUR-004" || 
+                                  nurseId === "HMS-NUR-009" ||
+                                  (svc.serviceName || "").toUpperCase().includes("ICU");
+
+                    if (isIcu) {
                       icuServices.push(svc);
                     } else {
                       staffServices.push(svc);
@@ -360,8 +362,8 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   );
 
                   return (
-                    <div className="col-span-2 space-y-4">
-                      {icuServices.length > 0 && renderNurseTable(icuServices, "ICU", "bg-[#DCFCE7] text-[#15803D] border-[#15803D]/20")}
+                    <div className="col-span-2 space-y-3">
+                      {icuServices.length > 0 && renderNurseTable(icuServices, "ICU", "bg-[#E0E7FF] text-[#3730A3] border-[#3730A3]/20")}
                       {staffServices.length > 0 && renderNurseTable(staffServices, "STAFF", "bg-[#E0E7FF] text-[#3730A3] border-[#3730A3]/20")}
                     </div>
                   );
