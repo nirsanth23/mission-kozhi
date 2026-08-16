@@ -357,20 +357,30 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                     </div>
                     
                     <div className="col-span-2 mt-1 border border-gray-100 rounded-lg overflow-hidden">
+                      <div className="px-3 py-2 bg-[#F8FAFC] border-b border-gray-100">
+                        <p className="text-[11px] font-bold text-[#061E8A] uppercase tracking-wider">Tests Breakdown</p>
+                      </div>
                       {selectedTx.items && selectedTx.items.length > 0 ? (
                         <table className="w-full text-left">
-                          <thead className="bg-[#F8FAFC]">
+                          <thead className="bg-[#F8FAFC]/50 text-gray-500 text-[10px] uppercase font-semibold">
                             <tr>
-                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Test Name</th>
-                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Test Code</th>
-                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Amount</th>
+                              <th className="px-3 py-2">Test Name</th>
+                              <th className="px-3 py-2 text-center">Qty</th>
+                              <th className="px-3 py-2 text-right">Unit Price</th>
+                              <th className="px-3 py-2 text-right">Total</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-100">
                             {selectedTx.items.map((item, idx) => (
                               <tr key={idx} className="bg-white">
-                                <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">{item.testName}</td>
-                                <td className="px-3 py-2.5 text-[13px] text-gray-500">{item.testCode || "-"}</td>
+                                <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">
+                                  {item.testName}
+                                  {item.testCode && <span className="block text-[11px] text-gray-400 font-normal">{item.testCode}</span>}
+                                </td>
+                                <td className="px-3 py-2.5 text-[13px] text-gray-600 text-center font-medium">{item.quantity || 1}</td>
+                                <td className="px-3 py-2.5 text-[13px] text-gray-600 text-right">
+                                  Rs. {Number(item.unitPrice || item.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </td>
                                 <td className="px-3 py-2.5 text-[13px] font-bold text-[#0F172A] text-right">
                                   Rs. {Number(item.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </td>
@@ -379,20 +389,34 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                           </tbody>
                         </table>
                       ) : (
-                        <div className="grid grid-cols-2 gap-4 p-3 bg-white">
-                          <div>
-                            <p className="text-[11px] font-semibold text-gray-400 uppercase">Test Name</p>
-                            <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.testName}</p>
-                          </div>
-                          <div>
-                            <p className="text-[11px] font-semibold text-gray-400 uppercase">Test Code</p>
-                            <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.testCode || "-"}</p>
-                          </div>
-                        </div>
+                        <table className="w-full text-left">
+                          <thead className="bg-[#F8FAFC]/50 text-gray-500 text-[10px] uppercase font-semibold">
+                            <tr>
+                              <th className="px-3 py-2">Test Name</th>
+                              <th className="px-3 py-2 text-center">Qty</th>
+                              <th className="px-3 py-2 text-right">Unit Price</th>
+                              <th className="px-3 py-2 text-right">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            <tr className="bg-white">
+                              <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">
+                                {selectedTx.testName}
+                                {selectedTx.testCode && <span className="block text-[11px] text-gray-400 font-normal">{selectedTx.testCode}</span>}
+                              </td>
+                              <td className="px-3 py-2.5 text-[13px] text-gray-600 text-center font-medium">1</td>
+                              <td className="px-3 py-2.5 text-[13px] text-gray-600 text-right">
+                                Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="px-3 py-2.5 text-[13px] font-bold text-[#0F172A] text-right">
+                                Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
                       )}
                     </div>
-                  </>
-                ) : (
+                  </>) : (
                   <>
                     <div>
                       <p className="text-[11px] font-semibold text-gray-400 uppercase">Nurse Name</p>

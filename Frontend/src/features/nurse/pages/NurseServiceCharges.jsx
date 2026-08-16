@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
+import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, CheckCircle2, AlertTriangle, FileText, ShieldAlert, ShoppingCart, Trash2 } from 'lucide-react';
 import { getServices, getMyServiceCharges, createServiceCharge, createBatchServiceCharges, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
 import { updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
