@@ -71,7 +71,7 @@ public class AdminDutyScheduleService {
      */
     public Optional<AdminDutyScheduleWeek> getWeek(String staffType, String weekStart, String mainCategory, String opdType) {
         LocalDate startDate = parseWeekStart(weekStart);
-        Optional<AdminDutyScheduleWeek> optWeek = weekRepository.findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(staffType, startDate, mainCategory, opdType);
+        Optional<AdminDutyScheduleWeek> optWeek = weekRepository.findFirstByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdTypeOrderByIdDesc(staffType, startDate, mainCategory, opdType);
         
         optWeek.ifPresent(week -> {
             if ("Nurses".equalsIgnoreCase(staffType) && ("Inpatient (IPD)".equalsIgnoreCase(mainCategory) || "STAFF_NURSE".equalsIgnoreCase(mainCategory))) {
@@ -98,7 +98,7 @@ public class AdminDutyScheduleService {
                 if (syncHeadNurseMonth(week)) {
                     weekRepository.save(week);
                 }
-            } else if ("Nurses".equalsIgnoreCase(staffType) && (("Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) || "CONSULTATION_NURSE".equalsIgnoreCase(mainCategory) || "OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory))) {
+            } else if ("Nurses".equalsIgnoreCase(staffType) && (("Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) || "CONSULTATION_NURSE".equalsIgnoreCase(mainCategory))) {
                 syncDoctorConsultation(week);
                 weekRepository.save(week);
             }
@@ -115,7 +115,7 @@ public class AdminDutyScheduleService {
     public AdminDutyScheduleWeek upsertWeek(String staffType, String weekStart, String mainCategory, String opdType, ArrayNode sections) {
         LocalDate startDate = parseWeekStart(weekStart);
         AdminDutyScheduleWeek week = weekRepository
-            .findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(staffType, startDate, mainCategory, opdType)
+            .findFirstByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdTypeOrderByIdDesc(staffType, startDate, mainCategory, opdType)
             .orElseGet(() -> {
                 AdminDutyScheduleWeek newWeek = new AdminDutyScheduleWeek();
                 newWeek.setStaffType(staffType);
@@ -570,7 +570,7 @@ public class AdminDutyScheduleService {
     public AdminDutyScheduleWeek seedDefaults(String staffType, String weekStart, String mainCategory, String opdType) {
         LocalDate startDate = parseWeekStart(weekStart);
         AdminDutyScheduleWeek week = weekRepository
-            .findByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdType(staffType, startDate, mainCategory, opdType)
+            .findFirstByStaffTypeIgnoreCaseAndWeekStartDateAndMainCategoryAndOpdTypeOrderByIdDesc(staffType, startDate, mainCategory, opdType)
             .orElseGet(() -> {
                 AdminDutyScheduleWeek newWeek = new AdminDutyScheduleWeek();
                 newWeek.setStaffType(staffType);
@@ -581,7 +581,7 @@ public class AdminDutyScheduleService {
                 return newWeek;
             });
 
-        boolean isDocConsultation = "Nurses".equalsIgnoreCase(staffType) && (("Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) || "OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory) || "CONSULTATION_NURSE".equalsIgnoreCase(mainCategory));
+        boolean isDocConsultation = "Nurses".equalsIgnoreCase(staffType) && (("Outpatient (OPD)".equalsIgnoreCase(mainCategory) && "Doctor Consultation".equalsIgnoreCase(opdType)) || "CONSULTATION_NURSE".equalsIgnoreCase(mainCategory));
 
         if (week.getId() != null && !week.getUnits().isEmpty() && !isDocConsultation && !isStructureInvalid(week)) {
             if ("Nurses".equalsIgnoreCase(staffType) && ("Inpatient (IPD)".equalsIgnoreCase(mainCategory) || "STAFF_NURSE".equalsIgnoreCase(mainCategory))) {
@@ -598,6 +598,10 @@ public class AdminDutyScheduleService {
                 }
             } else if ("Nurses".equalsIgnoreCase(staffType) && "DRESSING_NURSE".equalsIgnoreCase(mainCategory)) {
                 if (syncMissingDressingRooms(week)) {
+                    return weekRepository.save(week);
+                }
+            } else if ("Nurses".equalsIgnoreCase(staffType) && ("OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory) || "Outpatient Nurse".equalsIgnoreCase(mainCategory))) {
+                if (syncMissingOpdRooms(week)) {
                     return weekRepository.save(week);
                 }
             }
@@ -627,6 +631,8 @@ public class AdminDutyScheduleService {
                     syncMissingOtRooms(week);
                 } else if ("Nurses".equalsIgnoreCase(staffType) && "DRESSING_NURSE".equalsIgnoreCase(mainCategory)) {
                     syncMissingDressingRooms(week);
+                } else if ("Nurses".equalsIgnoreCase(staffType) && ("OUTPATIENT_NURSE".equalsIgnoreCase(mainCategory) || "Outpatient Nurse".equalsIgnoreCase(mainCategory))) {
+                    syncMissingOpdRooms(week);
                 }
             } else {
                 // Fallback to hardcoded defaults
