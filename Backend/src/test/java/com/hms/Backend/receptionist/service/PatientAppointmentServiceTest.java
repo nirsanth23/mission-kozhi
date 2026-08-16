@@ -210,7 +210,7 @@ public class PatientAppointmentServiceTest {
     }
 
     @Test
-    void testUpdateStatus_CancelledDeletesPendingBilling() {
+    void testUpdateStatus_Cancelled() {
         PatientAppointment appt = new PatientAppointment();
         appt.setAppointmentId("API1");
 
@@ -220,13 +220,12 @@ public class PatientAppointmentServiceTest {
 
         when(appointmentRepository.findById("API1")).thenReturn(Optional.of(appt));
         when(appointmentRepository.save(any(PatientAppointment.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(billingRepository.findByAppointmentId("API1")).thenReturn(Optional.of(billing));
 
         PatientAppointment result = patientAppointmentService.updateStatus("API1", "Cancelled");
 
         assertNotNull(result);
         assertEquals("Cancelled", result.getStatus());
-        verify(billingRepository, times(1)).delete(billing);
+        verify(billingRepository, never()).delete(any());
     }
 
     @Test

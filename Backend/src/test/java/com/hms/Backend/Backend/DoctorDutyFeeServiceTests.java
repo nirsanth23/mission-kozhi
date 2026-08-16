@@ -15,6 +15,7 @@ import com.hms.Backend.admin.model.DoctorConsultationFee;
 import com.hms.Backend.admin.repository.DoctorConsultationFeeRepository;
 import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.admin.repository.ConsultationRoomRepository;
 import com.hms.Backend.admin.service.DoctorDutyFeeService;
 
 import java.math.BigDecimal;
@@ -35,6 +36,9 @@ class DoctorDutyFeeServiceTests {
 
     @Mock
     private DoctorDutyConsultationRepository dutyRepository;
+
+    @Mock
+    private ConsultationRoomRepository consultationRoomRepository;
 
     private final ObjectMapper mapper = new ObjectMapper();
 

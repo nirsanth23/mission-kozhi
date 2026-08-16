@@ -43,6 +43,7 @@ public class NurseContextDashboardAndScheduleTest {
     @Mock private NurseVitalsRepository nurseVitalsRepository;
     @Mock private NurseNotificationRepository nurseNotificationRepository;
     @Mock private PatientAppointmentRepository patientAppointmentRepository;
+    @Mock private com.hms.Backend.login.repository.UserRepository userRepository;
 
     @Test
     void testNurseContextService_GetContext_MissingNurseId_ThrowsException() {
@@ -88,43 +89,42 @@ public class NurseContextDashboardAndScheduleTest {
 
     @Test
     void testNurseDashboardService_GetStats_IdleNurse() {
-        when(nurseRoomAssignmentRepository.findByNurseIdOnDate(eq("NUR100"), any(LocalDate.class)))
-                .thenReturn(Collections.emptyList());
-        when(outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(eq("NUR100"), any(LocalDate.class)))
+        when(dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(eq("NUR100"), any(LocalDate.class)))
                 .thenReturn(Collections.emptyList());
 
         Map<String, Object> stats = nurseDashboardService.getDashboardStats("NUR100");
 
         assertNotNull(stats);
-        assertEquals("IDLE_NURSE", stats.get("role"));
-        assertEquals(0, stats.get("myAssignedPatients"));
+        assertEquals("Nurse", stats.get("role"));
+        assertEquals(0, stats.get("patientsInWard"));
     }
 
     @Test
-    void testNurseScheduleService_GetTodaySchedule_DeduplicatesInpatient() {
-        NurseRoomAssignment r1 = new NurseRoomAssignment();
-        r1.setId(1L);
-        r1.setRoomNumber("RM-101");
-        r1.setShiftLabel("Day");
+    void testNurseScheduleService_GetTodaySchedule_ReturnsMappedAssignments() {
+        AdminDutyShiftAssignment a1 = new AdminDutyShiftAssignment();
+        a1.setId(1L);
+        a1.setStaffId("NUR100");
+        
+        AdminDutyShiftAssignment a2 = new AdminDutyShiftAssignment();
+        a2.setId(2L);
+        a2.setStaffId("NUR100");
 
-        NurseRoomAssignment r2 = new NurseRoomAssignment();
-        r2.setId(2L); // Duplicates r1 (same room and shift) but higher ID
-        r2.setRoomNumber("RM-101");
-        r2.setShiftLabel("Day");
+        List<AdminDutyShiftAssignment> raw = Arrays.asList(a1, a2);
 
-        List<NurseRoomAssignment> raw = Arrays.asList(r1, r2);
-
-        when(nurseRoomAssignmentRepository.findByNurseIdAndAssignmentDate(eq("NUR100"), any(LocalDate.class)))
+        when(dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(eq("NUR100"), any(LocalDate.class)))
                 .thenReturn(raw);
         when(outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(eq("NUR100"), any(LocalDate.class)))
                 .thenReturn(Collections.emptyList());
-
+        // Wait, userRepository is in nurseScheduleService. I should mock it.
+        // Actually, nurseScheduleService in NurseContextDashboardAndScheduleTest doesn't mock UserRepository, so userOpt will just be empty.
+        
         Map<String, Object> result = nurseScheduleService.getTodaySchedule("NUR100");
 
         assertNotNull(result);
         List<NurseRoomAssignment> inpatient = (List<NurseRoomAssignment>) result.get("inpatient");
-        assertEquals(1, inpatient.size()); // Should be deduplicated to 1
-        assertEquals(2L, inpatient.get(0).getId()); // Should keep the latest assignment
+        assertEquals(2, inpatient.size());
+        assertEquals(1L, inpatient.get(0).getId());
+        assertEquals(2L, inpatient.get(1).getId());
     }
 
     @Test

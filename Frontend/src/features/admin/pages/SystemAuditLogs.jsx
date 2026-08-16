@@ -116,9 +116,7 @@ export default function SystemAuditLogs() {
     "NURSE",
     "PHARMACIST",
     "RECEPTIONIST",
-    "LAB_TECHNICIAN",
-    "PATIENT",
-    "UNKNOWN"
+    "LAB_TECHNICIAN"
   ];
 
   const statusOptions = ["SUCCESS", "FAILURE"];

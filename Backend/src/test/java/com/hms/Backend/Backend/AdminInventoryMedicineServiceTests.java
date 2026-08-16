@@ -15,6 +15,7 @@ import com.hms.Backend.admin.model.AdminInventoryMedicine;
 import com.hms.Backend.admin.model.AdminInventoryMedicineStock;
 import com.hms.Backend.admin.repository.AdminInventoryMedicineRepository;
 import com.hms.Backend.admin.repository.AdminInventoryMedicineStockRepository;
+import com.hms.Backend.admin.repository.StockMovementRepository;
 import com.hms.Backend.admin.service.AdminInventoryMedicineService;
 import com.hms.Backend.pharmacist.model.Medicine;
 import com.hms.Backend.pharmacist.model.MedicineStock;
@@ -36,6 +37,9 @@ class AdminInventoryMedicineServiceTests {
 
     @Mock
     private AdminInventoryMedicineStockRepository adminStockRepository;
+
+    @Mock
+    private StockMovementRepository stockMovementRepository;
 
     @Mock
     private MedicineRepository pharmacyMedicineRepository;
