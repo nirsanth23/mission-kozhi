@@ -34,8 +34,8 @@ public class Surgery {
     @Column(name = "procedure_name", nullable = false, length = 200)
     private String procedureName;
 
-    @Column(name = "case_priority", nullable = false, length = 30)
-    private String casePriority; // "Elective", "Emergency"
+    @Column(name = "case_priority", nullable = true, length = 30)
+    private String casePriority = "Elective"; // "Elective", "Emergency"
 
     @Column(name = "surgery_date", nullable = false)
     private LocalDate surgeryDate;
@@ -79,6 +79,9 @@ public class Surgery {
         this.updatedAt = LocalDateTime.now();
         if (this.status == null) {
             this.status = "Scheduled";
+        }
+        if (this.casePriority == null) {
+            this.casePriority = "Elective";
         }
     }
 
