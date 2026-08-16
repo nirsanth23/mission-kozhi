@@ -74,12 +74,18 @@ public class NurseContextController {
         try {
             String nurseId = getLoggedNurseId(principal);
             NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+            // If it's an outpatient or consultation nurse, they don't have ward inpatients, they have outpatients
+            if ("OUTPATIENT_NURSE".equalsIgnoreCase(context.getAssignmentType()) || "CONSULTATION_NURSE".equalsIgnoreCase(context.getAssignmentType())) {
+                return ResponseEntity.ok(nursePatientService.getOutpatientsForNurse(nurseId));
+            }
+            
             if (context.getAssignedWardCode() == null || context.getAssignedWardCode().isEmpty()) {
                 return ResponseEntity.ok(new ArrayList<>());
             }
             
             // Fetch active inpatients in the assigned ward
             List<DoctorInpatient> activeInpatients = doctorInpatientRepository.findActiveByWard(context.getAssignedWardCode());
+
             
             // Map to NursePatientResponseDto
             List<NursePatientResponseDto> wardPatients = activeInpatients.stream()
