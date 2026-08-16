@@ -1,10 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle2,
-  AlertTriangle, FileText, Trash2, ShoppingCart, Activity, ArrowRight, ShieldAlert
-} from 'lucide-react';
-import { getServices, getMyServiceCharges, createServiceCharge, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
+import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
+import { getServices, getMyServiceCharges, createServiceCharge, createBatchServiceCharges, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
 import { updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
@@ -26,7 +23,7 @@ export default function NurseServiceCharges() {
   const canSeeOT = role === 'OT_NURSE';
 
   // Default to Outpatient if they can't see Inpatient but can see Outpatient
-  const defaultTab = (!canSeeInpatient && canSeeOutpatient) ? 1 : 0;
+  const defaultTab = (!canSeeInpatient && canSeeOutpatient) || !!dressingRequestId ? 1 : 0;
 
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [patients, setPatients] = useState([]);
@@ -39,6 +36,13 @@ export default function NurseServiceCharges() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState('');
 
+  // Sync active tab when role loads
+  useEffect(() => {
+    if ((!canSeeInpatient && canSeeOutpatient) || !!dressingRequestId) {
+      setActiveTab(1);
+    }
+  }, [role, canSeeInpatient, canSeeOutpatient, dressingRequestId]);
+
   const [formData, setFormData] = useState({
     patientId: initialPatientId,
     serviceId: '',
@@ -48,7 +52,9 @@ export default function NurseServiceCharges() {
 
   const [cart, setCart] = useState([]);
 
-  const patientType = activeTab === 0 ? 'INPATIENT' : (activeTab === 1 ? 'OUTPATIENT' : 'OT');
+  const patientType = (['DRESSING_NURSE', 'OUTPATIENT_NURSE', 'OUTPATIENT_ASSISTANT_NURSE'].includes(role) || !!dressingRequestId)
+    ? 'OUTPATIENT'
+    : (activeTab === 0 ? 'INPATIENT' : (activeTab === 1 ? 'OUTPATIENT' : 'OT'));
 
   useEffect(() => {
     fetchInitialData();
@@ -146,19 +152,31 @@ export default function NurseServiceCharges() {
     setError(null);
     setSuccess('');
     try {
-      await Promise.all(cart.map(item => createServiceCharge({
+      const payload = cart.map(item => ({
         patientId: item.patientId,
         patientType: patientType,
-        serviceId: item.serviceId,
+        serviceId: String(item.serviceId),
         quantity: item.quantity,
-        notes: item.notes
-      })));
-      setSuccess('All service charges successfully logged and attached to billing.');
+        notes: item.notes || ''
+      }));
+
+      await createBatchServiceCharges(payload);
+      
+      Swal.fire({
+        icon: 'success',
+        title: 'Charges Submitted',
+        text: 'All service charges have been submitted and sent to Receptionist Billing.',
+        timer: 2000,
+        showConfirmButton: false
+      });
+
+      setSuccess('All service charges successfully recorded.');
       setCart([]);
       fetchInitialData();
     } catch (err) {
       console.error(err);
-      setError('Failed to submit some service charges.');
+      setError('Failed to submit service charges.');
+      Swal.fire('Error', 'Failed to submit service charges', 'error');
     } finally {
       setSubmitting(false);
     }

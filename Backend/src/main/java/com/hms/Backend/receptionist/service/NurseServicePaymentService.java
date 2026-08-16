@@ -3,19 +3,22 @@ package com.hms.Backend.receptionist.service;
 import com.hms.Backend.receptionist.model.NurseServicePayment;
 import com.hms.Backend.receptionist.repository.NurseServicePaymentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @Service
+@Transactional
 public class NurseServicePaymentService {
 
     @Autowired
     private NurseServicePaymentRepository repository;
 
     public List<NurseServicePayment> getAllPayments() {
-        return repository.findAll();
+        return repository.findAll(Sort.by(Sort.Direction.DESC, "id"));
     }
 
     public NurseServicePayment getPaymentById(Long id) {
@@ -23,17 +26,32 @@ public class NurseServicePaymentService {
     }
 
     public NurseServicePayment createPayment(NurseServicePayment payment) {
-        String lastInvoiceId = "INN0";
-        Optional<NurseServicePayment> lastPayment = repository.findTopByOrderByIdDesc();
-        if (lastPayment.isPresent() && lastPayment.get().getInvoiceId() != null) {
-            lastInvoiceId = lastPayment.get().getInvoiceId();
+        if (payment.getInvoiceId() == null || payment.getInvoiceId().trim().isEmpty()) {
+            List<NurseServicePayment> all = repository.findAll();
+            int maxNum = 0;
+            for (NurseServicePayment p : all) {
+                if (p.getInvoiceId() != null && p.getInvoiceId().startsWith("INN")) {
+                    try {
+                        int val = Integer.parseInt(p.getInvoiceId().substring(3));
+                        if (val > maxNum) {
+                            maxNum = val;
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+            payment.setInvoiceId("INN" + (maxNum + 1));
         }
-        
-        try {
-            int num = Integer.parseInt(lastInvoiceId.substring(3));
-            payment.setInvoiceId("INN" + (num + 1));
-        } catch (Exception e) {
-            payment.setInvoiceId("INN1");
+
+        if (payment.getMethod() == null || payment.getMethod().trim().isEmpty()) {
+            payment.setMethod("-");
+        }
+
+        if (payment.getStatus() == null || payment.getStatus().trim().isEmpty()) {
+            payment.setStatus("Pending");
+        }
+
+        if (payment.getDate() == null) {
+            payment.setDate(LocalDate.now());
         }
 
         return repository.save(payment);
@@ -41,13 +59,14 @@ public class NurseServicePaymentService {
 
     public NurseServicePayment updatePayment(Long id, NurseServicePayment paymentDetails) {
         NurseServicePayment payment = repository.findById(id).orElseThrow(() -> new RuntimeException("Payment not found"));
-        payment.setPatientName(paymentDetails.getPatientName());
-        payment.setNurseName(paymentDetails.getNurseName());
-        payment.setServiceType(paymentDetails.getServiceType());
-        payment.setDate(paymentDetails.getDate());
-        payment.setAmount(paymentDetails.getAmount());
-        payment.setMethod(paymentDetails.getMethod());
-        payment.setStatus(paymentDetails.getStatus());
+        if (paymentDetails.getPatientName() != null) payment.setPatientName(paymentDetails.getPatientName());
+        if (paymentDetails.getPatientCode() != null) payment.setPatientCode(paymentDetails.getPatientCode());
+        if (paymentDetails.getNurseName() != null) payment.setNurseName(paymentDetails.getNurseName());
+        if (paymentDetails.getServiceType() != null) payment.setServiceType(paymentDetails.getServiceType());
+        if (paymentDetails.getDate() != null) payment.setDate(paymentDetails.getDate());
+        if (paymentDetails.getAmount() != null) payment.setAmount(paymentDetails.getAmount());
+        if (paymentDetails.getMethod() != null) payment.setMethod(paymentDetails.getMethod());
+        if (paymentDetails.getStatus() != null) payment.setStatus(paymentDetails.getStatus());
         return repository.save(payment);
     }
 
