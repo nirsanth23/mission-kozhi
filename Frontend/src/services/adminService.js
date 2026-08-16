@@ -414,3 +414,7 @@ export const getAdminDashboardAlerts = () => axios.get(`${API_BASE}/dashboard/al
 export const acknowledgeLabAlert = (id) => axios.post(`${API_BASE}/dashboard/alerts/lab/${id}/acknowledge`);
 export const getAdminSettings = () => axios.get(`${API_BASE}/settings`);
 export const markNotificationRead = (id) => axios.put(`${API_BASE}/notifications/${id}/read`);
+
+// Admin Security endpoints
+export const getLockedAccounts = () => axios.get(`${API_BASE}/security/locked-accounts`);
+export const unlockAccount = (id) => axios.post(`${API_BASE}/security/locked-accounts/${id}/unlock`);

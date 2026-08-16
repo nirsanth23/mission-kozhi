@@ -506,7 +506,7 @@ class UserRegistrationServiceTests {
 
         Map<String, Object> result = service.updateUserProfile(10L, req);
 
-        assertEquals("Profile updated successfully.", result.get("message"));
+        assertEquals("Profile updated successfully for Doctor", result.get("message"));
         assertEquals("New Name", doctor.getName());
         assertEquals("new@hms.com", doctor.getEmail());
         // Login user fullName should also be synced
