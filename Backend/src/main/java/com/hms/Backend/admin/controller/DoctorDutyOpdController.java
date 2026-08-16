@@ -24,9 +24,9 @@ public class DoctorDutyOpdController {
         return ResponseEntity.ok(repository.findAll());
     }
 
-    @GetMapping("/{unitId}")
-    public ResponseEntity<List<DoctorDutyOpd>> getByUnitId(@PathVariable String unitId) {
-        return ResponseEntity.ok(repository.findByUnitId(unitId));
+    @GetMapping("/{unitName}")
+    public ResponseEntity<List<DoctorDutyOpd>> getByUnitName(@PathVariable String unitName) {
+        return ResponseEntity.ok(repository.findByUnitName(unitName));
     }
 
     @PostMapping
@@ -44,10 +44,10 @@ public class DoctorDutyOpdController {
         return ResponseEntity.ok(saved);
     }
 
-    @DeleteMapping("/{unitId}")
+    @DeleteMapping("/{unitName}")
     @Transactional
-    public ResponseEntity<Void> deleteByUnitId(@PathVariable String unitId) {
-        repository.deleteByUnitId(unitId);
+    public ResponseEntity<Void> deleteByUnitName(@PathVariable String unitName) {
+        repository.deleteByUnitName(unitName);
         return ResponseEntity.noContent().build();
     }
 }

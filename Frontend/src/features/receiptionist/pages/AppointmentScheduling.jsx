@@ -327,8 +327,8 @@ export default function AppointmentScheduling() {
     return checkDate < today;
   };
 
-  const isShiftTimePassed = (shiftFromTimeStr) => {
-    if (!shiftFromTimeStr) return false;
+  const isShiftTimePassed = (shiftEndTimeStr) => {
+    if (!shiftEndTimeStr) return false;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const checkDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), 0, 0, 0, 0);
@@ -336,7 +336,7 @@ export default function AppointmentScheduling() {
     if (checkDate < today) return true;
     if (checkDate > today) return false;
 
-    const parts = shiftFromTimeStr.trim().split(/\s+/);
+    const parts = shiftEndTimeStr.trim().split(/\s+/);
     if (parts.length < 2) return false;
     let [hStr, mStr] = parts[0].split(":");
     let hours = parseInt(hStr, 10);
@@ -347,10 +347,10 @@ export default function AppointmentScheduling() {
     if (ampm === "AM" && hours === 12) hours = 0;
 
     const now = new Date();
-    const shiftStartTime = new Date();
-    shiftStartTime.setHours(hours, minutes, 0, 0);
+    const shiftEndTime = new Date();
+    shiftEndTime.setHours(hours, minutes, 0, 0);
 
-    return now > shiftStartTime;
+    return now > shiftEndTime;
   };
 
   const timeSlots = {
@@ -752,7 +752,7 @@ export default function AppointmentScheduling() {
                       {availableShifts.map((shift) => {
                         const isSelected = selectedTime === shift.from;
                         const isOutOfSlots = shift.remainingSlots <= 0;
-                        const isPassed = isShiftTimePassed(shift.from);
+                        const isPassed = isShiftTimePassed(shift.to || shift.from);
                         const isDisabled = isOutOfSlots || isPassed;
                         return (
                           <div key={shift.timeRange} className="flex flex-col gap-1.5 animate-in fade-in duration-300">
