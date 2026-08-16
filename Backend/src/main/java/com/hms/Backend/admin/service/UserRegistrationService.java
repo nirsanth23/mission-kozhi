@@ -104,7 +104,7 @@ public class UserRegistrationService {
         doctor.setEmail(request.getEmail());
         doctor.setSpecialization(request.getSpecialization());
         doctor.setLicenseNumber(request.getLicenseNumber());
-        doctor.setWardNumber(request.getWard()); // Added ward
+        doctor.setWardNumber(null); // ward must be null during registration
         if (request.getProfilePic() != null)
           doctor.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null)

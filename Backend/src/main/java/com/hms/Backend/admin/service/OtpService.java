@@ -9,11 +9,16 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.beans.factory.annotation.Value;
+
 @Service
 public class OtpService {
 
   @Autowired
   private JavaMailSender mailSender;
+
+  @Value("${spring.mail.username}")
+  private String senderEmail;
 
   // Temporary memory storage for OTPs: map of Email -> OTP Code
   private final Map<String, String> otpStorage = new ConcurrentHashMap<>();
@@ -27,6 +32,7 @@ public class OtpService {
 
     // Send the email
     SimpleMailMessage message = new SimpleMailMessage();
+    message.setFrom(senderEmail);
     message.setTo(email);
     message.setSubject("HMS - Verification Code");
     message.setText("Your Hospital Management System verification code is: " + otp

@@ -48,13 +48,15 @@ public class AuthService {
         }
 
         
-        //Password checking
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             int attempts = user.getFailedLoginAttempts() + 1;
             user.setFailedLoginAttempts(attempts);
             if (attempts >= 5) {
                 user.setLockedUntil(java.time.LocalDateTime.now().plusMinutes(15));
                 log.warn("Account locked for {}: too many failed login attempts.", user.getUsername());
+                userRepository.save(user);
+                logLoginFailure(user.getUsername(), "Account temporarily locked");
+                throw new RuntimeException("Account temporarily locked. Please try again later.");
             }
             userRepository.save(user);
             logLoginFailure(user.getUsername(), "Invalid username or password");
