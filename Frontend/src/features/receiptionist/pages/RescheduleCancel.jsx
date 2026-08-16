@@ -943,8 +943,27 @@ export default function RescheduleCancel() {
                         <input
                           type={rescheduleDate ? "date" : "text"}
                           id="rescheduleDateInput"
+                          min={new Date().toISOString().split("T")[0]}
                           value={rescheduleDate}
-                          onChange={(e) => setRescheduleDate(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val) {
+                              const selected = new Date(val + "T00:00:00");
+                              const today = new Date();
+                              today.setHours(0, 0, 0, 0);
+                              if (selected < today) {
+                                Swal.fire({
+                                  title: "Invalid Date",
+                                  text: "You cannot select a past date for rescheduling an appointment.",
+                                  icon: "warning",
+                                  confirmButtonColor: "#001261"
+                                });
+                                setRescheduleDate("");
+                                return;
+                              }
+                            }
+                            setRescheduleDate(val);
+                          }}
                           onFocus={(e) => {
                             e.target.type = "date";
                             try {

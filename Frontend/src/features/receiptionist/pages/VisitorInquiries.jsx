@@ -142,7 +142,36 @@ export default function VisitorInquiries() {
     return "";
   };
 
+  const getMinDateTime = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
   const handleChange = (field, value) => {
+    if (field === "scheduledTime" && value) {
+      const selectedDate = new Date(value);
+      const now = new Date();
+      if (selectedDate < now) {
+        if (dateInputRef.current) dateInputRef.current.blur();
+        if (document.activeElement) document.activeElement.blur();
+        setForm((prev) => ({ ...prev, scheduledTime: "" }));
+        setErrors((prev) => ({ ...prev, scheduledTime: "You cannot select a past date or time." }));
+        setTimeout(() => {
+          Swal.fire({
+            title: "Invalid Scheduled Time",
+            text: "You cannot select a past date or time for scheduled visit.",
+            icon: "warning",
+            confirmButtonColor: "#061E8A"
+          });
+        }, 100);
+        return;
+      }
+    }
     setForm((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
   };
@@ -177,6 +206,13 @@ export default function VisitorInquiries() {
     }
     setSaving(true);
     try {
+      let passNumber = null;
+      let status = "Pending";
+      if (form.visitorPassRequest) {
+        passNumber = await fetchNextPassNumber();
+        status = "Approved";
+      }
+
       const res = await fetch("/api/visitor-inquiries", {
         method: "POST",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
@@ -188,6 +224,8 @@ export default function VisitorInquiries() {
           patientId: selectedPatient?.patientId,
           patientName: selectedPatient?.name || selectedPatient?.patientName || "",
           departmentCategory: selectedPatient?.departmentCategory || "",
+          passNumber: passNumber,
+          status: status,
         }),
       });
       if (res.ok) {
@@ -308,13 +346,13 @@ export default function VisitorInquiries() {
     // ── Visit Details ────────────────────────────────────────────
     drawSection("VISIT DETAILS");
     drawRow("Purpose of Visit", formData.purposeOfVisit, "Expected Duration", formData.expectedDuration || "—");
-    drawRow("Person / Department to Meet", formData.personOrDepartmentToMeet, "Scheduled Time", formData.scheduledTime ? new Date(formData.scheduledTime).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Walk-in");
+    drawRow("Person / Department to Meet", formData.personOrDepartmentToMeet || patient?.name || patient?.patientName || "", "Scheduled Time", formData.scheduledTime ? new Date(formData.scheduledTime).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Walk-in");
 
     // ── Patient Information (if selected) ────────────────────────
     if (patient) {
       drawSection("PATIENT BEING VISITED");
-      drawRow("Patient Name", patient.name, "Patient ID", patient.patientId);
-      drawRow("Ward / Bed", patient.wardNo || "—", "Gender / Age", `${patient.gender || "—"} / ${patient.age || "—"} yrs`);
+      drawRow("Patient Name", patient.name || patient.patientName, "Patient ID", patient.patientId);
+      drawRow("Ward / Bed", patient.wardNo || patient.ward || "—", "Gender / Age", `${patient.gender || "—"} / ${patient.age || "—"} yrs`);
     }
 
     // ── Issued info strip ────────────────────────────────────────
@@ -388,7 +426,7 @@ export default function VisitorInquiries() {
         if (data.nextPassNumber) return data.nextPassNumber;
       }
     } catch (e) {}
-    const passes = (historyRecords || []).filter(r => r.passNumber && r.passNumber.startsWith("VP-"));
+    const passes = (visitorHistory || []).filter(r => r.passNumber && r.passNumber.startsWith("VP-"));
     return `VP-${passes.length + 1}`;
   };
 
@@ -402,41 +440,16 @@ export default function VisitorInquiries() {
     setGenerating(true);
     try {
       const passNumber = await fetchNextPassNumber();
-      const res = await fetch("/api/visitor-inquiries", {
-        method: "POST",
-        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          personOrDepartmentToMeet: selectedPatient?.name || selectedPatient?.patientName || "",
-          wardNo: selectedPatient?.ward || selectedPatient?.wardNo || "",
-          bedNo: selectedPatient?.bed || selectedPatient?.bedNo || "",
-          patientId: selectedPatient?.patientId,
-          patientName: selectedPatient?.name || selectedPatient?.patientName || "",
-          departmentCategory: selectedPatient?.departmentCategory || "",
-          passNumber,
-          status: "Approved",
-        }),
+      generateVisitorPassPDF(passNumber, form, selectedPatient);
+      Swal.fire({
+        title: "Visitor Pass Generated!",
+        html: `<p style="font-size:15px;color:#374151">Pass <strong style="color:#061E8A;letter-spacing:1px">${passNumber}</strong> PDF has been generated and downloaded.<br/><span style="font-size:13px;color:#6B7280;margin-top:6px;display:block;">Click "Save Inquiry" to save this record to history.</span></p>`,
+        icon: "success",
+        confirmButtonColor: "#061E8A",
+        confirmButtonText: "OK",
       });
-      if (res.ok) {
-        generateVisitorPassPDF(passNumber, form, selectedPatient);
-        Swal.fire({
-          title: "Visitor Pass Generated!",
-          html: `<p style="font-size:15px;color:#374151">Pass <strong style="color:#061E8A;letter-spacing:1px">${passNumber}</strong> has been saved and the PDF is downloading.</p>`,
-          icon: "success",
-          confirmButtonColor: "#061E8A",
-          confirmButtonText: "OK",
-        });
-        setForm(initialForm);
-        setDateType("text");
-        setSelectedPatient(null);
-        setPatientSearch("");
-        setErrors({});
-        fetchVisitorHistory();
-      } else {
-        Swal.fire({ title: "Error", text: "Failed to save pass record", icon: "error" });
-      }
     } catch (err) {
-      Swal.fire({ title: "Error", text: "Network error", icon: "error" });
+      Swal.fire({ title: "Error", text: "Failed to generate pass", icon: "error" });
     } finally {
       setGenerating(false);
     }
@@ -616,8 +629,13 @@ export default function VisitorInquiries() {
             {/* Scheduled Time */}
             <div className="vi-field">
               <label className="vi-label">Scheduled Time</label>
+              {errors.scheduledTime && (
+                <div style={{ color: "#DC2626", fontSize: 12, fontWeight: 600, marginTop: 2, marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                  <span>⚠️ {errors.scheduledTime}</span>
+                </div>
+              )}
               <div 
-                className="vi-input-wrap"
+                className={`vi-input-wrap ${errors.scheduledTime ? "vi-input-error" : ""}`}
                 style={{ cursor: "pointer", position: "relative" }}
                 onClick={() => {
                   if (dateInputRef.current && dateInputRef.current.showPicker) {
@@ -646,6 +664,7 @@ export default function VisitorInquiries() {
                 <input
                   ref={dateInputRef}
                   type="datetime-local"
+                  min={getMinDateTime()}
                   value={form.scheduledTime}
                   onChange={(e) => handleChange("scheduledTime", e.target.value)}
                   style={{ position: "absolute", opacity: 0, width: 0, height: 0, pointerEvents: "none" }}

@@ -298,12 +298,59 @@ export default function AppointmentScheduling() {
   const changeMonth = (offset) => {
     const newDate = new Date(selectedDate);
     newDate.setMonth(newDate.getMonth() + offset);
+    const today = new Date();
+    const firstOfTargetMonth = new Date(newDate.getFullYear(), newDate.getMonth(), 1);
+    const firstOfCurrentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    if (firstOfTargetMonth < firstOfCurrentMonth) {
+      Swal.fire({
+        title: "Invalid Month",
+        text: "You cannot navigate to a past month for appointment scheduling.",
+        icon: "warning",
+        confirmButtonColor: "#061E8A",
+        borderRadius: "15px"
+      });
+      return;
+    }
     setSelectedDate(newDate);
   };
 
   const isToday = (day) => {
     const today = new Date();
     return day === today.getDate() && today.getMonth() === selectedDate.getMonth() && today.getFullYear() === selectedDate.getFullYear();
+  };
+
+  const isPastDate = (day) => {
+    if (!day) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const checkDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), day, 0, 0, 0, 0);
+    return checkDate < today;
+  };
+
+  const isShiftTimePassed = (shiftFromTimeStr) => {
+    if (!shiftFromTimeStr) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const checkDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), 0, 0, 0, 0);
+
+    if (checkDate < today) return true;
+    if (checkDate > today) return false;
+
+    const parts = shiftFromTimeStr.trim().split(/\s+/);
+    if (parts.length < 2) return false;
+    let [hStr, mStr] = parts[0].split(":");
+    let hours = parseInt(hStr, 10);
+    const minutes = parseInt(mStr || "0", 10);
+    const ampm = parts[1].toUpperCase();
+
+    if (ampm === "PM" && hours < 12) hours += 12;
+    if (ampm === "AM" && hours === 12) hours = 0;
+
+    const now = new Date();
+    const shiftStartTime = new Date();
+    shiftStartTime.setHours(hours, minutes, 0, 0);
+
+    return now > shiftStartTime;
   };
 
   const timeSlots = {
@@ -425,12 +472,12 @@ export default function AppointmentScheduling() {
       <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
         <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist/appointments")}>Appointments</span>
         <span className="text-gray-300 mx-1">›</span>
-        <span className="text-gray-400">Appointments</span>
+        <span className="text-gray-400">Appointments Scheduling</span>
       </div>
 
       <div className="flex justify-between items-start mb-10">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Appointments</h1>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Appointments Scheduling</h1>
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Book consultations efficiently and manage patient appointments.</p>
         </div>
       </div>
@@ -645,28 +692,42 @@ export default function AppointmentScheduling() {
                     {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(day => (
                       <span key={day} className="text-[12px] font-semibold text-gray-400 mb-2 font-['Inter',sans-serif]">{day}</span>
                     ))}
-                    {calendarDays.map((day, idx) => (
-                      <div 
-                        key={idx} 
-                        className={`h-10 w-10 mx-auto flex items-center justify-center text-[14px] font-semibold rounded-full transition cursor-pointer relative
-                          ${!day ? 'invisible' : ''}
-                          ${day === selectedDate.getDate() ? 'bg-[#061E8A] text-white shadow-md' : 'text-gray-800 hover:bg-[#F0F4FF]'}
-                          ${isToday(day) && day !== selectedDate.getDate() ? 'text-[#061E8A] font-bold' : ''}`}
-                        onClick={() => {
-                          if (day) {
-                            const newD = new Date(selectedDate);
-                            newD.setDate(day);
-                            setSelectedDate(newD);
-                            setSelectedTime(null);
-                          }
-                        }}
-                      >
-                        {day}
-                        {isToday(day) && day !== selectedDate.getDate() && (
-                          <div className="absolute -bottom-1 w-1 h-1 bg-[#061E8A] rounded-full"></div>
-                        )}
-                      </div>
-                    ))}
+                    {calendarDays.map((day, idx) => {
+                      const isPast = isPastDate(day);
+                      const isSel = day === selectedDate.getDate();
+                      return (
+                        <div 
+                          key={idx} 
+                          className={`h-10 w-10 mx-auto flex items-center justify-center text-[14px] font-semibold rounded-full transition relative
+                            ${!day ? 'invisible' : ''}
+                            ${isPast ? 'text-gray-300 bg-gray-50 cursor-not-allowed opacity-50' : isSel ? 'bg-[#061E8A] text-white shadow-md cursor-pointer' : 'text-gray-800 hover:bg-[#F0F4FF] cursor-pointer'}
+                            ${isToday(day) && !isSel ? 'text-[#061E8A] font-bold' : ''}`}
+                          onClick={() => {
+                            if (day) {
+                              if (isPast) {
+                                Swal.fire({
+                                  title: "Invalid Date",
+                                  text: "You cannot select a past date or time for scheduling an appointment.",
+                                  icon: "warning",
+                                  confirmButtonColor: "#061E8A",
+                                  borderRadius: "15px"
+                                });
+                                return;
+                              }
+                              const newD = new Date(selectedDate);
+                              newD.setDate(day);
+                              setSelectedDate(newD);
+                              setSelectedTime(null);
+                            }
+                          }}
+                        >
+                          {day}
+                          {isToday(day) && !isSel && (
+                            <div className="absolute -bottom-1 w-1 h-1 bg-[#061E8A] rounded-full"></div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -691,14 +752,28 @@ export default function AppointmentScheduling() {
                       {availableShifts.map((shift) => {
                         const isSelected = selectedTime === shift.from;
                         const isOutOfSlots = shift.remainingSlots <= 0;
+                        const isPassed = isShiftTimePassed(shift.from);
+                        const isDisabled = isOutOfSlots || isPassed;
                         return (
                           <div key={shift.timeRange} className="flex flex-col gap-1.5 animate-in fade-in duration-300">
                             <button
                               type="button"
-                              disabled={isOutOfSlots}
-                              onClick={() => setSelectedTime(shift.from)}
+                              onClick={() => {
+                                if (isPassed) {
+                                  Swal.fire({
+                                    title: "Shift Time Passed",
+                                    text: "You cannot select a shift time that has already passed for today.",
+                                    icon: "warning",
+                                    confirmButtonColor: "#061E8A",
+                                    borderRadius: "15px"
+                                  });
+                                  return;
+                                }
+                                if (isOutOfSlots) return;
+                                setSelectedTime(shift.from);
+                              }}
                               className={`w-full py-4 px-6 rounded-2xl border text-left transition-all relative flex justify-between items-center ${
-                                isOutOfSlots
+                                isDisabled
                                   ? "bg-gray-50 border-gray-200 text-gray-400 cursor-not-allowed opacity-60"
                                   : isSelected
                                   ? "bg-[#EEF2FF] border-2 border-[#061E8A] text-[#061E8A] font-bold shadow-md shadow-indigo-50/50 cursor-pointer"
@@ -707,7 +782,7 @@ export default function AppointmentScheduling() {
                             >
                               <div className="flex items-center gap-3">
                                 <div className={`p-2 rounded-xl transition-colors ${
-                                  isOutOfSlots 
+                                  isDisabled 
                                     ? 'bg-gray-200 text-gray-400' 
                                     : isSelected 
                                     ? 'bg-[#061E8A]/10 text-[#061E8A]' 
@@ -718,7 +793,7 @@ export default function AppointmentScheduling() {
                                 <span className="text-sm font-semibold">{shift.timeRange}</span>
                               </div>
                               
-                              {isSelected && !isOutOfSlots && (
+                              {isSelected && !isDisabled && (
                                 <div className="w-5 h-5 rounded-full bg-[#061E8A] flex items-center justify-center text-white">
                                   <Check size={12} strokeWidth={3} />
                                 </div>
@@ -728,8 +803,8 @@ export default function AppointmentScheduling() {
                             {/* Remaining slots count under selection */}
                             <div className="px-1 flex items-center justify-between text-xs">
                               <span className="text-gray-400 font-medium">Shift Slots Left:</span>
-                              <span className={`font-bold ${shift.remainingSlots > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                                {shift.remainingSlots <= 0 ? "Fully Booked" : `${shift.remainingSlots} / ${shift.maxSlots} slots available`}
+                              <span className={`font-bold ${isPassed ? 'text-amber-600' : shift.remainingSlots > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                                {isPassed ? "Time Passed" : shift.remainingSlots <= 0 ? "Fully Booked" : `${shift.remainingSlots} / ${shift.maxSlots} slots available`}
                               </span>
                             </div>
                           </div>

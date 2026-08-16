@@ -319,10 +319,51 @@ export default function PatientRegistration() {
     }
   };
 
+  const getYesterdayDateStr = () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const y = yesterday.getFullYear();
+    const m = String(yesterday.getMonth() + 1).padStart(2, "0");
+    const d = String(yesterday.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+
+  const validateDobDate = (dobStr) => {
+    if (!dobStr || dobStr.length !== 10) return null;
+    let day, month, year;
+    if (dobStr.includes("/")) {
+      const parts = dobStr.split("/");
+      if (parts.length === 3) {
+        day = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10) - 1;
+        year = parseInt(parts[2], 10);
+      }
+    } else if (dobStr.includes("-")) {
+      const parts = dobStr.split("-");
+      if (parts.length === 3) {
+        year = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10) - 1;
+        day = parseInt(parts[2], 10);
+      }
+    }
+    if (!day || month == null || isNaN(month) || !year) return null;
+
+    const dobDate = new Date(year, month, day);
+    dobDate.setHours(0, 0, 0, 0);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (dobDate >= today) {
+      return "Date of birth cannot be today or a future date";
+    }
+    return null;
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     
-    // Auto format DOB (MM/DD/YYYY)
+    // Auto format DOB (DD/MM/YYYY)
     if (name === "dob") {
       let clean = value.replace(/\D/g, "");
       if (clean.length > 8) clean = clean.substring(0, 8);
@@ -336,10 +377,27 @@ export default function PatientRegistration() {
       }
       
       setForm(p => ({ ...p, dob: formatted }));
+
+      if (formatted.length === 10) {
+        const dobErr = validateDobDate(formatted);
+        if (dobErr) {
+          setErrors(prev => ({ ...prev, dob: dobErr }));
+          Swal.fire({
+            title: "Invalid Date of Birth",
+            text: dobErr,
+            icon: "warning",
+            confirmButtonColor: "#001261"
+          });
+          return;
+        }
+      }
     } else if (name === "phoneNumber" || name === "emergencyPhone") {
       let clean = value.replace(/\D/g, "");
       if (clean.length > 10) clean = clean.substring(0, 10);
       setForm(p => ({ ...p, [name]: clean }));
+    } else if (name === "nic") {
+      let clean = value.toUpperCase().replace(/[^0-9V]/g, "").slice(0, 12);
+      setForm(p => ({ ...p, nic: clean }));
     } else {
       setForm(p => ({ ...p, [name]: value }));
       if (name === "insuranceProvider" || name === "insurancePolicyNumber") {
@@ -385,6 +443,11 @@ export default function PatientRegistration() {
       newErrors.dob = "Date of birth is required";
     } else if (!/^(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/.test(form.dob.trim())) {
       newErrors.dob = "Format must be DD/MM/YYYY";
+    } else {
+      const dobErr = validateDobDate(form.dob.trim());
+      if (dobErr) {
+        newErrors.dob = dobErr;
+      }
     }
 
 
@@ -811,6 +874,7 @@ export default function PatientRegistration() {
                   <input
                     type="text"
                     name="nic"
+                    maxLength={12}
                     value={form.nic}
                     onChange={handleInputChange}
                     onBlur={handleNicBlur}
@@ -844,12 +908,26 @@ export default function PatientRegistration() {
                       <Calendar size={18} className="text-slate-400" />
                       <input 
                         type="date" 
+                        max={getYesterdayDateStr()}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
                         onChange={(e) => {
                           const val = e.target.value; // YYYY-MM-DD
                           if (val) {
                             const [y, m, d] = val.split('-');
-                            handleInputChange({ target: { name: 'dob', value: `${d}/${m}/${y}` }});
+                            const formatted = `${d}/${m}/${y}`;
+                            const dobErr = validateDobDate(formatted);
+                            if (dobErr) {
+                              setForm(p => ({ ...p, dob: formatted }));
+                              setErrors(prev => ({ ...prev, dob: dobErr }));
+                              Swal.fire({
+                                title: "Invalid Date of Birth",
+                                text: dobErr,
+                                icon: "warning",
+                                confirmButtonColor: "#001261"
+                              });
+                              return;
+                            }
+                            handleInputChange({ target: { name: 'dob', value: formatted }});
                           }
                         }}
                       />
@@ -1042,7 +1120,7 @@ export default function PatientRegistration() {
             </div>
 
             {/* Bottom Form Actions */}
-            <div className="pt-6 border-t border-[#C5C5D4] flex justify-end gap-3.5">
+            <div className="pt-6 flex justify-end gap-3.5">
               <button
                 type="button"
                 onClick={handleCancel}
