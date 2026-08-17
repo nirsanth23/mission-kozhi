@@ -181,32 +181,34 @@ const MedicalReports = () => {
 
   const renderStatusBadge = (status) => {
     const s = status ? status.toLowerCase() : "pending";
+    const displayStatus = status || 'Pending';
+    
     if (s === 'urgent') {
       return (
         <span className="bg-red-50 text-red-600 border border-red-100 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
           <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-          Urgent
+          {displayStatus}
         </span>
       );
-    } else if (s === 'processing') {
+    } else if (s === 'processing' || s.includes('process')) {
       return (
         <span className="bg-blue-50 text-blue-600 border border-blue-150 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-          Processing
+          {displayStatus}
         </span>
       );
-    } else if (s === 'completed') {
+    } else if (s === 'completed' || s.includes('complete')) {
       return (
         <span className="bg-green-50 text-green-600 border border-green-150 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
           <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-          Completed
+          {displayStatus}
         </span>
       );
     } else {
       return (
-        <span className="bg-gray-50 text-gray-500 border border-gray-200 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
+        <span className="bg-gray-50 text-gray-600 border border-gray-200 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
           <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-          Pending
+          {displayStatus}
         </span>
       );
     }
@@ -298,13 +300,12 @@ const MedicalReports = () => {
             </h3>
             
             <div className="flex items-center gap-1 bg-gray-50 border border-gray-150 rounded-xl p-1 shrink-0">
-              {['All', 'Emergency', 'Completed', 'Pending'].map((tab) => {
+              {['All', 'Emergency', 'Completed'].map((tab) => {
                 const isActive = activeTab === tab;
                 let count = 0;
                 if (tab === 'All') count = labItems.length;
                 else if (tab === 'Emergency') count = labItems.filter(item => item.emergency === true).length;
-                else if (tab === 'Completed') count = labItems.filter(item => item.status && item.status.toLowerCase() === 'completed').length;
-                else if (tab === 'Pending') count = labItems.filter(item => !item.status || item.status.toLowerCase() !== 'completed').length;
+                else if (tab === 'Completed') count = labItems.filter(item => item.status && (item.status.toLowerCase() === 'completed' || item.status.toLowerCase().includes('complete'))).length;
                 
                 return (
                   <button

@@ -243,6 +243,9 @@ const ScheduleSurgery = () => {
     p.name?.toLowerCase().includes(patientNameSearch.toLowerCase())
   );
 
+  const todayDate = new Date().toLocaleDateString('en-CA');
+  const currentTime = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
   return (
     <div className="max-w-4xl mx-auto p-4 pb-12 flex flex-col gap-6">
       {/* HEADER */}
@@ -357,6 +360,7 @@ const ScheduleSurgery = () => {
             <label className="text-[11.5px] font-bold text-gray-400 uppercase tracking-wider">Surgery Date *</label>
             <input
               type="date"
+              min={todayDate}
               value={surgeryDate}
               onChange={(e) => setSurgeryDate(e.target.value)}
               className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A]"
@@ -367,6 +371,7 @@ const ScheduleSurgery = () => {
             <label className="text-[11.5px] font-bold text-gray-400 uppercase tracking-wider">Start Time *</label>
             <input
               type="time"
+              min={surgeryDate === todayDate ? currentTime : undefined}
               value={surgeryTime}
               onChange={(e) => setSurgeryTime(e.target.value)}
               className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-[13px] font-medium text-gray-700 outline-none focus:ring-1 focus:ring-[#061E8A]"

@@ -393,6 +393,9 @@ const OTManagement = () => {
     setCurrentPage(prev => Math.min(prev + 1, totalPages));
   };
 
+  const todayDate = new Date().toLocaleDateString('en-CA');
+  const currentTime = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto p-2">
       
@@ -518,6 +521,7 @@ const OTManagement = () => {
                 <label className="text-[12.5px] font-bold text-gray-700">Scheduled Date *</label>
                 <input 
                   type="date"
+                  min={todayDate}
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
                   className="h-10 px-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 outline-none focus:ring-1 focus:ring-[#061E8A]/30"
@@ -529,6 +533,7 @@ const OTManagement = () => {
                 <label className="text-[12.5px] font-bold text-gray-700">Start Time *</label>
                 <input 
                   type="time" 
+                  min={scheduledDate === todayDate ? currentTime : undefined}
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
                   className="h-10 px-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 outline-none focus:ring-1 focus:ring-[#061E8A]/30"

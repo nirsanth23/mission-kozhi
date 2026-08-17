@@ -12,6 +12,7 @@ import java.util.List;
 public class DoctorVisitDetailsDto {
 
     private PatientVisit visit;
+    private String allergies;
     private String diagnosis;
     private List<DoctorVisitNoteDto> notes = new ArrayList<>();
     private List<DoctorVisitPrescriptionSummaryDto> prescriptions = new ArrayList<>();
