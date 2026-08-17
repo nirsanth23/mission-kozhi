@@ -22,6 +22,37 @@ public class PatientCleanupService {
     @Autowired
     private BedRepository bedRepository;
 
+    @Autowired
+    private com.hms.Backend.receptionist.repository.PatientAppointmentRepository appointmentRepository;
+
+    /**
+     * Runs every 1 minute to check for appointments in the past that are still Scheduled and cancel them.
+     */
+    @Scheduled(fixedRate = 60000) // 1 minute
+    @Transactional
+    public void autoCancelPastScheduledAppointments() {
+        String todayStr = LocalDate.now().toString();
+        try {
+            List<com.hms.Backend.receptionist.model.PatientAppointment> all = appointmentRepository.findAll();
+            int count = 0;
+            for (com.hms.Backend.receptionist.model.PatientAppointment a : all) {
+                if ("Scheduled".equalsIgnoreCase(a.getStatus())) {
+                    String d = a.getAppointmentDate();
+                    if (d != null && !d.trim().isEmpty() && d.trim().compareTo(todayStr) < 0) {
+                        a.setStatus("Cancelled");
+                        appointmentRepository.save(a);
+                        count++;
+                    }
+                }
+            }
+            if (count > 0) {
+                System.out.println("CLEANUP_LOG: Auto-cancelled " + count + " past scheduled appointments.");
+            }
+        } catch (Exception e) {
+            System.err.println("CLEANUP_LOG: Error auto-cancelling past appointments: " + e.getMessage());
+        }
+    }
+
     /**
      * Runs every 1 minute to check for patients who should have been discharged.
      */

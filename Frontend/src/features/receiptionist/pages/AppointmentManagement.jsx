@@ -758,9 +758,41 @@ export default function AppointmentManagement() {
 
       return matchSearch && matchDoctor && matchDate && matchStatus;
     }).sort((a, b) => {
-       const noA = appointmentsWithNo[a.appointmentId || a.id] || 999;
-       const noB = appointmentsWithNo[b.appointmentId || b.id] || 999;
-       return noA - noB;
+      // 1. Sort by Appointment Date (descending: latest dates first)
+      const dateA = a.appointmentDate || "";
+      const dateB = b.appointmentDate || "";
+      if (dateA !== dateB) {
+        return dateB.localeCompare(dateA);
+      }
+
+      // 2. Sort by Appointment Time (ascending)
+      const parseTimeToMinutes = (t) => {
+        if (!t) return 0;
+        const clean = t.trim().toUpperCase();
+        const isPM = clean.includes("PM");
+        const isAM = clean.includes("AM");
+        const parts = clean.replace(/[APM\s]/g, "").split(/[:.]/);
+        let h = parseInt(parts[0] || 0, 10);
+        const m = parseInt(parts[1] || 0, 10);
+        if (isPM && h < 12) h += 12;
+        if (isAM && h === 12) h = 0;
+        return h * 60 + m;
+      };
+      const timeDiff = parseTimeToMinutes(a.appointmentTime) - parseTimeToMinutes(b.appointmentTime);
+      if (timeDiff !== 0) return timeDiff;
+
+      // 3. Sort by Appointment Queue No
+      const noA = appointmentsWithNo[a.appointmentId || a.id] || a.queueNumber || 999;
+      const noB = appointmentsWithNo[b.appointmentId || b.id] || b.queueNumber || 999;
+      if (noA !== noB) return noA - noB;
+
+      // 4. Stable Tie-Breaker by numeric ID / appointmentId
+      const getNum = (item) => {
+        const str = item?.appointmentId || item?.id || "";
+        const m = String(str).match(/\d+/);
+        return m ? parseInt(m[0], 10) : 0;
+      };
+      return getNum(a) - getNum(b);
     });
   }, [allAppointments, searchQuery, doctorFilter, dateFilter, statusFilter, appointmentsWithNo]);
 
