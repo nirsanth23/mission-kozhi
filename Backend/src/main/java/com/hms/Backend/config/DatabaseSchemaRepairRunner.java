@@ -39,6 +39,10 @@ public class DatabaseSchemaRepairRunner implements CommandLineRunner {
 
             // Restore any surgery status back to Scheduled if mistakenly marked Admitted
             jdbcTemplate.execute("UPDATE surgeries SET status = 'Scheduled' WHERE LOWER(status) = 'admitted'");
+
+            // Auto-cancel past scheduled appointments
+            String todayStr = java.time.LocalDate.now().toString();
+            jdbcTemplate.execute("UPDATE appointments SET status = 'Cancelled' WHERE LOWER(status) = 'scheduled' AND appointment_date < '" + todayStr + "'");
             
         } catch (Exception e) {
             log.warn("Database repair alert: " + e.getMessage());

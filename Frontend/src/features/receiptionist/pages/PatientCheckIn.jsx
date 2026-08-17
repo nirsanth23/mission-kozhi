@@ -136,7 +136,17 @@ export default function PatientCheckIn() {
         if (res.ok) {
           const all = await res.json();
           const idToNo = calculateAppointmentNumbers(all);
-          const checkinable = all.filter(a => a.status !== "Completed" && a.status !== "Cancelled");
+          const now = new Date();
+          const pad = n => String(n).padStart(2, '0');
+          const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+          const checkinable = all.filter(a => {
+            const isToday = (a.appointmentDate || "").trim() === todayStr;
+            const stat = (a.status || "").trim().toLowerCase();
+            const isValidStatus = stat === "scheduled" || stat === "confirmed";
+            return isToday && isValidStatus;
+          });
+
           let filtered = [];
           if (activeTab === 0) {
             filtered = checkinable.filter(a => 
@@ -218,7 +228,24 @@ export default function PatientCheckIn() {
     finally { setLoadingToday(false); }
   }, []);
 
-  useEffect(() => { fetchToday(); fetchRooms(); }, [fetchToday, fetchRooms]);
+  useEffect(() => { 
+    fetchToday(); 
+    fetchRooms(); 
+    
+    // Auto-refresh today's arrivals every 20 seconds
+    const interval = setInterval(() => {
+      fetchToday();
+    }, 20000);
+
+    // Refresh when user returns to the tab
+    const handleFocus = () => fetchToday();
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [fetchToday, fetchRooms]);
 
   // Fetch fees when a patient is selected
   useEffect(() => {
@@ -372,7 +399,16 @@ export default function PatientCheckIn() {
       const idToNo = calculateAppointmentNumbers(all);
       let matches = [];
 
-      const checkinable = all.filter(a => a.status !== "Completed" && a.status !== "Cancelled");
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+      const checkinable = all.filter(a => {
+        const isToday = (a.appointmentDate || "").trim() === todayStr;
+        const stat = (a.status || "").trim().toLowerCase();
+        const isValidStatus = stat === "scheduled" || stat === "confirmed";
+        return isToday && isValidStatus;
+      });
 
       if (activeTab === 0) {
         matches = checkinable.filter(a => {

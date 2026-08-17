@@ -87,15 +87,33 @@ public class PatientAppointmentService {
         return appointmentRepository.save(appointment);
     }
 
+    @org.springframework.transaction.annotation.Transactional
+    public void syncPastAppointments() {
+        String todayStr = java.time.LocalDate.now().toString();
+        List<PatientAppointment> all = appointmentRepository.findAll();
+        for (PatientAppointment a : all) {
+            if ("Scheduled".equalsIgnoreCase(a.getStatus())) {
+                String d = a.getAppointmentDate();
+                if (d != null && !d.trim().isEmpty() && d.trim().compareTo(todayStr) < 0) {
+                    a.setStatus("Cancelled");
+                    appointmentRepository.save(a);
+                }
+            }
+        }
+    }
+
     public Optional<PatientAppointment> getAppointmentById(String id) {
+        syncPastAppointments();
         return appointmentRepository.findById(id);
     }
 
     public List<PatientAppointment> getAllAppointments() {
+        syncPastAppointments();
         return appointmentRepository.findAll();
     }
 
     public List<PatientAppointment> getAppointmentsByDoctorName(String doctorName) {
+        syncPastAppointments();
         return appointmentRepository.findByDoctorName(doctorName);
     }
 
