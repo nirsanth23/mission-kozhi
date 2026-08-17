@@ -69,9 +69,13 @@ export default function PatientCheckIn() {
   const [rooms, setRooms]               = useState([]);
   const [selectedSurgery, setSelectedSurgery] = useState(null);
   const [surgicalMatches, setSurgicalMatches] = useState(null);
+  const [admittedSurgeryIds, setAdmittedSurgeryIds] = useState(new Set());
   const [showWardModal, setShowWardModal]     = useState(false);
   const [allWards, setAllWards]               = useState([]);
   const [selectedWard, setSelectedWard]       = useState(null);
+  const [allBeds, setAllBeds]                 = useState([]);
+  const [selectedBed, setSelectedBed]         = useState(null);
+  const [loadingBeds, setLoadingBeds]         = useState(false);
   const [admittingWard, setAdmittingWard]     = useState(false);
   const [suggestions, setSuggestions]         = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -92,6 +96,12 @@ export default function PatientCheckIn() {
   const handleSearchInputChange = async (val) => {
     setSearchVal(val);
     setNotFound(false);
+    setFound(null);
+    setMultiMatch(null);
+    setSelectedSurgery(null);
+    setSurgicalMatches(null);
+    setFees({ doctorFee: 0, hospitalFee: 0, total: 0 });
+
     const q = val.trim().toLowerCase();
     if (!q) {
       setSuggestions([]);
@@ -129,7 +139,10 @@ export default function PatientCheckIn() {
           const checkinable = all.filter(a => a.status !== "Completed" && a.status !== "Cancelled");
           let filtered = [];
           if (activeTab === 0) {
-            filtered = checkinable.filter(a => (a.patientId || a.patient?.patientId)?.toLowerCase().includes(q));
+            filtered = checkinable.filter(a => 
+              (a.patientId || a.patient?.patientId)?.toLowerCase().includes(q) ||
+              (a.patientName || a.patient?.name)?.toLowerCase().includes(q)
+            );
           } else {
             filtered = checkinable.filter(a => String(a.appointmentId || a.id).toLowerCase().includes(q));
           }
@@ -290,6 +303,21 @@ export default function PatientCheckIn() {
     }
   }, []);
 
+  const fetchAllBeds = useCallback(async () => {
+    setLoadingBeds(true);
+    try {
+      const res = await fetch("/api/admin/beds", { headers: getAuthHeaders() });
+      if (res.ok) {
+        const data = await res.json();
+        setAllBeds(data || []);
+      }
+    } catch (e) {
+      console.error("Failed to fetch beds", e);
+    } finally {
+      setLoadingBeds(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchClinicalWards();
   }, [fetchClinicalWards]);
@@ -347,9 +375,13 @@ export default function PatientCheckIn() {
       const checkinable = all.filter(a => a.status !== "Completed" && a.status !== "Cancelled");
 
       if (activeTab === 0) {
-        matches = checkinable.filter(a => (a.patientId || a.patient?.patientId)?.toLowerCase() === q);
+        matches = checkinable.filter(a => {
+          const pid = ((a.patientId || a.patient?.patientId || "") + "").toLowerCase().trim();
+          const pname = ((a.patientName || a.patient?.name || "") + "").toLowerCase().trim();
+          return pid === q || pname === q || pid.includes(q) || pname.includes(q);
+        });
       } else if (activeTab === 1) {
-        matches = checkinable.filter(a => String(a.appointmentId || a.id).toLowerCase() === q);
+        matches = checkinable.filter(a => String(a.appointmentId || a.id).toLowerCase().trim() === q);
       }
 
       if (matches.length > 1) {
@@ -365,26 +397,48 @@ export default function PatientCheckIn() {
 
   const handleOpenWardModal = () => {
     if (!selectedSurgery) return;
+    setSelectedWard(null);
+    setSelectedBed(null);
     fetchClinicalWards();
+    fetchAllBeds();
     setShowWardModal(true);
   };
 
+  const handleSelectWard = (w) => {
+    setSelectedWard(w);
+    setSelectedBed(null);
+  };
+
+  const availableRooms = (allBeds || []).filter(b => {
+    if (!selectedWard) return false;
+    const wName = (selectedWard.name || "").trim().toLowerCase();
+    const bUnit = (b.wardUnit || "").trim().toLowerCase();
+    const isWardMatch = bUnit === wName || (b.wardId && selectedWard.id && String(b.wardId) === String(selectedWard.id));
+    const isCatInpatient = (b.roomCategory || "").trim().toLowerCase() === "inpatient";
+    const isAvail = (b.status || "").trim().toLowerCase() === "available";
+    return isWardMatch && isCatInpatient && isAvail;
+  });
+
   const handleConfirmAdmission = async () => {
-    if (!selectedSurgery || !selectedWard) {
-      Swal.fire("Select Ward", "Please select a ward for patient admission.", "warning");
+    if (!selectedSurgery || !selectedWard || !selectedBed) {
+      Swal.fire("Select Ward & Room", "Please select a ward and an available room for admission.", "warning");
       return;
     }
     setAdmittingWard(true);
     try {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const formattedAdmissionDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
       const payload = {
         patientId: selectedSurgery.patientId,
         patientName: selectedSurgery.patientName,
         doctorId: selectedSurgery.doctorId || "HMS-DOC-001",
         doctorName: selectedSurgery.doctorName || selectedSurgery.surgeonName || "Dr. Assigned",
         ward: selectedWard.name,
-        bed: null,
+        bed: String(selectedBed.bedNumber),
         diagnosis: selectedSurgery.procedureName || selectedSurgery.primaryDiagnosis || "Surgery Admission",
-        admissionDate: new Date().toISOString().slice(0, 10),
+        admissionDate: formattedAdmissionDate,
         status: "In Ward"
       };
 
@@ -398,22 +452,11 @@ export default function PatientCheckIn() {
       });
 
       if (res.ok) {
-        try {
-          await fetch(`/api/admin/surgeries/${selectedSurgery.id}`, {
-            method: "PUT",
-            headers: {
-              ...getAuthHeaders(),
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ ...selectedSurgery, status: "Admitted" })
-          });
-          setSelectedSurgery(prev => ({ ...prev, status: "Admitted" }));
-        } catch(e) {}
-
+        setAdmittedSurgeryIds(prev => new Set(prev).add(selectedSurgery.id));
         setShowWardModal(false);
         Swal.fire({
           title: "Admission Successful!",
-          html: `Patient <b>${selectedSurgery.patientName}</b> has been admitted to <b>${selectedWard.name}</b> and saved to Inpatients records.`,
+          html: `Patient <b>${selectedSurgery.patientName}</b> has been admitted to <b>${selectedWard.name}</b> (Room/Bed #${selectedBed.bedNumber}) and saved to Inpatients records.`,
           icon: "success"
         });
       } else {
@@ -545,6 +588,34 @@ export default function PatientCheckIn() {
   const totalPages = Math.max(1, Math.ceil(todayRows.length / PAGE_SIZE));
   const pageRows   = todayRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const isAdmissionTimePassed = (surgery) => {
+    if (!surgery || !surgery.surgeryDate) return false;
+    try {
+      const dateStr = typeof surgery.surgeryDate === 'string' ? surgery.surgeryDate.split('T')[0] : '';
+      if (!dateStr) return false;
+
+      let timeStr = surgery.startTime || "00:00:00";
+      if (timeStr.includes("AM") || timeStr.includes("PM")) {
+        const [t, modifier] = timeStr.split(" ");
+        let [hours, minutes] = t.split(":");
+        if (hours === "12") hours = "00";
+        if (modifier && modifier.toUpperCase() === "PM") hours = parseInt(hours, 10) + 12;
+        timeStr = `${String(hours).padStart(2, '0')}:${minutes || '00'}:00`;
+      }
+      const parts = timeStr.split(":");
+      const hh = parts[0]?.padStart(2, '0') || '00';
+      const mm = parts[1]?.padStart(2, '0') || '00';
+      const ss = parts[2]?.padStart(2, '0') || '00';
+
+      const scheduledDateTime = new Date(`${dateStr}T${hh}:${mm}:${ss}`);
+      const now = new Date();
+      return scheduledDateTime < now;
+    } catch (e) {
+      console.error("Failed to check if admission time has passed:", e);
+      return false;
+    }
+  };
+
   const getStatusStyle = (status, arrived) => {
     return STATUS_STYLE[status] || { bg: "#F3F4F6", color: "#6B7280", label: status?.toUpperCase() || "—" };
   };
@@ -632,12 +703,18 @@ export default function PatientCheckIn() {
                         key={idx}
                         onClick={() => {
                           setShowSuggestions(false);
-                          if (activeTab === 2) {
-                            setSelectedSurgery(item);
-                            setSearchVal(item.patientId || item.patientName);
-                          } else {
-                            processMatch(item, item._idToNo);
-                            setSearchVal(item.patientId || item.appointmentId || String(item.id));
+                          setFound(null);
+                          setMultiMatch(null);
+                          setSelectedSurgery(null);
+                          setSurgicalMatches(null);
+                          setFees({ doctorFee: 0, hospitalFee: 0, total: 0 });
+
+                          if (activeTab === 0) {
+                            setSearchVal(item.patientId || item.patient?.patientId || item.patientName || item.patient?.name || "");
+                          } else if (activeTab === 1) {
+                            setSearchVal(String(item.appointmentId || item.id || ""));
+                          } else if (activeTab === 2) {
+                            setSearchVal(item.patientId || item.patientName || "");
                           }
                         }}
                         className="p-3 hover:bg-indigo-50/80 transition-colors cursor-pointer flex items-center justify-between group"
@@ -785,16 +862,23 @@ export default function PatientCheckIn() {
 
                 <div>
                   <p className="text-[11px] font-normal text-slate-500">Primary Diagnosis</p>
-                  <p className="text-xs font-medium text-slate-700 mt-0.5">{selectedSurgery.primaryDiagnosis || "N/A"}</p>
+                  <p className="text-xs font-medium text-slate-700 mt-0.5">
+                    {selectedSurgery.primaryDiagnosis && selectedSurgery.primaryDiagnosis !== "N/A" && selectedSurgery.primaryDiagnosis !== "null" ? selectedSurgery.primaryDiagnosis : "-"}
+                  </p>
                 </div>
               </div>
 
-              {/* Admit to Ward Button or Admitted Badge */}
+              {/* Admit to Ward Button or Admitted Badge or Time Expired Notice */}
               <div className="flex justify-end pt-3 border-t border-gray-100">
-                {(selectedSurgery.status || "").toLowerCase() === "admitted" ? (
+                {admittedSurgeryIds.has(selectedSurgery.id) || (selectedSurgery.status || "").toLowerCase() === "admitted" ? (
                   <div className="flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-xl text-xs font-medium">
                     <CheckCircle2 size={16} className="text-emerald-600" />
                     Patient Admitted to Ward
+                  </div>
+                ) : isAdmissionTimePassed(selectedSurgery) ? (
+                  <div className="flex items-center gap-2.5 bg-amber-50 text-amber-900 border border-amber-200 px-4 py-2.5 rounded-xl text-xs font-medium shadow-2xs">
+                    <AlertCircle size={17} className="text-amber-600 flex-shrink-0" />
+                    <span>Cannot admit to ward. Please consult the doctor again.</span>
                   </div>
                 ) : (
                   <button
@@ -1059,14 +1143,14 @@ export default function PatientCheckIn() {
         </div>
       </div>
 
-      {/* Ward Selection Modal */}
+      {/* Ward & Available Inpatient Room Selection Modal */}
       {showWardModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in duration-200">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in duration-200">
             <div className="flex justify-between items-center border-b border-gray-100 pb-4 mb-4">
               <div>
-                <h3 className="text-base font-semibold text-[#061E8A]">Select Ward for Inpatient Admission</h3>
-                <p className="text-xs text-gray-500 mt-0.5 font-normal">Wards under Inpatient Wards (e.g. Ward A)</p>
+                <h3 className="text-base font-semibold text-[#061E8A]">Select Ward & Room for Inpatient Admission</h3>
+                <p className="text-xs text-gray-500 mt-0.5 font-normal">Choose General Ward and select an available inpatient room</p>
               </div>
               <button 
                 onClick={() => setShowWardModal(false)}
@@ -1076,40 +1160,114 @@ export default function PatientCheckIn() {
               </button>
             </div>
 
-            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
-              {allWards.length === 0 ? (
-                <p className="text-center py-6 text-sm text-gray-400 italic font-normal">No inpatient wards found.</p>
-              ) : (
-                allWards.map(w => {
-                  const isSelected = selectedWard?.id === w.id;
-                  return (
-                    <div
-                      key={w.id}
-                      onClick={() => setSelectedWard(w)}
-                      className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
-                        isSelected 
-                          ? "bg-indigo-50/70 border-2 border-[#061E8A] shadow-sm" 
-                          : "bg-white border-gray-200 hover:border-indigo-200 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div>
-                        <div className="font-medium text-xs text-slate-800">{w.name}</div>
-                        <div className="text-[11px] text-gray-500 mt-0.5 font-normal">
-                          {w.departmentName ? `Dept: ${w.departmentName}` : `Ward Code: ${w.wardCode || 'N/A'}`} &bull; Floor: {w.floor || '1'}
+            <div className="space-y-5 max-h-[60vh] overflow-y-auto pr-1">
+              {/* Step 1: Select General Ward */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                    1. Select General Ward
+                  </label>
+                  {selectedWard && (
+                    <span className="text-[11px] font-semibold text-[#061E8A] bg-blue-50 px-2 py-0.5 rounded-md">
+                      Selected: {selectedWard.name}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {allWards.length === 0 ? (
+                    <p className="text-center col-span-2 py-4 text-xs text-gray-400 italic font-normal">No inpatient wards found.</p>
+                  ) : (
+                    allWards.map(w => {
+                      const isSelected = selectedWard?.id === w.id;
+                      return (
+                        <div
+                          key={w.id}
+                          onClick={() => handleSelectWard(w)}
+                          className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
+                            isSelected 
+                              ? "bg-indigo-50/70 border-2 border-[#061E8A] shadow-sm" 
+                              : "bg-white border-gray-200 hover:border-indigo-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          <div>
+                            <div className="font-semibold text-xs text-slate-800">{w.name}</div>
+                            <div className="text-[11px] text-gray-500 font-normal">
+                              {w.departmentName ? `Dept: ${w.departmentName}` : `Code: ${w.wardCode || 'N/A'}`} &bull; Floor: {w.floor || '1'}
+                            </div>
+                            <div className="text-[10px] font-medium text-[#061E8A] mt-0.5">
+                              Category: {w.category || 'General'}
+                            </div>
+                          </div>
+                          <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            isSelected ? "border-[#061E8A] bg-[#061E8A] text-white" : "border-gray-300"
+                          }`}>
+                            {isSelected && <span className="text-[10px]">✓</span>}
+                          </div>
                         </div>
-                        <div className="text-[11px] font-normal text-[#061E8A] mt-0.5">
-                          Category: {w.category || 'General'}
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Step 2: Select Available Inpatient Room */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                    2. Select Available Inpatient Room
+                  </label>
+                  {selectedBed && (
+                    <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                      Selected: Room #{selectedBed.bedNumber}
+                    </span>
+                  )}
+                </div>
+                {!selectedWard ? (
+                  <div className="p-4 rounded-xl border border-dashed border-gray-200 text-center text-xs text-gray-400 bg-gray-50/80">
+                    Please choose a General Ward above to view its available rooms.
+                  </div>
+                ) : loadingBeds ? (
+                  <div className="p-4 rounded-xl border border-gray-100 text-center text-xs text-gray-400 bg-gray-50">
+                    Loading available rooms...
+                  </div>
+                ) : availableRooms.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/70 text-center text-xs text-amber-800 font-medium">
+                    No available Inpatient rooms found in {selectedWard.name}.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {availableRooms.map(b => {
+                      const isBedSelected = selectedBed?.id === b.id;
+                      return (
+                        <div
+                          key={b.id}
+                          onClick={() => setSelectedBed(b)}
+                          className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+                            isBedSelected 
+                              ? "bg-indigo-50/80 border-2 border-[#061E8A] shadow-sm ring-2 ring-[#061E8A]/20" 
+                              : "bg-white border-gray-200 hover:border-indigo-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-bold text-xs text-slate-800">
+                              Room #{b.bedNumber}
+                            </span>
+                            <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+                              Available
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-gray-500 font-medium">
+                            Type: {b.roomType || "General"}
+                          </div>
+                          <div className="text-[10px] text-gray-400 mt-0.5">
+                            Category: {b.roomCategory || "Inpatient"}
+                          </div>
                         </div>
-                      </div>
-                      <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                        isSelected ? "border-[#061E8A] bg-[#061E8A] text-white" : "border-gray-300"
-                      }`}>
-                        {isSelected && <span className="text-[10px]">✓</span>}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
@@ -1121,7 +1279,7 @@ export default function PatientCheckIn() {
               </button>
               <button
                 onClick={handleConfirmAdmission}
-                disabled={admittingWard || !selectedWard}
+                disabled={admittingWard || !selectedWard || !selectedBed}
                 className="px-6 py-2.5 rounded-xl bg-[#061E8A] hover:bg-[#04155f] text-white text-xs font-bold shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {admittingWard ? "Admitting..." : "Confirm Admission"}

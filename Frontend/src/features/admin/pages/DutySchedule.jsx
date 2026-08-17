@@ -2309,18 +2309,15 @@ export default function DutySchedule() {
               <p>
                 Staff <strong>{conflictModalData.nurseDisplay}</strong> is currently assigned to <strong>{conflictModalData.conflictingSectionTitle}</strong> for the <strong>{conflictModalData.formattedShift}</strong> on this date.
               </p>
-              <p className="font-semibold text-slate-700">
-                Would you still like to proceed with this assignment?
-              </p>
             </div>
           ) : ""
         }
-        confirmText="Yes, Assign anyway"
-        cancelText="Cancel"
+        confirmText="OK"
+        hideCancel={true}
         confirmColor="bg-[#061E8A] hover:bg-[#04155f]"
         iconType="warning"
         onConfirm={() => {
-          if (conflictModalData?.resolve) conflictModalData.resolve(false);
+          if (conflictModalData?.resolve) conflictModalData.resolve(true);
           setConflictModalData(null);
         }}
         onCancel={() => {
