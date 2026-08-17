@@ -341,7 +341,7 @@ const NurseSupplyRequest = () => {
 
     const value = await modal.prompt({
       title: 'Return Equipment',
-      message: `Enter quantity of ${item.itemName} to return to admin store. Available: ${availableQty}`,
+      message: `Enter quantity of ${item.itemName} to return back to central inventory. Available: ${availableQty}`,
       defaultValue: '1',
       confirmText: 'Return'
     });
@@ -374,7 +374,7 @@ const NurseSupplyRequest = () => {
         remainingQty -= returnQty;
       }
 
-      setSuccess(`${qty} ${item.itemName} returned to admin inventory.`);
+      setSuccess(`${qty} ${item.itemName} marked as returned and restocked in central inventory.`);
       await fetchData();
     } catch (err) {
       setError(err.response?.data || 'Failed to return equipment.');
@@ -410,423 +410,423 @@ const NurseSupplyRequest = () => {
     <NurseLayout>
       <div className="space-y-6 max-w-7xl mx-auto">
         <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Supply Request</h1>
-          <p className="text-gray-500 text-sm mt-1">
-            Nurse: {context.nurseName} ({context.nurseId}) | Role: {context.nurseCategory}
-            {context.assignedWard && ` | Unit: ${context.assignedWard}`}
-          </p>
-        </div>
-        <button
-          onClick={fetchData}
-          disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
-
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
-          {error}
-        </div>
-      )}
-
-      {success && (
-        <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
-          {success}
-        </div>
-      )}
-
-      {returnableEquipmentItems.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 bg-emerald-50 flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                <RotateCcw className="w-4 h-4 text-emerald-600" />
-                Returnable Equipment
-              </h2>
-              <p className="text-xs text-gray-500 mt-1">Equipment received from admin that can be returned to the main store.</p>
-            </div>
-            <span className="px-3 py-1 rounded-full bg-white text-emerald-700 text-xs font-bold border border-emerald-100">
-              {returnableEquipmentItems.length} item{returnableEquipmentItems.length === 1 ? '' : 's'}
-            </span>
+          <div>
+            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Supply Request</h1>
+            <p className="text-gray-500 text-sm mt-1">
+              Nurse: {context.nurseName} ({context.nurseId}) | Role: {context.nurseCategory}
+              {context.assignedWard && ` | Unit: ${context.assignedWard}`}
+            </p>
           </div>
-          <div className="divide-y divide-gray-100">
-            {returnableEquipmentItems.slice(0, 4).map(item => (
-              <div key={item.nurseInventoryId} className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="text-sm font-bold text-gray-800">{item.itemName}</div>
-                  <div className="text-xs text-gray-500 mt-1">
-                    Available: <span className="font-bold text-[#061E8A]">{item.totalQty} {item.unit || 'Units'}</span>
-                    {item.location ? ` | ${item.location}` : ''}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleReturnEquipment(item)}
-                  disabled={loading}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                  <RotateCcw size={14} />
-                  Return to Admin
-                </button>
-              </div>
-            ))}
-          </div>
+          <button
+            onClick={fetchData}
+            disabled={loading}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
         </div>
-      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Form Section */}
-        <div className="lg:col-span-1">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <PackageSearch className="w-5 h-5 text-[#061E8A]" />
-              New Request
-            </h2>
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
+            {error}
+          </div>
+        )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+        {success && (
+          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
+            {success}
+          </div>
+        )}
+
+        {returnableEquipmentItems.length > 0 && (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200 bg-emerald-50 flex items-center justify-between">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Select Item *</label>
-                <div className="relative searchable-dropdown-container">
+                <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                  <RotateCcw className="w-4 h-4 text-emerald-600" />
+                  Returnable Equipment
+                </h2>
+                <p className="text-xs text-gray-500 mt-1">Equipment received from admin that can be returned to the main store.</p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-white text-emerald-700 text-xs font-bold border border-emerald-100">
+                {returnableEquipmentItems.length} item{returnableEquipmentItems.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div className="divide-y divide-gray-100">
+              {returnableEquipmentItems.slice(0, 4).map(item => (
+                <div key={item.nurseInventoryId} className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="text-sm font-bold text-gray-800">{item.itemName}</div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      Available: <span className="font-bold text-[#061E8A]">{item.totalQty} {item.unit || 'Units'}</span>
+                      {item.location ? ` | ${item.location}` : ''}
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-left bg-white focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none flex justify-between items-center transition-all duration-200"
+                    onClick={() => handleReturnEquipment(item)}
+                    disabled={loading}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
                   >
-                    {(() => {
-                      const selectedItem = items.find(item => Number(item.id) === Number(formData.itemId));
-                      return (
-                        <span className={selectedItem ? "text-gray-800 font-medium" : "text-gray-400"}>
-                          {selectedItem
-                            ? `${selectedItem.name} ${selectedItem.category ? `(${selectedItem.category})` : ''} - Available: ${selectedItem.availableStock || 0} ${selectedItem.unit || ''}`
-                            : "-- Choose an item --"}
-                        </span>
-                      );
-                    })()}
-                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                    <RotateCcw size={13} />
+                    Return
                   </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-                  {isDropdownOpen && (
-                    <div className="absolute z-10 mt-1.5 w-full bg-white border border-gray-200 rounded-xl shadow-xl max-h-80 overflow-hidden flex flex-col animate-in fade-in slide-in-from-top-2 duration-200">
-                      {/* Category Tabs */}
-                      {categories.length > 1 && (
-                        <div className="flex border-b border-gray-100 overflow-x-auto bg-gray-50/50 p-2 gap-1 select-none custom-scrollbar">
-                          {categories.map(cat => (
-                            <button
-                              key={cat}
-                              type="button"
-                              onClick={() => setSelectedCategory(cat)}
-                              className={`px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wide rounded-lg whitespace-nowrap transition-all duration-200 ${selectedCategory === cat
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Form Section */}
+          <div className="lg:col-span-1">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                <PackageSearch className="w-5 h-5 text-[#061E8A]" />
+                New Request
+              </h2>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Select Item *</label>
+                  <div className="relative searchable-dropdown-container">
+                    <button
+                      type="button"
+                      onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-left bg-white focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none flex justify-between items-center transition-all duration-200"
+                    >
+                      {(() => {
+                        const selectedItem = items.find(item => Number(item.id) === Number(formData.itemId));
+                        return (
+                          <span className={selectedItem ? "text-gray-800 font-medium" : "text-gray-400"}>
+                            {selectedItem
+                              ? `${selectedItem.name} ${selectedItem.category ? `(${selectedItem.category})` : ''} - Available: ${selectedItem.availableStock || 0} ${selectedItem.unit || ''}`
+                              : "-- Choose an item --"}
+                          </span>
+                        );
+                      })()}
+                      <ChevronDown className="w-4 h-4 text-gray-400" />
+                    </button>
+
+                    {isDropdownOpen && (
+                      <div className="absolute z-10 mt-1.5 w-full bg-white border border-gray-200 rounded-xl shadow-xl max-h-80 overflow-hidden flex flex-col animate-in fade-in slide-in-from-top-2 duration-200">
+                        {/* Category Tabs */}
+                        {categories.length > 1 && (
+                          <div className="flex border-b border-gray-100 overflow-x-auto bg-gray-50/50 p-2 gap-1 select-none custom-scrollbar">
+                            {categories.map(cat => (
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setSelectedCategory(cat)}
+                                className={`px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wide rounded-lg whitespace-nowrap transition-all duration-200 ${selectedCategory === cat
                                   ? 'bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/10'
                                   : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'
-                                }`}
-                            >
-                              {cat}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Search Bar */}
-                      <div className="p-2 border-b border-gray-100 flex items-center gap-2 bg-white">
-                        <Search className="w-4 h-4 text-gray-400 shrink-0 ml-1" />
-                        <input
-                          type="text"
-                          placeholder="Search items..."
-                          value={searchTerm}
-                          onChange={(e) => setSearchTerm(e.target.value)}
-                          className="w-full text-xs py-1 outline-none bg-transparent text-gray-700 placeholder-gray-400"
-                        />
-                        {searchTerm && (
-                          <button
-                            type="button"
-                            onClick={() => setSearchTerm('')}
-                            className="text-[10px] text-gray-400 hover:text-gray-600 font-bold px-2 py-1 rounded bg-gray-50 hover:bg-gray-100 transition-all"
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Filtered Items List */}
-                      <div className="overflow-y-auto max-h-48 divide-y divide-gray-50 bg-white">
-                        {filteredItems.length === 0 ? (
-                          <div className="p-5 text-center text-xs text-gray-400 font-medium">
-                            No matching items found.
-                          </div>
-                        ) : (
-                          filteredItems.map(item => {
-                            const isChosen = Number(item.id) === Number(formData.itemId);
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => {
-                                  setFormData(prev => ({ ...prev, itemId: String(item.id) }));
-                                  setIsDropdownOpen(false);
-                                }}
-                                className={`w-full text-left px-4 py-2.5 text-xs flex justify-between items-center transition-all ${isChosen
-                                    ? 'bg-blue-50/80 text-[#061E8A] font-bold'
-                                    : 'hover:bg-slate-50/70 text-gray-700'
                                   }`}
                               >
-                                <div>
-                                  <div className="font-semibold text-gray-800">{item.name}</div>
-                                  <div className="text-gray-400 text-[10px] mt-0.5 font-medium">
-                                    Category: {item.category || 'General'} | Available: {item.availableStock || 0} {item.unit || ''}
-                                  </div>
-                                </div>
-                                {isChosen && <Check className="w-3.5 h-3.5 text-[#061E8A] shrink-0" />}
+                                {cat}
                               </button>
-                            );
-                          })
+                            ))}
+                          </div>
                         )}
+
+                        {/* Search Bar */}
+                        <div className="p-2 border-b border-gray-100 flex items-center gap-2 bg-white">
+                          <Search className="w-4 h-4 text-gray-400 shrink-0 ml-1" />
+                          <input
+                            type="text"
+                            placeholder="Search items..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full text-xs py-1 outline-none bg-transparent text-gray-700 placeholder-gray-400"
+                          />
+                          {searchTerm && (
+                            <button
+                              type="button"
+                              onClick={() => setSearchTerm('')}
+                              className="text-[10px] text-gray-400 hover:text-gray-600 font-bold px-2 py-1 rounded bg-gray-50 hover:bg-gray-100 transition-all"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Filtered Items List */}
+                        <div className="overflow-y-auto max-h-48 divide-y divide-gray-50 bg-white">
+                          {filteredItems.length === 0 ? (
+                            <div className="p-5 text-center text-xs text-gray-400 font-medium">
+                              No matching items found.
+                            </div>
+                          ) : (
+                            filteredItems.map(item => {
+                              const isChosen = Number(item.id) === Number(formData.itemId);
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData(prev => ({ ...prev, itemId: String(item.id) }));
+                                    setIsDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2.5 text-xs flex justify-between items-center transition-all ${isChosen
+                                    ? 'bg-blue-50/80 text-[#061E8A] font-bold'
+                                    : 'hover:bg-slate-50/70 text-gray-700'
+                                    }`}
+                                >
+                                  <div>
+                                    <div className="font-semibold text-gray-800">{item.name}</div>
+                                    <div className="text-gray-400 text-[10px] mt-0.5 font-medium">
+                                      Category: {item.category || 'General'} | Available: {item.availableStock || 0} {item.unit || ''}
+                                    </div>
+                                  </div>
+                                  {isChosen && <Check className="w-3.5 h-3.5 text-[#061E8A] shrink-0" />}
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {items.length === 0 && (
+                    <p className="text-xs text-red-500 mt-1">No inventory items available.</p>
+                  )}
+                </div>
+
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
+                  <input
+                    type="number"
+                    name="quantity"
+                    min="1"
+                    value={formData.quantity}
+                    onChange={handleInputChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                  <select
+                    name="priority"
+                    value={formData.priority}
+                    onChange={handleInputChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
+                  >
+                    <option value="ROUTINE">Routine</option>
+                    <option value="URGENT">Urgent</option>
+                    <option value="EMERGENCY">Emergency</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Reason *</label>
+                  <textarea
+                    name="reason"
+                    rows="3"
+                    value={formData.reason}
+                    onChange={handleInputChange}
+                    placeholder="Why is this supply needed?"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none resize-none"
+                    required
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || items.length === 0}
+                  className="w-full bg-[#061E8A] hover:bg-[#04155f] text-white font-bold py-2.5 px-4 rounded-xl transition-all shadow-sm disabled:opacity-50"
+                >
+                  {loading ? 'Submitting...' : 'Submit Request'}
+                </button>
+              </form>
+            </div>
+          </div>
+
+          {/* Requests Table Section */}
+          <div className="lg:col-span-2">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h2 className="text-lg font-semibold text-gray-800">My Requests</h2>
+              </div>
+
+              {requests.length === 0 ? (
+                <div className="p-8 text-center text-gray-500">
+                  <PackageSearch className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+                  <p>No supply requests submitted yet.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+                        <th className="p-4 font-medium">Date/Time</th>
+                        <th className="p-4 font-medium">Item</th>
+                        <th className="p-4 font-medium">Qty</th>
+                        <th className="p-4 font-medium">Priority</th>
+                        <th className="p-4 font-medium">Status</th>
+                        <th className="p-4 font-medium">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {paginatedRequests.map((req) => (
+                        <tr key={req.id} className="hover:bg-gray-50 transition-colors">
+                          <td className="p-4 text-sm text-gray-600">
+                            {new Date(req.requestedAt).toLocaleString()}
+                          </td>
+                          <td className="p-4">
+                            <div className="text-sm font-medium text-gray-800">{req.itemName}</div>
+                            <div className="text-xs text-gray-500 truncate max-w-xs" title={req.reason}>
+                              {req.reason}
+                            </div>
+                          </td>
+                          <td className="p-4 text-sm text-gray-800">{req.requestedQuantity}</td>
+                          <td className="p-4">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium
+                            ${req.priority === 'URGENT' || req.priority === 'EMERGENCY' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}
+                          `}>
+                              {req.priority}
+                            </span>
+                          </td>
+                          <td className="p-4">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium
+                            ${req.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
+                                req.status === 'APPROVED' || req.status === 'FULFILLED' ? 'bg-green-100 text-green-800' :
+                                  req.status === 'REJECTED' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}
+                          `}>
+                              {req.status}
+                            </span>
+                          </td>
+                          <td className="p-4 text-sm text-gray-600 max-w-[150px] truncate" title={req.pharmacistRemarks || '-'}>
+                            {req.pharmacistRemarks || '-'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  {/* Pagination for Requests */}
+                  {totalRequestsPages > 1 && (
+                    <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+                      <div className="text-xs text-gray-500 font-medium">
+                        Showing page {requestsPage} of {totalRequestsPages} ({requests.length} total requests)
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => setRequestsPage(prev => Math.max(prev - 1, 1))}
+                          disabled={requestsPage === 1}
+                          className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                        >
+                          Previous
+                        </button>
+                        <button
+                          onClick={() => setRequestsPage(prev => Math.min(prev + 1, totalRequestsPages))}
+                          disabled={requestsPage === totalRequestsPages}
+                          className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                        >
+                          Next
+                        </button>
                       </div>
                     </div>
                   )}
                 </div>
-                {items.length === 0 && (
-                  <p className="text-xs text-red-500 mt-1">No inventory items available.</p>
-                )}
-              </div>
-
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
-                <input
-                  type="number"
-                  name="quantity"
-                  min="1"
-                  value={formData.quantity}
-                  onChange={handleInputChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
-                <select
-                  name="priority"
-                  value={formData.priority}
-                  onChange={handleInputChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
-                >
-                  <option value="ROUTINE">Routine</option>
-                  <option value="URGENT">Urgent</option>
-                  <option value="EMERGENCY">Emergency</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Reason *</label>
-                <textarea
-                  name="reason"
-                  rows="3"
-                  value={formData.reason}
-                  onChange={handleInputChange}
-                  placeholder="Why is this supply needed?"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none resize-none"
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading || items.length === 0}
-                className="w-full bg-[#061E8A] hover:bg-[#04155f] text-white font-bold py-2.5 px-4 rounded-xl transition-all shadow-sm disabled:opacity-50"
-              >
-                {loading ? 'Submitting...' : 'Submit Request'}
-              </button>
-            </form>
-          </div>
-        </div>
-
-        {/* Requests Table Section */}
-        <div className="lg:col-span-2">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-              <h2 className="text-lg font-semibold text-gray-800">My Requests</h2>
+              )}
             </div>
 
-            {requests.length === 0 ? (
-              <div className="p-8 text-center text-gray-500">
-                <PackageSearch className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-                <p>No supply requests submitted yet.</p>
+            {/* Current Inventory Section */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6">
+              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-500" />
+                  Current Ward Inventory (Approved Stock)
+                </h2>
               </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
-                      <th className="p-4 font-medium">Date/Time</th>
-                      <th className="p-4 font-medium">Item</th>
-                      <th className="p-4 font-medium">Qty</th>
-                      <th className="p-4 font-medium">Priority</th>
-                      <th className="p-4 font-medium">Status</th>
-                      <th className="p-4 font-medium">Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {paginatedRequests.map((req) => (
-                      <tr key={req.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="p-4 text-sm text-gray-600">
-                          {new Date(req.requestedAt).toLocaleString()}
-                        </td>
-                        <td className="p-4">
-                          <div className="text-sm font-medium text-gray-800">{req.itemName}</div>
-                          <div className="text-xs text-gray-500 truncate max-w-xs" title={req.reason}>
-                            {req.reason}
-                          </div>
-                        </td>
-                        <td className="p-4 text-sm text-gray-800">{req.requestedQuantity}</td>
-                        <td className="p-4">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium
-                            ${req.priority === 'URGENT' || req.priority === 'EMERGENCY' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}
-                          `}>
-                            {req.priority}
-                          </span>
-                        </td>
-                        <td className="p-4">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium
-                            ${req.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
-                              req.status === 'APPROVED' || req.status === 'FULFILLED' ? 'bg-green-100 text-green-800' :
-                                req.status === 'REJECTED' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}
-                          `}>
-                            {req.status}
-                          </span>
-                        </td>
-                        <td className="p-4 text-sm text-gray-600 max-w-[150px] truncate" title={req.pharmacistRemarks || '-'}>
-                          {req.pharmacistRemarks || '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                
-                {/* Pagination for Requests */}
-                {totalRequestsPages > 1 && (
-                  <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
-                    <div className="text-xs text-gray-500 font-medium">
-                      Showing page {requestsPage} of {totalRequestsPages} ({requests.length} total requests)
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setRequestsPage(prev => Math.max(prev - 1, 1))}
-                        disabled={requestsPage === 1}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                      >
-                        Previous
-                      </button>
-                      <button
-                        onClick={() => setRequestsPage(prev => Math.min(prev + 1, totalRequestsPages))}
-                        disabled={requestsPage === totalRequestsPages}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                      >
-                        Next
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
 
-          {/* Current Inventory Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6">
-            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500" />
-                Current Ward Inventory (Approved Stock)
-              </h2>
+              {approvedInventory.length === 0 ? (
+                <div className="p-8 text-center text-gray-500 text-sm">
+                  No approved inventory items allocated to this ward/unit yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+                        <th className="p-4 font-medium">Item Name</th>
+                        <th className="p-4 font-medium">Category</th>
+                        <th className="p-4 font-medium">Stock Allocated</th>
+                        <th className="p-4 font-medium">Last Dispatched</th>
+                        <th className="p-4 font-medium text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {paginatedInventory.map((item) => (
+                        <tr key={`${item.category}-${item.itemName}`} className="hover:bg-gray-50 transition-colors">
+                          <td className="p-4 text-sm font-bold text-gray-800">
+                            {item.itemName}
+                          </td>
+                          <td className="p-4">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
+                              {item.category || 'General'}
+                            </span>
+                          </td>
+                          <td className="p-4 text-sm font-black text-[#061E8A]">
+                            {item.totalQty} {item.unit || 'Units'}
+                          </td>
+                          <td className="p-4 text-xs text-gray-500">
+                            {item.lastApprovedAt ? new Date(item.lastApprovedAt).toLocaleString() : 'N/A'}
+                          </td>
+                          <td className="p-4 text-right">
+                            {normalizeSupplyCategory(item.category) === 'Equipment' ? (
+                              <button
+                                type="button"
+                                onClick={() => handleReturnEquipment(item)}
+                                disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
+                              >
+                                <RotateCcw size={13} />
+                                Return
+                              </button>
+                            ) : (
+                              <span className="text-[10px] font-semibold text-gray-400">Not returnable</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  {/* Pagination for Inventory */}
+                  {totalInventoryPages > 1 && (
+                    <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+                      <div className="text-xs text-gray-500 font-medium">
+                        Showing page {inventoryPage} of {totalInventoryPages} ({approvedInventory.length} total items)
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => setInventoryPage(prev => Math.max(prev - 1, 1))}
+                          disabled={inventoryPage === 1}
+                          className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                        >
+                          Previous
+                        </button>
+                        <button
+                          onClick={() => setInventoryPage(prev => Math.min(prev + 1, totalInventoryPages))}
+                          disabled={inventoryPage === totalInventoryPages}
+                          className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-
-            {approvedInventory.length === 0 ? (
-              <div className="p-8 text-center text-gray-500 text-sm">
-                No approved inventory items allocated to this ward/unit yet.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
-                      <th className="p-4 font-medium">Item Name</th>
-                      <th className="p-4 font-medium">Category</th>
-                      <th className="p-4 font-medium">Stock Allocated</th>
-                      <th className="p-4 font-medium">Last Dispatched</th>
-                      <th className="p-4 font-medium text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {paginatedInventory.map((item) => (
-                      <tr key={`${item.category}-${item.itemName}`} className="hover:bg-gray-50 transition-colors">
-                        <td className="p-4 text-sm font-bold text-gray-800">
-                          {item.itemName}
-                        </td>
-                        <td className="p-4">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
-                            {item.category || 'General'}
-                          </span>
-                        </td>
-                        <td className="p-4 text-sm font-black text-[#061E8A]">
-                          {item.totalQty} {item.unit || 'Units'}
-                        </td>
-                        <td className="p-4 text-xs text-gray-500">
-                          {item.lastApprovedAt ? new Date(item.lastApprovedAt).toLocaleString() : 'N/A'}
-                        </td>
-                        <td className="p-4 text-right">
-                          {normalizeSupplyCategory(item.category) === 'Equipment' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleReturnEquipment(item)}
-                              disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition"
-                            >
-                              <RotateCcw size={13} />
-                              Return
-                            </button>
-                          ) : (
-                            <span className="text-[10px] font-semibold text-gray-400">Not returnable</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                
-                {/* Pagination for Inventory */}
-                {totalInventoryPages > 1 && (
-                  <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
-                    <div className="text-xs text-gray-500 font-medium">
-                      Showing page {inventoryPage} of {totalInventoryPages} ({approvedInventory.length} total items)
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setInventoryPage(prev => Math.max(prev - 1, 1))}
-                        disabled={inventoryPage === 1}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                      >
-                        Previous
-                      </button>
-                      <button
-                        onClick={() => setInventoryPage(prev => Math.min(prev + 1, totalInventoryPages))}
-                        disabled={inventoryPage === totalInventoryPages}
-                        className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                      >
-                        Next
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
       </div>
-    </div>
     </NurseLayout>
   );
 };

@@ -221,7 +221,10 @@ export default function AddNewMedicine() {
 
       try {
         const createdStock = Number(created?.stock ?? payload?.stock ?? 0);
+        const now = new Date();
+        const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         const movementEntry = {
+          dateTime: formattedDate,
           item: created?.name || payload.name,
           category: created?.group || payload.group || "Medicines",
           batchNo: created?.vendorBatchId || (created?.sku ? `${created.sku}-B1` : "N/A"),
@@ -230,7 +233,22 @@ export default function AddNewMedicine() {
           sourceTarget: "Pharmacy Catalog",
           user: "Pharmacist"
         };
-        await createStockMovement(movementEntry);
+        try {
+          await createStockMovement(movementEntry);
+        } catch (dbErr) {
+          console.error("Failed to post stock movement to database:", dbErr);
+        }
+
+        try {
+          const savedMovements = localStorage.getItem("hms_stock_movements");
+          const movementList = savedMovements ? JSON.parse(savedMovements) : [];
+          localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementList]));
+        } catch (locErr) {
+          console.error("Failed to save local stock movement:", locErr);
+        }
+
+        window.dispatchEvent(new Event("stock_movements_updated"));
+        window.dispatchEvent(new Event("storage"));
       } catch (e) {
         console.error("Failed to record stock movement ledger entry:", e);
       }

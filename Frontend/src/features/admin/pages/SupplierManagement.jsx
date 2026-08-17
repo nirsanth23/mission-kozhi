@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 import {
@@ -295,11 +295,7 @@ export default function SupplierManagement() {
     }
 
     if (!form.name || !form.email || !finalCategory) {
-      Swal.fire({
-        icon: "warning",
-        title: "Required Fields",
-        text: "Please fill in Name, Email, and Categories Supplied."
-      });
+      toast.error("Please fill in Name, Email, and Categories Supplied.");
       return;
     }
 
@@ -307,11 +303,7 @@ export default function SupplierManagement() {
       const valRes = validatePhoneNumber(form.phone);
       if (!valRes.valid) {
         setError(valRes.message);
-        Swal.fire({
-          icon: "warning",
-          title: "Invalid Phone Number",
-          text: valRes.message
-        });
+        toast.error(valRes.message);
         return;
       }
     }
@@ -319,30 +311,16 @@ export default function SupplierManagement() {
     try {
       if (editingSupplier) {
         await updateSupplier(editingSupplier.id, form);
-        Swal.fire({
-          icon: "success",
-          title: "Supplier Updated",
-          text: `Successfully updated supplier details for "${form.name}".`,
-          confirmButtonColor: "#061E8A"
-        });
+        toast.success(`Successfully updated supplier "${form.name}".`);
       } else {
         await createSupplier(form);
-        Swal.fire({
-          icon: "success",
-          title: "Supplier Created",
-          text: `Successfully added supplier "${form.name}" to directory.`,
-          confirmButtonColor: "#061E8A"
-        });
+        toast.success(`Successfully added supplier "${form.name}".`);
       }
       setIsModalOpen(false);
       fetchSuppliers();
     } catch (err) {
       console.error("Failed to save supplier:", err);
-      Swal.fire({
-        icon: "error",
-        title: "Failed to Save",
-        text: "An error occurred while trying to save the supplier details."
-      });
+      toast.error("An error occurred while trying to save the supplier details.");
     }
   };
 
@@ -359,23 +337,12 @@ export default function SupplierManagement() {
     try {
       if (supplier.id) {
         await deleteSupplier(supplier.id);
-        Swal.fire({
-          title: "Deleted!",
-          text: `Supplier has been removed from records. Reason: ${reason || "Not specified"}.`,
-          icon: "success",
-          confirmButtonColor: "#061E8A",
-          timer: 1500,
-          showConfirmButton: false
-        });
+        toast.success(`Supplier "${supplier.name}" removed successfully.`);
         fetchSuppliers();
       }
     } catch (err) {
       console.error("Failed to delete supplier:", err);
-      Swal.fire({
-        icon: "error",
-        title: "Delete Failed",
-        text: "Failed to remove the supplier from the server."
-      });
+      toast.error("Failed to remove the supplier from the server.");
     }
   };
 
@@ -788,21 +755,12 @@ export default function SupplierManagement() {
 
     try {
       await approveSupplierRequest(req.id);
-      Swal.fire({
-        title: "Approved!",
-        text: `Supplier "${req.name}" is now active in the directory.`,
-        icon: "success",
-        confirmButtonColor: "#061E8A",
-        background: "#ffffff",
-        customClass: {
-          popup: "rounded-2xl"
-        }
-      });
+      toast.success(`Supplier "${req.name}" is now active in the directory.`);
       fetchSuppliers();
       fetchSupplierRequests?.();
     } catch (e) {
       console.error("Failed to approve supplier:", e);
-      Swal.fire("Error", "Failed to approve supplier request.", "error");
+      toast.error("Failed to approve supplier request.");
     }
   };
 
@@ -817,20 +775,11 @@ export default function SupplierManagement() {
 
     try {
       await rejectSupplierRequest(req.id);
-      Swal.fire({
-        title: "Rejected",
-        text: `Supplier request for "${req.name}" was rejected and removed. Reason: ${reason || "Not specified"}.`,
-        icon: "info",
-        confirmButtonColor: "#061E8A",
-        background: "#ffffff",
-        customClass: {
-          popup: "rounded-2xl"
-        }
-      });
+      toast.success(`Supplier request for "${req.name}" rejected.`);
       fetchSupplierRequests?.();
     } catch (e) {
       console.error("Failed to reject supplier request:", e);
-      Swal.fire("Error", "Failed to reject supplier request.", "error");
+      toast.error("Failed to reject supplier request.");
     }
   };
 

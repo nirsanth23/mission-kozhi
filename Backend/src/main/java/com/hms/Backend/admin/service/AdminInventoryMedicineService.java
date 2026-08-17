@@ -23,6 +23,10 @@ import com.hms.Backend.pharmacist.model.MedicineStock;
 import com.hms.Backend.pharmacist.repository.MedicineRepository;
 import com.hms.Backend.pharmacist.repository.MedicineStockRepository;
 
+import com.hms.Backend.admin.model.DisposalRecord;
+import com.hms.Backend.admin.repository.DisposalRecordRepository;
+import org.springframework.security.core.context.SecurityContextHolder;
+
 @Service
 @Transactional
 public class AdminInventoryMedicineService {
@@ -41,6 +45,19 @@ public class AdminInventoryMedicineService {
 
     @Autowired
     private StockMovementRepository stockMovementRepository;
+
+    @Autowired
+    private DisposalRecordRepository disposalRecordRepository;
+
+    private String getCurrentUsername() {
+        try {
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.isAuthenticated()) {
+                return auth.getName();
+            }
+        } catch (Exception ignored) {}
+        return "Admin";
+    }
 
     public List<AdminInventoryMedicine> getAllMedicines() {
         List<AdminInventoryMedicine> list = adminMedRepository.findAll().stream()
@@ -181,6 +198,7 @@ public class AdminInventoryMedicineService {
         }
 
         StockMovement movement = new StockMovement();
+        movement.setDateTime(LocalDateTime.now());
         movement.setItem(med.getName());
         movement.setCategory("Medicines");
         movement.setBatchNo(batchId != null && !batchId.isBlank() ? batchId : med.getBatchId());
@@ -218,20 +236,42 @@ public class AdminInventoryMedicineService {
         return adminMedRepository.save(existing);
     }
 
-    public void deleteMedicine(Long id) {
+    public void deleteMedicine(Long id, String reason) {
         AdminInventoryMedicine existing = adminMedRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Admin Medicine not found"));
         existing.setDeleted(true);
         adminMedRepository.save(existing);
+
+        DisposalRecord record = new DisposalRecord();
+        record.setRecordType("MEDICINE");
+        record.setOriginalId(existing.getId());
+        record.setReferenceCode(existing.getSku());
+        record.setItemName(existing.getName());
+        record.setReason(reason != null && !reason.trim().isEmpty() ? reason : "Deleted");
+        record.setDetails("Group: " + existing.getGroup() + ", Supplier: " + existing.getSupplier() + ", DosageForm: " + existing.getDosageForm() + ", Strength: " + existing.getStrength() + ", Price: " + existing.getPrice());
+        record.setDisposedAt(LocalDateTime.now());
+        record.setDisposedBy(getCurrentUsername());
+        disposalRecordRepository.save(record);
     }
 
-    public AdminInventoryMedicine deleteStockBatch(Long medId, Long batchId) {
+    public AdminInventoryMedicine deleteStockBatch(Long medId, Long batchId, String reason) {
         AdminInventoryMedicine med = adminMedRepository.findById(medId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Admin Medicine not found"));
         AdminInventoryMedicineStock batch = adminStockRepository.findById(batchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Stock Batch not found"));
         batch.setDeleted(true);
         adminStockRepository.save(batch);
+
+        DisposalRecord record = new DisposalRecord();
+        record.setRecordType("STOCK_BATCH");
+        record.setOriginalId(batch.getId());
+        record.setReferenceCode(batch.getBatchId());
+        record.setItemName(med.getName() + " (Batch " + batch.getBatchId() + ")");
+        record.setReason(reason != null && !reason.trim().isEmpty() ? reason : "Deleted");
+        record.setDetails("Medicine ID: " + medId + ", Batch ID: " + batch.getBatchId() + ", Quantity: " + batch.getQuantity() + ", Expiry: " + batch.getExpiryDate());
+        record.setDisposedAt(LocalDateTime.now());
+        record.setDisposedBy(getCurrentUsername());
+        disposalRecordRepository.save(record);
 
         return getMedicineById(medId).orElse(med);
     }
@@ -360,6 +400,15 @@ public class AdminInventoryMedicineService {
                 pharmacyStockRepository.save(newStockBatch);
                 pharmacyMed.getStockBatches().add(newStockBatch);
             }
+
+            recordMedicineStockMovement(
+                    adminMed,
+                    chunk.batchId,
+                    chunk.qty,
+                    "OUT",
+                    "Pharmacy",
+                    "Admin (Stock Transfer)"
+            );
         }
 
         return adminMed;

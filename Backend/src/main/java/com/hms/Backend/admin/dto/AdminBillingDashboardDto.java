@@ -17,4 +17,11 @@ public class AdminBillingDashboardDto {
     
     private List<RevenuePoint> revenueTrends;
     private Double totalProcessedMonthlyRevenue;
+    private Double pharmacyTodayRevenue;
+    private Double pharmacyTotalRevenue;
+    private Long pharmacyBilledCount;
+    private Double outpatientTotalBilling;
+    private Double outpatientConsultationBilling;
+    private Double outpatientLabBilling;
+    private Double outpatientExtraServicesBilling;
 }

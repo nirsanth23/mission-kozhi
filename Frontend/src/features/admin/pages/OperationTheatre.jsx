@@ -16,7 +16,8 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import toast from 'react-hot-toast';
+import AdminConfirmModal from '../components/AdminConfirmModal';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -63,6 +64,8 @@ export default function OperationTheatre() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [resourceType, setResourceType] = useState('Surgeons');
   const [resourceDropdown, setResourceDropdown] = useState(false);
+  const [selectedSurgeryDetails, setSelectedSurgeryDetails] = useState(null);
+  const [emergencyProtocolTarget, setEmergencyProtocolTarget] = useState(null);
 
   /* ── Fetch live data ── */
   useEffect(() => {
@@ -300,11 +303,7 @@ export default function OperationTheatre() {
                                 backgroundColor: getSurgeryColor(surgery.surgeryType),
                               }}
                               title={`${surgery.procedureName} (${surgery.startTime} - ${surgery.endTime})`}
-                              onClick={() => Swal.fire({
-                                title: surgery.procedureName,
-                                html: `<p class="text-sm text-gray-600">Time: ${surgery.startTime} – ${surgery.endTime}</p><p class="text-sm text-gray-600">Room: ${surgery.otRoom}</p><p class="text-sm text-gray-600">Surgeon: ${surgery.surgeonName}</p><p class="text-sm text-gray-600">Type: ${surgery.surgeryType === 'emergency' ? '🚨 Emergency' : 'Scheduled'}</p>`,
-                                confirmButtonColor: '#0F2E6B',
-                              })}
+                              onClick={() => setSelectedSurgeryDetails(surgery)}
                             >
                               <div className="flex flex-col min-w-0">
                                 <span className="text-[10px] font-bold text-white/70 leading-none">
@@ -342,12 +341,7 @@ export default function OperationTheatre() {
               Check for conflicting resource schedules automatically.
             </p>
             <button
-              onClick={() => Swal.fire({
-                title: 'Schedule Surgery',
-                text: 'Surgery scheduling form will be available in next phase.',
-                icon: 'info',
-                confirmButtonColor: '#0F2E6B',
-              })}
+              onClick={() => toast("Surgery scheduling wizard will be available in next phase.", { icon: "ℹ️" })}
               className="w-full mt-4 bg-white text-[#0F2E6B] rounded-xl py-3 text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-blue-50 transition active:scale-[0.98] cursor-pointer"
             >
               <CirclePlus size={16} />
@@ -497,13 +491,7 @@ export default function OperationTheatre() {
                     )}
                     {room.isEmergency && (
                         <button
-                          onClick={() => Swal.fire({
-                            title: '🚨 Emergency Protocol',
-                            text: 'All emergency resources have been notified. Trauma team is being assembled.',
-                            icon: 'warning',
-                            confirmButtonColor: '#DC2626',
-                            confirmButtonText: 'Acknowledged',
-                          })}
+                          onClick={() => setEmergencyProtocolTarget(room)}
                           className="w-full mt-3 bg-red-600 text-white text-[12px] font-bold py-2.5 rounded-xl hover:bg-red-700 transition active:scale-[0.98] cursor-pointer"
                         >
                           Emergency Protocol
@@ -540,6 +528,45 @@ export default function OperationTheatre() {
         )}
 
       </div>
+
+      <AdminConfirmModal
+        open={!!selectedSurgeryDetails}
+        title={selectedSurgeryDetails?.procedureName || "Surgery Details"}
+        message={
+          selectedSurgeryDetails ? (
+            <span className="block text-left space-y-1.5 text-xs text-slate-600">
+              <span className="block"><strong>Time Slot:</strong> {selectedSurgeryDetails.startTime} – {selectedSurgeryDetails.endTime}</span>
+              <span className="block"><strong>OT Room:</strong> {selectedSurgeryDetails.otRoom}</span>
+              <span className="block"><strong>Lead Surgeon:</strong> {selectedSurgeryDetails.surgeonName || 'Unassigned'}</span>
+              <span className="block"><strong>Classification:</strong> {selectedSurgeryDetails.surgeryType === 'emergency' ? '🚨 Emergency Procedure' : 'Scheduled Procedure'}</span>
+            </span>
+          ) : ""
+        }
+        hideCancel={true}
+        confirmText="Close"
+        confirmColor="bg-[#061E8A] hover:bg-[#04155f]"
+        iconType="info"
+        onConfirm={() => setSelectedSurgeryDetails(null)}
+        onCancel={() => setSelectedSurgeryDetails(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!emergencyProtocolTarget}
+        title="🚨 Emergency Protocol Activated"
+        message={
+          emergencyProtocolTarget ? (
+            <span>
+              All emergency trauma resources have been notified for <strong>{emergencyProtocolTarget.roomName}</strong>. Trauma response team is being assembled.
+            </span>
+          ) : ""
+        }
+        hideCancel={true}
+        confirmText="Acknowledged"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616]"
+        iconType="danger"
+        onConfirm={() => setEmergencyProtocolTarget(null)}
+        onCancel={() => setEmergencyProtocolTarget(null)}
+      />
 
     </section>
   );

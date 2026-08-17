@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertTriangle, AlertOctagon, Bell, ChevronRight, CheckCircle } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
@@ -42,9 +42,25 @@ function StatCard({ title, value, trend, isAlert, alertType, isBlueBorder, textC
 
 export default function Notifications() {
   const navigate = useNavigate();
-  const { medicines } = useMedicines();
+  const { medicines, fetchMedicines } = useMedicines();
   const { pendingPrescriptions } = usePrescription();
   const { preferences } = usePharmacistPreferences();
+  const [syncVersion, setSyncVersion] = useState(0);
+
+  useEffect(() => {
+    const handleSync = () => {
+      setSyncVersion((v) => v + 1);
+      fetchMedicines?.();
+    };
+    window.addEventListener("storage", handleSync);
+    window.addEventListener("hms_notification_added", handleSync);
+    window.addEventListener("pharmacist-notifications-sync", handleSync);
+    return () => {
+      window.removeEventListener("storage", handleSync);
+      window.removeEventListener("hms_notification_added", handleSync);
+      window.removeEventListener("pharmacist-notifications-sync", handleSync);
+    };
+  }, [fetchMedicines]);
 
   // Build and sort once per dependency change so all alert cards stay derived from one consistent source.
   const notifications = useMemo(
@@ -56,7 +72,7 @@ export default function Notifications() {
           pendingCount: pendingPrescriptions.length,
         })
       ),
-    [medicines, pendingPrescriptions.length, preferences]
+    [medicines, pendingPrescriptions.length, preferences, syncVersion]
   );
 
   const { readNotificationIds } = useReadNotifications(notifications, {

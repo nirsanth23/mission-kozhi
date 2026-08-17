@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import Swal from '../utils/DoctorSwal';
+import { generatePagination } from '../../../utils/pagination';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorPatients } from '../api/patientsApi';
 
@@ -804,19 +805,28 @@ const OTManagement = () => {
                 <ChevronLeft size={16} />
               </button>
               
-              {Array.from({ length: totalPages }, (_, i) => (
-                <button
-                  type="button"
-                  key={i + 1}
-                  onClick={() => setCurrentPage(i + 1)}
-                  className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
-                    ${currentPage === i + 1 
-                      ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
-                      : 'border border-gray-200 text-gray-600 hover:bg-gray-50 bg-white'}`}
-                >
-                  {i + 1}
-                </button>
-              ))}
+              {generatePagination(currentPage, totalPages).map((page, idx) => {
+                if (page === '...') {
+                  return (
+                    <span key={`dots-${idx}`} className="w-7 h-7 flex items-center justify-center text-gray-400 text-[12px] font-bold">
+                      ...
+                    </span>
+                  );
+                }
+                return (
+                  <button
+                    type="button"
+                    key={`page-${page}`}
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
+                      ${currentPage === page 
+                        ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
+                        : 'border border-gray-200 text-gray-600 hover:bg-gray-50 bg-white'}`}
+                  >
+                    {page}
+                  </button>
+                );
+              })}
 
               <button 
                 type="button"
@@ -837,3 +847,5 @@ const OTManagement = () => {
 };
 
 export default OTManagement;
+
+

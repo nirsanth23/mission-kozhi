@@ -306,9 +306,11 @@ public class NurseSupplyRequestService {
         adminItem.setStock(adminStock + quantity);
         inventoryItemRepository.save(adminItem);
 
+        String returnBatchId = generateReturnBatchId(adminItem);
+
         InventoryItemStockBatch returnBatch = new InventoryItemStockBatch();
         returnBatch.setInventoryItem(adminItem);
-        returnBatch.setBatchId("RETURN-" + System.currentTimeMillis());
+        returnBatch.setBatchId(returnBatchId);
         returnBatch.setQuantity(quantity);
         returnBatch.setManufacturingDate(java.time.LocalDate.now(HOSPITAL_ZONE).toString());
         returnBatch.setExpiryDate(adminItem.getExpirationDate() != null ? adminItem.getExpirationDate().toString() : "");
@@ -330,7 +332,7 @@ public class NurseSupplyRequestService {
             notification.setTitle("Equipment Returned");
             notification.setMessage(quantity + " units of " + adminItem.getName()
                     + " returned from " + (nurseItem.getLocation() != null ? nurseItem.getLocation() : "Nurse Unit")
-                    + " to Admin Store.");
+                    + " to Admin Store under Batch " + returnBatchId + ".");
             notification.setType("EQUIPMENT_RETURN");
             notification.setRead(false);
             notification.setCreatedAt(LocalDateTime.now(HOSPITAL_ZONE));
@@ -341,6 +343,54 @@ public class NurseSupplyRequestService {
         }
 
         return savedNurseItem;
+    }
+
+    private String generateReturnBatchId(InventoryItem item) {
+        String baseCode;
+        if (item.getSku() != null && !item.getSku().isBlank()) {
+            String sku = item.getSku().trim();
+            if (sku.toUpperCase().startsWith("SKU-")) {
+                baseCode = sku.substring(4).toUpperCase();
+            } else {
+                baseCode = sku.toUpperCase();
+            }
+        } else {
+            String cat = item.getCategory() != null ? item.getCategory().toLowerCase() : "equ";
+            String catCode = "EQU";
+            if (cat.contains("med")) {
+                catCode = "MED";
+            } else if (cat.contains("con")) {
+                catCode = "CON";
+            } else if (cat.contains("equ")) {
+                catCode = "EQU";
+            } else if (cat.length() >= 3) {
+                catCode = cat.substring(0, 3).toUpperCase();
+            }
+            String itemCode = String.format("%03d", item.getId() != null ? item.getId() : 1);
+            baseCode = catCode + "-" + itemCode;
+        }
+
+        String prefix = "RETURN-" + baseCode;
+
+        List<InventoryItemStockBatch> batches = inventoryItemStockBatchRepository.findByInventoryItemId(item.getId());
+        int maxBatch = 0;
+        for (InventoryItemStockBatch b : batches) {
+            if (b.getBatchId() != null) {
+                String bid = b.getBatchId().toUpperCase();
+                if (bid.startsWith(prefix) || bid.startsWith("RETUN-" + baseCode)) {
+                    int lastB = bid.lastIndexOf("-B");
+                    if (lastB != -1 && lastB + 2 < bid.length()) {
+                        try {
+                            int num = Integer.parseInt(bid.substring(lastB + 2));
+                            if (num > maxBatch) {
+                                maxBatch = num;
+                            }
+                        } catch (NumberFormatException ignored) {}
+                    }
+                }
+            }
+        }
+        return prefix + "-B" + (maxBatch + 1);
     }
 
     private String getCurrentUserId() {
@@ -582,7 +632,7 @@ public class NurseSupplyRequestService {
         movement.setBatchNo(item.getBatchId() != null ? item.getBatchId() : (item.getSku() != null ? item.getSku() : "N/A"));
         movement.setType(resolveTransferMovementType(item.getCategory()));
         movement.setQty(-Math.abs(approvedQty));
-        movement.setSourceTarget("Pharmacy (" + request.getWardCode() + ")");
+        movement.setSourceTarget(request.getWardCode() != null ? request.getWardCode() : "Nurse Unit");
         movement.setUser("Admin (Approved Request)");
         stockMovementRepository.save(movement);
 

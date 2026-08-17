@@ -223,6 +223,11 @@ export const updateInventoryItemStockBatch = async (id, batchId, batchData) => {
   return response.data;
 };
 
+export const mergeInventoryItemReturnBatch = async (id, batchId) => {
+  const response = await axios.post(`${API_BASE}/inventory/${id}/batches/${batchId}/merge-return`);
+  return response.data;
+};
+
 // Admin Inventory Medicine endpoints
 export const getAdminInventoryMedicines = async () => {
   const response = await adminAxios.get(`${API_BASE}/inventory-medicines`);

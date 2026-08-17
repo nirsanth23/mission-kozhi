@@ -1,8 +1,20 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, X, Plus, Calendar, Boxes, DollarSign, RefreshCw, Info, Tag, Truck } from "lucide-react";
-import Swal from "sweetalert2";
-import { getAllInventoryItems, createInventoryItem } from "../../../services/adminService";
+import toast from "react-hot-toast";
+import { 
+  ArrowLeft, 
+  Boxes, 
+  Tag, 
+  DollarSign, 
+  Truck, 
+  Calendar, 
+  Layers, 
+  AlertCircle, 
+  Info,
+  Check,
+  ChevronDown
+} from "lucide-react";
+import { createInventoryItem, getAllInventoryItems } from "../../../services/adminService";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 
 export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry }) {
@@ -68,28 +80,6 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
       batchId: generated.batchId
     }));
   };
-
-  // Premium Hospital-Themed Alert Mixin
-  const HospitalAlert = Swal.mixin({
-    width: '320px',
-    padding: '1.5rem',
-    color: '#0f172a',
-    borderRadius: '12px',
-    confirmButtonColor: '#061E8A',
-    confirmButtonText: 'Continue',
-    customClass: {
-      popup: 'shadow-2xl border border-gray-100 font-sans',
-      title: 'text-lg font-bold tracking-tight',
-      htmlContainer: 'text-sm text-gray-500 font-medium'
-    },
-    buttonsStyling: true,
-    showClass: {
-      popup: 'animate__animated animate__fadeIn animate__faster'
-    },
-    hideClass: {
-      popup: 'animate__animated animate__fadeOut animate__faster'
-    }
-  });
 
   // Auto-generation helpers
   const generateAutoCodesForList = (items, category) => {
@@ -190,23 +180,11 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
       };
 
       await createInventoryItem(newStockItem);
-
-      HospitalAlert.fire({
-        icon: 'success',
-        title: 'Stock Item Added',
-        text: `"${newStockItem.name}" has been registered successfully.`,
-        timer: 1500,
-        showConfirmButton: false
-      }).then(() => {
-        navigate(fixedCategory ? "/admin/laundry" : "/admin/inventory-control");
-      });
+      toast.success(`"${newStockItem.name}" registered successfully.`);
+      navigate(fixedCategory ? "/admin/laundry" : "/admin/inventory-control");
     } catch (err) {
       console.error(err);
-      HospitalAlert.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to write stock item to backend database.'
-      });
+      toast.error('Failed to write stock item to backend database.');
     } finally {
       setIsSaving(false);
     }

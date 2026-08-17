@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { validateDutyOverlap } from "../../../services/adminService";
-import Swal from "sweetalert2";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 import {
   Check,
@@ -185,12 +185,7 @@ const isPastSlot = (dateInput, timeStr = null) => {
 };
 
 const showPastWarning = () => {
-  Swal.fire({
-    icon: "warning",
-    title: "Past Duty Schedule Not Allowed",
-    text: "You cannot schedule or modify duty assignments for past dates or past times.",
-    confirmButtonColor: "#061E8A",
-  });
+  toast.error("You cannot schedule or modify duty assignments for past dates or times.");
 };
 
 const getSectionShortLabel = (title) => {
@@ -259,6 +254,8 @@ export default function DutySchedule() {
   const [overrides, setOverrides] = useState({});
   const [oppositeCategorySections, setOppositeCategorySections] = useState([]);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [removeStaffTarget, setRemoveStaffTarget] = useState(null);
+  const [conflictModalData, setConflictModalData] = useState(null);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -1199,22 +1196,11 @@ export default function DutySchedule() {
       const formattedShift = conflictingShiftLabel.includes("Shift") ? conflictingShiftLabel : `${conflictingShiftLabel} shift`;
 
       return new Promise((resolve) => {
-        Swal.fire({
-          icon: "warning",
-          title: "Schedule Conflict Warning",
-          html: `
-            <div class="text-left text-slate-600 text-sm space-y-2 mt-2">
-              <p>Nurse <strong class="text-slate-800">${nurseDisplay}</strong> is currently assigned to <strong class="text-slate-800">${conflictingSectionTitle}</strong> for the <strong>${formattedShift}</strong> on this date.</p>
-              <p class="pt-2 font-medium text-slate-700">Would you still like to proceed with this assignment?</p>
-            </div>
-          `,
-          showCancelButton: true,
-          confirmButtonText: "Yes, Assign anyway",
-          cancelButtonText: "Cancel",
-          confirmButtonColor: "#061E8A",
-          cancelButtonColor: "#64748b",
-        }).then((result) => {
-          resolve(!result.isConfirmed); // true if cancelled (blocks save), false if confirmed (allows save)
+        setConflictModalData({
+          nurseDisplay,
+          conflictingSectionTitle,
+          formattedShift,
+          resolve
         });
       });
     }
@@ -1500,29 +1486,24 @@ export default function DutySchedule() {
     const staffToRemove = sections[sectionIndex]?.shifts[shiftIndex]?.staffByDay[dayIndex]?.[staffIndex] || "Staff";
     const staffDisplay = typeof staffToRemove === "object" ? staffToRemove.id || staffToRemove.name : staffToRemove;
 
-    Swal.fire({
-      icon: "warning",
-      title: "Remove Staff Assignment",
-      text: `Are you sure you want to remove ${staffDisplay} from this shift assignment?`,
-      showCancelButton: true,
-      confirmButtonText: "Yes, Remove",
-      cancelButtonText: "Cancel",
-      confirmButtonColor: "#dc2626",
-      cancelButtonColor: "#64748b",
-    }).then((result) => {
-      if (result.isConfirmed) {
-        setSections((prev) => {
-          const updated = [...prev];
-          const currentStaff = updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex];
-          if (Array.isArray(currentStaff)) {
-            updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = currentStaff.filter(
-              (_, idx) => idx !== staffIndex
-            );
-          }
-          return updated;
-        });
+    setRemoveStaffTarget({ sectionIndex, shiftIndex, dayIndex, staffIndex, staffDisplay });
+  };
+
+  const confirmRemoveStaffAction = () => {
+    if (!removeStaffTarget) return;
+    const { sectionIndex, shiftIndex, dayIndex, staffIndex, staffDisplay } = removeStaffTarget;
+    setRemoveStaffTarget(null);
+    setSections((prev) => {
+      const updated = [...prev];
+      const currentStaff = updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex];
+      if (Array.isArray(currentStaff)) {
+        updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = currentStaff.filter(
+          (_, idx) => idx !== staffIndex
+        );
       }
+      return updated;
     });
+    toast.success(`${staffDisplay} removed from shift.`);
   };
   
     const handleAssignMultiple = async (staffId) => {
@@ -2306,6 +2287,47 @@ export default function DutySchedule() {
 
         </div>
       )}
+
+      <AdminConfirmModal
+        open={!!removeStaffTarget}
+        title="Remove Staff Assignment"
+        message={`Are you sure you want to remove ${removeStaffTarget?.staffDisplay} from this shift assignment?`}
+        confirmText="Yes, Remove"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616]"
+        iconType="danger"
+        onConfirm={confirmRemoveStaffAction}
+        onCancel={() => setRemoveStaffTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!conflictModalData}
+        title="Schedule Conflict Warning"
+        message={
+          conflictModalData ? (
+            <div className="text-left text-slate-600 text-xs space-y-2">
+              <p>
+                Staff <strong>{conflictModalData.nurseDisplay}</strong> is currently assigned to <strong>{conflictModalData.conflictingSectionTitle}</strong> for the <strong>{conflictModalData.formattedShift}</strong> on this date.
+              </p>
+              <p className="font-semibold text-slate-700">
+                Would you still like to proceed with this assignment?
+              </p>
+            </div>
+          ) : ""
+        }
+        confirmText="Yes, Assign anyway"
+        cancelText="Cancel"
+        confirmColor="bg-[#061E8A] hover:bg-[#04155f]"
+        iconType="warning"
+        onConfirm={() => {
+          if (conflictModalData?.resolve) conflictModalData.resolve(false);
+          setConflictModalData(null);
+        }}
+        onCancel={() => {
+          if (conflictModalData?.resolve) conflictModalData.resolve(true);
+          setConflictModalData(null);
+        }}
+      />
     </div>
   );
 }

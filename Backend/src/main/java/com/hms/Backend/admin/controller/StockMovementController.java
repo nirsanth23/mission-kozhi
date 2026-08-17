@@ -22,6 +22,9 @@ public class StockMovementController {
 
     @PostMapping
     public ResponseEntity<StockMovement> createMovement(@RequestBody StockMovement stockMovement) {
+        if (stockMovement.getDateTime() == null) {
+            stockMovement.setDateTime(java.time.LocalDateTime.now());
+        }
         StockMovement saved = stockMovementRepository.save(stockMovement);
         return ResponseEntity.ok(saved);
     }

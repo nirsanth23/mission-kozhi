@@ -11,7 +11,7 @@ import {
 } from "recharts";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import {
   Calendar,
   Download,
@@ -139,7 +139,6 @@ export default function ReportsAnalytics() {
     const categories = {
       "Consumables": { name: "Consumables", Stock: 0 },
       "Equipment": { name: "Equipment", Stock: 0 },
-      "Laundry": { name: "Laundry", Stock: 0 },
       "Medicines": { name: "Medicines", Stock: 0 }
     };
 
@@ -164,14 +163,13 @@ export default function ReportsAnalytics() {
     const categories = {
       "Consumables": { name: "Consumables", Received: 0, Dispatched: 0 },
       "Equipment": { name: "Equipment", Received: 0, Dispatched: 0 },
-      "Laundry": { name: "Laundry", Received: 0, Dispatched: 0 },
       "Medicines": { name: "Medicines", Received: 0, Dispatched: 0 }
     };
 
     ledgerEntries.forEach(entry => {
       const cat = entry.category || "";
       // Map general inventory categories, any other category (e.g. medicine groups, pharmacy) maps to Medicines
-      const chartCat = ["Consumables", "Equipment", "Laundry"].includes(cat) ? cat : "Medicines";
+      const chartCat = ["Consumables", "Equipment"].includes(cat) ? cat : "Medicines";
 
       if (categories[chartCat]) {
         const qty = entry.qty || 0;
@@ -268,27 +266,58 @@ export default function ReportsAnalytics() {
 
   useEffect(() => {
     const loadLedger = async () => {
-      let activeMovements = [];
+      let dbMovements = [];
+      let localMovements = [];
+      try {
+        const savedMovements = localStorage.getItem("hms_stock_movements");
+        if (savedMovements) {
+          localMovements = JSON.parse(savedMovements);
+        }
+      } catch (localError) {
+        console.error("Failed to parse local stock movements:", localError);
+      }
+
       try {
         const data = await getStockMovements();
-        if (data) {
-          activeMovements = data;
+        if (data && Array.isArray(data)) {
+          dbMovements = data;
         }
       } catch (e) {
         console.error("Failed to fetch stock movements from database:", e);
-        try {
-          const savedMovements = localStorage.getItem("hms_stock_movements");
-          if (savedMovements) {
-            activeMovements = JSON.parse(savedMovements);
-          }
-        } catch (localError) {
-          console.error("Failed to parse local stock movements:", localError);
-        }
       }
-      setLedgerEntries([...activeMovements, ...INITIAL_LEDGER_ENTRIES]);
+
+      // Combine db and local entries without duplication
+      const combined = [...dbMovements];
+      localMovements.forEach(local => {
+        const isDuplicate = combined.some(db =>
+          db.item === local.item &&
+          db.batchNo === local.batchNo &&
+          db.type === local.type &&
+          Number(db.qty) === Number(local.qty) &&
+          (db.dateTime === local.dateTime || String(db.id) === String(local.id))
+        );
+        if (!isDuplicate) {
+          combined.push(local);
+        }
+      });
+
+      const cleanEntries = [...combined, ...INITIAL_LEDGER_ENTRIES].map(entry => ({
+        ...entry,
+        sourceTarget: (entry.sourceTarget || "")
+          .replace(/^Pharmacy\s*\((.*)\)$/i, "$1")
+          .replace(/^Pharmacy\s*Unit$/i, "Pharmacy")
+      }));
+      setLedgerEntries(cleanEntries);
     };
 
     loadLedger();
+
+    window.addEventListener("storage", loadLedger);
+    window.addEventListener("stock_movements_updated", loadLedger);
+    return () => {
+      window.removeEventListener("storage", loadLedger);
+      window.removeEventListener("stock_movements_updated", loadLedger);
+    };
   }, []);
 
   // Pagination state
@@ -400,20 +429,10 @@ export default function ReportsAnalytics() {
 
       // Save PDF output
       doc.save(`Stock_Report_Ledger_${new Date().toISOString().split("T")[0]}.pdf`);
-
-      Swal.fire({
-        icon: "success",
-        title: "PDF Report Generated",
-        text: "Successfully downloaded the comprehensive inventory ledger report.",
-        confirmButtonColor: "#061E8A"
-      });
+      toast.success("Successfully downloaded the comprehensive inventory ledger report.");
     } catch (err) {
       console.error("Failed to generate PDF:", err);
-      Swal.fire({
-        icon: "error",
-        title: "PDF Generation Failed",
-        text: "Could not compile pdf report. Check browser console."
-      });
+      toast.error("Could not compile PDF report.");
     }
   };
 

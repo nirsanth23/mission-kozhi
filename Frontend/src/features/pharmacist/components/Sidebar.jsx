@@ -34,6 +34,21 @@ export default function Sidebar() {
     const { medicines } = useMedicines();
     const { pendingPrescriptions } = usePrescription();
     const { preferences } = usePharmacistPreferences();
+    const [syncVersion, setSyncVersion] = useState(0);
+
+    useEffect(() => {
+        const handleSync = () => {
+            setSyncVersion((v) => v + 1);
+        };
+        window.addEventListener("storage", handleSync);
+        window.addEventListener("hms_notification_added", handleSync);
+        window.addEventListener("pharmacist-notifications-sync", handleSync);
+        return () => {
+            window.removeEventListener("storage", handleSync);
+            window.removeEventListener("hms_notification_added", handleSync);
+            window.removeEventListener("pharmacist-notifications-sync", handleSync);
+        };
+    }, []);
 
     const notifications = useMemo(
         () =>
@@ -44,7 +59,7 @@ export default function Sidebar() {
                     pendingCount: pendingPrescriptions.length,
                 })
             ),
-        [medicines, pendingPrescriptions.length, preferences]
+        [medicines, pendingPrescriptions.length, preferences, syncVersion]
     );
 
     const { readNotificationIds } = useReadNotifications(notifications);

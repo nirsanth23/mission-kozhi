@@ -19,8 +19,8 @@ public class AmbulanceBooking {
     @Column(name = "patient_name", nullable = false)
     private String patientName;
 
-    @Column(name = "patient_id")
-    private String patientId;
+    @Column(name = "booking_id")
+    private String bookingId;
 
     @Column(name = "pickup_location", nullable = false)
     private String pickupLocation;

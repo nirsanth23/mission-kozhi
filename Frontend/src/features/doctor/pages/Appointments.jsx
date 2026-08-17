@@ -140,8 +140,6 @@ const Appointments = () => {
   const [appointmentsError, setAppointmentsError] = useState('');
   const [doctorCode, setDoctorCode] = useState('');
   const [loadingDoctor, setLoadingDoctor] = useState(true);
-
-  const [activeMenu, setActiveMenu] = useState(null);
   const [scheduleTab, setScheduleTab] = useState('Day');
 
   // Time slot form states
@@ -538,32 +536,6 @@ const Appointments = () => {
                         )}
                       </div>
 
-                      <div className="relative">
-                        <button 
-                          onClick={() => setActiveMenu(activeMenu === app.id ? null : app.id)}
-                          className="text-gray-400 hover:text-gray-600 p-1 outline-none bg-transparent"
-                          aria-label="Appointment Actions"
-                        >
-                          <MoreVertical size={18} />
-                        </button>
-
-                          {activeMenu === app.id && (
-                            <div className="absolute right-0 mt-2 w-40 bg-white rounded-xl shadow-xl border border-gray-150 z-50 py-2">
-                              <button 
-                                onClick={() => setActiveMenu(null)}
-                                className="w-full text-left px-4 py-2 text-[12px] font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2 outline-none bg-transparent"
-                              >
-                                <RotateCcw size={14} className="text-[#4DA3D4]" /> Reschedule
-                              </button>
-                              <button 
-                                onClick={() => handleCancel(app.id)}
-                                className="w-full text-left px-4 py-2 text-[12px] font-bold text-[#D84B4B] hover:bg-red-50 flex items-center gap-2 outline-none bg-transparent"
-                              >
-                                <XCircle size={14} /> Cancel
-                              </button>
-                            </div>
-                          )}
-                        </div>
                       </div>
                     </div>
                   );
