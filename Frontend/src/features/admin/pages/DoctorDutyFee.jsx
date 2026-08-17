@@ -28,7 +28,19 @@ const EMPTY_FEES = {
   emergency: "Rs 0.00",
 };
 
-export default function DutySchedule() {
+const parse12HourTo24Hour = (time12h) => {
+  if (!time12h) return "";
+  const m = String(time12h).match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return String(time12h);
+  let h = parseInt(m[1], 10);
+  const min = m[2];
+  const ampm = m[3] ? m[3].toUpperCase() : "";
+  if (ampm === "PM" && h < 12) h += 12;
+  if (ampm === "AM" && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${min}`;
+};
+
+export default function DoctorDutyFee() {
   const [doctorGroups, setDoctorGroups] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState(EMPTY_DOCTOR);
   const [isDoctorDropdownOpen, setIsDoctorDropdownOpen] = useState(false);
@@ -1107,13 +1119,13 @@ export default function DutySchedule() {
 
                 {isDoctorDropdownOpen && (
                   <div className="absolute top-full left-0 z-30 mt-2 w-[360px] max-h-[380px] overflow-y-auto rounded-2xl border border-[#d5dde8] bg-white p-4 shadow-xl">
-                    {doctorGroups.map((group) => (
+                    {(doctorGroups || []).map((group) => (
                       <div key={group.title} className="mb-5 last:mb-0">
                         <h4 className="mb-2 text-[20px] font-semibold italic text-[#1f2937] underline decoration-1 underline-offset-4">
                           {group.title}
                         </h4>
                         <div className="space-y-2">
-                          {group.doctors.map((doctor) => (
+                          {(group.doctors || []).map((doctor) => (
                             <button
                               key={`${group.title}-${doctor.id}`}
                               type="button"
@@ -1338,7 +1350,7 @@ export default function DutySchedule() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2.5">
-                      {item.slots.map((slot, slotIndex) => {
+                      {((item && item.slots) || []).map((slot, slotIndex) => {
                         const dateStr = getDateStringForDayIndex(dayIndex);
                         const key = `${dateStr}_${slot.from}_${slot.to}`;
                         const isSlotOff = overrides[key] !== undefined ? overrides[key] : (slot.active === false);
@@ -1695,6 +1707,8 @@ function WardDutyView({
   goToPreviousWeek, goToNextWeek,
   getDateStringForDayIndex, isPastSlot, showPastWarning,
 }) {
+  const [removeDoctorTarget, setRemoveDoctorTarget] = useState(null);
+
   const getDayDateStr = (dayIndex) => {
     if (typeof getDateStringForDayIndex === "function") {
       return getDateStringForDayIndex(dayIndex);
@@ -2329,22 +2343,14 @@ function WardAssignDoctorModal({
               <p>
                 Doctor <strong>{conflictDoctorTarget.doctorRecord?.doctorName} ({conflictDoctorTarget.doctorRecord?.doctorId})</strong> is currently assigned to <strong>{conflictDoctorTarget.conflictingRoomName}</strong> for the <strong>{conflictDoctorTarget.conflictingShift}</strong> on this date.
               </p>
-              <p className="font-semibold text-slate-700">
-                Would you still like to proceed with this assignment?
-              </p>
             </div>
           ) : ""
         }
-        confirmText="Yes, Assign anyway"
-        cancelText="Cancel"
+        confirmText="OK"
+        hideCancel={true}
         confirmColor="bg-[#061E8A] hover:bg-[#04155f]"
         iconType="warning"
-        onConfirm={() => {
-          if (conflictDoctorTarget?.executeAssign) {
-            conflictDoctorTarget.executeAssign();
-          }
-          setConflictDoctorTarget(null);
-        }}
+        onConfirm={() => setConflictDoctorTarget(null)}
         onCancel={() => setConflictDoctorTarget(null)}
       />
     </>

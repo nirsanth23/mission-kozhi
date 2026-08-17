@@ -36,6 +36,9 @@ public class DatabaseSchemaRepairRunner implements CommandLineRunner {
             
             log.info("Checking and adding day column to doctor_duty_ward table...");
             jdbcTemplate.execute("ALTER TABLE doctor_duty_ward ADD COLUMN IF NOT EXISTS day VARCHAR(50)");
+
+            // Restore any surgery status back to Scheduled if mistakenly marked Admitted
+            jdbcTemplate.execute("UPDATE surgeries SET status = 'Scheduled' WHERE LOWER(status) = 'admitted'");
             
         } catch (Exception e) {
             log.warn("Database repair alert: " + e.getMessage());
