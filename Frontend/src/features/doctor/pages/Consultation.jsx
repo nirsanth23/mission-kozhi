@@ -523,7 +523,8 @@ export default function Consultation() {
                   }
                 }
                 return [
-                  { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
+                  { label: 'Add Medical Notes', icon: FileText, path: `/doctor/patients/${id}/medical-notes`, color: 'text-[#8B5CF6]' },
+                    { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
                   { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
                   { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
                   surgeryAction,

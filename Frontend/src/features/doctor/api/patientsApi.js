@@ -123,3 +123,10 @@ export const getAllRegisteredPatients = async () => {
     name: p.name
   })) : [];
 };
+
+export const updatePatientAllergies = async (patientCode, allergies) => {
+  const response = await axios.post(`${API_BASE_CANDIDATES[0] || 'http://localhost:8081'}/api/allergies/patient/${patientCode}`, { allergies }, {
+    headers: getAuthHeader(),
+  });
+  return response.data;
+};

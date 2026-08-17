@@ -1,6 +1,7 @@
 package com.hms.Backend.doctor.service;
 
 import com.hms.Backend.doctor.dto.PatientTimelineDto;
+import com.hms.Backend.doctor.dto.ClinicalNoteAttachmentDto;
 import com.hms.Backend.doctor.dto.PatientVisitDetailedTimelineDto;
 import com.hms.Backend.doctor.dto.PrescriptionItemDto;
 import com.hms.Backend.doctor.dto.LabRequestItemDto;
@@ -27,6 +28,8 @@ public class PatientTimelineService {
 
     private final PatientVisitRepository visitRepository;
     private final DoctorReferralRepository referralRepository;
+    private final ClinicalNoteObservationRepository clinicalNoteObservationRepository;
+    private final PatientAllergyRepository patientAllergyRepository;
     private final InpatientHistoryRepository inpatientHistoryRepository;
     private final DoctorPrescriptionRepository prescriptionRepository;
     private final DoctorLabRequestRepository labRequestRepository;
@@ -188,6 +191,26 @@ public class PatientTimelineService {
                 endDto.setReferenceId(String.valueOf(sg.getId()) + "_end");
                 timeline.add(endDto);
             }
+        }
+
+        // 10. Medical Notes
+        List<ClinicalNoteObservation> medicalNotes = clinicalNoteObservationRepository.findByPatientCode(patientCode);
+        for (ClinicalNoteObservation note : medicalNotes) {
+            PatientTimelineDto dto = new PatientTimelineDto();
+            dto.setEventType("medical note");
+            dto.setTimestamp(note.getCreatedAt());
+            dto.setDescription("Medical note added by " + note.getDoctorName());
+            timeline.add(dto);
+        }
+
+        // 11. Allergies
+        List<PatientAllergy> allergies = patientAllergyRepository.findByPatientId(patientCode);
+        for (PatientAllergy allergy : allergies) {
+            PatientTimelineDto dto = new PatientTimelineDto();
+            dto.setEventType("allergy");
+            dto.setTimestamp(allergy.getCreatedAt());
+            dto.setDescription("Allergy recorded by " + allergy.getDoctorName());
+            timeline.add(dto);
         }
 
         Collections.sort(timeline);
@@ -383,6 +406,38 @@ public class PatientTimelineService {
                 endDto.setTotalDuration(durationStr);
                 timeline.add(endDto);
             }
+        }
+        // 8. Medical Notes
+        List<ClinicalNoteObservation> medicalNotes = clinicalNoteObservationRepository.findByPatientCode(patientCode);
+        for (ClinicalNoteObservation note : medicalNotes) {
+            PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
+            dto.setEventType("medical note");
+            dto.setTimestamp(note.getCreatedAt());
+            dto.setDescription("Medical note added by " + note.getDoctorName());
+            dto.setMedicalNoteText(note.getNoteText());
+            dto.setMedicalNoteDoctorName(note.getDoctorName());
+            if (note.getAttachments() != null) {
+                dto.setMedicalNoteAttachments(note.getAttachments().stream().map(att -> {
+                    ClinicalNoteAttachmentDto attDto = new ClinicalNoteAttachmentDto();
+                    attDto.setFileName(att.getFileName());
+                    attDto.setFileType(att.getFileType());
+                    attDto.setFileData(att.getFileData());
+                    return attDto;
+                }).collect(Collectors.toList()));
+            }
+            timeline.add(dto);
+        }
+
+        // 9. Allergies
+        List<PatientAllergy> allergies = patientAllergyRepository.findByPatientId(patientCode);
+        for (PatientAllergy allergy : allergies) {
+            PatientVisitDetailedTimelineDto dto = new PatientVisitDetailedTimelineDto();
+            dto.setEventType("allergy");
+            dto.setTimestamp(allergy.getCreatedAt());
+            dto.setDescription("Allergy recorded by " + allergy.getDoctorName());
+            dto.setAllergyDetails(allergy.getAllergyDetails());
+            dto.setAllergyDoctorName(allergy.getDoctorName());
+            timeline.add(dto);
         }
 
         Collections.sort(timeline);
