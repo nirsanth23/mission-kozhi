@@ -22,14 +22,21 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class InpatientAndAmbulanceRecepTest {
 
-    @InjectMocks private InpatientService inpatientService;
-    @InjectMocks private AmbulanceRecepService ambulanceRecepService;
+    @InjectMocks
+    private InpatientService inpatientService;
+    @InjectMocks
+    private AmbulanceRecepService ambulanceRecepService;
 
-    @Mock private InpatientRepository inpatientRepository;
-    @Mock private BedRepository bedRepository;
-    @Mock private PatientCleanupService patientCleanupService;
-    @Mock private InpatientBillingService inpatientBillingService;
-    @Mock private AmbulanceRecepRepository ambulanceRecepRepository;
+    @Mock
+    private InpatientRepository inpatientRepository;
+    @Mock
+    private BedRepository bedRepository;
+    @Mock
+    private PatientCleanupService patientCleanupService;
+    @Mock
+    private InpatientBillingService inpatientBillingService;
+    @Mock
+    private AmbulanceRecepRepository ambulanceRecepRepository;
 
     @Test
     void testSaveInpatient_OccupiesBed() {
@@ -96,7 +103,8 @@ public class InpatientAndAmbulanceRecepTest {
 
     @Test
     void testDischargeInpatient_FreesBedAndGeneratesBilling() {
-        // Since inpatientBillingService is lazy, we manually resolve mocks on inpatientService
+        // Since inpatientBillingService is lazy, we manually resolve mocks on
+        // inpatientService
         InpatientService service = new InpatientService();
         java.lang.reflect.Field repoField = getField(InpatientService.class, "inpatientRepository");
         java.lang.reflect.Field bedField = getField(InpatientService.class, "bedRepository");

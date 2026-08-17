@@ -751,482 +751,482 @@ function UploadReport() {
   // ─── No test selected state ───────────────────────────────────────────────
   if (!itemId) {
     return (
-    <div className="flex-1 overflow-auto flex items-center justify-center p-12">
-            <div className="bg-white p-10 rounded-3xl shadow-sm text-center max-w-md border border-gray-100">
-              <div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center mx-auto mb-5">
-                <AlertCircle size={32} className="text-amber-500" />
-              </div>
-              <h2 className="text-xl font-bold text-gray-800">No Test Selected</h2>
-              <p className="text-gray-500 mt-2 mb-8 text-sm">Please select a test from the processing list to enter results.</p>
-              <Link to="/lab/test-processing" className="bg-[#061E8A] text-white px-8 py-3 rounded-xl font-bold text-sm shadow-lg shadow-blue-900/20 inline-block">
-                Go to Test Queue
-              </Link>
-            </div>
+      <div className="flex-1 overflow-auto flex items-center justify-center p-12">
+        <div className="bg-white p-10 rounded-3xl shadow-sm text-center max-w-md border border-gray-100">
+          <div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <AlertCircle size={32} className="text-amber-500" />
           </div>
+          <h2 className="text-xl font-bold text-gray-800">No Test Selected</h2>
+          <p className="text-gray-500 mt-2 mb-8 text-sm">Please select a test from the processing list to enter results.</p>
+          <Link to="/lab/test-processing" className="bg-[#061E8A] text-white px-8 py-3 rounded-xl font-bold text-sm shadow-lg shadow-blue-900/20 inline-block">
+            Go to Test Queue
+          </Link>
+        </div>
+      </div>
     );
   }
 
   // ─── Main render ──────────────────────────────────────────────────────────
   return (
-        <div className="flex-1 overflow-auto">
-          <div className="max-w-[1400px] mx-auto px-6 py-6">
+    <div className="flex-1 overflow-auto">
+      <div className="max-w-[1400px] mx-auto px-6 py-6">
 
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
-              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
-              <span>›</span>
-              <span className="text-gray-600 font-semibold">Result Entry</span>
-            </div>
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+          <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+          <span>›</span>
+          <span className="text-gray-600 font-semibold">Result Entry</span>
+        </div>
 
-            {/* Page Title */}
-            <h1 className="text-2xl font-bold text-gray-900 mb-6">Result Entry</h1>
+        {/* Page Title */}
+        <h1 className="text-2xl font-bold text-gray-900 mb-6">Result Entry</h1>
 
-            {fetchLoading ? (
-              <div className="py-40 flex flex-col items-center gap-4 text-gray-400">
-                <Loader2 className="animate-spin text-[#061E8A]" size={40} />
-                <p className="text-sm font-semibold">Loading test configuration...</p>
+        {fetchLoading ? (
+          <div className="py-40 flex flex-col items-center gap-4 text-gray-400">
+            <Loader2 className="animate-spin text-[#061E8A]" size={40} />
+            <p className="text-sm font-semibold">Loading test configuration...</p>
+          </div>
+        ) : targetItem ? (
+          <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-6 items-start">
+
+            {/* ── Left Column ── */}
+            <div className="space-y-4 min-w-0">
+
+              {/* Info Strip Card */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 border-b border-gray-50 pb-4 mb-4">
+                  <div>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Order ID</p>
+                    <p className="text-sm font-bold text-[#061E8A]">{targetItem.barcode || `ORD-${targetItem.itemId}`}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Patient</p>
+                    <p className="text-sm font-bold text-gray-800">{targetItem.patientName}</p>
+                    <p className="text-xs text-gray-400">{targetItem.patientAge ?? 'N/A'}y / {targetItem.patientGender ?? 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Sample ID</p>
+                    <p className="text-sm font-bold text-gray-700">{targetItem.barcodeNumber || `SMP-${targetItem.itemId}`}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Sample Type</p>
+                    <p className="text-sm font-bold text-gray-700">{targetItem.sampleType || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Collected</p>
+                    <p className="text-sm font-bold text-gray-700">{formatCollectedTime(targetItem)}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-gray-500">Test</span>
+                    <span className="text-sm font-bold text-gray-800">{targetItem.testName}</span>
+                  </div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${getCategoryColor(targetItem.testName)}`}>
+                    {getCategoryLabel(targetItem.testName)}
+                  </span>
+                  {targetItem.priority === 'high' ? (
+                    <span className="text-[10px] font-black bg-red-50 text-red-600 px-2.5 py-1 rounded-full border border-red-100 uppercase tracking-widest flex items-center gap-1.5 shadow-[0_0_10px_rgba(220,38,38,0.3)]">
+                      <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span> Emergency
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500 uppercase tracking-wider border border-gray-200">
+                      Priority: {targetItem.priority || 'Normal'}
+                    </span>
+                  )}
+                  <div className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-amber-600">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    Pending
+                  </div>
+                </div>
               </div>
-            ) : targetItem ? (
-              <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-6 items-start">
 
-                {/* ── Left Column ── */}
-                <div className="space-y-4 min-w-0">
-
-                  {/* Info Strip Card */}
-                  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 border-b border-gray-50 pb-4 mb-4">
-                      <div>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Order ID</p>
-                        <p className="text-sm font-bold text-[#061E8A]">{targetItem.barcode || `ORD-${targetItem.itemId}`}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Patient</p>
-                        <p className="text-sm font-bold text-gray-800">{targetItem.patientName}</p>
-                        <p className="text-xs text-gray-400">{targetItem.patientAge ?? 'N/A'}y / {targetItem.patientGender ?? 'N/A'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Sample ID</p>
-                        <p className="text-sm font-bold text-gray-700">{targetItem.barcodeNumber || `SMP-${targetItem.itemId}`}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Sample Type</p>
-                        <p className="text-sm font-bold text-gray-700">{targetItem.sampleType || 'N/A'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Collected</p>
-                        <p className="text-sm font-bold text-gray-700">{formatCollectedTime(targetItem)}</p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-gray-500">Test</span>
-                        <span className="text-sm font-bold text-gray-800">{targetItem.testName}</span>
-                      </div>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${getCategoryColor(targetItem.testName)}`}>
-                        {getCategoryLabel(targetItem.testName)}
-                      </span>
-                      {targetItem.priority === 'high' ? (
-                        <span className="text-[10px] font-black bg-red-50 text-red-600 px-2.5 py-1 rounded-full border border-red-100 uppercase tracking-widest flex items-center gap-1.5 shadow-[0_0_10px_rgba(220,38,38,0.3)]">
-                          <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span> Emergency
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500 uppercase tracking-wider border border-gray-200">
-                          Priority: {targetItem.priority || 'Normal'}
-                        </span>
-                      )}
-                      <div className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-amber-600">
-                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                        Pending
-                      </div>
-                    </div>
+              {/* Test Results Card */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-gray-50">
+                  <div className="flex items-center gap-2">
+                    <ClipboardList size={18} className="text-[#061E8A]" />
+                    <h3 className="text-sm font-bold text-gray-800">Test Results</h3>
                   </div>
-
-                  {/* Test Results Card */}
-                  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
-                    <div className="flex items-center justify-between px-5 py-4 border-b border-gray-50">
-                      <div className="flex items-center gap-2">
-                        <ClipboardList size={18} className="text-[#061E8A]" />
-                        <h3 className="text-sm font-bold text-gray-800">Test Results</h3>
-                      </div>
-                      {/* Units toggle — only for numeric */}
-                      {(template?.resultType === 'NUMERIC' || template?.resultType === 'MULTIPLE_NUMERIC') && (
-                        <button
-                          onClick={() => setUnitMode(prev => prev === 'Conventional' ? 'SI' : 'Conventional')}
-                          className="flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-[#061E8A] transition-colors border border-gray-200 rounded-lg px-3 py-1.5 hover:border-[#061E8A]/30"
-                        >
-                          <ArrowUpDown size={12} />
-                          Units: {unitMode}
-                          <ChevronDown size={11} />
-                        </button>
-                      )}
-                    </div>
-                    <div className="p-5">
-                      {renderFormContent()}
-                    </div>
-
-                    {/* Overall Comments + Attachments */}
-                    <div className="px-5 pb-5">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-gray-50">
-                        {/* Overall Comments */}
-                        <div className="space-y-1.5">
-                          <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Overall Comments</label>
-                          <textarea
-                            placeholder="Enter overall interpretation or additional comments..."
-                            value={overallComments}
-                            onChange={e => setOverallComments(e.target.value)}
-                            rows={4}
-                            className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A]/40 resize-none transition-all"
-                          />
-                        </div>
-
-                        {/* Attachments */}
-                        <div className="space-y-1.5">
-                          <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Attachments</label>
-                          <div
-                            onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-                            onDragLeave={() => setDragOver(false)}
-                            onDrop={handleAttachmentDrop}
-                            onClick={() => fileInputRef.current?.click()}
-                            className={`h-[104px] border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${dragOver ? 'border-[#061E8A] bg-blue-50' : 'border-gray-200 hover:border-[#061E8A]/40 hover:bg-gray-50/50'}`}
-                          >
-                            {attachments.length > 0 ? (
-                              <div className="text-center px-3">
-                                <CheckCircle2 size={20} className="text-emerald-500 mx-auto mb-1" />
-                                <p className="text-xs font-bold text-gray-700">{attachments.length} file{attachments.length > 1 ? 's' : ''} attached</p>
-                                <p className="text-[10px] text-gray-400 mt-0.5">{attachments.map(f => f.name).join(', ')}</p>
-                              </div>
-                            ) : (
-                              <div className="text-center px-3">
-                                <Upload size={20} className="text-[#061E8A]/40 mx-auto mb-1.5" />
-                                <p className="text-xs font-semibold text-[#061E8A]">Drag & drop files here or <span className="underline">Browse Files</span></p>
-                                <p className="text-[10px] text-gray-400 mt-1">Max. 5 files, PDF / JPG / PNG, up to 10MB each</p>
-                              </div>
-                            )}
-                            <input
-                              ref={fileInputRef}
-                              type="file"
-                              className="hidden"
-                              multiple
-                              accept=".pdf,.jpg,.jpeg,.png"
-                              onChange={handleAttachmentInput}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Error message */}
-                      {Object.keys(errors).length > 0 && (
-                        <div className="mt-4 p-3 bg-red-50 rounded-xl border border-red-100 flex items-center gap-2 text-red-600 text-xs font-semibold">
-                          <AlertCircle size={14} /> Please complete all required fields before submitting.
-                        </div>
-                      )}
-
-                      {/* Correction notes from peer validator */}
-                      {validationNotes && (
-                        <div className="mt-4 p-4 bg-red-50 rounded-xl border border-red-200 flex items-start gap-3 text-red-800 text-xs font-semibold">
-                          <AlertCircle size={18} className="text-red-500 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <span className="font-bold text-red-950 uppercase tracking-widest text-[9px] block mb-1">CORRECTION REQUIRED BY VALIDATOR</span>
-                            <p className="text-red-800 leading-normal">{validationNotes}</p>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Draft restored banner */}
-                      {draftRestored && (
-                        <div className="mt-4 p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-center gap-2 text-amber-700 text-xs font-semibold">
-                          <CheckCircle2 size={14} className="text-amber-500" />
-                          Draft restored — last saved at {draftSavedAt ? new Date(draftSavedAt).toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : 'earlier'}. You can continue where you left off.
-                        </div>
-                      )}
-
-                      {/* Action Buttons */}
-                      <div className="flex items-center gap-3 mt-5">
-                        <button
-                          onClick={handleSubmit}
-                          disabled={loading}
-                          className="bg-[#061E8A] text-white px-6 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 hover:bg-[#041357] transition-all shadow-md shadow-blue-900/20 active:scale-95 disabled:opacity-60"
-                        >
-                          {loading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                          {loading ? 'Submitting...' : 'Submit for Validation'}
-                        </button>
-
-                        <button
-                          onClick={handleClearAll}
-                          className="border border-gray-200 text-gray-500 px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 hover:bg-gray-50 transition-colors"
-                        >
-                          <RotateCcw size={15} /> Clear All
-                        </button>
-                      </div>
-
-                      <p className="text-[10px] text-gray-400 mt-3 flex items-center gap-1.5">
-                        <Info size={11} /> Once submitted, results are final and visible to doctors.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Previous Test History — NA Section */}
-                  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
-                    <div className="flex items-center justify-between px-5 py-4 border-b border-gray-50">
-                      <div className="flex items-center gap-2">
-                        <History size={17} className="text-[#061E8A]" />
-                        <h3 className="text-sm font-bold text-gray-800">Previous Test History ({getCategoryLabel(targetItem.testName)})</h3>
-                      </div>
-                      <button className="text-xs font-bold text-[#061E8A] flex items-center gap-1 hover:underline transition-colors">
-                        View Full History <ArrowRight size={12} />
-                      </button>
-                    </div>
-
-                    {/* Table header */}
-                    <div className="grid grid-cols-[160px_160px_120px_1fr_1fr_1fr_1fr_60px] text-[10px] font-bold text-gray-400 uppercase tracking-wider px-5 py-2.5 border-b border-gray-50">
-                      <div>Date & Time</div>
-                      <div>Order ID</div>
-                      <div>Result Status</div>
-                      {template?.resultType === 'MULTIPLE_NUMERIC' && panelResults.slice(0, 4).map(p => (
-                        <div key={p.parameter} className="text-center truncate" title={`${p.parameter} (${p.unit})`}>{p.parameter.split(' ')[0]} ({p.unit})</div>
-                      ))}
-                      {template?.resultType === 'NUMERIC' && (
-                        <><div>Value</div><div>Unit</div><div>Flag</div><div /></>
-                      )}
-                      {(template?.resultType !== 'MULTIPLE_NUMERIC' && template?.resultType !== 'NUMERIC') && (
-                        <div className="col-span-4">Summary</div>
-                      )}
-                      <div className="text-center">Action</div>
-                    </div>
-
-                    {/* Data Rows or Empty State */}
-                    {testHistory.length === 0 ? (
-                      <div className="py-12 text-center">
-                        <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                          <History size={22} className="text-gray-300" />
-                        </div>
-                        <p className="text-sm font-semibold text-gray-400">No previous history available</p>
-                        <p className="text-xs text-gray-300 mt-1">Patient has no past results for this test.</p>
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-gray-50">
-                        {testHistory.map(row => (
-                          <div key={row.itemId} className="grid grid-cols-[160px_160px_120px_1fr_1fr_1fr_1fr_60px] items-center px-5 py-3 hover:bg-gray-50/50 transition-colors">
-                            <div className="text-xs font-semibold text-gray-800">{new Date(row.submittedAt).toLocaleString()}</div>
-                            <div className="text-xs font-bold text-[#061E8A]">{row.orderId}</div>
-                            <div><span className="px-2 py-1 bg-emerald-50 text-emerald-600 rounded-lg text-[10px] font-bold border border-emerald-100">{row.resultStatus}</span></div>
-
-                            {/* Dynamic columns based on resultType */}
-                            {template?.resultType === 'MULTIPLE_NUMERIC' ? (
-                              panelResults.slice(0, 4).map((p, idx) => {
-                                const matchedParam = row.parameters?.find(param => param.parameter === p.parameter);
-                                const isAbnormal = matchedParam?.flag === 'HIGH' || matchedParam?.flag === 'LOW';
-                                return (
-                                  <div key={idx} className="text-center text-xs font-semibold">
-                                    <span className={isAbnormal ? (matchedParam.flag === 'HIGH' ? 'text-red-600 font-bold' : 'text-[#061E8A] font-bold') : 'text-gray-700'}>
-                                      {matchedParam?.value || '-'}
-                                    </span>
-                                  </div>
-                                );
-                              })
-                            ) : template?.resultType === 'NUMERIC' ? (
-                              <>
-                                <div className="text-xs font-semibold text-gray-800">{row.valueNumber ?? '-'}</div>
-                                <div className="text-xs text-gray-500">{row.unit ?? '-'}</div>
-                                <div className="text-xs">
-                                  {row.flag && row.flag !== 'NORMAL' ? (
-                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${row.flag === 'HIGH' ? 'bg-red-50 text-red-600' : 'bg-[#061E8A]/10 text-[#061E8A]'}`}>
-                                      {row.flag}
-                                    </span>
-                                  ) : <span className="text-gray-400">-</span>}
-                                </div>
-                                <div />
-                              </>
-                            ) : (
-                              <>
-                                <div className="col-span-4 text-xs font-semibold text-gray-800 truncate pr-4">
-                                  {row.resultValue || '-'}
-                                </div>
-                              </>
-                            )}
-
-                            <div className="text-center">
-                              {row.pdfUrl ? (
-                                <button onClick={() => handleViewPdf(row.pdfUrl)} className="text-[#061E8A] flex items-center justify-center hover:scale-110 transition-transform mx-auto" title="View PDF">
-                                  <Eye size={18} />
-                                </button>
-                              ) : <span className="text-gray-300 text-xs">-</span>}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-
+                  {/* Units toggle — only for numeric */}
+                  {(template?.resultType === 'NUMERIC' || template?.resultType === 'MULTIPLE_NUMERIC') && (
+                    <button
+                      onClick={() => setUnitMode(prev => prev === 'Conventional' ? 'SI' : 'Conventional')}
+                      className="flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-[#061E8A] transition-colors border border-gray-200 rounded-lg px-3 py-1.5 hover:border-[#061E8A]/30"
+                    >
+                      <ArrowUpDown size={12} />
+                      Units: {unitMode}
+                      <ChevronDown size={11} />
+                    </button>
+                  )}
+                </div>
+                <div className="p-5">
+                  {renderFormContent()}
                 </div>
 
-                {/* ── Right Sidebar ── */}
-                <div className="space-y-4">
-
-                  {/* Patient Summary */}
-                  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                    <div className="flex items-center gap-2 mb-4">
-                      <User size={15} className="text-[#061E8A]" />
-                      <h3 className="text-sm font-bold text-gray-800">Patient Summary</h3>
+                {/* Overall Comments + Attachments */}
+                <div className="px-5 pb-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-gray-50">
+                    {/* Overall Comments */}
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Overall Comments</label>
+                      <textarea
+                        placeholder="Enter overall interpretation or additional comments..."
+                        value={overallComments}
+                        onChange={e => setOverallComments(e.target.value)}
+                        rows={4}
+                        className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A]/40 resize-none transition-all"
+                      />
                     </div>
-                    
-                    <div className="bg-[#EFF4FF] rounded-xl p-4">
-                      <p className="text-sm font-bold text-[#061E8A]">{targetItem.patientName}</p>
-                      <p className="text-xs text-gray-500 mt-0.5 mb-4">{targetItem.patientAge ?? 'N/A'} Years / {targetItem.patientGender ?? 'N/A'}</p>
 
-                      <div className="space-y-3 mb-4">
-                        {[
-                          ['UHID', targetItem.patientId || 'N/A'],
-                          ['Contact', targetItem.patientPhone || 'N/A'],
-                          ['Visit Type', 'OPD'],
-                          ['Physician', `Dr. ${targetItem.doctorName || 'N/A'}`],
-                        ].map(([label, val]) => (
-                          <div key={label} className="flex items-center justify-between">
-                            <span className="text-xs text-gray-500 font-medium">{label}</span>
-                            <span className="text-xs font-bold text-gray-800 text-right">{val}</span>
+                    {/* Attachments */}
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Attachments</label>
+                      <div
+                        onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+                        onDragLeave={() => setDragOver(false)}
+                        onDrop={handleAttachmentDrop}
+                        onClick={() => fileInputRef.current?.click()}
+                        className={`h-[104px] border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${dragOver ? 'border-[#061E8A] bg-blue-50' : 'border-gray-200 hover:border-[#061E8A]/40 hover:bg-gray-50/50'}`}
+                      >
+                        {attachments.length > 0 ? (
+                          <div className="text-center px-3">
+                            <CheckCircle2 size={20} className="text-emerald-500 mx-auto mb-1" />
+                            <p className="text-xs font-bold text-gray-700">{attachments.length} file{attachments.length > 1 ? 's' : ''} attached</p>
+                            <p className="text-[10px] text-gray-400 mt-0.5">{attachments.map(f => f.name).join(', ')}</p>
                           </div>
-                        ))}
+                        ) : (
+                          <div className="text-center px-3">
+                            <Upload size={20} className="text-[#061E8A]/40 mx-auto mb-1.5" />
+                            <p className="text-xs font-semibold text-[#061E8A]">Drag & drop files here or <span className="underline">Browse Files</span></p>
+                            <p className="text-[10px] text-gray-400 mt-1">Max. 5 files, PDF / JPG / PNG, up to 10MB each</p>
+                          </div>
+                        )}
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          className="hidden"
+                          multiple
+                          accept=".pdf,.jpg,.jpeg,.png"
+                          onChange={handleAttachmentInput}
+                        />
                       </div>
-
-                      <div className="h-px bg-[#061E8A]/10 my-3" />
-
-                      <button className="w-full flex items-center justify-between text-xs font-bold text-[#061E8A] hover:opacity-80 transition-opacity group">
-                        View Full Profile
-                        <ArrowRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
-                      </button>
                     </div>
                   </div>
 
-                  {/* Critical Value Alert */}
-                  {(criticalValues.length > 0 || (singleFlag && singleFlag !== 'NORMAL')) && (
-                    <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-5">
-                      <div className="flex items-center gap-2 mb-3">
-                        <AlertCircle size={15} className="text-red-500" />
-                        <h3 className="text-sm font-bold text-red-600">Critical Value Alert</h3>
-                      </div>
-                      <p className="text-xs text-gray-400 mb-4">Review abnormal/critical values before saving.</p>
-                      <div className="space-y-2">
-                        {criticalValues.map((p, i) => (
-                          <div key={i} className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5">
-                            <div>
-                              <p className="text-xs font-bold text-gray-700">{p.parameter}</p>
-                              <p className="text-[10px] text-gray-400 mt-0.5">{p.value} {p.unit}</p>
-                            </div>
-                            <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider ${p.flag === 'HIGH' ? 'bg-red-500 text-white' : 'bg-orange-400 text-white'}`}>
-                              {p.flag}
-                            </span>
-                          </div>
-                        ))}
-                        {singleFlag && singleFlag !== 'NORMAL' && (
-                          <div className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5">
-                            <div>
-                              <p className="text-xs font-bold text-gray-700">{template?.parameters?.[0]?.name}</p>
-                              <p className="text-[10px] text-gray-400 mt-0.5">{numericValue} {template?.parameters?.[0]?.unit}</p>
-                            </div>
-                            <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider ${singleFlag === 'HIGH' ? 'bg-red-500 text-white' : 'bg-orange-400 text-white'}`}>
-                              {singleFlag}
-                            </span>
-                          </div>
-                        )}
+                  {/* Error message */}
+                  {Object.keys(errors).length > 0 && (
+                    <div className="mt-4 p-3 bg-red-50 rounded-xl border border-red-100 flex items-center gap-2 text-red-600 text-xs font-semibold">
+                      <AlertCircle size={14} /> Please complete all required fields before submitting.
+                    </div>
+                  )}
+
+                  {/* Correction notes from peer validator */}
+                  {validationNotes && (
+                    <div className="mt-4 p-4 bg-red-50 rounded-xl border border-red-200 flex items-start gap-3 text-red-800 text-xs font-semibold">
+                      <AlertCircle size={18} className="text-red-500 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <span className="font-bold text-red-950 uppercase tracking-widest text-[9px] block mb-1">CORRECTION REQUIRED BY VALIDATOR</span>
+                        <p className="text-red-800 leading-normal">{validationNotes}</p>
                       </div>
                     </div>
                   )}
 
-                  {/* Quick Actions */}
-                  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                    <div className="flex items-center gap-2 mb-4">
-                      <Zap size={15} className="text-[#061E8A]" />
-                      <h3 className="text-sm font-bold text-gray-800">Quick Actions</h3>
+                  {/* Draft restored banner */}
+                  {draftRestored && (
+                    <div className="mt-4 p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-center gap-2 text-amber-700 text-xs font-semibold">
+                      <CheckCircle2 size={14} className="text-amber-500" />
+                      Draft restored — last saved at {draftSavedAt ? new Date(draftSavedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'earlier'}. You can continue where you left off.
                     </div>
-                    <div className="space-y-2.5">
+                  )}
 
-                       {/* Save Draft — active button */}
-                      <div
-                        onClick={async () => {
-                          if (savingDraft || !targetItem) return;
-                          setSavingDraft(true);
-                          try {
-                            const payload = {};
-                            if (template.resultType === 'NUMERIC') payload.valueNumber = parseFloat(numericValue) || null;
-                            if (template.resultType === 'MULTIPLE_NUMERIC') payload.panelResultsJson = JSON.stringify(panelResults);
-                            if (template.resultType === 'POSITIVE_NEGATIVE') {
-                              if (template.positiveNegativeOptions?.length > 1) payload.panelResultsJson = JSON.stringify(Object.entries(structuredFindings).map(([k, v]) => ({ parameter: k, result: v })));
-                              else { payload.resultValue = resultValue; payload.ctValue = ctValue ? parseFloat(ctValue) : null; }
-                            }
-                            if (template.resultType === 'SENSITIVITY_TABLE') {
-                              payload.organism = noGrowth ? 'No Growth' : organism;
-                              payload.sensitivityJson = JSON.stringify(Object.entries(sensitivity).map(([k, v]) => ({ antibiotic: k, result: v })));
-                              payload.interpretation = interpretation;
-                            }
-                            if (template.resultType === 'STRUCTURED_TEXT') payload.structuredFindingsJson = JSON.stringify(structuredFindings);
-                            if (template.resultType === 'FILE') payload.diagnosisSummary = diagnosisSummary;
-                            if (overallComments) payload.overallComments = overallComments;
-                            await saveLabDraft(targetItem.itemId, payload, attachments[0] || null);
-                            const now = new Date();
-                            setDraftSavedAt(now.toISOString());
-                            setDraftRestored(false);
-                            Swal.fire({ icon: 'success', title: 'Draft Saved!', text: 'Your entries are saved. You can continue later.', timer: 2000, timerProgressBar: true, showConfirmButton: false, toast: true, position: 'top-end' });
-                          } catch (err) {
-                            Swal.fire({ icon: 'error', title: 'Save Failed', text: err.response?.data?.message || 'Could not save draft.', confirmButtonColor: '#061E8A' });
-                          } finally {
-                            setSavingDraft(false);
-                          }
-                        }}
-                        className={`flex items-start gap-3 p-3 rounded-xl border border-[#061E8A]/20 bg-[#EFF4FF] cursor-pointer hover:bg-[#E0EAFF] transition-all select-none ${savingDraft ? 'opacity-60 cursor-wait' : ''}`}
-                      >
-                        <div className="w-8 h-8 bg-[#061E8A] rounded-lg flex items-center justify-center shrink-0">
-                          {savingDraft ? <Loader2 size={15} className="text-white animate-spin" /> : <Save size={15} className="text-white" />}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-[#061E8A]">Save Draft</p>
-                          <p className="text-[10px] text-[#061E8A]/60 mt-0.5">{draftSavedAt ? `Saved at ${new Date(draftSavedAt).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'})}` : 'Save current entries as draft'}</p>
-                        </div>
-                        {draftSavedAt && <CheckCircle2 size={14} className="text-green-500 shrink-0 mt-0.5" />}
-                      </div>
+                  {/* Action Buttons */}
+                  <div className="flex items-center gap-3 mt-5">
+                    <button
+                      onClick={handleSubmit}
+                      disabled={loading}
+                      className="bg-[#061E8A] text-white px-6 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 hover:bg-[#041357] transition-all shadow-md shadow-blue-900/20 active:scale-95 disabled:opacity-60"
+                    >
+                      {loading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                      {loading ? 'Submitting...' : 'Submit for Validation'}
+                    </button>
 
-                      {/* Auto-Populate from Analyzer — NA */}
-                      <div className="flex items-start gap-3 p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 opacity-50 cursor-not-allowed select-none">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center shrink-0">
-                          <RefreshCw size={15} className="text-gray-400" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-gray-600">Auto-Populate from Analyzer</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">Import results from connected analyzer</p>
-                        </div>
-                        <span className="text-[9px] bg-gray-200 text-gray-400 px-1.5 py-0.5 rounded font-bold uppercase shrink-0 mt-0.5">NA</span>
-                      </div>
+                    <button
+                      onClick={handleClearAll}
+                      className="border border-gray-200 text-gray-500 px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 hover:bg-gray-50 transition-colors"
+                    >
+                      <RotateCcw size={15} /> Clear All
+                    </button>
+                  </div>
 
-                      {/* Preview Report — NA */}
-                      <div className="flex items-start gap-3 p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 opacity-50 cursor-not-allowed select-none">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center shrink-0">
-                          <Eye size={15} className="text-gray-400" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-gray-600">Preview Report</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">Preview result before validation</p>
-                        </div>
-                        <span className="text-[9px] bg-gray-200 text-gray-400 px-1.5 py-0.5 rounded font-bold uppercase shrink-0 mt-0.5">NA</span>
-                      </div>
+                  <p className="text-[10px] text-gray-400 mt-3 flex items-center gap-1.5">
+                    <Info size={11} /> Once submitted, results are final and visible to doctors.
+                  </p>
+                </div>
+              </div>
 
+              {/* Previous Test History — NA Section */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-gray-50">
+                  <div className="flex items-center gap-2">
+                    <History size={17} className="text-[#061E8A]" />
+                    <h3 className="text-sm font-bold text-gray-800">Previous Test History ({getCategoryLabel(targetItem.testName)})</h3>
+                  </div>
+                  <button className="text-xs font-bold text-[#061E8A] flex items-center gap-1 hover:underline transition-colors">
+                    View Full History <ArrowRight size={12} />
+                  </button>
+                </div>
+
+                {/* Table header */}
+                <div className="grid grid-cols-[160px_160px_120px_1fr_1fr_1fr_1fr_60px] text-[10px] font-bold text-gray-400 uppercase tracking-wider px-5 py-2.5 border-b border-gray-50">
+                  <div>Date & Time</div>
+                  <div>Order ID</div>
+                  <div>Result Status</div>
+                  {template?.resultType === 'MULTIPLE_NUMERIC' && panelResults.slice(0, 4).map(p => (
+                    <div key={p.parameter} className="text-center truncate" title={`${p.parameter} (${p.unit})`}>{p.parameter.split(' ')[0]} ({p.unit})</div>
+                  ))}
+                  {template?.resultType === 'NUMERIC' && (
+                    <><div>Value</div><div>Unit</div><div>Flag</div><div /></>
+                  )}
+                  {(template?.resultType !== 'MULTIPLE_NUMERIC' && template?.resultType !== 'NUMERIC') && (
+                    <div className="col-span-4">Summary</div>
+                  )}
+                  <div className="text-center">Action</div>
+                </div>
+
+                {/* Data Rows or Empty State */}
+                {testHistory.length === 0 ? (
+                  <div className="py-12 text-center">
+                    <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                      <History size={22} className="text-gray-300" />
                     </div>
+                    <p className="text-sm font-semibold text-gray-400">No previous history available</p>
+                    <p className="text-xs text-gray-300 mt-1">Patient has no past results for this test.</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-50">
+                    {testHistory.map(row => (
+                      <div key={row.itemId} className="grid grid-cols-[160px_160px_120px_1fr_1fr_1fr_1fr_60px] items-center px-5 py-3 hover:bg-gray-50/50 transition-colors">
+                        <div className="text-xs font-semibold text-gray-800">{new Date(row.submittedAt).toLocaleString()}</div>
+                        <div className="text-xs font-bold text-[#061E8A]">{row.orderId}</div>
+                        <div><span className="px-2 py-1 bg-emerald-50 text-emerald-600 rounded-lg text-[10px] font-bold border border-emerald-100">{row.resultStatus}</span></div>
+
+                        {/* Dynamic columns based on resultType */}
+                        {template?.resultType === 'MULTIPLE_NUMERIC' ? (
+                          panelResults.slice(0, 4).map((p, idx) => {
+                            const matchedParam = row.parameters?.find(param => param.parameter === p.parameter);
+                            const isAbnormal = matchedParam?.flag === 'HIGH' || matchedParam?.flag === 'LOW';
+                            return (
+                              <div key={idx} className="text-center text-xs font-semibold">
+                                <span className={isAbnormal ? (matchedParam.flag === 'HIGH' ? 'text-red-600 font-bold' : 'text-[#061E8A] font-bold') : 'text-gray-700'}>
+                                  {matchedParam?.value || '-'}
+                                </span>
+                              </div>
+                            );
+                          })
+                        ) : template?.resultType === 'NUMERIC' ? (
+                          <>
+                            <div className="text-xs font-semibold text-gray-800">{row.valueNumber ?? '-'}</div>
+                            <div className="text-xs text-gray-500">{row.unit ?? '-'}</div>
+                            <div className="text-xs">
+                              {row.flag && row.flag !== 'NORMAL' ? (
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${row.flag === 'HIGH' ? 'bg-red-50 text-red-600' : 'bg-[#061E8A]/10 text-[#061E8A]'}`}>
+                                  {row.flag}
+                                </span>
+                              ) : <span className="text-gray-400">-</span>}
+                            </div>
+                            <div />
+                          </>
+                        ) : (
+                          <>
+                            <div className="col-span-4 text-xs font-semibold text-gray-800 truncate pr-4">
+                              {row.resultValue || '-'}
+                            </div>
+                          </>
+                        )}
+
+                        <div className="text-center">
+                          {row.pdfUrl ? (
+                            <button onClick={() => handleViewPdf(row.pdfUrl)} className="text-[#061E8A] flex items-center justify-center hover:scale-110 transition-transform mx-auto" title="View PDF">
+                              <Eye size={18} />
+                            </button>
+                          ) : <span className="text-gray-300 text-xs">-</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+
+            </div>
+
+            {/* ── Right Sidebar ── */}
+            <div className="space-y-4">
+
+              {/* Patient Summary */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <div className="flex items-center gap-2 mb-4">
+                  <User size={15} className="text-[#061E8A]" />
+                  <h3 className="text-sm font-bold text-gray-800">Patient Summary</h3>
+                </div>
+
+                <div className="bg-[#EFF4FF] rounded-xl p-4">
+                  <p className="text-sm font-bold text-[#061E8A]">{targetItem.patientName}</p>
+                  <p className="text-xs text-gray-500 mt-0.5 mb-4">{targetItem.patientAge ?? 'N/A'} Years / {targetItem.patientGender ?? 'N/A'}</p>
+
+                  <div className="space-y-3 mb-4">
+                    {[
+                      ['UHID', targetItem.patientId || 'N/A'],
+                      ['Contact', targetItem.patientPhone || 'N/A'],
+                      ['Visit Type', 'OPD'],
+                      ['Physician', `Dr. ${targetItem.doctorName || 'N/A'}`],
+                    ].map(([label, val]) => (
+                      <div key={label} className="flex items-center justify-between">
+                        <span className="text-xs text-gray-500 font-medium">{label}</span>
+                        <span className="text-xs font-bold text-gray-800 text-right">{val}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="h-px bg-[#061E8A]/10 my-3" />
+
+                  <button className="w-full flex items-center justify-between text-xs font-bold text-[#061E8A] hover:opacity-80 transition-opacity group">
+                    View Full Profile
+                    <ArrowRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Critical Value Alert */}
+              {(criticalValues.length > 0 || (singleFlag && singleFlag !== 'NORMAL')) && (
+                <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <AlertCircle size={15} className="text-red-500" />
+                    <h3 className="text-sm font-bold text-red-600">Critical Value Alert</h3>
+                  </div>
+                  <p className="text-xs text-gray-400 mb-4">Review abnormal/critical values before saving.</p>
+                  <div className="space-y-2">
+                    {criticalValues.map((p, i) => (
+                      <div key={i} className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5">
+                        <div>
+                          <p className="text-xs font-bold text-gray-700">{p.parameter}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">{p.value} {p.unit}</p>
+                        </div>
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider ${p.flag === 'HIGH' ? 'bg-red-500 text-white' : 'bg-orange-400 text-white'}`}>
+                          {p.flag}
+                        </span>
+                      </div>
+                    ))}
+                    {singleFlag && singleFlag !== 'NORMAL' && (
+                      <div className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5">
+                        <div>
+                          <p className="text-xs font-bold text-gray-700">{template?.parameters?.[0]?.name}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">{numericValue} {template?.parameters?.[0]?.unit}</p>
+                        </div>
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider ${singleFlag === 'HIGH' ? 'bg-red-500 text-white' : 'bg-orange-400 text-white'}`}>
+                          {singleFlag}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Quick Actions */}
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <div className="flex items-center gap-2 mb-4">
+                  <Zap size={15} className="text-[#061E8A]" />
+                  <h3 className="text-sm font-bold text-gray-800">Quick Actions</h3>
+                </div>
+                <div className="space-y-2.5">
+
+                  {/* Save Draft — active button */}
+                  <div
+                    onClick={async () => {
+                      if (savingDraft || !targetItem) return;
+                      setSavingDraft(true);
+                      try {
+                        const payload = {};
+                        if (template.resultType === 'NUMERIC') payload.valueNumber = parseFloat(numericValue) || null;
+                        if (template.resultType === 'MULTIPLE_NUMERIC') payload.panelResultsJson = JSON.stringify(panelResults);
+                        if (template.resultType === 'POSITIVE_NEGATIVE') {
+                          if (template.positiveNegativeOptions?.length > 1) payload.panelResultsJson = JSON.stringify(Object.entries(structuredFindings).map(([k, v]) => ({ parameter: k, result: v })));
+                          else { payload.resultValue = resultValue; payload.ctValue = ctValue ? parseFloat(ctValue) : null; }
+                        }
+                        if (template.resultType === 'SENSITIVITY_TABLE') {
+                          payload.organism = noGrowth ? 'No Growth' : organism;
+                          payload.sensitivityJson = JSON.stringify(Object.entries(sensitivity).map(([k, v]) => ({ antibiotic: k, result: v })));
+                          payload.interpretation = interpretation;
+                        }
+                        if (template.resultType === 'STRUCTURED_TEXT') payload.structuredFindingsJson = JSON.stringify(structuredFindings);
+                        if (template.resultType === 'FILE') payload.diagnosisSummary = diagnosisSummary;
+                        if (overallComments) payload.overallComments = overallComments;
+                        await saveLabDraft(targetItem.itemId, payload, attachments[0] || null);
+                        const now = new Date();
+                        setDraftSavedAt(now.toISOString());
+                        setDraftRestored(false);
+                        Swal.fire({ icon: 'success', title: 'Draft Saved!', text: 'Your entries are saved. You can continue later.', timer: 2000, timerProgressBar: true, showConfirmButton: false, toast: true, position: 'top-end' });
+                      } catch (err) {
+                        Swal.fire({ icon: 'error', title: 'Save Failed', text: err.response?.data?.message || 'Could not save draft.', confirmButtonColor: '#061E8A' });
+                      } finally {
+                        setSavingDraft(false);
+                      }
+                    }}
+                    className={`flex items-start gap-3 p-3 rounded-xl border border-[#061E8A]/20 bg-[#EFF4FF] cursor-pointer hover:bg-[#E0EAFF] transition-all select-none ${savingDraft ? 'opacity-60 cursor-wait' : ''}`}
+                  >
+                    <div className="w-8 h-8 bg-[#061E8A] rounded-lg flex items-center justify-center shrink-0">
+                      {savingDraft ? <Loader2 size={15} className="text-white animate-spin" /> : <Save size={15} className="text-white" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-[#061E8A]">Save Draft</p>
+                      <p className="text-[10px] text-[#061E8A]/60 mt-0.5">{draftSavedAt ? `Saved at ${new Date(draftSavedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'Save current entries as draft'}</p>
+                    </div>
+                    {draftSavedAt && <CheckCircle2 size={14} className="text-green-500 shrink-0 mt-0.5" />}
+                  </div>
+
+                  {/* Auto-Populate from Analyzer — NA */}
+                  <div className="flex items-start gap-3 p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 opacity-50 cursor-not-allowed select-none">
+                    <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center shrink-0">
+                      <RefreshCw size={15} className="text-gray-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-gray-600">Auto-Populate from Analyzer</p>
+                      <p className="text-[10px] text-gray-400 mt-0.5">Import results from connected analyzer</p>
+                    </div>
+                    <span className="text-[9px] bg-gray-200 text-gray-400 px-1.5 py-0.5 rounded font-bold uppercase shrink-0 mt-0.5">NA</span>
+                  </div>
+
+                  {/* Preview Report — NA */}
+                  <div className="flex items-start gap-3 p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 opacity-50 cursor-not-allowed select-none">
+                    <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center shrink-0">
+                      <Eye size={15} className="text-gray-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-gray-600">Preview Report</p>
+                      <p className="text-[10px] text-gray-400 mt-0.5">Preview result before validation</p>
+                    </div>
+                    <span className="text-[9px] bg-gray-200 text-gray-400 px-1.5 py-0.5 rounded font-bold uppercase shrink-0 mt-0.5">NA</span>
                   </div>
 
                 </div>
-                {/* ── End Right Sidebar ── */}
+              </div>
 
-              </div>
-            ) : (
-              <div className="py-20 text-center">
-                <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <AlertCircle size={32} className="text-red-400" />
-                </div>
-                <h3 className="text-lg font-bold text-gray-800">Test Not Found</h3>
-                <p className="text-sm text-gray-400 mt-2">This test was not found or is not assigned to your unit.</p>
-              </div>
-            )}
+            </div>
+            {/* ── End Right Sidebar ── */}
+
           </div>
-        </div>
+        ) : (
+          <div className="py-20 text-center">
+            <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <AlertCircle size={32} className="text-red-400" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-800">Test Not Found</h3>
+            <p className="text-sm text-gray-400 mt-2">This test was not found or is not assigned to your unit.</p>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

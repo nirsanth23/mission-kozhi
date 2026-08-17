@@ -440,301 +440,272 @@ export default function LabInventory() {
 
   return (
     <>
-        <div className="flex-1 overflow-auto">
-          <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex-1 overflow-auto">
+        <div className="p-6 max-w-7xl mx-auto space-y-6">
 
-            {/* Page header and navigation tabs */}
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
-              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
-              <span>›</span>
-              <span className="text-gray-600 font-semibold">Lab Inventory</span>
+          {/* Page header and navigation tabs */}
+          {/* Breadcrumb */}
+          <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+            <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+            <span>›</span>
+            <span className="text-gray-600 font-semibold">Lab Inventory</span>
+          </div>
+
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+                <Package className="text-[#061E8A]" size={26} />
+                Lab Inventory
+              </h1>
+              <p className="text-sm text-gray-400 font-medium mt-0.5">
+                Monitor reagents, supplies and equipment stock levels
+              </p>
             </div>
+            <div className="flex bg-white rounded-2xl shadow-sm border border-gray-100 p-1">
+              {['Stock Overview', 'Alerts', 'Reagent Config', 'Reports'].map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-4 py-2 text-xs font-bold rounded-xl transition-all ${activeTab === tab ? 'bg-[#061E8A] text-white shadow-md shadow-blue-100' : 'text-gray-500 hover:text-gray-700'
+                    }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+          </div>
 
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
-                  <Package className="text-[#061E8A]" size={26} />
-                  Lab Inventory
-                </h1>
-                <p className="text-sm text-gray-400 font-medium mt-0.5">
-                  Monitor reagents, supplies and equipment stock levels
-                </p>
+          {/* Stock overview tab content */}
+          {activeTab === 'Stock Overview' && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              {/* Stock statistics summary cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <StatCard icon={Package} label="Total Items" value={stats.total} borderClass="border-blue-300" iconBgClass="bg-blue-50" iconColorClass="text-[#061E8A]" />
+                <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} borderClass="border-orange-300" iconBgClass="bg-orange-50" iconColorClass="text-orange-500" />
+                <StatCard icon={XCircle} label="Critical" value={stats.critical} borderClass="border-red-300" iconBgClass="bg-red-50" iconColorClass="text-red-500" />
+                <StatCard icon={Clock} label="Expiring Soon" value={stats.expiring} borderClass="border-purple-300" iconBgClass="bg-purple-50" iconColorClass="text-purple-500" />
               </div>
-              <div className="flex bg-white rounded-2xl shadow-sm border border-gray-100 p-1">
-                {['Stock Overview', 'Alerts', 'Reagent Config', 'Reports'].map(tab => (
+
+              <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+                <div className="p-6 border-b border-gray-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    <input
+                      type="text"
+                      placeholder="Search items by name or code..."
+                      className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border-none rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#061E8A]/20 outline-none"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                  </div>
                   <button
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
-                    className={`px-4 py-2 text-xs font-bold rounded-xl transition-all ${activeTab === tab ? 'bg-[#061E8A] text-white shadow-md shadow-blue-100' : 'text-gray-500 hover:text-gray-700'
-                      }`}
+                    onClick={() => setAddItemModalOpen(true)}
+                    className="flex items-center gap-2 bg-[#061E8A] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg shadow-blue-100 hover:bg-[#041357] active:scale-95 transition-all"
                   >
-                    {tab}
+                    <Plus size={18} /> Add Item
                   </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Stock overview tab content */}
-            {activeTab === 'Stock Overview' && (
-              <div className="space-y-6 animate-in fade-in duration-300">
-                {/* Stock statistics summary cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <StatCard icon={Package} label="Total Items" value={stats.total} borderClass="border-blue-300" iconBgClass="bg-blue-50" iconColorClass="text-[#061E8A]" />
-                  <StatCard icon={AlertTriangle} label="Low Stock" value={stats.low} borderClass="border-orange-300" iconBgClass="bg-orange-50" iconColorClass="text-orange-500" />
-                  <StatCard icon={XCircle} label="Critical" value={stats.critical} borderClass="border-red-300" iconBgClass="bg-red-50" iconColorClass="text-red-500" />
-                  <StatCard icon={Clock} label="Expiring Soon" value={stats.expiring} borderClass="border-purple-300" iconBgClass="bg-purple-50" iconColorClass="text-purple-500" />
                 </div>
 
-                <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-                  <div className="p-6 border-b border-gray-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="relative flex-1 max-w-md">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                      <input
-                        type="text"
-                        placeholder="Search items by name or code..."
-                        className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border-none rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#061E8A]/20 outline-none"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                      />
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead className="bg-[#061E8A] text-white">
+                      <tr>
+                        <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Code</th>
+                        <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Item Name</th>
+                        <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Quantity</th>
+                        <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Unit</th>
+                        <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-center">Expiry Date</th>
+                        <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-center">Status</th>
+                        <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-right rounded-tr-xl">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {loading ? (
+                        [1, 2, 3, 4, 5].map(i => <SkeletonRow key={i} />)
+                      ) : filteredItems.length > 0 ? (
+                        filteredItems.map(item => (
+                          <tr key={item.id} className="hover:bg-gray-50/50 transition-colors group">
+                            <td className="px-6 py-4 font-mono text-xs font-bold text-[#061E8A]">{item.itemCode}</td>
+                            <td className="px-6 py-4 font-bold text-gray-900 text-sm">{item.itemName}</td>
+                            <td className="px-6 py-4 font-bold text-gray-900">{item.currentQuantity}</td>
+                            <td className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">{item.unit}</td>
+                            <td className="px-6 py-4 text-center text-xs font-medium text-gray-500">
+                              {item.expiryDate || 'N/A'}
+                            </td>
+                            <td className="px-6 py-4 text-center">
+                              <StatusBadge status={item.status} />
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <IconButton icon={PlusCircle} color="text-green-500 hover:bg-green-50" onClick={() => { setSelectedItem(item); setAddStockModalOpen(true); }} title="Add Stock" />
+                                <IconButton icon={Trash2} color="text-orange-500 hover:bg-orange-50" onClick={() => { setSelectedItem(item); setWastageModalOpen(true); }} title="Log Wastage" />
+                                <IconButton icon={History} color="text-blue-500 hover:bg-blue-50" onClick={() => handleOpenHistory(item)} title="View History" />
+                                <IconButton icon={Edit3} color="text-gray-500 hover:bg-gray-50" onClick={() => { setSelectedItem(item); setEditItemModalOpen(true); }} title="Edit" />
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan="7" className="px-6 py-12 text-center text-gray-400 font-bold italic">No items found</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Stock alerts tab content */}
+          {activeTab === 'Alerts' && (
+            <div className="space-y-4 animate-in fade-in duration-300">
+              {(alerts || []).length > 0 ? (
+                (alerts || []).map(alert => (
+                  <div key={alert.id} className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex items-center gap-5 group hover:border-blue-100 transition-all">
+                    <div className={`p-4 rounded-2xl flex-shrink-0 ${alert.alertType === 'CRITICAL_STOCK' ? 'bg-red-50 text-red-500' :
+                      alert.alertType === 'EXPIRED' ? 'bg-gray-100 text-gray-500' :
+                        alert.alertType === 'LOW_STOCK' ? 'bg-orange-50 text-orange-500' : 'bg-purple-50 text-purple-500'
+                      }`}>
+                      {alert.alertType === 'CRITICAL_STOCK' ? <XCircle size={28} /> :
+                        alert.alertType === 'EXPIRED' ? <TrendingDown size={28} /> :
+                          alert.alertType === 'LOW_STOCK' ? <AlertTriangle size={28} /> : <Clock size={28} />}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="text-base font-black text-gray-900">{alert.itemName}</h4>
+                        <span className="text-xs font-black bg-gray-50 text-gray-400 px-2 py-0.5 rounded uppercase tracking-wider">{alert.labCategory}</span>
+                      </div>
+                      <p className="text-sm font-medium text-gray-500 leading-relaxed">{alert.alertMessage}</p>
                     </div>
                     <button
-                      onClick={() => setAddItemModalOpen(true)}
-                      className="flex items-center gap-2 bg-[#061E8A] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg shadow-blue-100 hover:bg-[#041357] active:scale-95 transition-all"
+                      onClick={() => handleAcknowledge(alert.id)}
+                      className="px-5 py-2 text-sm font-bold text-gray-400 hover:text-[#061E8A] hover:bg-blue-50 rounded-xl transition-all"
                     >
-                      <Plus size={18} /> Add Item
+                      Acknowledge
                     </button>
                   </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                      <thead className="bg-[#061E8A] text-white">
-                        <tr>
-                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Code</th>
-                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Item Name</th>
-                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Quantity</th>
-                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest">Unit</th>
-                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-center">Expiry Date</th>
-                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-center">Status</th>
-                          <th className="px-6 py-4 text-xs font-semibold text-white uppercase tracking-widest text-right rounded-tr-xl">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {loading ? (
-                          [1, 2, 3, 4, 5].map(i => <SkeletonRow key={i} />)
-                        ) : filteredItems.length > 0 ? (
-                          filteredItems.map(item => (
-                            <tr key={item.id} className="hover:bg-gray-50/50 transition-colors group">
-                              <td className="px-6 py-4 font-mono text-xs font-bold text-[#061E8A]">{item.itemCode}</td>
-                              <td className="px-6 py-4 font-bold text-gray-900 text-sm">{item.itemName}</td>
-                              <td className="px-6 py-4 font-bold text-gray-900">{item.currentQuantity}</td>
-                              <td className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">{item.unit}</td>
-                              <td className="px-6 py-4 text-center text-xs font-medium text-gray-500">
-                                {item.expiryDate || 'N/A'}
-                              </td>
-                              <td className="px-6 py-4 text-center">
-                                <StatusBadge status={item.status} />
-                              </td>
-                              <td className="px-6 py-4 text-right">
-                                <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <IconButton icon={PlusCircle} color="text-green-500 hover:bg-green-50" onClick={() => { setSelectedItem(item); setAddStockModalOpen(true); }} title="Add Stock" />
-                                  <IconButton icon={Trash2} color="text-orange-500 hover:bg-orange-50" onClick={() => { setSelectedItem(item); setWastageModalOpen(true); }} title="Log Wastage" />
-                                  <IconButton icon={History} color="text-blue-500 hover:bg-blue-50" onClick={() => handleOpenHistory(item)} title="View History" />
-                                  <IconButton icon={Edit3} color="text-gray-500 hover:bg-gray-50" onClick={() => { setSelectedItem(item); setEditItemModalOpen(true); }} title="Edit" />
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan="7" className="px-6 py-12 text-center text-gray-400 font-bold italic">No items found</td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
+                ))
+              ) : (
+                <div className="bg-white p-12 rounded-[40px] shadow-sm border border-dashed border-gray-200 flex flex-col items-center justify-center text-center space-y-4">
+                  <div className="p-6 bg-green-50 text-green-500 rounded-full">
+                    <CheckCircle2 size={48} />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-black text-gray-900">System Normal</h3>
+                    <p className="text-gray-500 font-medium">All inventory levels are within acceptable thresholds.</p>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
+          )}
 
-            {/* Stock alerts tab content */}
-            {activeTab === 'Alerts' && (
-              <div className="space-y-4 animate-in fade-in duration-300">
-                {(alerts || []).length > 0 ? (
-                  (alerts || []).map(alert => (
-                    <div key={alert.id} className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex items-center gap-5 group hover:border-blue-100 transition-all">
-                      <div className={`p-4 rounded-2xl flex-shrink-0 ${alert.alertType === 'CRITICAL_STOCK' ? 'bg-red-50 text-red-500' :
-                        alert.alertType === 'EXPIRED' ? 'bg-gray-100 text-gray-500' :
-                          alert.alertType === 'LOW_STOCK' ? 'bg-orange-50 text-orange-500' : 'bg-purple-50 text-purple-500'
-                        }`}>
-                        {alert.alertType === 'CRITICAL_STOCK' ? <XCircle size={28} /> :
-                          alert.alertType === 'EXPIRED' ? <TrendingDown size={28} /> :
-                            alert.alertType === 'LOW_STOCK' ? <AlertTriangle size={28} /> : <Clock size={28} />}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h4 className="text-base font-black text-gray-900">{alert.itemName}</h4>
-                          <span className="text-xs font-black bg-gray-50 text-gray-400 px-2 py-0.5 rounded uppercase tracking-wider">{alert.labCategory}</span>
+          {/* Reagent configuration tab content */}
+          {activeTab === 'Reagent Config' && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="bg-blue-50 border border-blue-200 p-4 rounded-2xl flex items-start gap-4">
+                <Info className="text-[#061E8A] mt-0.5" size={20} />
+                <p className="text-sm font-medium text-blue-700 leading-relaxed">
+                  This configuration controls automatic stock deduction when a test is completed. Ensure units match between config and inventory for accurate tracking.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {(testsWithConfigs || []).length > 0 ? (
+                  (testsWithConfigs || []).map(group => (
+                    <div key={group.testCode} className="bg-white p-6 rounded-[32px] shadow-sm border border-gray-100 flex flex-col hover:border-[#061E8A]/30 transition-all group">
+                      <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-50">
+                        <div className="flex flex-col">
+                          <h4 className="font-black text-gray-900">{group.testName}</h4>
+                          <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">{group.testCode}</span>
                         </div>
-                        <p className="text-sm font-medium text-gray-500 leading-relaxed">{alert.alertMessage}</p>
+                        <button
+                          onClick={() => { setSelectedTestForConfig(group); setSelectedConfigForEdit(null); setAddConfigModalOpen(true); }}
+                          className="p-2 bg-blue-50 text-[#061E8A] rounded-xl hover:bg-[#061E8A] hover:text-white transition-all shadow-sm"
+                          title="Add Reagent"
+                        >
+                          <Plus size={20} />
+                        </button>
                       </div>
-                      <button
-                        onClick={() => handleAcknowledge(alert.id)}
-                        className="px-5 py-2 text-sm font-bold text-gray-400 hover:text-[#061E8A] hover:bg-blue-50 rounded-xl transition-all"
-                      >
-                        Acknowledge
-                      </button>
+                      <div className="space-y-3">
+                        {group.items.length > 0 ? (
+                          group.items.map(item => (
+                            <div key={item.id} className="flex items-center justify-between text-sm bg-gray-50 p-3 rounded-2xl group/item hover:bg-blue-50/50 transition-all">
+                              <div className="flex flex-col">
+                                <span className="text-gray-900 font-bold">{item.itemName}</span>
+                                <span className="text-xs font-black text-gray-400 uppercase">{item.quantityPerTest} {item.unit} per test</span>
+                              </div>
+                              <div className="flex items-center gap-1 opacity-0 group-hover/item:opacity-100 transition-opacity">
+                                <button
+                                  onClick={() => { setSelectedConfigForEdit(item); setSelectedTestForConfig(group); setAddConfigModalOpen(true); }}
+                                  className="p-1.5 text-gray-400 hover:text-blue-500 hover:bg-white rounded-lg transition-all"
+                                >
+                                  <Edit3 size={14} />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteConfig(item.id)}
+                                  className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-white rounded-lg transition-all"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="py-4 text-center text-xs font-bold text-gray-300 italic border-2 border-dashed border-gray-50 rounded-2xl">
+                            No reagents configured
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))
                 ) : (
-                  <div className="bg-white p-12 rounded-[40px] shadow-sm border border-dashed border-gray-200 flex flex-col items-center justify-center text-center space-y-4">
-                    <div className="p-6 bg-green-50 text-green-500 rounded-full">
-                      <CheckCircle2 size={48} />
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-black text-gray-900">System Normal</h3>
-                      <p className="text-gray-500 font-medium">All inventory levels are within acceptable thresholds.</p>
-                    </div>
+                  <div className="col-span-full py-12 text-center text-gray-400 italic font-bold">
+                    No tests found in your lab section.
                   </div>
                 )}
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Reagent configuration tab content */}
-            {activeTab === 'Reagent Config' && (
-              <div className="space-y-6 animate-in fade-in duration-300">
-                <div className="bg-blue-50 border border-blue-200 p-4 rounded-2xl flex items-start gap-4">
-                  <Info className="text-[#061E8A] mt-0.5" size={20} />
-                  <p className="text-sm font-medium text-blue-700 leading-relaxed">
-                    This configuration controls automatic stock deduction when a test is completed. Ensure units match between config and inventory for accurate tracking.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {(testsWithConfigs || []).length > 0 ? (
-                    (testsWithConfigs || []).map(group => (
-                      <div key={group.testCode} className="bg-white p-6 rounded-[32px] shadow-sm border border-gray-100 flex flex-col hover:border-[#061E8A]/30 transition-all group">
-                        <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-50">
-                          <div className="flex flex-col">
-                            <h4 className="font-black text-gray-900">{group.testName}</h4>
-                            <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">{group.testCode}</span>
-                          </div>
-                          <button
-                            onClick={() => { setSelectedTestForConfig(group); setSelectedConfigForEdit(null); setAddConfigModalOpen(true); }}
-                            className="p-2 bg-blue-50 text-[#061E8A] rounded-xl hover:bg-[#061E8A] hover:text-white transition-all shadow-sm"
-                            title="Add Reagent"
-                          >
-                            <Plus size={20} />
-                          </button>
-                        </div>
-                        <div className="space-y-3">
-                          {group.items.length > 0 ? (
-                            group.items.map(item => (
-                              <div key={item.id} className="flex items-center justify-between text-sm bg-gray-50 p-3 rounded-2xl group/item hover:bg-blue-50/50 transition-all">
-                                <div className="flex flex-col">
-                                  <span className="text-gray-900 font-bold">{item.itemName}</span>
-                                  <span className="text-xs font-black text-gray-400 uppercase">{item.quantityPerTest} {item.unit} per test</span>
-                                </div>
-                                <div className="flex items-center gap-1 opacity-0 group-hover/item:opacity-100 transition-opacity">
-                                  <button
-                                    onClick={() => { setSelectedConfigForEdit(item); setSelectedTestForConfig(group); setAddConfigModalOpen(true); }}
-                                    className="p-1.5 text-gray-400 hover:text-blue-500 hover:bg-white rounded-lg transition-all"
-                                  >
-                                    <Edit3 size={14} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteConfig(item.id)}
-                                    className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-white rounded-lg transition-all"
-                                  >
-                                    <Trash2 size={14} />
-                                  </button>
-                                </div>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="py-4 text-center text-xs font-bold text-gray-300 italic border-2 border-dashed border-gray-50 rounded-2xl">
-                              No reagents configured
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="col-span-full py-12 text-center text-gray-400 italic font-bold">
-                      No tests found in your lab section.
+          {/* Lab reports tab content */}
+          {activeTab === 'Reports' && (
+            <div className="space-y-8 animate-in fade-in duration-300">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <ReportCard
+                  icon={TrendingDown}
+                  title="Consumption"
+                  description="View reagent usage over a time period."
+                  onClick={() => { }}
+                >
+                  <div className="space-y-3 mt-4">
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="date"
+                        className="form-input-custom"
+                        value={reportDates.from}
+                        onChange={(e) => setReportDates({ ...reportDates, from: e.target.value })}
+                      />
+                      <input
+                        type="date"
+                        className="form-input-custom"
+                        value={reportDates.to}
+                        onChange={(e) => setReportDates({ ...reportDates, to: e.target.value })}
+                      />
                     </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Lab reports tab content */}
-            {activeTab === 'Reports' && (
-              <div className="space-y-8 animate-in fade-in duration-300">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  <ReportCard
-                    icon={TrendingDown}
-                    title="Consumption"
-                    description="View reagent usage over a time period."
-                    onClick={() => { }}
-                  >
-                    <div className="space-y-3 mt-4">
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="date"
-                          className="form-input-custom"
-                          value={reportDates.from}
-                          onChange={(e) => setReportDates({ ...reportDates, from: e.target.value })}
-                        />
-                        <input
-                          type="date"
-                          className="form-input-custom"
-                          value={reportDates.to}
-                          onChange={(e) => setReportDates({ ...reportDates, to: e.target.value })}
-                        />
-                      </div>
-                      <button
-                        onClick={async () => {
-                          if (!reportDates.from || !reportDates.to) return Swal.fire({
-                            icon: 'warning',
-                            title: 'Warning',
-                            text: 'Select date range',
-                            confirmButtonColor: '#061E8A'
-                          });
-                          try {
-                            const res = await getConsumptionReport(reportDates.from, reportDates.to);
-                            setConsumptionReport(res.data);
-                            // Clear other reports to avoid clutter
-                            setLowStockReport([]);
-                            setExpiryReport([]);
-                          } catch (e) {
-                            Swal.fire({
-                              icon: 'error',
-                              title: 'Error',
-                              text: 'Failed to fetch report',
-                              confirmButtonColor: '#061E8A'
-                            });
-                          }
-                        }}
-                        className="w-full py-3 bg-[#061E8A] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all"
-                      >
-                        Generate Report
-                      </button>
-                    </div>
-                  </ReportCard>
-
-                  <ReportCard
-                    icon={AlertTriangle}
-                    title="Low Stock"
-                    description="Summary of all items below threshold."
-                    onClick={() => { }}
-                  >
                     <button
                       onClick={async () => {
+                        if (!reportDates.from || !reportDates.to) return Swal.fire({
+                          icon: 'warning',
+                          title: 'Warning',
+                          text: 'Select date range',
+                          confirmButtonColor: '#061E8A'
+                        });
                         try {
-                          const res = await getLowStockReport();
-                          setLowStockReport(res.data);
-                          setConsumptionReport(null);
+                          const res = await getConsumptionReport(reportDates.from, reportDates.to);
+                          setConsumptionReport(res.data);
+                          // Clear other reports to avoid clutter
+                          setLowStockReport([]);
                           setExpiryReport([]);
                         } catch (e) {
                           Swal.fire({
@@ -745,309 +716,338 @@ export default function LabInventory() {
                           });
                         }
                       }}
-                      className="w-full py-3 bg-[#061E8A] border border-gray-200 text-white rounded-xl text-sm font-black hover:bg-[#041357] transition-all mt-10"
+                      className="w-full py-3 bg-[#061E8A] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all"
                     >
                       Generate Report
                     </button>
-                  </ReportCard>
+                  </div>
+                </ReportCard>
 
-                  <ReportCard
-                    icon={Calendar}
-                    title="Expiry Analysis"
-                    description="Detailed view of upcoming expiries."
-                    onClick={() => { }}
+                <ReportCard
+                  icon={AlertTriangle}
+                  title="Low Stock"
+                  description="Summary of all items below threshold."
+                  onClick={() => { }}
+                >
+                  <button
+                    onClick={async () => {
+                      try {
+                        const res = await getLowStockReport();
+                        setLowStockReport(res.data);
+                        setConsumptionReport(null);
+                        setExpiryReport([]);
+                      } catch (e) {
+                        Swal.fire({
+                          icon: 'error',
+                          title: 'Error',
+                          text: 'Failed to fetch report',
+                          confirmButtonColor: '#061E8A'
+                        });
+                      }
+                    }}
+                    className="w-full py-3 bg-[#061E8A] border border-gray-200 text-white rounded-xl text-sm font-black hover:bg-[#041357] transition-all mt-10"
                   >
-                    <button
-                      onClick={async () => {
-                        try {
-                          const res = await getExpiryReport();
-                          setExpiryReport(res.data);
-                          setConsumptionReport(null);
-                          setLowStockReport(null);
-                        } catch (e) {
-                          Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Failed to fetch report',
-                            confirmButtonColor: '#061E8A'
-                          });
-                        }
-                      }}
-                      className="w-full py-3 bg-[#061E8A] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all mt-10"
-                    >
-                      Generate Report
-                    </button>
-                  </ReportCard>
-                </div>
+                    Generate Report
+                  </button>
+                </ReportCard>
 
-                {/* Display area for generated reports */}
-                <div className="mt-8 space-y-6">
-                  {consumptionReport && (
-                    <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
-                      <div className="flex justify-between items-center mb-6">
-                        <div>
-                          <h3 className="text-xl font-black text-gray-900">Inventory Consumption Report</h3>
-                          <p className="text-xs font-bold text-gray-400">Period: {reportDates.from} to {reportDates.to}</p>
-                        </div>
-                        <button
-                          onClick={() => handleGeneratePdf('CONSUMPTION')}
-                          disabled={isGeneratingPdf}
-                          className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
-                        >
-                          {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
-                          {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
-                        </button>
+                <ReportCard
+                  icon={Calendar}
+                  title="Expiry Analysis"
+                  description="Detailed view of upcoming expiries."
+                  onClick={() => { }}
+                >
+                  <button
+                    onClick={async () => {
+                      try {
+                        const res = await getExpiryReport();
+                        setExpiryReport(res.data);
+                        setConsumptionReport(null);
+                        setLowStockReport(null);
+                      } catch (e) {
+                        Swal.fire({
+                          icon: 'error',
+                          title: 'Error',
+                          text: 'Failed to fetch report',
+                          confirmButtonColor: '#061E8A'
+                        });
+                      }
+                    }}
+                    className="w-full py-3 bg-[#061E8A] text-white rounded-xl text-sm font-black shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all mt-10"
+                  >
+                    Generate Report
+                  </button>
+                </ReportCard>
+              </div>
+
+              {/* Display area for generated reports */}
+              <div className="mt-8 space-y-6">
+                {consumptionReport && (
+                  <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
+                    <div className="flex justify-between items-center mb-6">
+                      <div>
+                        <h3 className="text-xl font-black text-gray-900">Inventory Consumption Report</h3>
+                        <p className="text-xs font-bold text-gray-400">Period: {reportDates.from} to {reportDates.to}</p>
                       </div>
+                      <button
+                        onClick={() => handleGeneratePdf('CONSUMPTION')}
+                        disabled={isGeneratingPdf}
+                        className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
+                        {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
+                      </button>
+                    </div>
 
-                      {generatedPdfs.CONSUMPTION && (
-                        <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
-                          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                            <div className="flex items-center gap-4">
-                              <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
-                                <FileText size={32} />
-                              </div>
-                              <div>
-                                <h4 className="text-base font-black text-gray-900">Professional Consumption Report Ready</h4>
-                                <p className="text-xs font-bold text-gray-500">The high-quality A4 PDF with branding has been generated.</p>
-                              </div>
+                    {generatedPdfs.CONSUMPTION && (
+                      <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
+                        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                          <div className="flex items-center gap-4">
+                            <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
+                              <FileText size={32} />
                             </div>
-                            <div className="flex gap-3 w-full md:w-auto">
-                              <button
-                                onClick={() => window.open(generatedPdfs.CONSUMPTION, '_blank')}
-                                className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
-                              >
-                                <Printer size={14} /> View & Print PDF
-                              </button>
-                              <button
-                                onClick={() => setGeneratedPdfs(prev => ({ ...prev, CONSUMPTION: null }))}
-                                className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
-                              >
-                                <X size={18} />
-                              </button>
+                            <div>
+                              <h4 className="text-base font-black text-gray-900">Professional Consumption Report Ready</h4>
+                              <p className="text-xs font-bold text-gray-500">The high-quality A4 PDF with branding has been generated.</p>
                             </div>
                           </div>
+                          <div className="flex gap-3 w-full md:w-auto">
+                            <button
+                              onClick={() => window.open(generatedPdfs.CONSUMPTION, '_blank')}
+                              className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
+                            >
+                              <Printer size={14} /> View & Print PDF
+                            </button>
+                            <button
+                              onClick={() => setGeneratedPdfs(prev => ({ ...prev, CONSUMPTION: null }))}
+                              className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
+                            >
+                              <X size={18} />
+                            </button>
+                          </div>
                         </div>
-                      )}
-                      <div className="overflow-x-auto">
-                        <table className="w-full">
-                          <thead className="bg-[#061E8A] text-white">
-                            <tr>
-                              <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item</th>
-                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Opening</th>
-                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Added</th>
-                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Consumed</th>
-                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Wastage</th>
-                              <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Closing</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-gray-50">
-                            {consumptionReport.items && consumptionReport.items.length > 0 ? (
-                              consumptionReport.items.map((item, idx) => (
-                                <tr key={idx} className="hover:bg-gray-50 transition-colors">
-                                  <td className="px-4 py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
-                                  <td className="px-4 py-4 text-right text-sm font-bold text-gray-500">{item.openingQuantity}</td>
-                                  <td className="px-4 py-4 text-right text-sm font-bold text-green-600">+{item.addedQuantity}</td>
-                                  <td className="px-4 py-4 text-right text-sm font-bold text-blue-600">-{item.consumedQuantity}</td>
-                                  <td className="px-4 py-4 text-right text-sm font-bold text-red-600">-{item.wastageQuantity}</td>
-                                  <td className="px-4 py-4 text-right text-sm font-black text-[#061E8A]">{item.closingQuantity}</td>
-                                </tr>
-                              ))
-                            ) : (
-                              <tr>
-                                <td colSpan="6" className="py-12 text-center text-gray-400 font-bold">
-                                  No consumption data found for this period.
-                                </td>
+                      </div>
+                    )}
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-[#061E8A] text-white">
+                          <tr>
+                            <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item</th>
+                            <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Opening</th>
+                            <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Added</th>
+                            <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Consumed</th>
+                            <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Wastage</th>
+                            <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Closing</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {consumptionReport.items && consumptionReport.items.length > 0 ? (
+                            consumptionReport.items.map((item, idx) => (
+                              <tr key={idx} className="hover:bg-gray-50 transition-colors">
+                                <td className="px-4 py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
+                                <td className="px-4 py-4 text-right text-sm font-bold text-gray-500">{item.openingQuantity}</td>
+                                <td className="px-4 py-4 text-right text-sm font-bold text-green-600">+{item.addedQuantity}</td>
+                                <td className="px-4 py-4 text-right text-sm font-bold text-blue-600">-{item.consumedQuantity}</td>
+                                <td className="px-4 py-4 text-right text-sm font-bold text-red-600">-{item.wastageQuantity}</td>
+                                <td className="px-4 py-4 text-right text-sm font-black text-[#061E8A]">{item.closingQuantity}</td>
                               </tr>
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                      {consumptionReport.debugInfo && (
-                        <div className="mt-4 p-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-                          <p className="text-xs font-mono text-gray-400">
-                            <strong>Diagnostic Info:</strong> {consumptionReport.debugInfo}
-                          </p>
-                        </div>
-                      )}
+                            ))
+                          ) : (
+                            <tr>
+                              <td colSpan="6" className="py-12 text-center text-gray-400 font-bold">
+                                No consumption data found for this period.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
                     </div>
-                  )}
-
-                  {lowStockReport && (
-                    <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
-                      <div className="flex justify-between items-center mb-6">
-                        <h3 className="text-xl font-black text-gray-900">Low Stock Summary</h3>
-                        <button
-                          onClick={() => handleGeneratePdf('LOW_STOCK')}
-                          disabled={isGeneratingPdf || lowStockReport.length === 0}
-                          className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
-                        >
-                          {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
-                          {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
-                        </button>
+                    {consumptionReport.debugInfo && (
+                      <div className="mt-4 p-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                        <p className="text-xs font-mono text-gray-400">
+                          <strong>Diagnostic Info:</strong> {consumptionReport.debugInfo}
+                        </p>
                       </div>
+                    )}
+                  </div>
+                )}
 
-                      {lowStockReport.length > 0 ? (
-                        <>
-                          {generatedPdfs.LOW_STOCK && (
-                            <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
-                              <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                                <div className="flex items-center gap-4">
-                                  <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
-                                    <AlertTriangle size={32} />
-                                  </div>
-                                  <div>
-                                    <h4 className="text-base font-black text-gray-900">Low Stock Summary Ready</h4>
-                                    <p className="text-xs font-bold text-gray-500">The professional PDF for stock reordering is ready.</p>
-                                  </div>
+                {lowStockReport && (
+                  <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
+                    <div className="flex justify-between items-center mb-6">
+                      <h3 className="text-xl font-black text-gray-900">Low Stock Summary</h3>
+                      <button
+                        onClick={() => handleGeneratePdf('LOW_STOCK')}
+                        disabled={isGeneratingPdf || lowStockReport.length === 0}
+                        className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
+                        {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
+                      </button>
+                    </div>
+
+                    {lowStockReport.length > 0 ? (
+                      <>
+                        {generatedPdfs.LOW_STOCK && (
+                          <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                              <div className="flex items-center gap-4">
+                                <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
+                                  <AlertTriangle size={32} />
                                 </div>
-                                <div className="flex gap-3 w-full md:w-auto">
-                                  <button
-                                    onClick={() => window.open(generatedPdfs.LOW_STOCK, '_blank')}
-                                    className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
-                                  >
-                                    <Printer size={14} /> View & Print PDF
-                                  </button>
-                                  <button
-                                    onClick={() => setGeneratedPdfs(prev => ({ ...prev, LOW_STOCK: null }))}
-                                    className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
-                                  >
-                                    <X size={18} />
-                                  </button>
+                                <div>
+                                  <h4 className="text-base font-black text-gray-900">Low Stock Summary Ready</h4>
+                                  <p className="text-xs font-bold text-gray-500">The professional PDF for stock reordering is ready.</p>
                                 </div>
                               </div>
+                              <div className="flex gap-3 w-full md:w-auto">
+                                <button
+                                  onClick={() => window.open(generatedPdfs.LOW_STOCK, '_blank')}
+                                  className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
+                                >
+                                  <Printer size={14} /> View & Print PDF
+                                </button>
+                                <button
+                                  onClick={() => setGeneratedPdfs(prev => ({ ...prev, LOW_STOCK: null }))}
+                                  className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
+                                >
+                                  <X size={18} />
+                                </button>
+                              </div>
                             </div>
-                          )}
-                          <div className="overflow-x-auto">
-                            <table className="w-full">
-                              <thead className="bg-[#061E8A] text-white">
-                                <tr>
-                                  <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Name</th>
-                                  <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Threshold</th>
-                                  <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Current Qty</th>
-                                  <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Status</th>
+                          </div>
+                        )}
+                        <div className="overflow-x-auto">
+                          <table className="w-full">
+                            <thead className="bg-[#061E8A] text-white">
+                              <tr>
+                                <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Name</th>
+                                <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Threshold</th>
+                                <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest">Current Qty</th>
+                                <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-50">
+                              {lowStockReport.map((item, idx) => (
+                                <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
+                                  <td className="px-4 py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
+                                  <td className="px-4 py-4 text-center text-sm font-bold text-gray-500">{item.minimumThreshold} {item.unit}</td>
+                                  <td className="px-4 py-4 text-right text-sm font-black text-red-600">{item.currentQuantity} {item.unit}</td>
+                                  <td className="px-4 py-4 text-right">
+                                    <span className="px-3 py-1 rounded-full text-xs font-black uppercase bg-red-100 text-red-600">Low Stock</span>
+                                  </td>
                                 </tr>
-                              </thead>
-                              <tbody className="divide-y divide-gray-50">
-                                {lowStockReport.map((item, idx) => (
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-12 text-center">
+                        <div className="w-16 h-16 bg-green-50 text-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <CheckCircle2 size={32} />
+                        </div>
+                        <h4 className="text-lg font-black text-gray-900">Stock Levels Healthy</h4>
+                        <p className="text-sm text-gray-500 font-medium">No items are currently below their minimum threshold.</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {expiryReport && (
+                  <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
+                    <div className="flex justify-between items-center mb-6">
+                      <h3 className="text-xl font-black text-gray-900">Expiry Analysis Report</h3>
+                      <button
+                        onClick={() => handleGeneratePdf('EXPIRY')}
+                        disabled={isGeneratingPdf || expiryReport.length === 0}
+                        className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
+                        {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
+                      </button>
+                    </div>
+
+                    {expiryReport.length > 0 ? (
+                      <>
+                        {generatedPdfs.EXPIRY && (
+                          <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                              <div className="flex items-center gap-4">
+                                <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
+                                  <Calendar size={32} />
+                                </div>
+                                <div>
+                                  <h4 className="text-base font-black text-gray-900">Expiry Analysis Ready</h4>
+                                  <p className="text-xs font-bold text-gray-500">The professional report for expiring items is ready.</p>
+                                </div>
+                              </div>
+                              <div className="flex gap-3 w-full md:w-auto">
+                                <button
+                                  onClick={() => window.open(generatedPdfs.EXPIRY, '_blank')}
+                                  className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
+                                >
+                                  <Printer size={14} /> View & Print PDF
+                                </button>
+                                <button
+                                  onClick={() => setGeneratedPdfs(prev => ({ ...prev, EXPIRY: null }))}
+                                  className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
+                                >
+                                  <X size={18} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        <div className="overflow-x-auto">
+                          <table className="w-full">
+                            <thead className="bg-[#061E8A] text-white">
+                              <tr>
+                                <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Name</th>
+                                <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Batch Number</th>
+                                <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Expiry Date</th>
+                                <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Days Remaining</th>
+                                <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-50">
+                              {expiryReport.map((item, idx) => {
+                                const days = Math.ceil((new Date(item.expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
+                                return (
                                   <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
                                     <td className="px-4 py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
-                                    <td className="px-4 py-4 text-center text-sm font-bold text-gray-500">{item.minimumThreshold} {item.unit}</td>
-                                    <td className="px-4 py-4 text-right text-sm font-black text-red-600">{item.currentQuantity} {item.unit}</td>
+                                    <td className="px-4 py-4 text-center text-sm font-bold text-gray-500">{item.batchNumber || 'N/A'}</td>
+                                    <td className="px-4 py-4 text-center text-sm font-bold text-gray-900">{new Date(item.expiryDate).toLocaleDateString()}</td>
+                                    <td className={`px-4 py-4 text-center text-sm font-black ${days <= 30 ? 'text-red-500' : 'text-orange-500'}`}>{days} days</td>
                                     <td className="px-4 py-4 text-right">
-                                      <span className="px-3 py-1 rounded-full text-xs font-black uppercase bg-red-100 text-red-600">Low Stock</span>
+                                      <span className={`px-3 py-1 rounded-full text-xs font-black uppercase ${days <= 0 ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-600'}`}>
+                                        {days <= 0 ? 'Expired' : 'Expiring Soon'}
+                                      </span>
                                     </td>
                                   </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="py-12 text-center">
-                          <div className="w-16 h-16 bg-green-50 text-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <CheckCircle2 size={32} />
-                          </div>
-                          <h4 className="text-lg font-black text-gray-900">Stock Levels Healthy</h4>
-                          <p className="text-sm text-gray-500 font-medium">No items are currently below their minimum threshold.</p>
+                                );
+                              })}
+                            </tbody>
+                          </table>
                         </div>
-                      )}
-                    </div>
-                  )}
-
-                  {expiryReport && (
-                    <div className="bg-white p-8 rounded-[32px] border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
-                      <div className="flex justify-between items-center mb-6">
-                        <h3 className="text-xl font-black text-gray-900">Expiry Analysis Report</h3>
-                        <button
-                          onClick={() => handleGeneratePdf('EXPIRY')}
-                          disabled={isGeneratingPdf || expiryReport.length === 0}
-                          className="flex items-center gap-2 px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-black shadow-lg hover:bg-black transition-all active:scale-95 disabled:opacity-50"
-                        >
-                          {isGeneratingPdf ? <RefreshCw className="animate-spin" size={14} /> : <FileText size={14} />}
-                          {isGeneratingPdf ? "Generating..." : "Generate Professional PDF"}
-                        </button>
+                      </>
+                    ) : (
+                      <div className="py-12 text-center">
+                        <div className="w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <CheckCircle2 size={32} />
+                        </div>
+                        <h4 className="text-lg font-black text-gray-900">No Expiring Items</h4>
+                        <p className="text-sm text-gray-500 font-medium">All items have a shelf life longer than 60 days.</p>
                       </div>
-
-                      {expiryReport.length > 0 ? (
-                        <>
-                          {generatedPdfs.EXPIRY && (
-                            <div className="mb-8 p-6 bg-blue-50/50 rounded-3xl border-2 border-dashed border-blue-100 animate-in zoom-in duration-300">
-                              <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                                <div className="flex items-center gap-4">
-                                  <div className="p-4 bg-white text-[#061E8A] rounded-2xl shadow-sm">
-                                    <Calendar size={32} />
-                                  </div>
-                                  <div>
-                                    <h4 className="text-base font-black text-gray-900">Expiry Analysis Ready</h4>
-                                    <p className="text-xs font-bold text-gray-500">The professional report for expiring items is ready.</p>
-                                  </div>
-                                </div>
-                                <div className="flex gap-3 w-full md:w-auto">
-                                  <button
-                                    onClick={() => window.open(generatedPdfs.EXPIRY, '_blank')}
-                                    className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[#061E8A] text-white px-8 py-3 rounded-xl font-black text-xs shadow-lg shadow-blue-100 hover:bg-[#041357] transition-all active:scale-95"
-                                  >
-                                    <Printer size={14} /> View & Print PDF
-                                  </button>
-                                  <button
-                                    onClick={() => setGeneratedPdfs(prev => ({ ...prev, EXPIRY: null }))}
-                                    className="p-3 bg-white text-gray-400 hover:text-gray-600 rounded-xl transition-all"
-                                  >
-                                    <X size={18} />
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                          <div className="overflow-x-auto">
-                            <table className="w-full">
-                              <thead className="bg-[#061E8A] text-white">
-                                <tr>
-                                  <th className="px-4 py-4 text-left text-xs font-semibold text-white uppercase tracking-widest rounded-tl-xl">Item Name</th>
-                                  <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Batch Number</th>
-                                  <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Expiry Date</th>
-                                  <th className="px-4 py-4 text-center text-xs font-semibold text-white uppercase tracking-widest">Days Remaining</th>
-                                  <th className="px-4 py-4 text-right text-xs font-semibold text-white uppercase tracking-widest rounded-tr-xl">Status</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-gray-50">
-                                {expiryReport.map((item, idx) => {
-                                  const days = Math.ceil((new Date(item.expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
-                                  return (
-                                    <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
-                                      <td className="px-4 py-4 text-sm font-bold text-gray-900">{item.itemName}</td>
-                                      <td className="px-4 py-4 text-center text-sm font-bold text-gray-500">{item.batchNumber || 'N/A'}</td>
-                                      <td className="px-4 py-4 text-center text-sm font-bold text-gray-900">{new Date(item.expiryDate).toLocaleDateString()}</td>
-                                      <td className={`px-4 py-4 text-center text-sm font-black ${days <= 30 ? 'text-red-500' : 'text-orange-500'}`}>{days} days</td>
-                                      <td className="px-4 py-4 text-right">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-black uppercase ${days <= 0 ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-600'}`}>
-                                          {days <= 0 ? 'Expired' : 'Expiring Soon'}
-                                        </span>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="py-12 text-center">
-                          <div className="w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <CheckCircle2 size={32} />
-                          </div>
-                          <h4 className="text-lg font-black text-gray-900">No Expiring Items</h4>
-                          <p className="text-sm text-gray-500 font-medium">All items have a shelf life longer than 60 days.</p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
+            </div>
+          )}
 
-          </div>
         </div>
+      </div>
 
       {/* MODALS */}
       <Modal isOpen={isAddItemModalOpen} title="Add New Inventory Item" onClose={() => setAddItemModalOpen(false)}>
