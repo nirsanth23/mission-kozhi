@@ -18,6 +18,7 @@ import { useMedicineGroups } from "../context/MedicineGroupContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
 import { usePendingRequests, findPendingRequestForMedicine } from "../utils/pendingRequestsHelper.js";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function MedicineGroupDetails() {
     const [openAddExisting, setOpenAddExisting] = useState(false);
@@ -74,13 +75,13 @@ export default function MedicineGroupDetails() {
         <div className="bg-[#F2F4F7] min-h-screen p-8">
 
             {/* BREADCRUMB HEADER NAV */}
-            <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
-                <Link to="/inventory" className="hover:text-slate-600">Inventory</Link>
-                <span>/</span>
-                <Link to="/medicine-groups" className="hover:text-slate-600">Medicine Groups</Link>
-                <span>/</span>
-                <span className="text-[#061E8A]">{decodedGroup}</span>
-            </div>
+            <Breadcrumbs
+                items={[
+                    { label: "Inventory", to: "/inventory" },
+                    { label: "Medicine Groups", to: "/medicine-groups" },
+                    { label: decodedGroup },
+                ]}
+            />
 
             {/* HEADER METRICS PROFILE BLOCK */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">

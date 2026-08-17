@@ -6,6 +6,7 @@ import Swal from "sweetalert2";
 import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
 import { usePendingRequests, findPendingRequestForMedicine, notifyRequestsUpdated } from "../utils/pendingRequestsHelper.js";
 import { createNotification as createAdminNotification } from "../../admin/services/adminNotificationService.js";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function AddMedicineStock() {
     const { medicineId } = useParams();
@@ -174,15 +175,19 @@ export default function AddMedicineStock() {
             <div className="max-w-7xl mx-auto">
 
                 {/* BREADCRUMB NAVIGATION */}
-                <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
-                    <Link to="/inventory" className="hover:text-slate-600">Inventory</Link>
-                    <span>/</span>
-                    <Link to="/inventory" className="hover:text-slate-600">Medicines</Link>
-                    <span>/</span>
-                    <Link to={`/medicines/${medicine.id}`} className="hover:text-slate-600 truncate max-w-[150px]">{medicine.name}</Link>
-                    <span>/</span>
-                    <span className="text-[#061E8A]">Request Stock Supply</span>
-                </div>
+                <Breadcrumbs
+                    items={[
+                        { label: "Inventory", to: "/inventory" },
+                        ...(medicine.group
+                            ? [
+                                { label: "Medicine Groups", to: "/medicine-groups" },
+                                { label: medicine.group, to: `/medicine-groups/${encodeURIComponent(medicine.group)}` },
+                            ]
+                            : [{ label: "Medicines", to: "/inventory" }]),
+                        { label: medicine.name, to: `/medicines/${medicine.id}` },
+                        { label: "Request Stock Supply" },
+                    ]}
+                />
 
                 {/* HEADER TITLES */}
                 <div className="mb-6">

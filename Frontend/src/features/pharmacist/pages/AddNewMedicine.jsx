@@ -7,6 +7,7 @@ import { parseValidatedStock, isValidStockInput } from "../utils/medicineStockVa
 import Swal from "sweetalert2";
 import { notifyRequestsUpdated } from "../utils/pendingRequestsHelper.js";
 import { getAdminInventoryMedicines, createStockMovement } from "../../../services/adminService.js";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 
 const _generateCode = (prefix) => {
@@ -273,6 +274,15 @@ export default function AddNewMedicine() {
 
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8">
+      <div className="max-w-7xl mx-auto mb-4">
+        <Breadcrumbs
+          items={[
+            { label: "Inventory", to: "/inventory" },
+            { label: "Medicines", to: "/inventory" },
+            { label: "Add New Medicine" },
+          ]}
+        />
+      </div>
       <form onSubmit={onSubmit} className="max-w-7xl mx-auto grid grid-cols-12 gap-8">
         {error && (
           <div className="col-span-12 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">

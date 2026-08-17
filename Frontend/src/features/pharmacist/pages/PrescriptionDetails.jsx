@@ -23,6 +23,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import Swal from "sweetalert2";
 import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 const formatDosageInstructions = (item) => {
   const doses = [];
@@ -505,11 +506,12 @@ export default function PrescriptionDetails() {
         </div>
 
         {/* Breadcrumb Header Nav */}
-        <div className="text-xs font-bold text-slate-400 flex items-center gap-2">
-          <Link to="/prescriptions" className="hover:text-slate-600 transition-colors">Prescriptions</Link>
-          <span>/</span>
-          <span className="text-[#061E8A]">RX-{data?.dbId || data?.pid}</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Prescriptions", to: isCancelled ? "/prescriptions?tab=cancelled" : isDispensed ? "/prescriptions?tab=finished" : "/prescriptions" },
+            { label: `RX-${data?.dbId || data?.pid || "Record"}` },
+          ]}
+        />
 
         {/* Prescription Metadata Sub-header Bar */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">

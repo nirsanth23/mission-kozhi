@@ -7,6 +7,7 @@ import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.
 import usePagination from "../hooks/usePagination.js";
 import { Eye, ChevronLeft, ChevronRight } from "lucide-react";
 import TransactionDetailModal from "../components/TransactionDetailModal.jsx";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function Transactions() {
   const { patientHistory } = usePrescription();
@@ -116,14 +117,20 @@ export default function Transactions() {
     <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="max-w-7xl mx-auto">
         
+        {/* BREADCRUMB HEADER NAV */}
+        <Breadcrumbs
+          items={[
+            { label: "Report Details", to: "/report-details" },
+            { label: "Transactions" },
+          ]}
+        />
+
         {/* TOP ACTIONS CONTROL HEADER ROW */}
         <div className="flex justify-between items-start mb-8">
           <div>
             <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight">Transactions</h1>
             <p className="text-slate-500 font-medium text-xs mt-1">
-              <Link to="/report-details" className="text-slate-400 hover:text-[#061E8A] transition-colors">Report Details</Link>
-              <span className="text-slate-300 mx-2">/</span>
-              Transactions
+              Search and review dispensed medication invoices and customer logs.
             </p>
           </div>
         </div>

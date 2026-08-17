@@ -7,6 +7,7 @@ import {
   Activity,
   Truck
 } from "lucide-react";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function EditMedicine() {
   const { medicineId } = useParams();
@@ -180,6 +181,23 @@ export default function EditMedicine() {
 
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8">
+      {/* BREADCRUMB HEADER NAV */}
+      <div className="max-w-7xl mx-auto">
+        <Breadcrumbs
+          items={[
+            { label: "Inventory", to: "/inventory" },
+            ...(medicine.group
+              ? [
+                  { label: "Medicine Groups", to: "/medicine-groups" },
+                  { label: medicine.group, to: `/medicine-groups/${encodeURIComponent(medicine.group)}` },
+                ]
+              : [{ label: "Medicines", to: "/inventory" }]),
+            { label: medicine.name, to: `/medicines/${medicine.id}` },
+            { label: "Edit Record" },
+          ]}
+        />
+      </div>
+
       {/* HEADER SECTION */}
       <div className="max-w-7xl mx-auto flex justify-between items-start mb-6">
         <div>

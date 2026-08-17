@@ -4,6 +4,7 @@ import { useMedicineGroups } from "../context/MedicineGroupContext";
 import { FolderPlus, Save, X } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
 import Swal from 'sweetalert2';
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function EditGroup() {
     const navigate = useNavigate();
@@ -45,6 +46,18 @@ export default function EditGroup() {
     return (
         <div className="bg-[#F2F4F7] min-h-screen p-8">
             
+            {/* BREADCRUMB HEADER NAV */}
+            <div className="max-w-3xl mx-auto">
+                <Breadcrumbs
+                    items={[
+                        { label: "Inventory", to: "/inventory" },
+                        { label: "Medicine Groups", to: "/medicine-groups" },
+                        { label: group.groupName, to: `/medicine-groups/${encodeURIComponent(group.groupName)}` },
+                        { label: "Amend Group" },
+                    ]}
+                />
+            </div>
+
             {/* AMENDMENT HEADER ACTIONS SECTION */}
             <div className="max-w-3xl mx-auto flex justify-between items-start mb-6">
                 <div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronRight, Pencil, User, Camera } from "lucide-react";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function ProfileSettings() {
   const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
@@ -8,6 +9,16 @@ export default function ProfileSettings() {
 
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8 text-left">
+      {/* BREADCRUMB HEADER NAV */}
+      <div className="max-w-5xl">
+        <Breadcrumbs
+          items={[
+            { label: "Settings", to: "/settings" },
+            { label: "Profile Settings" },
+          ]}
+        />
+      </div>
+
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">
         <div>

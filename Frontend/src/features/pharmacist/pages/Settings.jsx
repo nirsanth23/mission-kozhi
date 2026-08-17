@@ -6,6 +6,7 @@ import { updatePharmacistProfile } from '../api/pharmacistSettingsApi';
 import usePharmacistPreferences from '../hooks/usePharmacistPreferences.js';
 import usePharmacistProfile from '../hooks/usePharmacistProfile.js';
 import { getPharmacistSession, PHARMACIST_PROFILE_SYNC_EVENT } from '../utils/profileUtils.js';
+import Breadcrumbs from '../components/Breadcrumbs.jsx';
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -226,11 +227,13 @@ export default function Settings() {
       <div className="max-w-6xl mx-auto w-full flex flex-col gap-6">
         
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
-          <span className="hover:text-[#061E8A] cursor-pointer transition-colors" onClick={() => navigate('/pharmacist')}>Dashboard</span>
-          <span>›</span>
-          <span className="text-gray-600 font-semibold">Settings</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Dashboard", to: "/pharmacist" },
+            { label: "Settings" },
+          ]}
+          className="mb-0"
+        />
 
         {/* Title */}
         <div className="flex items-center justify-between">
