@@ -15,7 +15,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
   // View modal states
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [selectedTx, setSelectedTx] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState("Card");
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchTransactions = async () => {
@@ -51,7 +51,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
 
   const openViewModal = (tx) => {
     setSelectedTx(tx);
-    setPaymentMethod("Card");
+    setPaymentMethod(tx.method && tx.method !== "-" ? tx.method : "Cash");
     setIsViewModalOpen(true);
   };
 
@@ -96,7 +96,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
     const matchesSearch = (tx.patientName?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
                           (tx.invoiceId?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
                           ((activeTab === "Lab Test" ? tx.testName : tx.serviceType)?.toLowerCase() || "").includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === "All" || tx.status.toLowerCase() === statusFilter.toLowerCase();
+    const matchesStatus = statusFilter === "All" || tx.status?.toLowerCase() === statusFilter.toLowerCase();
     
     // dateFilter is YYYY-MM-DD
     const matchesDate = !dateFilter || (tx.date && tx.date.startsWith(dateFilter));
@@ -219,10 +219,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                   <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Test Name</th>
                 </>
               ) : (
-                <>
-                  <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Nurse Name</th>
-                  <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Service Type</th>
-                </>
+                <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Nurse Name</th>
               )}
 
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Date</th>
@@ -235,7 +232,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
           <tbody className="divide-y divide-gray-100 bg-white">
             {isLoading ? (
               <tr>
-                <td colSpan="9" className="px-6 py-8 text-center text-sm text-gray-500">
+                <td colSpan={activeTab === "Lab Test" ? 9 : 8} className="px-6 py-8 text-center text-sm text-gray-500">
                   <div className="flex justify-center items-center gap-2">
                     <div className="w-4 h-4 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin"></div>
                     Loading transactions...
@@ -244,7 +241,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
               </tr>
             ) : filteredTransactions.length === 0 ? (
               <tr>
-                <td colSpan="9" className="px-6 py-8 text-center text-sm text-gray-500 font-medium">
+                <td colSpan={activeTab === "Lab Test" ? 9 : 8} className="px-6 py-8 text-center text-sm text-gray-500 font-medium">
                   No transactions found matching criteria.
                 </td>
               </tr>
@@ -264,25 +261,22 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                       <td className="px-6 py-4 text-[#454652]">{tx.testName}</td>
                     </>
                   ) : (
-                    <>
-                      <td className="px-6 py-4 text-[#454652]">{tx.nurseName || "N/A"}</td>
-                      <td className="px-6 py-4 text-[#454652]">{tx.serviceType}</td>
-                    </>
+                    <td className="px-6 py-4 text-[#454652]">{tx.nurseName || "N/A"}</td>
                   )}
 
                   <td className="px-6 py-4 text-[#454652] text-[12px] whitespace-nowrap">
                     {tx.date ? new Date(tx.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
                   </td>
-                  <td className="px-6 py-4 text-[#454652]">{tx.method}</td>
+                  <td className="px-6 py-4 text-[#454652]">{tx.method || "-"}</td>
                   <td className="px-6 py-4 font-semibold text-[#0B1C30] text-[13px] whitespace-nowrap">
-                    Rs. {tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    Rs. {Number(tx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                   <td className="px-6 py-4">
                     <span
                       className={`inline-flex items-center justify-center px-2 h-[22px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
-                        tx.status.toLowerCase() === "paid" || tx.status.toLowerCase() === "completed"
+                        tx.status?.toLowerCase() === "paid" || tx.status?.toLowerCase() === "completed"
                           ? "bg-[#DCFCE7] text-[#15803D]"
-                          : tx.status.toLowerCase() === "pending"
+                          : tx.status?.toLowerCase() === "pending"
                           ? "bg-[#FEF3C7] text-[#B45309]"
                           : "bg-[#FFDAD6] text-[#BA1A1A]"
                       }`}
@@ -309,7 +303,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
       {/* View Details Modal */}
       {isViewModalOpen && selectedTx && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[500px] overflow-hidden relative">
+          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[550px] overflow-hidden relative">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
               <div className="flex items-center gap-2 text-[#061E8A]">
                 <Eye size={20} />
@@ -330,8 +324,8 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                   <div className="text-right">
                     <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
                     <p className={`text-[13px] font-bold mt-0.5 ${
-                      selectedTx.status.toLowerCase() === "paid" ? "text-[#15803D]" : 
-                      selectedTx.status.toLowerCase() === "pending" ? "text-[#B45309]" : "text-[#BA1A1A]"
+                      selectedTx.status?.toLowerCase() === "paid" ? "text-[#15803D]" : 
+                      selectedTx.status?.toLowerCase() === "pending" ? "text-[#B45309]" : "text-[#BA1A1A]"
                     }`}>
                       {selectedTx.status}
                     </p>
@@ -344,7 +338,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient ID</p>
-                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedTx.patientCode || "-"}</p>
+                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedTx.patientCode || selectedTx.patientId || "-"}</p>
                 </div>
 
                 {activeTab === "Lab Test" ? (
@@ -363,42 +357,66 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                     </div>
                     
                     <div className="col-span-2 mt-1 border border-gray-100 rounded-lg overflow-hidden">
+                      <div className="px-3 py-2 bg-[#F8FAFC] border-b border-gray-100">
+                        <p className="text-[11px] font-bold text-[#061E8A] uppercase tracking-wider">Tests Breakdown</p>
+                      </div>
                       {selectedTx.items && selectedTx.items.length > 0 ? (
                         <table className="w-full text-left">
-                          <thead className="bg-[#F8FAFC]">
+                          <thead className="bg-[#F8FAFC]/50 text-gray-500 text-[10px] uppercase font-semibold">
                             <tr>
-                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Test Name</th>
-                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Test Code</th>
-                              <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Amount</th>
+                              <th className="px-3 py-2">Test Name</th>
+                              <th className="px-3 py-2 text-center">Qty</th>
+                              <th className="px-3 py-2 text-right">Unit Price</th>
+                              <th className="px-3 py-2 text-right">Total</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-100">
                             {selectedTx.items.map((item, idx) => (
                               <tr key={idx} className="bg-white">
-                                <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">{item.testName}</td>
-                                <td className="px-3 py-2.5 text-[13px] text-gray-500">{item.testCode || "-"}</td>
+                                <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">
+                                  {item.testName}
+                                  {item.testCode && <span className="block text-[11px] text-gray-400 font-normal">{item.testCode}</span>}
+                                </td>
+                                <td className="px-3 py-2.5 text-[13px] text-gray-600 text-center font-medium">{item.quantity || 1}</td>
+                                <td className="px-3 py-2.5 text-[13px] text-gray-600 text-right">
+                                  Rs. {Number(item.unitPrice || item.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </td>
                                 <td className="px-3 py-2.5 text-[13px] font-bold text-[#0F172A] text-right">
-                                  Rs. {item.amount?.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  Rs. {Number(item.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       ) : (
-                        <div className="grid grid-cols-2 gap-4 p-3 bg-white">
-                          <div>
-                            <p className="text-[11px] font-semibold text-gray-400 uppercase">Test Name</p>
-                            <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.testName}</p>
-                          </div>
-                          <div>
-                            <p className="text-[11px] font-semibold text-gray-400 uppercase">Test Code</p>
-                            <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.testCode || "-"}</p>
-                          </div>
-                        </div>
+                        <table className="w-full text-left">
+                          <thead className="bg-[#F8FAFC]/50 text-gray-500 text-[10px] uppercase font-semibold">
+                            <tr>
+                              <th className="px-3 py-2">Test Name</th>
+                              <th className="px-3 py-2 text-center">Qty</th>
+                              <th className="px-3 py-2 text-right">Unit Price</th>
+                              <th className="px-3 py-2 text-right">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            <tr className="bg-white">
+                              <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">
+                                {selectedTx.testName}
+                                {selectedTx.testCode && <span className="block text-[11px] text-gray-400 font-normal">{selectedTx.testCode}</span>}
+                              </td>
+                              <td className="px-3 py-2.5 text-[13px] text-gray-600 text-center font-medium">1</td>
+                              <td className="px-3 py-2.5 text-[13px] text-gray-600 text-right">
+                                Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="px-3 py-2.5 text-[13px] font-bold text-[#0F172A] text-right">
+                                Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
                       )}
                     </div>
-                  </>
-                ) : (
+                  </>) : (
                   <>
                     <div>
                       <p className="text-[11px] font-semibold text-gray-400 uppercase">Nurse Name</p>
@@ -410,34 +428,70 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                         {selectedTx.date ? new Date(selectedTx.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
                       </p>
                     </div>
-                    <div>
-                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Service Type</p>
-                      <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.serviceType}</p>
+                    
+                    {/* Detailed Service Types / Items breakdown */}
+                    <div className="col-span-2 mt-1 border border-gray-100 rounded-lg overflow-hidden">
+                      <div className="px-3 py-2 bg-[#F8FAFC] border-b border-gray-100">
+                        <p className="text-[11px] font-bold text-[#061E8A] uppercase tracking-wider">Services Breakdown</p>
+                      </div>
+                      {selectedTx.items && selectedTx.items.length > 0 ? (
+                        <table className="w-full text-left">
+                          <thead className="bg-[#F8FAFC]/50 text-gray-500 text-[10px] uppercase font-semibold">
+                            <tr>
+                              <th className="px-3 py-2">Service Name</th>
+                              <th className="px-3 py-2 text-center">Qty</th>
+                              <th className="px-3 py-2 text-right">Unit Price</th>
+                              <th className="px-3 py-2 text-right">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            {selectedTx.items.map((item, idx) => (
+                              <tr key={idx} className="bg-white">
+                                <td className="px-3 py-2.5 text-[13px] font-medium text-[#0F172A]">
+                                  {item.serviceName}
+                                  {item.notes && <span className="block text-[11px] text-gray-400 font-normal">{item.notes}</span>}
+                                </td>
+                                <td className="px-3 py-2.5 text-[13px] text-gray-600 text-center font-medium">{item.quantity || 1}</td>
+                                <td className="px-3 py-2.5 text-[13px] text-gray-600 text-right">
+                                  Rs. {Number(item.unitPrice || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </td>
+                                <td className="px-3 py-2.5 text-[13px] font-bold text-[#0F172A] text-right">
+                                  Rs. {Number(item.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <div className="p-3 bg-white">
+                          <p className="text-[11px] font-semibold text-gray-400 uppercase">Service Type</p>
+                          <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.serviceType || "General Nurse Service"}</p>
+                        </div>
+                      )}
                     </div>
-                    <div></div>
                   </>
                 )}
 
                 <div className="col-span-2 border-t border-gray-100 pt-4 mt-2 flex justify-between items-center">
                   <div>
                     <p className="text-[11px] font-semibold text-gray-400 uppercase">Payment Method</p>
-                    {selectedTx.status.toLowerCase() === "pending" ? (
+                    {selectedTx.status?.toLowerCase() === "pending" ? (
                       <select 
                         value={paymentMethod}
                         onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="mt-1 h-8 px-2 border border-[#E2E8F0] rounded text-[13px] bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A]"
+                        className="mt-1 h-9 px-3 border border-[#C5C5D4] rounded-lg text-[13px] font-semibold bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A] shadow-sm cursor-pointer"
                       >
-                        <option value="Card">Card</option>
                         <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
                       </select>
                     ) : (
-                      <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">{selectedTx.method}</p>
+                      <p className="text-[14px] font-bold text-[#0F172A] mt-0.5">{selectedTx.method}</p>
                     )}
                   </div>
                   <div className="text-right">
                     <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
                     <p className="text-[20px] font-bold text-[#001261] mt-0.5">
-                      Rs. {selectedTx.amount?.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </p>
                   </div>
                 </div>
@@ -450,7 +504,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
               >
                 Close
               </button>
-              {selectedTx.status.toLowerCase() === "pending" && (
+              {selectedTx.status?.toLowerCase() === "pending" && (
                 <button 
                   onClick={handleMarkAsPaid}
                   disabled={isSubmitting}

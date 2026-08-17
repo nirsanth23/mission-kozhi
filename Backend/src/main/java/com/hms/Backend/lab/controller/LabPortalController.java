@@ -15,6 +15,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.hms.Backend.admin.annotation.Auditable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.multipart.MultipartFile;
 import jakarta.servlet.http.HttpServletRequest;
@@ -72,6 +73,7 @@ public class LabPortalController {
 
     // Get detailed info for a test request
     @GetMapping("/requests/{id}")
+    @Auditable(action = "VIEW", module = "Laboratory")
     @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<LabRequestItemDto> getRequestDetails(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.getRequestItemDetails(id));
@@ -134,6 +136,7 @@ public class LabPortalController {
 
     // Get saved result for an item regardless of status (used by validator)
     @GetMapping("/requests/{id}/result")
+    @Auditable(action = "VIEW", module = "Laboratory")
     @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<?> getResultByItem(@PathVariable Long id) {
         return ResponseEntity.ok(labPortalService.getResultByItemId(id));
@@ -289,6 +292,7 @@ public class LabPortalController {
 
     // Get previous test results for a patient + test code — powers the History panel in Result Entry
     @GetMapping("/patient/{patientCode}/test-history")
+    @Auditable(action = "VIEW", module = "Laboratory")
     @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     public ResponseEntity<List<LabTestHistoryDto>> getTestHistory(
             @PathVariable String patientCode,

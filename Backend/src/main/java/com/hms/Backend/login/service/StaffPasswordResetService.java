@@ -43,6 +43,7 @@ public class StaffPasswordResetService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JavaMailSender mailSender;
+    private final com.hms.Backend.login.repository.StaffSessionRepository staffSessionRepository;
 
     // Role-specific repositories (used to fetch the staff email by their staff ID)
     private final DoctorRepository doctorRepository;
@@ -132,6 +133,8 @@ public class StaffPasswordResetService {
         user.setResetPasswordToken(null);
         user.setResetTokenExpiresAt(null);
         userRepository.save(user);
+        
+        staffSessionRepository.deleteByUserId(user.getId());
 
         log.info("Password reset successful for user: {}", user.getUsername());
         return Map.of("message", "Password reset successfully. You can now log in with your new password.");

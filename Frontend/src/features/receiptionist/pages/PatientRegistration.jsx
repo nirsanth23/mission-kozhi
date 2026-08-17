@@ -23,12 +23,26 @@ import {
   Plus,
   Eye,
   FileText,
-  ClipboardList
+  ClipboardList,
+  CheckCircle2,
+  ArrowLeft,
+  Building2,
+  DoorOpen,
+  Stethoscope,
+  FlaskConical,
+  HeartPulse,
+  Clock,
+  CreditCard,
+  CalendarDays
 } from "lucide-react";
 import Swal from "sweetalert2";
 
 export default function PatientRegistration() {
   const navigate = useNavigate();
+
+  const goCreateAppointment = () => {
+    navigate("/receptionist/appointments/new");
+  };
 
   // Next Patient ID fetched from backend in background
   const [nextPatientId, setNextPatientId] = useState("Loading...");
@@ -76,7 +90,14 @@ export default function PatientRegistration() {
   // Patient Past History Modal State
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [selectedPatientForHistory, setSelectedPatientForHistory] = useState(null);
-  const [patientHistoryList, setPatientHistoryList] = useState([]);
+  const [activeHistoryTab, setActiveHistoryTab] = useState("all");
+  const [patientHistoryData, setPatientHistoryData] = useState({
+    consultations: [],
+    opd: [],
+    inpatients: [],
+    labTests: [],
+    nursingServices: []
+  });
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
   // Plus menu popover toggle
@@ -115,57 +136,209 @@ export default function PatientRegistration() {
     setSelectedPatientForHistory(patient);
     setHistoryModalOpen(true);
     setIsLoadingHistory(true);
-    try {
-      const pId = patient.patientId || patient.nic;
-      const pName = patient.name;
+    setActiveHistoryTab("all");
 
-      // 1. Standard Consultation Appointments
-      const apptRes = await fetch("/api/appointments/all", { headers: getAuthHeaders() });
-      let standardAppts = [];
+    try {
+      const pId = String(patient.patientId || patient.nic || "").trim().toLowerCase();
+      const pName = String(patient.name || "").trim().toLowerCase();
+
+      // Parallel fetch all clinical records
+      const [apptRes, opdRes, inpatRes, inpatBillRes, labRes] = await Promise.all([
+        fetch("/api/appointments/all", { headers: getAuthHeaders() }),
+        fetch("/api/receptionist/opd-appointments", { headers: getAuthHeaders() }),
+        fetch("/api/inpatient", { headers: getAuthHeaders() }),
+        fetch("/api/receptionist/inpatient-billing", { headers: getAuthHeaders() }),
+        fetch("/api/receptionist/lab-billing", { headers: getAuthHeaders() })
+      ]);
+
+      // 1. Consultation Appointments
+      let consultations = [];
       if (apptRes.ok) {
         const allAppts = await apptRes.json();
-        standardAppts = (allAppts || []).filter(a =>
-          (a.patientId && a.patientId === pId) ||
-          (a.patientName && a.patientName.toLowerCase() === pName?.toLowerCase())
-        ).map(a => ({
-          id: a.id || a.appointmentId,
-          type: "Consultation",
-          doctorName: a.doctorName || a.doctor?.name || "—",
-          date: a.appointmentDate || "—",
-          timeOrRoom: a.appointmentTime || "—",
-          purpose: a.notes || "Consultation",
-          amount: a.amount ? `LKR ${parseFloat(a.amount).toFixed(2)}` : "—",
-          status: a.status || "Confirmed"
-        }));
+        consultations = (Array.isArray(allAppts) ? allAppts : [])
+          .filter(a => {
+            const apId = String(a.patientId || "").trim().toLowerCase();
+            const apName = String(a.patientName || "").trim().toLowerCase();
+            return (pId && apId === pId) || (pName && apName === pName);
+          })
+          .map(a => ({
+            id: a.id || a.appointmentId,
+            appointmentNo: a.appointmentNo || a.appointmentId || a.id,
+            doctorName: a.doctorName || a.doctor?.name || "Dr. Specialist",
+            department: a.department || a.specialization || "General Consultation",
+            date: a.appointmentDate || a.date || "—",
+            time: a.appointmentTime || a.time || "—",
+            reason: a.notes || a.reason || "General Medical Consultation",
+            status: a.status || "Scheduled",
+            amount: a.amount ? `Rs. ${parseFloat(a.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : "—",
+            bookingVia: a.bookingVia || "Walk-in"
+          }))
+          .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       }
 
       // 2. OPD Appointments
-      const opdRes = await fetch("/api/receptionist/opd-appointments", { headers: getAuthHeaders() });
-      let opdAppts = [];
+      let opdVisits = [];
       if (opdRes.ok) {
         const allOpd = await opdRes.json();
-        opdAppts = (allOpd || []).filter(a =>
-          (a.patientId && a.patientId === pId) ||
-          (a.patientName && a.patientName.toLowerCase() === pName?.toLowerCase())
-        ).map(a => ({
-          id: a.id,
-          type: "OPD",
-          doctorName: a.doctorName || "—",
-          date: a.date || "—",
-          timeOrRoom: a.roomNo || "OPD Room 1",
-          purpose: a.purposeOfVisit || "General Checkup",
-          amount: a.totalPayment ? `LKR ${parseFloat(a.totalPayment).toFixed(2)}` : "LKR 500.00",
-          status: a.paymentStatus || "Pending"
-        }));
+        opdVisits = (Array.isArray(allOpd) ? allOpd : [])
+          .filter(a => {
+            const apId = String(a.patientId || "").trim().toLowerCase();
+            const apName = String(a.patientName || "").trim().toLowerCase();
+            return (pId && apId === pId) || (pName && apName === pName);
+          })
+          .map(a => ({
+            id: a.id,
+            appointmentNo: a.appointmentNo || a.id,
+            doctorName: a.doctorName || "OPD Duty Doctor",
+            room: a.roomNo || "OPD Room 1",
+            date: a.date || "—",
+            purpose: a.purposeOfVisit || "General OPD Checkup",
+            amount: a.totalPayment ? `Rs. ${parseFloat(a.totalPayment).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : "Rs. 500.00",
+            paymentStatus: a.paymentStatus || "Pending",
+            paymentMethod: a.paymentMethod || "Cash"
+          }))
+          .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       }
 
-      const combined = [...standardAppts, ...opdAppts].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-      setPatientHistoryList(combined);
+      // 3. Inpatient Details
+      let inpatients = [];
+      const inpatList = inpatRes.ok ? await inpatRes.json() : [];
+      const inpatBillList = inpatBillRes.ok ? await inpatBillRes.json() : [];
+
+      const filteredInpat = (Array.isArray(inpatList) ? inpatList : []).filter(ip => {
+        const ipId = String(ip.patientId || "").trim().toLowerCase();
+        const ipName = String(ip.patientName || "").trim().toLowerCase();
+        return (pId && ipId === pId) || (pName && ipName === pName);
+      });
+
+      const filteredInpatBill = (Array.isArray(inpatBillList) ? inpatBillList : []).filter(ip => {
+        const ipId = String(ip.patientId || "").trim().toLowerCase();
+        const ipName = String(ip.patientName || "").trim().toLowerCase();
+        return (pId && ipId === pId) || (pName && ipName === pName);
+      });
+
+      const allInpatientCombined = [...filteredInpatBill];
+      filteredInpat.forEach(ip => {
+        if (!allInpatientCombined.some(b => b.patientId === ip.patientId || b.id === ip.id)) {
+          allInpatientCombined.push(ip);
+        }
+      });
+
+      inpatients = allInpatientCombined.map(ip => ({
+        id: ip.id || ip.invoiceId,
+        invoiceId: ip.invoiceId || `INV-${ip.id}`,
+        admitDate: ip.admitDate || ip.admissionDate || "—",
+        dischargeDate: ip.dischargeDate || "Currently Admitted",
+        ward: ip.ward || "General Ward",
+        room: ip.room || ip.roomNo || "Room 101",
+        bed: ip.bed || ip.bedNumber || "Bed 1",
+        doctorIncharge: ip.doctorIncharge || ip.doctorName || "Dr. In-Charge",
+        diagnosis: ip.diagnosis || "Medical Inpatient Care",
+        status: ip.status || "Admitted",
+        totalAmount: ip.totalAmount ? `Rs. ${parseFloat(ip.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : "—"
+      }));
+
+      // 4. Lab & Diagnostic Tests
+      let labTests = [];
+      if (labRes.ok) {
+        const allLab = await labRes.json();
+        labTests = (Array.isArray(allLab) ? allLab : [])
+          .filter(l => {
+            const lName = String(l.patientName || "").trim().toLowerCase();
+            const lRef = String(l.patientRef || l.patientId || "").trim().toLowerCase();
+            return (pId && lRef === pId) || (pName && lName === pName);
+          })
+          .map(l => ({
+            id: l.id || l.transactionId,
+            transactionId: l.transactionId || `LAB-${l.id}`,
+            testService: l.testService || "Diagnostic Blood Investigation",
+            date: l.date || (l.createdAt ? new Date(l.createdAt).toISOString().split("T")[0] : "—"),
+            amount: l.amount ? `Rs. ${parseFloat(l.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : "—",
+            method: l.method || "Cash",
+            status: l.status || "Completed"
+          }))
+          .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      }
+
+      // 5. Nursing Services
+      let nursingServices = [];
+      filteredInpatBill.forEach(b => {
+        if (b.nursingChargesJson) {
+          try {
+            const parsed = JSON.parse(b.nursingChargesJson);
+            if (Array.isArray(parsed)) {
+              parsed.forEach((n, idx) => {
+                nursingServices.push({
+                  id: `${b.id}-nurse-${idx}`,
+                  serviceName: n.serviceName || n.itemName || "Nursing Care & Clinical Monitoring",
+                  nurseName: n.nurseName || "Duty Staff Nurse",
+                  date: n.date || b.admitDate || "—",
+                  quantity: n.quantity || 1,
+                  totalAmount: n.totalAmount ? `Rs. ${parseFloat(n.totalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : (n.amount ? `Rs. ${parseFloat(n.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : "Rs. 1,000.00"),
+                  ward: b.ward || "Inpatient Ward"
+                });
+              });
+            }
+          } catch (err) {}
+        }
+      });
+
+      setPatientHistoryData({
+        consultations,
+        opd: opdVisits,
+        inpatients,
+        labTests,
+        nursingServices
+      });
     } catch (e) {
       console.error("Error fetching patient history:", e);
     } finally {
       setIsLoadingHistory(false);
     }
+  };
+
+  const formatHistoryDate = (val) => {
+    if (!val || val === "—" || val === "Currently Admitted") return val || "—";
+    try {
+      const str = String(val).trim();
+      const withoutMicroseconds = str.split(".")[0];
+      const d = new Date(withoutMicroseconds.replace(" ", "T"));
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+      }
+      return withoutMicroseconds.split("T")[0].split(" ")[0];
+    } catch (e) {
+      return String(val).split(".")[0].split("T")[0];
+    }
+  };
+
+  const formatHistoryTime = (val) => {
+    if (!val || val === "—" || val === "Currently Admitted") return "";
+    try {
+      const str = String(val).trim();
+      if (/^\d{1,2}:\d{2}(\s?[AP]M)?$/i.test(str)) {
+        return str;
+      }
+      const withoutMicroseconds = str.split(".")[0];
+      if (withoutMicroseconds.includes("T") || withoutMicroseconds.includes(" ")) {
+        const timePart = withoutMicroseconds.split("T")[1] || withoutMicroseconds.split(" ")[1];
+        if (timePart && timePart.includes(":")) {
+          const parts = timePart.split(":");
+          if (parts.length >= 2) {
+            let hour = parseInt(parts[0], 10);
+            const min = parts[1];
+            const ampm = hour >= 12 ? "PM" : "AM";
+            hour = hour % 12 || 12;
+            return `${String(hour).padStart(2, "0")}:${min} ${ampm}`;
+          }
+        }
+      }
+      const d = new Date(withoutMicroseconds.replace(" ", "T"));
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+      }
+    } catch (e) {}
+    return "";
   };
 
   const filteredRegisteredPatients = useMemo(() => {
@@ -216,6 +389,10 @@ export default function PatientRegistration() {
   // OPD Appointment Modal State & Sequence
   const [doctors, setDoctors] = useState([]);
   const [opdModalOpen, setOpdModalOpen] = useState(false);
+  const [opdRoomModalOpen, setOpdRoomModalOpen] = useState(false);
+  const [opdRoomsList, setOpdRoomsList] = useState([]);
+  const [selectedOpdRoom, setSelectedOpdRoom] = useState("Room 121");
+  const [isLoadingOpdRooms, setIsLoadingOpdRooms] = useState(false);
   const [opdAppointmentSeq, setOpdAppointmentSeq] = useState(1);
   const [isSavingOpdAppt, setIsSavingOpdAppt] = useState(false);
   const [opdAppointmentForm, setOpdAppointmentForm] = useState({
@@ -223,7 +400,7 @@ export default function PatientRegistration() {
     patientName: "",
     appointmentNo: 1,
     doctorName: "",
-    roomNo: "OPD Room 1",
+    roomNo: "Room 121",
     purpose: "General OPD Checkup",
     totalAmount: "500.00",
     paymentStatus: "Pending"
@@ -513,7 +690,7 @@ export default function PatientRegistration() {
           appointmentNo: String(nextNo),
           purpose: "",
           totalAmount: feeAmount,
-          paymentStatus: "Paid",
+          paymentStatus: "Pending",
           paymentMethod: "Cash"
         });
         setOpdModalOpen(true);
@@ -620,65 +797,171 @@ export default function PatientRegistration() {
     });
   };
 
+  const fetchOpdRooms = async () => {
+    setIsLoadingOpdRooms(true);
+    try {
+      const [bedsRes, wardsRes] = await Promise.all([
+        fetch("/api/admin/beds", { headers: getAuthHeaders() }),
+        fetch("/api/admin/wards", { headers: getAuthHeaders() })
+      ]);
+      
+      const allRooms = [];
+      if (bedsRes.ok) {
+        const beds = await bedsRes.json();
+        const opdBeds = (beds || []).filter(b => 
+          b.roomCategory === "OPD_ROOM" || 
+          b.roomCategory === "OPD" ||
+          (b.departmentCategory && b.departmentCategory.toLowerCase().includes("outpatient"))
+        );
+        opdBeds.forEach(b => {
+          const rNum = String(b.bedNumber || b.roomNumber || b.id).trim();
+          const rTitle = rNum.toLowerCase().startsWith("room") ? rNum : `Room ${rNum}`;
+          allRooms.push({
+            id: b.id,
+            name: rTitle,
+            roomNumber: b.bedNumber,
+            unit: b.wardUnit || "Unit F",
+            department: b.departmentCategory || "Outpatient & Ambulatory Care",
+            status: b.status || "Available",
+            patientName: b.patientName || null
+          });
+        });
+      }
+      
+      if (wardsRes.ok) {
+        const wards = await wardsRes.json();
+        const opdWards = (wards || []).filter(w => w.clinicalAreaType === "OPD_ROOM");
+        opdWards.forEach(w => {
+          if (!allRooms.some(r => r.name.toLowerCase() === w.name.toLowerCase())) {
+            allRooms.push({
+              id: `ward_${w.id}`,
+              name: w.name,
+              roomNumber: w.name,
+              unit: w.name,
+              department: w.department?.name || "Outpatient & Ambulatory Care",
+              status: "Available",
+              patientName: null
+            });
+          }
+        });
+      }
+
+      // If no rooms found, fallback to Room 121
+      if (allRooms.length === 0) {
+        allRooms.push({
+          id: "default_121",
+          name: "Room 121",
+          roomNumber: "121",
+          unit: "Unit F",
+          department: "Outpatient & Ambulatory Care",
+          status: "Available",
+          patientName: null
+        });
+      }
+
+      setOpdRoomsList(allRooms);
+      const firstAvailable = allRooms.find(r => (r.status || "").toLowerCase() === "available") || allRooms[0];
+      if (firstAvailable) {
+        setSelectedOpdRoom(firstAvailable.name);
+      }
+      return allRooms;
+    } catch (e) {
+      console.error("Error fetching OPD rooms:", e);
+      return [];
+    } finally {
+      setIsLoadingOpdRooms(false);
+    }
+  };
+
+  const handleOpenOpdRoomAssignment = async (e) => {
+    if (e) e.preventDefault();
+    if (!opdAppointmentForm.purpose || !opdAppointmentForm.purpose.trim()) {
+      Swal.fire({
+        title: "Purpose of Visit Required",
+        text: "Please enter the purpose of visit to proceed with room assignment.",
+        icon: "warning",
+        confirmButtonColor: "#001261"
+      });
+      return;
+    }
+    await fetchOpdRooms();
+    setOpdModalOpen(false);
+    setOpdRoomModalOpen(true);
+  };
+
   const handleSaveOpdAppointment = async (e) => {
     if (e) e.preventDefault();
     setIsSavingOpdAppt(true);
     try {
-      // 1. Register the Patient FIRST in the database
-      const patientPayload = {
-        patientId: nextPatientId,
-        nic: form.nic.trim(),
-        name: form.fullName.trim(),
-        email: form.email.trim(),
-        mobileNumber: form.phoneNumber.trim(),
-        address: form.address.trim(),
-        gender: form.gender,
-        age: calculateAge(form.dob),
-        dob: form.dob.trim(),
-        allergies: "",
-        emergencyContact: form.emergencyPhone.trim(),
-        emergencyName: form.emergencyName.trim(),
-        emergencyRelationship: form.emergencyRelationship,
-        insuranceProvider: form.insuranceProvider.trim(),
-        insurancePolicyNumber: form.insurancePolicyNumber.trim(),
-        category: registrationCategory,
-      };
+      let finalPatientId = opdAppointmentForm.patientId || nextPatientId;
+      let finalPatientName = opdAppointmentForm.patientName || form.fullName.trim();
 
-      const regRes = await fetch("/api/patients/register", {
-        method: "POST",
-        headers: {
-          ...getAuthHeaders(),
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(patientPayload)
-      });
+      // Check if patient is an existing registered patient from Registered Patients modal
+      const isExistingPatient = opdAppointmentForm.patientId && opdAppointmentForm.patientId !== nextPatientId && String(opdAppointmentForm.patientId).startsWith("HMS");
 
-      if (!regRes.ok) {
-        if (regRes.status === 409) {
-          const existingData = await regRes.json();
-          setExistingPatient(existingData);
-          setExistingModalOpen(true);
-          setOpdModalOpen(false);
-          return;
+      // 1. If it's a new patient being registered, register in database first
+      if (!isExistingPatient && form.fullName.trim()) {
+        const patientPayload = {
+          patientId: nextPatientId,
+          nic: form.nic.trim(),
+          name: form.fullName.trim(),
+          email: form.email.trim(),
+          mobileNumber: form.phoneNumber.trim(),
+          address: form.address.trim(),
+          gender: form.gender,
+          age: calculateAge(form.dob),
+          dob: form.dob.trim(),
+          allergies: "",
+          emergencyContact: form.emergencyPhone.trim(),
+          emergencyName: form.emergencyName.trim(),
+          emergencyRelationship: form.emergencyRelationship,
+          insuranceProvider: form.insuranceProvider.trim(),
+          insurancePolicyNumber: form.insurancePolicyNumber.trim(),
+          category: registrationCategory,
+        };
+
+        const regRes = await fetch("/api/patients/register", {
+          method: "POST",
+          headers: {
+            ...getAuthHeaders(),
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(patientPayload)
+        });
+
+        if (!regRes.ok) {
+          if (regRes.status === 409) {
+            const existingData = await regRes.json();
+            setExistingPatient(existingData);
+            setExistingModalOpen(true);
+            setOpdModalOpen(false);
+            setOpdRoomModalOpen(false);
+            return;
+          }
+          const errMsg = await regRes.text();
+          throw new Error(errMsg || "Patient registration failed");
         }
-        const errMsg = await regRes.text();
-        throw new Error(errMsg || "Patient registration failed");
-      }
 
-      const savedPatient = await regRes.json();
+        const savedPatient = await regRes.json();
+        finalPatientId = savedPatient.patientId || nextPatientId;
+        finalPatientName = savedPatient.name || form.fullName.trim();
+        setLastRegistered({ id: savedPatient.patientId, name: savedPatient.name });
+      }
 
       // 2. Save OPD Appointment to opd_appointments database table
       const todayStr = new Date().toISOString().split("T")[0];
+      const assignedRoom = selectedOpdRoom || opdAppointmentForm.roomNo || "Room 121";
+
       const payload = {
-        patientId: savedPatient.patientId || nextPatientId,
-        patientName: savedPatient.name || form.fullName.trim(),
+        patientId: finalPatientId,
+        patientName: finalPatientName,
         doctorName: opdAppointmentForm.doctorName || "OPD Doctor",
         date: todayStr,
         appointmentNo: String(opdAppointmentForm.appointmentNo || "1"),
         purposeOfVisit: opdAppointmentForm.purpose ? opdAppointmentForm.purpose.trim() : "",
-        roomNo: opdAppointmentForm.roomNo || "OPD Room 1",
+        roomNo: assignedRoom,
         totalPayment: parseFloat(opdAppointmentForm.totalAmount) || 2000.00,
-        paymentStatus: opdAppointmentForm.paymentStatus || "Paid",
+        paymentStatus: opdAppointmentForm.paymentStatus || "Pending",
         paymentMethod: opdAppointmentForm.paymentMethod || "Cash"
       };
 
@@ -693,13 +976,13 @@ export default function PatientRegistration() {
 
       // 3. Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
       const billingPayload = {
-        patientName: savedPatient.name || form.fullName.trim(),
+        patientName: finalPatientName,
         doctorName: "OPD",
-        appointmentId: savedPatient.patientId || nextPatientId,
+        appointmentId: finalPatientId,
         date: todayStr,
         amount: parseFloat(opdAppointmentForm.totalAmount) || 2000.00,
         method: opdAppointmentForm.paymentMethod || "Cash",
-        status: "Paid"
+        status: opdAppointmentForm.paymentStatus || "Pending"
       };
 
       try {
@@ -715,38 +998,39 @@ export default function PatientRegistration() {
         console.error("Error saving consultation billing transaction for OPD:", billingErr);
       }
 
-
-
       if (res.ok) {
-        setLastRegistered({ id: savedPatient.patientId, name: savedPatient.name });
         Swal.fire({
-          title: "Patient Registered & OPD Appointment Saved!",
-          text: `Patient ${savedPatient.name} registered and OPD Appointment #${opdAppointmentForm.appointmentNo} saved successfully.`,
+          title: isExistingPatient ? "OPD Room Assigned & Appointment Saved!" : "Patient Registered & OPD Room Assigned!",
+          text: `OPD Appointment #${opdAppointmentForm.appointmentNo} successfully assigned to ${assignedRoom} for ${finalPatientName}.`,
           icon: "success",
-          timer: 2000,
+          timer: 2500,
           showConfirmButton: false
         });
 
-        // Reset form
-        setForm({
-          fullName: "",
-          dob: "",
-          nic: "",
-          gender: "",
-          phoneNumber: "",
-          email: "",
-          address: "",
-          emergencyName: "",
-          emergencyRelationship: "",
-          emergencyPhone: "",
-          insuranceProvider: "",
-          insurancePolicyNumber: "",
-        });
-        setInsuranceVerified(false);
-        setErrors({});
-        fetchNextId();
+        // Reset form if a new patient was registered
+        if (!isExistingPatient) {
+          setForm({
+            fullName: "",
+            dob: "",
+            nic: "",
+            gender: "",
+            phoneNumber: "",
+            email: "",
+            address: "",
+            emergencyName: "",
+            emergencyRelationship: "",
+            emergencyPhone: "",
+            insuranceProvider: "",
+            insurancePolicyNumber: "",
+          });
+          setInsuranceVerified(false);
+          setErrors({});
+          fetchNextId();
+        }
+
         setOpdAppointmentSeq(prev => prev + 1);
         setOpdModalOpen(false);
+        setOpdRoomModalOpen(false);
       } else {
         throw new Error("Failed to save OPD appointment");
       }
@@ -754,7 +1038,7 @@ export default function PatientRegistration() {
       console.error(err);
       Swal.fire({
         title: "Error",
-        text: err.message || "Could not complete registration and OPD appointment.",
+        text: err.message || "Could not complete OPD appointment.",
         icon: "error",
         confirmButtonColor: "#001261"
       });
@@ -792,11 +1076,11 @@ export default function PatientRegistration() {
         </button>
       </div>
 
-      {/* Main Flex Content */}
-      <div className="max-w-[1400px] mx-auto px-8 mt-3 flex flex-col lg:flex-row gap-8 items-start justify-center">
+      {/* Main Centered Content */}
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-8 mt-3 flex justify-center">
         
-        {/* Left Column (The Form) */}
-        <div className="flex-1 max-w-[867px] w-full">
+        {/* Form Container */}
+        <div className="w-full">
           <form onSubmit={handleRegister} autoComplete="off" className="w-full bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] space-y-6">
             
             {/* Section 1: Basic Information */}
@@ -1149,63 +1433,6 @@ export default function PatientRegistration() {
 
           </form>
         </div>
-
-        {/* Right Column (Stats & Guidelines) */}
-        <div className="flex flex-col gap-6 shrink-0 w-[273px]">
-          
-          {/* Card 1: System Integration */}
-          <div className="w-[273px] h-[209px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)] flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-[#001261]">
-              <Network size={20} />
-              <h2 className="text-[16px] font-bold text-[#0F172A] font-['Inter',sans-serif]">System Integration</h2>
-            </div>
-            <div className="flex flex-col gap-4">
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">Identity API</span>
-                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  ONLINE
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif] max-w-[150px] leading-tight">Insurance Gateway</span>
-                <span className="flex items-center gap-1.5 px-3 py-1 bg-[#E6F9EE] text-[#1E8342] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-                  VERIFIED
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[15px] font-medium text-[#475569] font-['Inter',sans-serif]">EHR Sync</span>
-                <span className="flex items-center justify-center px-4 py-1.5 bg-[#EAF2FC] text-[#2B6CB0] text-[11px] font-bold rounded-md uppercase tracking-wider">
-                  READY
-                </span>
-              </div>
-            </div>
-          </div>
-
-
-
-          {/* Card 3: Registration Guidelines */}
-          <div className="w-[273px] bg-white rounded-xl border border-[#C5C5D4] p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.02)]">
-            <h2 className="text-[15px] font-bold text-[#0F172A] mb-5 font-['Inter',sans-serif]">Registration Guidelines</h2>
-            <div className="space-y-4">
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Verified government ID is required for identity validation.</p>
-              </div>
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Emergency contact must be reachable via the provided phone.</p>
-              </div>
-              <div className="flex gap-3 items-start text-sm">
-                <Info className="text-blue-500 shrink-0 mt-0.5" size={16} />
-                <p className="text-[#475569] leading-relaxed">Ensure insurance policy is active for the current fiscal period.</p>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
       </div>
 
       {/* Success Modal */}
@@ -1347,7 +1574,7 @@ export default function PatientRegistration() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveOpdAppointment} className="space-y-4">
+            <form onSubmit={handleOpenOpdRoomAssignment} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 {/* 1. Patient Name (Autofilled) */}
                 <div className="space-y-1 col-span-2">
@@ -1414,8 +1641,6 @@ export default function PatientRegistration() {
                   >
                     <option value="Cash">Cash</option>
                     <option value="Card">Card</option>
-                    <option value="Online">Online</option>
-                    <option value="Insurance">Insurance</option>
                   </select>
                 </div>
 
@@ -1425,12 +1650,12 @@ export default function PatientRegistration() {
                     Payment Status
                   </label>
                   <select
-                    value={opdAppointmentForm.paymentStatus || "Paid"}
+                    value={opdAppointmentForm.paymentStatus || "Pending"}
                     onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, paymentStatus: e.target.value }))}
                     className="w-full h-10 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   >
-                    <option value="Paid">Paid</option>
                     <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
                   </select>
                 </div>
               </div>
@@ -1440,19 +1665,19 @@ export default function PatientRegistration() {
                 <button
                   type="button"
                   onClick={() => setOpdModalOpen(false)}
-                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors"
+                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingOpdAppt || !opdAppointmentForm.purpose}
-                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+                  disabled={isSavingOpdAppt || !opdAppointmentForm.purpose || opdAppointmentForm.paymentStatus !== "Paid"}
+                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isSavingOpdAppt ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      <span>Saving...</span>
+                      <span>Loading...</span>
                     </>
                   ) : (
                     <span>Save OPD Appointment</span>
@@ -1460,6 +1685,148 @@ export default function PatientRegistration() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── OPD ROOM ASSIGNMENT MODAL ── */}
+      {opdRoomModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#061E8A] flex items-center justify-center font-bold">
+                  <DoorOpen size={20} />
+                </div>
+                <div>
+                  <h3 className="text-[18px] font-bold text-slate-900">OPD Room Assignment</h3>
+                  <p className="text-xs text-slate-500 font-medium">Select an OPD Service Room for this appointment</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpdRoomModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Room Selection Area */}
+            <div className="space-y-2 mb-6">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Available OPD Rooms ({opdRoomsList.length})
+                </label>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  Configured in Ward Management &bull; Service Rooms
+                </span>
+              </div>
+
+              {isLoadingOpdRooms ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2">
+                  <Loader2 size={24} className="animate-spin text-[#061E8A]" />
+                  <span className="text-xs text-slate-500 font-medium">Loading OPD Rooms...</span>
+                </div>
+              ) : opdRoomsList.length === 0 ? (
+                <div className="py-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  <p className="text-xs text-slate-500 font-medium">No OPD Rooms found in system.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[280px] overflow-y-auto p-1 custom-scrollbar">
+                  {opdRoomsList.map((room) => {
+                    const isSelected = selectedOpdRoom === room.name;
+                    const isAvailable = (room.status || "").toLowerCase() === "available";
+
+                    return (
+                      <div
+                        key={room.id}
+                        onClick={() => setSelectedOpdRoom(room.name)}
+                        className={`relative p-3.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between h-[105px] ${
+                          isSelected
+                            ? "border-[#061E8A] bg-blue-50/60 shadow-sm ring-2 ring-[#061E8A]/20"
+                            : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className={`p-1.5 rounded-lg ${isSelected ? "bg-[#061E8A] text-white" : "bg-slate-100 text-slate-600"}`}>
+                              <Bed size={15} />
+                            </div>
+                            <div>
+                              <h4 className="text-xs font-bold text-slate-900 leading-none">{room.name}</h4>
+                              <p className="text-[10px] text-slate-400 font-medium mt-1">{room.unit || "OPD Unit"}</p>
+                            </div>
+                          </div>
+                          {isSelected && (
+                            <CheckCircle2 size={16} className="text-[#061E8A] shrink-0" />
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-100/80">
+                          <span className="text-[9px] font-bold text-slate-400 uppercase truncate max-w-[90px]">
+                            {room.department || "OPD"}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
+                              isAvailable
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                            }`}
+                          >
+                            {room.status || "AVAILABLE"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpdRoomModalOpen(false);
+                  setOpdModalOpen(true);
+                }}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft size={14} />
+                <span>Back</span>
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setOpdRoomModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveOpdAppointment}
+                  disabled={isSavingOpdAppt || !selectedOpdRoom}
+                  className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-xs font-bold rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {isSavingOpdAppt ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" />
+                      <span>Assigning Room...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={15} />
+                      <span>Confirm & Assign OPD Room</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1600,7 +1967,7 @@ export default function PatientRegistration() {
                                             appointmentNo: String(nextNo),
                                             purpose: "",
                                             totalAmount: feeAmount,
-                                            paymentStatus: "Paid",
+                                            paymentStatus: "Pending",
                                             paymentMethod: "Cash"
                                           });
                                           setOpdModalOpen(true);
@@ -1721,21 +2088,6 @@ export default function PatientRegistration() {
                   </div>
                 </div>
               </div>
-
-              {/* Insurance Details */}
-              <div>
-                <h4 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-3">Insurance Details</h4>
-                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
-                  <div>
-                    <span className="text-slate-400 font-bold block mb-0.5">PROVIDER NAME</span>
-                    <span className="text-slate-800 font-semibold">{selectedPatientForView.insuranceProvider || "None"}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-bold block mb-0.5">POLICY NUMBER</span>
-                    <span className="text-slate-800 font-semibold">{selectedPatientForView.insurancePolicyNumber || "—"}</span>
-                  </div>
-                </div>
-              </div>
             </div>
 
             <div className="flex justify-end pt-3 border-t border-slate-100">
@@ -1750,79 +2102,433 @@ export default function PatientRegistration() {
         </div>
       )}
 
-      {/* ── PATIENT APPOINTMENT & OPD HISTORY MODAL (LOGBOOK ICON) ── */}
+      {/* ── COMPREHENSIVE PATIENT MEDICAL RECORD & CLINICAL HISTORY MODAL (LOGBOOK ICON) ── */}
       {historyModalOpen && selectedPatientForHistory && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-4xl rounded-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 shrink-0">
+          <div className="bg-white w-full max-w-5xl rounded-2xl shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[92vh] flex flex-col overflow-hidden">
+            
+            {/* Modal Header */}
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
-                  <FileText size={20} />
+                <div className="w-10 h-10 rounded-xl bg-[#061E8A]/10 text-[#061E8A] flex items-center justify-center font-bold">
+                  <FileText size={22} />
                 </div>
                 <div>
-                  <h3 className="text-[18px] font-bold text-slate-900">{selectedPatientForHistory.name} - History Records</h3>
-                  <p className="text-xs text-slate-500 font-medium">All past Consultation and OPD appointments for this patient</p>
+                  <h3 className="text-[18px] font-bold text-slate-900 flex items-center gap-2">
+                    <span>Patient Medical Record &amp; Clinical History</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium">Complete record of appointments, admissions, diagnostics &amp; nursing care</p>
                 </div>
               </div>
               <button
                 onClick={() => setHistoryModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="overflow-y-auto flex-1 my-4 border border-slate-200 rounded-xl">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 z-10">
-                  <tr>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Purpose / Notes</th>
-                    <th className="py-3 px-4">Fee Amount</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
-                  {isLoadingHistory ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400 font-medium">
-                        <Loader2 size={24} className="animate-spin mx-auto mb-2 text-[#061E8A]" />
-                        <span>Loading patient history records...</span>
-                      </td>
-                    </tr>
-                  ) : patientHistoryList.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400 font-medium">
-                        No past appointment or OPD history records found for this patient.
-                      </td>
-                    </tr>
-                  ) : (
-                    patientHistoryList.map((item, idx) => (
-                      <tr key={item.id || idx} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="py-3 px-4">
-                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
-                            item.type === "OPD"
-                              ? "bg-amber-50 text-amber-700 border border-amber-200"
-                              : "bg-blue-50 text-[#061E8A] border border-blue-200"
-                          }`}>
-                            {item.type}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-slate-600">{item.date}</td>
-                        <td className="py-3 px-4 text-slate-600 max-w-[200px] truncate">{item.purpose}</td>
-                        <td className="py-3 px-4 font-bold text-slate-800">{item.amount}</td>
-                        <td className="py-3 px-4 text-center">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                            {item.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            {/* Patient Header Summary Dossier */}
+            <div className="px-6 py-4 bg-gradient-to-r from-blue-50/70 via-slate-50 to-indigo-50/50 border-b border-slate-200 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-full bg-[#061E8A] text-white flex items-center justify-center font-bold text-base shadow-sm">
+                  {selectedPatientForHistory.name ? selectedPatientForHistory.name.charAt(0).toUpperCase() : "P"}
+                </div>
+                <div>
+                  <h4 className="text-base font-bold text-slate-900 leading-tight">{selectedPatientForHistory.name}</h4>
+                  <p className="text-xs font-semibold text-[#061E8A] mt-0.5">
+                    ID: {selectedPatientForHistory.patientId || selectedPatientForHistory.nic || "—"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Navigation Segment Tabs */}
+              <div className="flex flex-wrap gap-2 mt-4 pt-3 border-t border-slate-200/60">
+                {[
+                  { id: "all", label: "All History", count: patientHistoryData.consultations.length + patientHistoryData.opd.length + patientHistoryData.inpatients.length + patientHistoryData.labTests.length + patientHistoryData.nursingServices.length },
+                  { id: "consultation", label: "Consultations", count: patientHistoryData.consultations.length, color: "text-blue-700 bg-blue-50 border-blue-200" },
+                  { id: "opd", label: "OPD Appointments", count: patientHistoryData.opd.length, color: "text-amber-700 bg-amber-50 border-amber-200" },
+                  { id: "inpatient", label: "Inpatient Stays", count: patientHistoryData.inpatients.length, color: "text-indigo-700 bg-indigo-50 border-indigo-200" },
+                  { id: "lab", label: "Lab & Diagnostics", count: patientHistoryData.labTests.length, color: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+                  { id: "nursing", label: "Nurse Services", count: patientHistoryData.nursingServices.length, color: "text-rose-700 bg-rose-50 border-rose-200" },
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveHistoryTab(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      activeHistoryTab === tab.id
+                        ? "bg-[#061E8A] text-white shadow-sm"
+                        : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                      activeHistoryTab === tab.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                    }`}>
+                      {tab.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {/* Modal Body: Categorized Clinical Cards */}
+            <div className="overflow-y-auto flex-1 p-6 space-y-6 bg-slate-50/50">
+              {isLoadingHistory ? (
+                <div className="py-16 text-center text-slate-500 font-medium flex flex-col items-center justify-center">
+                  <Loader2 size={32} className="animate-spin text-[#061E8A] mb-3" />
+                  <span className="text-sm font-semibold">Retrieving patient medical and clinical history records...</span>
+                </div>
+              ) : (
+                <>
+                  {/* ──────────────── 1. CONSULTATION APPOINTMENTS ──────────────── */}
+                  {(activeHistoryTab === "all" || activeHistoryTab === "consultation") && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-blue-100 text-[#061E8A] flex items-center justify-center font-bold">
+                            <Stethoscope size={16} />
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                            Consultation Appointments ({patientHistoryData.consultations.length})
+                          </h4>
+                        </div>
+                      </div>
+
+                      {patientHistoryData.consultations.length === 0 ? (
+                        <div className="bg-white p-5 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 font-medium">
+                          No consultation appointments on record for this patient.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {patientHistoryData.consultations.map((c, i) => (
+                            <div key={c.id || i} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs hover:border-blue-300 transition-all flex flex-col justify-between gap-3">
+                              <div>
+                                <div className="flex items-start justify-between gap-2 mb-2">
+                                  <div>
+                                    <h5 className="text-sm font-bold text-slate-900">{c.doctorName}</h5>
+                                    <p className="text-[11px] font-medium text-slate-500">{c.department}</p>
+                                  </div>
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#061E8A] border border-blue-200">
+                                    {c.status}
+                                  </span>
+                                </div>
+
+                                <div className="bg-slate-50 p-2.5 rounded-lg text-xs space-y-1 my-2">
+                                  <p className="text-slate-600 font-medium">
+                                    <span className="text-slate-400 font-bold">Reason / Notes:</span> {c.reason}
+                                  </p>
+                                  <p className="text-slate-500 text-[11px]">
+                                    <span className="text-slate-400 font-bold">Appt No:</span> #{c.appointmentNo}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                                <div className="flex items-center gap-1.5 text-slate-600 font-medium">
+                                  <CalendarDays size={13} className="text-slate-400" />
+                                  <span>{formatHistoryDate(c.date)}</span>
+                                  {(formatHistoryTime(c.time) || c.time) && (
+                                    <>
+                                      <span className="text-slate-300">•</span>
+                                      <Clock size={13} className="text-slate-400" />
+                                      <span>{formatHistoryTime(c.time) || c.time}</span>
+                                    </>
+                                  )}
+                                </div>
+                                <span className="font-bold text-[#061E8A]">{c.amount}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ──────────────── 2. OPD APPOINTMENTS ──────────────── */}
+                  {(activeHistoryTab === "all" || activeHistoryTab === "opd") && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                            <Activity size={16} />
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                            OPD Appointments &amp; Visits ({patientHistoryData.opd.length})
+                          </h4>
+                        </div>
+                      </div>
+
+                      {patientHistoryData.opd.length === 0 ? (
+                        <div className="bg-white p-5 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 font-medium">
+                          No OPD visits on record for this patient.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {patientHistoryData.opd.map((o, i) => (
+                            <div key={o.id || i} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs hover:border-amber-300 transition-all flex flex-col justify-between gap-3">
+                              <div>
+                                <div className="flex items-start justify-between gap-2 mb-2">
+                                  <div>
+                                    <h5 className="text-sm font-bold text-slate-900">{o.doctorName}</h5>
+                                    <p className="text-[11px] font-medium text-slate-500">{o.room}</p>
+                                  </div>
+                                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    (o.paymentStatus || "").toLowerCase() === "paid"
+                                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                      : "bg-amber-50 text-amber-700 border border-amber-200"
+                                  }`}>
+                                    {o.paymentStatus}
+                                  </span>
+                                </div>
+
+                                <div className="bg-slate-50 p-2.5 rounded-lg text-xs space-y-1 my-2">
+                                  <p className="text-slate-600 font-medium">
+                                    <span className="text-slate-400 font-bold">Purpose:</span> {o.purpose}
+                                  </p>
+                                  <p className="text-slate-500 text-[11px]">
+                                    <span className="text-slate-400 font-bold">Token / Appt:</span> #{o.appointmentNo} • <span className="text-slate-400 font-bold">Method:</span> {o.paymentMethod}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                                <div className="flex items-center gap-1.5 text-slate-600 font-medium">
+                                  <CalendarDays size={13} className="text-slate-400" />
+                                  <span>{formatHistoryDate(o.date)}</span>
+                                  {formatHistoryTime(o.date) && (
+                                    <>
+                                      <span className="text-slate-300">•</span>
+                                      <Clock size={13} className="text-slate-400" />
+                                      <span>{formatHistoryTime(o.date)}</span>
+                                    </>
+                                  )}
+                                </div>
+                                <span className="font-bold text-slate-900">{o.amount}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ──────────────── 3. INPATIENT ADMISSIONS & WARD STAYS ──────────────── */}
+                  {(activeHistoryTab === "all" || activeHistoryTab === "inpatient") && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-800 flex items-center justify-center font-bold">
+                            <Building2 size={16} />
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                            Inpatient Admissions &amp; Ward Stays ({patientHistoryData.inpatients.length})
+                          </h4>
+                        </div>
+                      </div>
+
+                      {patientHistoryData.inpatients.length === 0 ? (
+                        <div className="bg-white p-5 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 font-medium">
+                          No inpatient hospital admissions on record for this patient.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {patientHistoryData.inpatients.map((ip, i) => (
+                            <div key={ip.id || i} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs hover:border-indigo-300 transition-all flex flex-col justify-between gap-3">
+                              <div>
+                                <div className="flex items-start justify-between gap-2 mb-2">
+                                  <div>
+                                    <h5 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                                      <Bed size={15} className="text-indigo-600" />
+                                      <span>{ip.ward}</span>
+                                    </h5>
+                                    <p className="text-[11px] font-medium text-slate-500">Room: {ip.room} • {ip.bed}</p>
+                                  </div>
+                                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    (ip.status || "").toLowerCase() === "discharged" || (ip.status || "").toLowerCase() === "paid"
+                                      ? "bg-slate-100 text-slate-700 border border-slate-300"
+                                      : "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                                  }`}>
+                                    {ip.status}
+                                  </span>
+                                </div>
+
+                                <div className="bg-slate-50 p-2.5 rounded-lg text-xs space-y-1 my-2">
+                                  <p className="text-slate-700 font-medium">
+                                    <span className="text-slate-400 font-bold">Doctor Incharge:</span> {ip.doctorIncharge}
+                                  </p>
+                                  <p className="text-slate-600">
+                                    <span className="text-slate-400 font-bold">Diagnosis:</span> {ip.diagnosis}
+                                  </p>
+                                  <p className="text-slate-500 text-[11px]">
+                                    <span className="text-slate-400 font-bold">Invoice:</span> {ip.invoiceId}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                                <div className="flex items-center gap-1.5 text-slate-600 font-medium flex-wrap">
+                                  <CalendarDays size={13} className="text-slate-400" />
+                                  <span>{formatHistoryDate(ip.admitDate)}</span>
+                                  {formatHistoryTime(ip.admitDate) && (
+                                    <>
+                                      <Clock size={13} className="text-slate-400" />
+                                      <span>{formatHistoryTime(ip.admitDate)}</span>
+                                    </>
+                                  )}
+                                  <span className="text-slate-300 mx-0.5">➔</span>
+                                  {ip.dischargeDate === "Currently Admitted" ? (
+                                    <span className="text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-full text-[10px] border border-amber-200">Currently Admitted</span>
+                                  ) : (
+                                    <>
+                                      <span>{formatHistoryDate(ip.dischargeDate)}</span>
+                                      {formatHistoryTime(ip.dischargeDate) && (
+                                        <>
+                                          <Clock size={13} className="text-slate-400" />
+                                          <span>{formatHistoryTime(ip.dischargeDate)}</span>
+                                        </>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                                <span className="font-bold text-indigo-950">{ip.totalAmount}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ──────────────── 4. LAB & DIAGNOSTIC TESTS ──────────────── */}
+                  {(activeHistoryTab === "all" || activeHistoryTab === "lab") && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
+                            <FlaskConical size={16} />
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                            Lab Tests &amp; Diagnostic Investigations ({patientHistoryData.labTests.length})
+                          </h4>
+                        </div>
+                      </div>
+
+                      {patientHistoryData.labTests.length === 0 ? (
+                        <div className="bg-white p-5 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 font-medium">
+                          No laboratory tests or diagnostic records found for this patient.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {patientHistoryData.labTests.map((l, i) => (
+                            <div key={l.id || i} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs hover:border-emerald-300 transition-all flex flex-col justify-between gap-3">
+                              <div>
+                                <div className="flex items-start justify-between gap-2 mb-2">
+                                  <div>
+                                    <h5 className="text-sm font-bold text-slate-900">{l.testService}</h5>
+                                    <p className="text-[11px] font-medium text-slate-500">Ref: {l.transactionId}</p>
+                                  </div>
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    {l.status}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                                <div className="flex items-center gap-1.5 text-slate-600 font-medium">
+                                  <CalendarDays size={13} className="text-slate-400" />
+                                  <span>{formatHistoryDate(l.date)}</span>
+                                  {formatHistoryTime(l.date) && (
+                                    <>
+                                      <span className="text-slate-300">•</span>
+                                      <Clock size={13} className="text-slate-400" />
+                                      <span>{formatHistoryTime(l.date)}</span>
+                                    </>
+                                  )}
+                                  <span className="text-slate-300">•</span>
+                                  <CreditCard size={13} className="text-slate-400" />
+                                  <span>{l.method}</span>
+                                </div>
+                                <span className="font-bold text-emerald-800">{l.amount}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ──────────────── 5. NURSE SERVICES & CLINICAL CARE ──────────────── */}
+                  {(activeHistoryTab === "all" || activeHistoryTab === "nursing") && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-800 flex items-center justify-center font-bold">
+                            <HeartPulse size={16} />
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                            Nurse Services &amp; Care Records ({patientHistoryData.nursingServices.length})
+                          </h4>
+                        </div>
+                      </div>
+
+                      {patientHistoryData.nursingServices.length === 0 ? (
+                        <div className="bg-white p-5 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 font-medium">
+                          No nursing care or bedside procedure records on file for this patient.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {patientHistoryData.nursingServices.map((n, i) => (
+                            <div key={n.id || i} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs hover:border-rose-300 transition-all flex flex-col justify-between gap-3">
+                              <div>
+                                <div className="flex items-start justify-between gap-2 mb-1">
+                                  <h5 className="text-sm font-bold text-slate-900">{n.serviceName}</h5>
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                    Qty: {n.quantity}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-600">
+                                  <span className="text-slate-400 font-bold">Nurse:</span> {n.nurseName} • <span className="text-slate-400 font-bold">Ward:</span> {n.ward}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                                <div className="flex items-center gap-1.5 text-slate-600 font-medium">
+                                  <CalendarDays size={13} className="text-slate-400" />
+                                  <span>{formatHistoryDate(n.date)}</span>
+                                  {formatHistoryTime(n.date) && (
+                                    <>
+                                      <span className="text-slate-300">•</span>
+                                      <Clock size={13} className="text-slate-400" />
+                                      <span>{formatHistoryTime(n.date)}</span>
+                                    </>
+                                  )}
+                                </div>
+                                <span className="font-bold text-rose-800">{n.totalAmount}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+              <span className="text-xs text-slate-500 font-medium">
+                Hospital Information Management System • HealingNest Care
+              </span>
+              <button
+                onClick={() => setHistoryModalOpen(false)}
+                className="px-6 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white text-xs font-bold rounded-lg shadow-sm transition-all cursor-pointer"
+              >
+                Close Record
+              </button>
+            </div>
+
           </div>
         </div>
       )}

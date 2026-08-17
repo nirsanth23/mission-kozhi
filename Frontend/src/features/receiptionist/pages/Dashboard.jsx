@@ -148,8 +148,54 @@ export default function Dashboard() {
     return backendDate.toString().startsWith(todayStr);
   };
 
+  const [doctorAvailability, setDoctorAvailability] = useState({
+    total: 0,
+    consultation: 0,
+    opd: 0,
+    consultationDoctors: [],
+    opdDoctors: []
+  });
+
+  const [billingPendingDetails, setBillingPendingDetails] = useState({
+    total: 0,
+    consultation: 0,
+    labExtra: 0,
+    inpatient: 0
+  });
+
+  // Helper to parse time strings like "11:00 AM", "06:00 PM", "11:00" to minutes from midnight
+  const parseTimeToMinutes = (tStr) => {
+    if (!tStr) return null;
+    const clean = tStr.trim().toUpperCase().replace(".", ":");
+    const match = clean.match(/(\d+)(?::(\d+))?\s*(AM|PM)?/);
+    if (!match) return null;
+    let hours = parseInt(match[1], 10);
+    const minutes = match[2] ? parseInt(match[2], 10) : 0;
+    const period = match[3];
+    if (period === "PM" && hours < 12) hours += 12;
+    if (period === "AM" && hours === 12) hours = 0;
+    return hours * 60 + minutes;
+  };
+
+  // Helper to check if current time is within a slot [from, to]
+  const isCurrentTimeInRange = (fromStr, toStr, date = new Date()) => {
+    const fromMin = parseTimeToMinutes(fromStr);
+    const toMin = parseTimeToMinutes(toStr);
+    if (fromMin === null || toMin === null) return true;
+    const currentMin = date.getHours() * 60 + date.getMinutes();
+    if (fromMin <= toMin) {
+      return currentMin >= fromMin && currentMin <= toMin;
+    } else {
+      // Crosses midnight (e.g. 10:00 PM to 06:00 AM)
+      return currentMin >= fromMin || currentMin <= toMin;
+    }
+  };
+
   const fetchDashboardData = async () => {
     const todayStr = getTodayString();
+    const currentNow = new Date();
+    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const currentDayName = dayNames[currentNow.getDay()];
     
     try {
       // 1. Fetch Appointments
@@ -192,22 +238,191 @@ export default function Dashboard() {
         todayPatientsCount = patients.filter(p => isDateToday(p.createdAt)).length;
       }
 
-      // 3. Fetch Doctors
+      // 3. Fetch Doctors and calculate Live On-Duty (Consultation + OPD)
       const docsRes = await fetch("/api/doctors", { headers: getAuthHeaders() });
-      let docsCount = 0;
       if (docsRes.ok) {
         const docs = await docsRes.json();
-        setAllDoctors(docs);
-        docsCount = docs.length;
+        setAllDoctors(docs || []);
       }
 
-      // 4. Fetch Billing (General Fees)
-      const billingRes = await fetch("/api/generalfee", { headers: getAuthHeaders() });
-      let pendingBillingCount = 0;
-      if (billingRes.ok) {
-        const fees = await billingRes.json();
-        pendingBillingCount = fees.filter(f => f.status === "Pending").length;
+      let activeConsultationDocs = [];
+      let activeOpdDocs = [];
+
+      try {
+        const [consRes, opdRes] = await Promise.all([
+          fetch("/api/admin/doctor-duty-fee/all-configs", { headers: getAuthHeaders() }),
+          fetch("/api/admin/doctor-duty/opd", { headers: getAuthHeaders() })
+        ]);
+
+        if (consRes.ok) {
+          const consConfigs = await consRes.json();
+          (Array.isArray(consConfigs) ? consConfigs : []).forEach(cfg => {
+            const docName = cfg.doctorName || cfg.doctor?.name;
+            if (!docName) return;
+            const sched = Array.isArray(cfg.schedule) ? cfg.schedule : [];
+            const todayEntry = sched.find(s => 
+              s && s.day && s.day.toLowerCase() === currentDayName.toLowerCase()
+            );
+
+            if (todayEntry && !todayEntry.isOff && !todayEntry.offDuty) {
+              let isDutyNow = false;
+              if (todayEntry.timeRange && todayEntry.timeRange.includes(" TO ")) {
+                const [fPart, tPart] = todayEntry.timeRange.split(" TO ");
+                isDutyNow = isCurrentTimeInRange(fPart, tPart, currentNow);
+              } else if (Array.isArray(todayEntry.slots) && todayEntry.slots.length > 0) {
+                isDutyNow = todayEntry.slots.some(slot => 
+                  slot.active !== false && isCurrentTimeInRange(slot.from, slot.to, currentNow)
+                );
+              } else {
+                isDutyNow = true;
+              }
+
+              if (isDutyNow) {
+                activeConsultationDocs.push({
+                  name: docName.startsWith("Dr.") ? docName : `Dr. ${docName}`,
+                  specialization: cfg.specialization || "Consultant"
+                });
+              }
+            }
+          });
+        }
+
+        let opdRows = [];
+        if (opdRes.ok) {
+          opdRows = await opdRes.json();
+        }
+
+        // Also check localStorage assignments as supplement
+        try {
+          const stored = localStorage.getItem("hms_ward_doctor_assignments");
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            Object.entries(parsed || {}).forEach(([uKey, sObj]) => {
+              if (uKey.toLowerCase().includes("opd") || uKey.toLowerCase().includes("room")) {
+                Object.entries(sObj || {}).forEach(([sName, dObj]) => {
+                  Object.entries(dObj || {}).forEach(([dateKey, docList]) => {
+                    (Array.isArray(docList) ? docList : []).forEach(dItem => {
+                      const dName = typeof dItem === "string" ? dItem : (dItem.doctorName || dItem.doctorId);
+                      if (dName) {
+                        opdRows.push({
+                          unitName: uKey,
+                          shiftName: sName,
+                          dutyDate: dateKey,
+                          day: currentDayName,
+                          doctorName: dName,
+                          startTime: sName.toLowerCase().includes("night") ? "12:00 PM" : "12:00 AM",
+                          endTime: sName.toLowerCase().includes("night") ? "12:00 AM" : "12:00 PM"
+                        });
+                      }
+                    });
+                  });
+                });
+              }
+            });
+          }
+        } catch (lsErr) {}
+
+        const seenOpd = new Set();
+        (Array.isArray(opdRows) ? opdRows : []).forEach(row => {
+          const rawName = row.doctorName || row.name;
+          if (!rawName) return;
+          // Normalize doctor name (e.g. "Jathuja (HMS-DOC-001)" -> "Jathuja")
+          const cleanDocName = rawName.split("(")[0].trim();
+          if (seenOpd.has(cleanDocName)) return;
+
+          const shortDay = currentDayName.slice(0, 3).toUpperCase();
+          const dayVal = String(currentNow.getDate());
+          const matchesDay = row.day && (
+            row.day.toLowerCase() === currentDayName.toLowerCase() ||
+            row.day.toUpperCase().includes(shortDay)
+          );
+          const matchesDate = row.dutyDate && (
+            row.dutyDate === todayStr ||
+            row.dutyDate === dayVal ||
+            row.dutyDate.endsWith(`-${dayVal.padStart(2, '0')}`) ||
+            row.dutyDate.includes(dayVal)
+          );
+
+          if (matchesDay || matchesDate || (!row.day && !row.dutyDate)) {
+            let isDutyNow = false;
+            const hour = currentNow.getHours();
+            if (row.startTime && row.endTime) {
+              isDutyNow = isCurrentTimeInRange(row.startTime, row.endTime, currentNow);
+            } else if (row.shiftName) {
+              if (row.shiftName.toLowerCase().includes("night")) {
+                isDutyNow = hour >= 12; // 12:00 PM to 12:00 AM
+              } else {
+                isDutyNow = hour < 12; // 12:00 AM to 12:00 PM
+              }
+            } else {
+              isDutyNow = true;
+            }
+
+            if (isDutyNow) {
+              seenOpd.add(cleanDocName);
+              activeOpdDocs.push({
+                name: cleanDocName.startsWith("Dr.") ? cleanDocName : `Dr. ${cleanDocName}`,
+                specialization: row.specialization || "OPD Doctor"
+              });
+            }
+          }
+        });
+      } catch (docDutyErr) {
+        console.error("Error fetching doctor duty schedules:", docDutyErr);
       }
+
+      const totalDoctorsAvailable = activeConsultationDocs.length + activeOpdDocs.length;
+      setDoctorAvailability({
+        total: totalDoctorsAvailable,
+        consultation: activeConsultationDocs.length,
+        opd: activeOpdDocs.length,
+        consultationDoctors: activeConsultationDocs,
+        opdDoctors: activeOpdDocs
+      });
+
+      // 4. Fetch Whole Billing Page Pending Billings (Consultation + Lab/Extra + Inpatient)
+      let consPending = 0;
+      let labPending = 0;
+      let inpatPending = 0;
+
+      try {
+        const [consBillRes, labBillRes, inpatBillRes] = await Promise.all([
+          fetch("/api/receptionist/consultation-billing", { headers: getAuthHeaders() }),
+          fetch("/api/receptionist/lab-billing", { headers: getAuthHeaders() }),
+          fetch("/api/receptionist/inpatient-billing", { headers: getAuthHeaders() })
+        ]);
+
+        if (consBillRes.ok) {
+          const consData = await consBillRes.json();
+          consPending = (Array.isArray(consData) ? consData : []).filter(item => 
+            (item.status || "").toLowerCase() === "pending"
+          ).length;
+        }
+
+        if (labBillRes.ok) {
+          const labData = await labBillRes.json();
+          labPending = (Array.isArray(labData) ? labData : []).filter(item => 
+            (item.status || "").toLowerCase() === "pending"
+          ).length;
+        }
+
+        if (inpatBillRes.ok) {
+          const inpatData = await inpatBillRes.json();
+          inpatPending = (Array.isArray(inpatData) ? inpatData : []).filter(item => 
+            (item.status || "").toLowerCase() === "pending"
+          ).length;
+        }
+      } catch (billingErr) {
+        console.error("Error fetching billing transactions:", billingErr);
+      }
+
+      const totalPendingBillings = consPending + labPending + inpatPending;
+      setBillingPendingDetails({
+        total: totalPendingBillings,
+        consultation: consPending,
+        labExtra: labPending,
+        inpatient: inpatPending
+      });
 
       // 5. Fetch Pharmacy Queue
       const pharmacyRes = await fetch("/api/pharmacist/prescriptions/pending", { headers: getAuthHeaders() });
@@ -228,11 +443,11 @@ export default function Dashboard() {
         appointments: todayApps.length,
         patients: todayPatientsCount,
         waitingCheckins: todayApps.filter(a => a.status === "Waiting").length,
-        doctorsAvailable: docsCount,
-        pendingBilling: pendingBillingCount,
+        doctorsAvailable: totalDoctorsAvailable,
+        pendingBilling: totalPendingBillings,
         visitorInquiries: visitorCount,
         consultationQueue: todayApps.filter(a => a.status === "Checked In").length,
-        billingQueue: pendingBillingCount,
+        billingQueue: totalPendingBillings,
         pharmacyQueue: pharmacyQueueCount
       });
 
@@ -325,34 +540,95 @@ export default function Dashboard() {
           <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Receptionist Dashboard</h1>
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Manage front-desk operations and ensure a seamless patient experience.</p>
         </div>
-        <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:bg-gray-50 transition">
-          <Calendar size={18} className="text-[#061E8A]" />
-          <span className="text-sm font-semibold text-gray-700">Today, 10 May 2024</span>
-          <ChevronRight size={16} className="text-gray-400 rotate-90" />
-        </div>
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
-        {[
-          { label: "TOTAL PATIENTS TODAY", value: counts.patients, path: null },
-          { label: "APPOINTMENTS TODAY", value: counts.appointments, path: null },
-          { label: "WAITING CHECK-INS", value: counts.waitingCheckins, path: null },
-          { label: "DOCTORS AVAILABLE", value: counts.doctorsAvailable, path: null },
-          { label: "PENDING BILLING ISSUES", value: counts.pendingBilling, path: null },
-          { label: "VISITOR INQUIRIES", value: counts.visitorInquiries, path: "visitor-inquiries" },
-        ].map((stat, idx) => (
-          <div
-            key={idx}
-            onClick={() => stat.path && navigate(stat.path)}
-            className={`bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px] ${
-              stat.path ? "cursor-pointer hover:bg-[#c7d3fa]/50 transition" : ""
-            }`}
-          >
-            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">{stat.label}</span>
-            <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{stat.value}</span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        {/* 1. Total Patients Today */}
+        <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">TOTAL PATIENTS TODAY</span>
+          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{counts.patients}</span>
+        </div>
+
+        {/* 2. Appointments Today */}
+        <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">APPOINTMENTS TODAY</span>
+          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{counts.appointments}</span>
+        </div>
+
+        {/* 3. Doctors Available (Live On-Duty with Hover Breakdown) */}
+        <div className="relative group bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px] transition-all hover:bg-[#c7d3fa]/50">
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">
+            DOCTORS AVAILABLE
+          </span>
+          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">
+            {doctorAvailability.total}
+          </span>
+
+          {/* Hover Popup Breakdown */}
+          <div className="absolute top-full left-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
+            <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100">
+              <span>On-Duty Doctors</span>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">Consultation:</span>
+                <span className="font-bold text-[#061E8A] bg-blue-50 px-2 py-0.5 rounded-md">
+                  {doctorAvailability.consultation} {doctorAvailability.consultation === 1 ? "doctor" : "doctors"}
+                </span>
+              </div>
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">OPD:</span>
+                <span className="font-bold text-[#061E8A] bg-blue-50 px-2 py-0.5 rounded-md">
+                  {doctorAvailability.opd} {doctorAvailability.opd === 1 ? "doctor" : "doctors"}
+                </span>
+              </div>
+            </div>
           </div>
-        ))}
+        </div>
+
+        {/* 4. Pending Billings (Whole Billing Page with Hover Breakdown) */}
+        <div className="relative group bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px] transition-all hover:bg-[#c7d3fa]/50">
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">
+            PENDING BILLINGS
+          </span>
+          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">
+            {billingPendingDetails.total}
+          </span>
+
+          {/* Hover Popup Breakdown */}
+          <div className="absolute top-full left-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
+            <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100">
+              <span>Pending Billings Breakdown</span>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">Consultation:</span>
+                <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
+                  {billingPendingDetails.consultation} {billingPendingDetails.consultation === 1 ? "pending" : "pendings"}
+                </span>
+              </div>
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">Lab & Extra Services:</span>
+                <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
+                  {billingPendingDetails.labExtra} {billingPendingDetails.labExtra === 1 ? "pending" : "pendings"}
+                </span>
+              </div>
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">Inpatient:</span>
+                <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
+                  {billingPendingDetails.inpatient} {billingPendingDetails.inpatient === 1 ? "pending" : "pendings"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 5. Visitor Inquiries */}
+        <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">VISITOR INQUIRIES</span>
+          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{counts.visitorInquiries}</span>
+        </div>
       </div>
 
       <div className="grid grid-cols-12 gap-8">

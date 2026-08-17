@@ -41,14 +41,10 @@ public class DoctorInpatientService {
 
             return doctorRepository.findByDoctorId(username)
                 .or(() -> doctorRepository.findByEmailIgnoreCase(username))
-                .or(() -> doctorRepository.findByDoctorId("HMS-DOC-001"))
-                .or(() -> doctorRepository.findTopByOrderByIdAsc())
                 .orElse(null);
         }
 
-        return doctorRepository.findByDoctorId("HMS-DOC-001")
-            .or(() -> doctorRepository.findTopByOrderByIdAsc())
-            .orElse(null);
+        return null;
     }
 
     @Autowired

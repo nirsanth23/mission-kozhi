@@ -793,10 +793,6 @@ export default function DutySchedule() {
     if (!slot) return;
     
     const dateStr = getDateStringForDayIndex(dayIndex);
-    if (isPastSlot(dateStr, `${slot.from} - ${slot.to}`)) {
-      showPastWarning();
-      return;
-    }
 
     const key = `${dateStr}_${slot.from}_${slot.to}`;
     
@@ -839,10 +835,6 @@ export default function DutySchedule() {
 
   const handleOpenAddSlotModal = (dayIndex) => {
     const dateStr = getDateStringForDayIndex(dayIndex);
-    if (isPastSlot(dateStr)) {
-      showPastWarning();
-      return;
-    }
     setAddSlotModal({ dayIndex });
     setNewSlotFrom("");
     setNewSlotTo("");
@@ -2180,24 +2172,34 @@ function WardAssignDoctorModal({
 
     const shiftsToAssign = selectedShift === "ALL" ? ["Day Shift", "Night Shift"] : [selectedShift];
 
-    // Conflict Check: A doctor can only be assigned to ONE shift per day across ALL rooms and ALL shifts
     const ALL_SHIFTS = ["Day Shift", "Night Shift"];
     let conflictFound = false;
     let conflictingRoomName = "";
     let conflictingShift = "";
 
+    const isSameDoc = (d, targetDoc) => {
+      if (!d || !targetDoc) return false;
+      const dId = typeof d === "string" ? d : (d.doctorId || d.doctor_id || d.id || "");
+      const dName = typeof d === "string" ? d : (d.doctorName || d.doctor_name || d.name || "");
+      const tId = targetDoc.doctorId || targetDoc.doctor_id || targetDoc.id || "";
+      const tName = targetDoc.doctorName || targetDoc.doctor_name || targetDoc.name || "";
+      
+      if (tId && dId && String(dId).trim().toLowerCase() === String(tId).trim().toLowerCase()) return true;
+      if (tName && dName && String(dName).trim().toLowerCase() === String(tName).trim().toLowerCase()) return true;
+      if (typeof d === "string") {
+        if (tId && d.includes(tId)) return true;
+        if (tName && d.includes(tName)) return true;
+      }
+      return false;
+    };
+
     Object.entries(wardAssignments || {}).forEach(([targetWardId, wardObj]) => {
       ALL_SHIFTS.forEach(sName => {
-        // Skip exact same ward and shift being assigned
-        if (String(targetWardId) === String(wardId) && shiftsToAssign.includes(sName)) {
-          return;
-        }
-
         const docList = (wardObj[sName] || {})[dateStr] || (wardObj[sName] || {})[dayIndex] || [];
-        if (docList.some(d => (typeof d === "string" ? d : d.doctorId) === doctorRecord.doctorId)) {
+        if (docList.some(d => isSameDoc(d, doctorRecord))) {
           conflictFound = true;
-          const matchingRoom = (wards || []).find(w => String(w.id || w.name) === String(targetWardId));
-          conflictingRoomName = matchingRoom ? matchingRoom.name : targetWardId;
+          const matchingRoom = (wards || []).find(w => String(w.id || w.name || w.roomNumber) === String(targetWardId));
+          conflictingRoomName = matchingRoom ? (matchingRoom.name || matchingRoom.roomNumber || matchingRoom.id) : targetWardId;
           conflictingShift = sName;
         }
       });
@@ -2211,7 +2213,7 @@ function WardAssignDoctorModal({
         shiftsToAssign.forEach(sName => {
           const shiftData = updatedShifts[sName] || {};
           const existing = shiftData[dateStr] || shiftData[dayIndex] || [];
-          if (!existing.some(d => (typeof d === "string" ? d : d.doctorId) === doctorRecord.doctorId)) {
+          if (!existing.some(d => isSameDoc(d, doctorRecord))) {
             updatedShifts[sName] = {
               ...shiftData,
               [dateStr]: [...existing, doctorRecord],

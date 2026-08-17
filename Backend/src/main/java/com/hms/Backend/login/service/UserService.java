@@ -22,6 +22,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicyRepository policyRepository;
     private final AdminNotificationRepository notificationRepository;
+    private final com.hms.Backend.login.repository.StaffSessionRepository staffSessionRepository;
 
     // Change user password and validate against active policy
     public void changePassword(String username, String currentPassword, String newPassword) {
@@ -43,6 +44,9 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setFirstLogin(false);
         userRepository.save(user);
+
+        // Invalidate existing sessions
+        staffSessionRepository.deleteByUserId(user.getId());
 
         // Create an admin notification for the password change
         createPasswordChangeNotification(user);

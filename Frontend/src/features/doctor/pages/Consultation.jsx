@@ -10,7 +10,7 @@ import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppoi
 import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
 import { dischargePatient } from '../api/inpatientApi';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import Swal from '../utils/DoctorSwal';
 
 const getAuthHeader = () => {
   try {
@@ -106,7 +106,7 @@ export default function Consultation() {
     if (!activeSurgery) return;
     try {
       const isStart = action === 'start';
-      const confirmText = isStart ? 'Yes, Start Surgery' : 'Yes, Complete Surgery';
+      const confirmText = 'Yes';
       const actionText = isStart ? 'Begin Surgery?' : 'Complete Surgery?';
       
       const result = await Swal.fire({
@@ -119,7 +119,6 @@ export default function Consultation() {
       });
 
       if (result.isConfirmed) {
-        Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         const endpoint = `/api/admin/surgeries/${activeSurgery.id}/${action}`;
         const res = await axios.put(endpoint, {}, getAuthHeader());
         setActiveSurgery(res.data);
@@ -135,8 +134,6 @@ export default function Consultation() {
           localStorage.removeItem('ongoingSurgery');
         }
         window.dispatchEvent(new Event('surgeryStatusChanged'));
-        
-        Swal.fire('Success', `Surgery ${isStart ? 'started' : 'ended'} successfully!`, 'success');
       }
     } catch (err) {
       console.error(`Failed to ${action} surgery`, err);

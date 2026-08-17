@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.hms.Backend.admin.annotation.Auditable;
 import java.util.Map;
 import jakarta.validation.Valid;
 
@@ -43,6 +44,7 @@ public class PatientRegistrationController {
 
     // API to retrieve a specific patient by their unique ID
     @GetMapping("/{patientId}")
+    @Auditable(action = "VIEW", module = "Receptionist Portal")
     public ResponseEntity<?> getPatientByPatientId(@PathVariable String patientId) {
         java.util.Optional<PatientRegistration> patient = patientRegistrationService.getPatientById(patientId);
         if (patient.isPresent()) {
@@ -59,6 +61,7 @@ public class PatientRegistrationController {
 
     // API to check if a patient exists by NIC
     @GetMapping("/nic/{nic}")
+    @Auditable(action = "VIEW", module = "Receptionist Portal")
     public ResponseEntity<?> getPatientByNic(@PathVariable String nic) {
         PatientRegistration patient = patientRegistrationService.getPatientByNic(nic);
         if (patient != null) {

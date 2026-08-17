@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FlaskConical, Bed, ScanLine, Stethoscope, ArrowRight, Pencil, Trash2, Plus, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import Swal from 'sweetalert2';
 
 /* ── small helpers ── */
 const STATUS_ACTIVE   = "#2EB67D";
@@ -827,7 +828,7 @@ export default function ServiceLabPricing() {
       });
 
       if (!res.ok) {
-        alert("Failed to save pricing changes.");
+        Swal.fire("Failed to save pricing changes.");
         return false;
       }
 
@@ -839,7 +840,7 @@ export default function ServiceLabPricing() {
       );
       return true;
     } catch {
-      alert("Cannot connect to backend. Please check server.");
+      Swal.fire("Cannot connect to backend. Please check server.");
       return false;
     }
   };
@@ -862,7 +863,7 @@ export default function ServiceLabPricing() {
       });
 
       if (!res.ok) {
-        alert("Failed to save section.");
+        Swal.fire("Failed to save section.");
         return;
       }
 
@@ -885,7 +886,7 @@ export default function ServiceLabPricing() {
         ];
       });
     } catch {
-      alert("Cannot connect to backend. Please check server.");
+      Swal.fire("Cannot connect to backend. Please check server.");
       return;
     }
 
@@ -916,7 +917,7 @@ export default function ServiceLabPricing() {
       (s, i) => i !== editSectionIndex && s.title.toLowerCase() === trimmedTitle.toLowerCase()
     );
     if (isDuplicate) {
-      alert("Section title already exists.");
+      Swal.fire("Section title already exists.");
       return;
     }
 
@@ -931,7 +932,7 @@ export default function ServiceLabPricing() {
       });
 
       if (!res.ok) {
-        alert("Failed to update section title.");
+        Swal.fire("Failed to update section title.");
         return;
       }
 
@@ -949,7 +950,7 @@ export default function ServiceLabPricing() {
       setEditSectionIndex(null);
       setEditSectionTitle("");
     } catch {
-      alert("Cannot connect to backend. Please check server.");
+      Swal.fire("Cannot connect to backend. Please check server.");
     }
   };
 
@@ -971,7 +972,7 @@ export default function ServiceLabPricing() {
       });
 
       if (!res.ok && res.status !== 404) {
-        alert("Failed to delete section.");
+        Swal.fire("Failed to delete section.");
         return;
       }
 
@@ -986,7 +987,7 @@ export default function ServiceLabPricing() {
 
       setDeleteSectionIndex(null);
     } catch {
-      alert("Cannot connect to backend. Please check server.");
+      Swal.fire("Cannot connect to backend. Please check server.");
     }
   };
 

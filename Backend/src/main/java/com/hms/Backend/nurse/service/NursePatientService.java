@@ -96,7 +96,7 @@ public class NursePatientService {
 
         if ("DRESSING_NURSE".equalsIgnoreCase(nurseType)) {
             return getDressingPatientsForNurse(nurseId);
-        } else if ("OPD_NURSE".equalsIgnoreCase(nurseType) || "TRIAGE_NURSE".equalsIgnoreCase(nurseType)) {
+        } else if ("OPD_NURSE".equalsIgnoreCase(nurseType) || "TRIAGE_NURSE".equalsIgnoreCase(nurseType) || "OUTPATIENT_NURSE".equalsIgnoreCase(nurseType) || "CONSULTATION_NURSE".equalsIgnoreCase(nurseType)) {
             return getOutpatientsForNurse(nurseId);
         }
         
@@ -190,6 +190,9 @@ public class NursePatientService {
     private com.hms.Backend.receptionist.repository.PatientAppointmentRepository patientAppointmentRepository;
 
     @Autowired
+    private com.hms.Backend.receptionist.repository.AppointmentManagementRepository appointmentManagementRepository;
+
+    @Autowired
     private com.hms.Backend.doctor.repository.DressingRequestRepository dressingRequestRepository;
 
     public List<NursePatientResponseDto> getOutpatientsForNurse(String nurseId) {
@@ -203,35 +206,63 @@ public class NursePatientService {
             }
 
             java.time.LocalDate today = java.time.LocalDate.now();
+            List<String> assignedDoctorNames = new java.util.ArrayList<>();
+
             List<com.hms.Backend.admin.model.OutpatientRoomAssignment> assignments = 
                     outpatientRoomAssignmentRepository.findByNurseIdAndAssignmentDate(nurseId, today);
 
-            if (assignments == null || assignments.isEmpty()) {
-                return java.util.Collections.emptyList();
+            if (assignments != null && !assignments.isEmpty()) {
+                assignedDoctorNames.addAll(assignments.stream()
+                        .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorName)
+                        .filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toList()));
             }
 
-            List<String> assignedDoctorNames = assignments.stream()
-                    .map(com.hms.Backend.admin.model.OutpatientRoomAssignment::getDoctorName)
-                    .filter(java.util.Objects::nonNull)
-                    .collect(Collectors.toList());
+            try {
+                com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+                String targetName = context.getTargetName();
+                if (targetName != null) {
+                    String doctorName = targetName;
+                    if (targetName.contains(" - ")) {
+                        doctorName = targetName.substring(0, targetName.indexOf(" - ")).trim();
+                    }
+                    if (!doctorName.isEmpty() && !assignedDoctorNames.contains(doctorName)) {
+                        assignedDoctorNames.add(doctorName);
+                    }
+                }
+            } catch (Exception e) {}
 
             if (assignedDoctorNames.isEmpty()) {
                 return java.util.Collections.emptyList();
             }
 
-            // Fetch appointments for these doctors today
-            List<com.hms.Backend.receptionist.model.PatientAppointment> appointments = 
-                    patientAppointmentRepository.findByDoctorNameInAndAppointmentDate(assignedDoctorNames, today.toString());
+            List<com.hms.Backend.receptionist.model.PatientAppointment> allTodayAppointments = 
+                appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(today.toString());
 
-            if (appointments == null || appointments.isEmpty()) {
-                return java.util.Collections.emptyList();
+            List<String> patientIds = new java.util.ArrayList<>();
+            if (allTodayAppointments != null) {
+                for (com.hms.Backend.receptionist.model.PatientAppointment appt : allTodayAppointments) {
+                    if (appt.getDoctorName() != null && appt.getPatientId() != null) {
+                        String apptDoc = appt.getDoctorName().trim().toLowerCase().replace("dr.", "").replace("dr ", "").trim();
+                        boolean match = assignedDoctorNames.stream().anyMatch(d -> {
+                            String assignedDoc = d.trim().toLowerCase().replace("dr.", "").replace("dr ", "").trim();
+                            return apptDoc.contains(assignedDoc) || assignedDoc.contains(apptDoc) || apptDoc.equalsIgnoreCase(assignedDoc);
+                        });
+                        if (match && !patientIds.contains(appt.getPatientId())) {
+                            patientIds.add(appt.getPatientId());
+                        }
+                    }
+                }
             }
 
-            List<String> patientIds = appointments.stream()
-                    .map(a -> a.getPatientId())
+            List<com.hms.Backend.doctor.model.DoctorInpatient> activeInpatients = doctorInpatientRepository.findActive();
+            if (activeInpatients != null) {
+                List<String> admittedPatientIds = activeInpatients.stream()
+                    .map(com.hms.Backend.doctor.model.DoctorInpatient::getPatientId)
                     .filter(java.util.Objects::nonNull)
-                    .distinct()
                     .collect(Collectors.toList());
+                patientIds.removeAll(admittedPatientIds);
+            }
 
             if (patientIds.isEmpty()) {
                 return java.util.Collections.emptyList();
@@ -252,6 +283,7 @@ public class NursePatientService {
     private NursePatientResponseDto mapRegToDto(PatientRegistration reg) {
         if (reg == null) return null;
         NursePatientResponseDto dto = new NursePatientResponseDto();
+        dto.setId(reg.getPatientId());
         dto.setPatientId(reg.getPatientId());
         dto.setPatientName(reg.getName());
         dto.setAge(reg.getAge() != null ? reg.getAge().toString() : "N/A");

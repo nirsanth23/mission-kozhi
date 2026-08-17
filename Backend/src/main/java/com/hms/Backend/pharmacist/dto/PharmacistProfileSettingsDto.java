@@ -16,6 +16,7 @@ public class PharmacistProfileSettingsDto {
     private Boolean notifSound;
     private Integer sessionTimeout;
     private Boolean twoFactor;
+    private Boolean mfaEnabled;
     private String readNotificationIds;
 
 

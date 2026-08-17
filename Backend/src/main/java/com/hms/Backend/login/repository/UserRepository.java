@@ -10,4 +10,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsername(String username);
     Optional<User> findByResetPasswordToken(String token);
     List<User> findByLockedUntilAfter(java.time.LocalDateTime now);
+    List<User> findByLockedUntilAfterOrMfaLockedUntilAfter(java.time.LocalDateTime now1, java.time.LocalDateTime now2);
 }

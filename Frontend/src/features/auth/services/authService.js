@@ -18,16 +18,22 @@ export const ROLE_HOME = {
 export async function login(username, password, remember) {
   // Always authenticate against the real backend
   try {
+    const rawToken = localStorage.getItem("hms_device_token");
+    const deviceToken = (rawToken && rawToken !== "undefined" && rawToken !== "null") ? rawToken : "";
     const res = await fetch(`${API_URL}/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, deviceToken }),
     });
 
     const data = await res.json();
 
     if (!res.ok) {
       return { ok: false, message: data.message || "Invalid username or password" };
+    }
+
+    if (data.mfaRequired) {
+      return { ok: true, mfaRequired: true, username: data.username, codeExpiryMinutes: data.codeExpiryMinutes };
     }
 
     const session = {
@@ -37,8 +43,49 @@ export async function login(username, password, remember) {
       fullName: data.fullName,
     };
 
+    localStorage.removeItem("hms_session");
+    sessionStorage.removeItem("hms_session");
+
     const storage = remember ? localStorage : sessionStorage;
     storage.setItem("hms_session", JSON.stringify(session));
+
+    return { ok: true, session };
+  } catch (err) {
+    console.error(err);
+    return { ok: false, message: "Cannot connect to server. Please ensure the backend is running." };
+  }
+}
+
+export async function verifyMfa(username, code, rememberDevice, deviceLabel) {
+  try {
+    const res = await fetch(`${API_URL}/verify-mfa`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, code, rememberDevice, deviceLabel }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      return { ok: false, message: data.message || "Invalid verification code" };
+    }
+
+    const session = {
+      token: data.token,
+      username: data.username,
+      role: data.role,
+      fullName: data.fullName,
+    };
+
+    localStorage.removeItem("hms_session");
+    sessionStorage.removeItem("hms_session");
+
+    // Store in both session and localStorage for convenience/longevity
+    localStorage.setItem("hms_session", JSON.stringify(session));
+
+    if (data.deviceToken) {
+      localStorage.setItem("hms_device_token", data.deviceToken);
+    }
 
     return { ok: true, session };
   } catch (err) {
@@ -125,4 +172,29 @@ export async function updateSecurityPolicy(policy) {
   if (!res.ok) throw new Error("Failed to update security policy");
   return await res.json();
 
+}
+
+export async function getMyTrustedDevices() {
+  const session = getSession();
+  if (!session?.token) throw new Error("Not authenticated");
+
+  const res = await fetch(`/api/user/trusted-devices`, {
+    headers: { Authorization: `Bearer ${session.token}` },
+  });
+
+  if (!res.ok) throw new Error("Failed to fetch trusted devices");
+  return await res.json();
+}
+
+export async function revokeMyTrustedDevice(deviceId) {
+  const session = getSession();
+  if (!session?.token) throw new Error("Not authenticated");
+
+  const res = await fetch(`/api/user/trusted-devices/${deviceId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${session.token}` },
+  });
+
+  if (!res.ok) throw new Error("Failed to revoke trusted device");
+  return await res.json();
 }

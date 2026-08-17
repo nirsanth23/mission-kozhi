@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { Camera, UploadCloud, X, User } from "lucide-react";
 import { getSession } from "../../auth/services/authService";
+import Swal from 'sweetalert2';
 
 export default function PatientProfilePicModal({ isOpen, onClose, onSuccess }) {
   const [selectedImage, setSelectedImage] = useState(null);
@@ -61,7 +62,7 @@ export default function PatientProfilePicModal({ isOpen, onClose, onSuccess }) {
       onClose();
     } catch (error) {
       console.error("Failed to update profile picture:", error);
-      alert("Failed to update profile picture. Please try again.");
+      Swal.fire("Failed to update profile picture. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -99,7 +100,7 @@ export default function PatientProfilePicModal({ isOpen, onClose, onSuccess }) {
       onClose();
     } catch (error) {
       console.error("Failed to skip profile picture update:", error);
-      alert("Failed to skip. Please try again.");
+      Swal.fire("Failed to skip. Please try again.");
     } finally {
       setIsLoading(false);
     }

@@ -1,411 +1,183 @@
-import React, { useState, useEffect, useMemo } from "react";
-import {
-  Wifi, Bell, User, Clock, AlertTriangle, Square, ChevronRight, Users, Plus, CheckSquare
-} from "lucide-react";
-import { useNavigate, Link } from "react-router-dom";
-
-import nurseService, { getNurseBeds } from "../../../services/nurseService";
-import toast from "react-hot-toast";
+import React, { useState, useEffect } from "react";
+import { Scissors, AlertCircle, Clock, Calendar, CheckCircle, ChevronRight, User } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
-
-
-
-const LiveClock = () => {
-  const [time, setTime] = useState(new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return (
-    <div className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-xs font-bold text-gray-600 flex items-center gap-2">
-      <Clock size={14} className="text-[#061E8A]" />
-      <span>{time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
-      <span className="text-gray-300">|</span>
-      <span className="text-[#061E8A]">{time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
-    </div>
-  );
-};
+import toast from "react-hot-toast";
 
 export default function OTSchedule() {
   const navigate = useNavigate();
-  const [alerts, setAlerts] = useState([]);
-
-  // Click handlers for top statistic cards
-  const handleTotalPatientsClick = () => {
-    // Navigate to patient list showing all patients
-    navigate('/nurse/patients');
-  };
-
-  const handleMyAssignedClick = () => {
-    const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-    const username = session?.username || '';
-    // Pass assignedTo query param to filter by logged-in nurse
-    navigate(`/nurse/patients?assignedTo=${username}`);
-  };
-
-  const handleUrgentClick = () => {
-    // Pass filter=urgent to display only urgent/critical patients
-    navigate('/nurse/patients?filter=urgent');
-  };
-
-  const [beds, setBeds] = useState([]);
-  const [stats, setStats] = useState({
-    patientsUnderCare: 0,
-    myAssignedPatients: 0,
-    urgentAlerts: 0
-  });
-
-  const getSession = () => {
-    return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
-  };
-
-  const fetchData = async () => {
-    try {
-      const session = getSession();
-      const nurseId = session?.username || '';
-      const bedsResponse = await getNurseBeds();
-      setBeds(bedsResponse.data);
-
-      const statsResponse = await nurseService.get(`/dashboard/stats/${nurseId}`);
-      setStats(statsResponse.data);
-      if (statsResponse.data?.recentAlerts) {
-        setAlerts(statsResponse.data.recentAlerts.map(a => ({
-          id: a.id,
-          bed: a.room || "Bed 402",
-          patient: "Patient: " + (a.patientName || "System"),
-          message: a.message,
-          time: a.createdAt ? new Date(a.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "JUST NOW",
-          type: a.type === "Critical" ? "critical" : "info",
-          actions: a.type === "Critical"
-            ? [{ label: "Acknowledge", style: "red" }, { label: "View History", style: "outlined" }]
-            : [{ label: "Prepare Bag", style: "blue" }]
-        })));
-      }
-    } catch (error) {
-      console.error("Failed to fetch Ward Overview data:", error);
-    }
-  };
+  const [surgeries, setSurgeries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 15000); // poll every 15 seconds
+    fetchSurgeries();
+    const interval = setInterval(fetchSurgeries, 30000); // Polling every 30s
     return () => clearInterval(interval);
   }, []);
 
-  // Daily Tasks
-  const [dailyTasks, setDailyTasks] = useState([
-    { id: 1, label: "Perform morning vitals round - ICU North", sub: "Scheduled: 08:00 AM", completed: false },
-    { id: 2, label: "Post-op assessment: Bed 402", sub: "Priority: High", completed: false },
-    { id: 3, label: "Check medication supplies in Station B", sub: "Completed 07:15 AM", completed: true },
-    { id: 4, label: "Handoff report for Night Shift", sub: "Scheduled: 06:45 PM", completed: false }
-  ]);
-
-  const wardGrid = useMemo(() => {
-    const ward4CBeds = beds.filter(b => b.wardUnit === "Ward 4C");
-    if (ward4CBeds.length === 0) {
-      return Array.from({ length: 3 }, (_, r) =>
-        Array.from({ length: 8 }, (_, c) => ({ room: 301 + r * 8 + c, status: "empty" }))
-      );
-    }
-    ward4CBeds.sort((a, b) => a.bedNumber - b.bedNumber);
-    const grid = [];
-    for (let i = 0; i < ward4CBeds.length; i += 8) {
-      grid.push(ward4CBeds.slice(i, i + 8).map(b => {
-        let status = "empty";
-        if (b.status === "Occupied") status = "occupied";
-        else if (b.status === "Urgent" || b.status === "Critical") status = "urgent";
-        return {
-          room: b.bedNumber,
-          status: status
-        };
-      }));
-    }
-    return grid;
-  }, [beds]);
-
-  const completedCount = dailyTasks.filter(t => t.completed).length;
-
-  const toggleTask = (id) => {
-    setDailyTasks(prev => prev.map(t => t.id === id ? { ...t, completed: !t.completed } : t));
-  };
-
-  const handleAddCustomTask = (e) => {
-    e.preventDefault();
-    if (!newTask.label) { toast.error("Task title is required."); return; }
-    setDailyTasks(prev => [...prev, {
-      id: Date.now(),
-      label: newTask.label,
-      sub: newTask.sub || "General Task",
-      completed: false
-    }]);
-    setShowTaskModal(false);
-    setNewTask({ label: "", sub: "" });
-  };
-
-  const handleRequestBreak = () => {
-    toast.success("Shift break request submitted to Floor Manager!");
-  };
-
-  const handleAcknowledgeAlert = async (id) => {
+  const fetchSurgeries = async () => {
     try {
-      await nurseService.put(`/notifications/${id}/read`, {});
-      setAlerts(prev => prev.filter(a => a.id !== id));
-    } catch (error) {
-      console.error("Failed to acknowledge alert:", error);
-      setAlerts(prev => prev.filter(a => a.id !== id));
+      const response = await nurseService.get("/surgeries/today");
+      setSurgeries(response.data || []);
+      setError(null);
+    } catch (err) {
+      if (err.response && err.response.status === 403) {
+         setError("Access Denied: You do not have the required OT Nurse role.");
+      } else {
+         setError("Failed to fetch OT Schedule. Make sure you are assigned to an OT today.");
+      }
+      console.error("Failed to fetch surgeries", err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const getAlertIcon = (type) => {
-    if (type === "critical") return <span className="text-red-600 text-lg font-black">✳</span>;
-    if (type === "info") return <span className="text-[#061E8A] text-base">🎧</span>;
-    return <span className="text-[#061E8A] text-base font-bold bg-blue-100 w-6 h-6 rounded-full flex items-center justify-center text-xs">?</span>;
+  const getStatusColor = (status) => {
+    switch (status?.toLowerCase()) {
+      case "in progress":
+        return "bg-blue-100 text-[#061E8A] border-blue-200";
+      case "completed":
+        return "bg-green-100 text-green-700 border-green-200";
+      case "scheduled":
+        return "bg-yellow-100 text-yellow-700 border-yellow-200";
+      case "cancelled":
+        return "bg-red-100 text-red-700 border-red-200";
+      default:
+        return "bg-gray-100 text-gray-700 border-gray-200";
+    }
   };
 
-  const getRoomColor = (status) => {
-    if (status === "occupied") return "bg-[#3B5BDB] text-white";
-    if (status === "urgent") return "bg-[#C92A2A] text-white";
-    return "bg-gray-200 text-gray-500";
-  };
-
+  if (loading) {
+    return (
+      <NurseLayout>
+        <div className="p-6">
+          <div className="animate-pulse space-y-4">
+            <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+            <div className="h-32 bg-gray-200 rounded-xl"></div>
+            <div className="h-32 bg-gray-200 rounded-xl"></div>
+          </div>
+        </div>
+      </NurseLayout>
+    );
+  }
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6">
-        {/* Title */}
-        <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Ward Overview</h1>
-
-        {/* ─── Top Row: 3 Stat Cards ─── */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Total Patients */}
-          <div onClick={handleTotalPatientsClick} className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm cursor-pointer hover:shadow-lg transition transform hover:scale-105">
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">TOTAL PATIENTS</p>
-                <p className="text-[44px] font-black text-[#041B83] leading-none mt-2">{stats.patientsUnderCare}</p>
-                <p className="text-xs text-green-600 font-semibold mt-2 flex items-center gap-1">
-                  <span>📈</span> +2 from last shift
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                <Users size={22} className="text-[#061E8A]" />
-              </div>
-            </div>
-          </div>
-
-          {/* My Assigned */}
-          <div onClick={handleMyAssignedClick} className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm cursor-pointer hover:shadow-lg transition transform hover:scale-105">
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">MY ASSIGNED</p>
-                <p className="text-[44px] font-black text-[#041B83] leading-none mt-2">{stats.myAssignedPatients}</p>
-                <p className="text-xs text-green-600 font-semibold mt-2 flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> Current active caseload
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                <User size={22} className="text-[#061E8A]" />
-              </div>
-            </div>
-          </div>
-
-          {/* Urgent/Critical */}
-          <div onClick={handleUrgentClick} className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm cursor-pointer hover:shadow-lg transition transform hover:scale-105">
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">URGENT/CRITICAL</p>
-                <p className="text-[44px] font-black text-[#C92A2A] leading-none mt-2">{stats.urgentAlerts}</p>
-                <p className="text-xs text-orange-500 font-semibold mt-2 flex items-center gap-1">
-                  <AlertTriangle size={12} /> Requires immediate attention
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center">
-                <Bell size={22} className="text-[#C92A2A]" />
-              </div>
-            </div>
+      <div className="flex flex-col gap-6 px-2 py-4">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-black text-[#061E8A] flex items-center gap-2">
+              <Scissors size={24} />
+              Operation Theatre Schedule
+            </h1>
+            <p className="text-sm text-gray-500 font-medium mt-1">
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            </p>
           </div>
         </div>
 
-        {/* ─── Middle Section: Alerts + Tasks (8:4) ─── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Real-time Patient Alerts */}
-          <div className="lg:col-span-8">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              {/* Header */}
-              <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
-                <h2 className="text-base font-black text-gray-900 flex items-center gap-2">
-                  <Wifi size={18} className="text-[#C92A2A]" />
-                  Real-time Patient Alerts
-                </h2>
-                <button 
-                  onClick={() => setAlerts([])}
-                  className="text-xs font-bold text-[#061E8A] hover:underline"
-                >
-                  Clear all alerts
-                </button>
-              </div>
-
-              {/* Alert Items */}
-              <div className="divide-y divide-gray-50">
-                {alerts.map(a => (
-                  <div key={a.id} className="px-6 py-5 flex items-start gap-4">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                      {getAlertIcon(a.type)}
-                    </div>
-                    <div className="flex-1 space-y-2">
-                      <div className="flex justify-between items-start">
-                        <h4 className="font-bold text-gray-900 text-sm">{a.bed} - {a.patient}</h4>
-                        <span className="text-[10px] text-gray-400 font-semibold flex-shrink-0 ml-4">{a.time}</span>
-                      </div>
-                      <p className="text-xs text-gray-500 leading-relaxed">{a.message}</p>
-                      <div className="flex gap-3 pt-1">
-                        {a.actions.map((action, i) => (
-                          <button 
-                            key={i}
-                            onClick={() => {
-                              if (action.label === "Acknowledge") {
-                                handleAcknowledgeAlert(a.id);
-                              }
-                            }}
-                            className={`px-4 py-2 rounded-lg text-xs font-bold transition active:scale-95 ${
-                              action.style === "red" 
-                                ? "bg-[#93000A] text-white hover:bg-[#7a0008]"
-                                : action.style === "blue"
-                                ? "bg-[#061E8A] text-white hover:bg-[#041B83]"
-                                : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-50"
-                            }`}
-                          >
-                            {action.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-                {alerts.length === 0 && (
-                  <div className="px-6 py-12 text-center text-gray-400 italic text-sm">
-                    ✓ No active alerts. All patients stable.
-                  </div>
-                )}
-              </div>
-            </div>
+        {error && (
+          <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 flex items-center gap-3">
+            <AlertCircle size={20} />
+            <p className="font-semibold text-sm">{error}</p>
           </div>
+        )}
 
-          {/* Right: Daily Tasks */}
-          <div className="lg:col-span-4">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="flex justify-between items-center px-5 py-4 border-b border-gray-100">
-                <h2 className="text-base font-black text-gray-900 flex items-center gap-2">
-                  ✨ Daily Tasks
-                </h2>
-                <span className="bg-[#061E8A] text-white text-[10px] font-bold px-2.5 py-1 rounded-md">
-                  {completedCount}/{dailyTasks.length} Done
-                </span>
-              </div>
+        {!error && surgeries.length === 0 && (
+          <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center shadow-sm">
+            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Calendar size={32} className="text-gray-400" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-900 mb-2">No Surgeries Scheduled</h3>
+            <p className="text-gray-500 text-sm">No surgeries scheduled for your assigned Operation Theatre today.</p>
+          </div>
+        )}
 
-              <div className="px-5 py-4 space-y-4">
-                <div className="space-y-4">
-                  {dailyTasks.map(t => (
-                    <div key={t.id} className="flex items-start gap-3 cursor-pointer" onClick={() => toggleTask(t.id)}>
-                      {t.completed ? (
-                        <CheckSquare size={18} className="text-teal-500 flex-shrink-0 mt-0.5" />
-                      ) : (
-                        <Square size={18} className="text-gray-300 flex-shrink-0 mt-0.5" />
-                      )}
-                      <div>
-                        <p className={`text-xs font-bold ${t.completed ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
-                          {t.label}
+        {!error && surgeries.length > 0 && (
+          <div className="grid grid-cols-1 gap-4">
+            {surgeries.map((item, idx) => {
+              const { surgery, ward } = item;
+              const isCompleted = surgery.status === "Completed";
+              const isInProgress = surgery.status === "In Progress";
+
+              return (
+                <div key={idx} className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    
+                    {/* Time & Room info */}
+                    <div className="flex items-center gap-6 md:w-1/4">
+                      <div className="text-center bg-gray-50 px-4 py-3 rounded-xl border border-gray-100 min-w-[100px]">
+                        <p className="text-sm font-black text-[#061E8A]">
+                          {surgery.startTime ? surgery.startTime.slice(0, 5) : "--:--"}
                         </p>
-                        <p className="text-[10px] text-gray-400 font-medium mt-0.5">{t.sub}</p>
+                        <p className="text-[10px] text-gray-400 font-bold uppercase mt-1">Scheduled</p>
+                      </div>
+                      <div>
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold border ${getStatusColor(surgery.status)}`}>
+                          {surgery.status}
+                        </span>
+                        <div className="flex items-center gap-1.5 mt-2 text-sm font-semibold text-gray-600">
+                          <Scissors size={14} className="text-gray-400" />
+                          {surgery.otRoom}
+                        </div>
                       </div>
                     </div>
-                  ))}
+
+                    {/* Patient & Procedure */}
+                    <div className="md:w-1/2 flex flex-col gap-1 border-l border-gray-100 pl-6">
+                      <div className="flex items-center gap-2">
+                        <span className="bg-[#061E8A] text-white text-[10px] font-bold px-2 py-0.5 rounded">
+                          {surgery.patientId}
+                        </span>
+                        <h3 className="text-base font-black text-gray-900">{surgery.patientName}</h3>
+                      </div>
+                      <p className="text-sm font-bold text-[#061E8A] mt-1">{surgery.procedureName}</p>
+                      
+                      <div className="flex items-center gap-4 mt-2 text-xs text-gray-500 font-medium">
+                        <span className="flex items-center gap-1"><User size={12}/> Dr. {surgery.doctorName || "Unassigned"}</span>
+                        <span className="flex items-center gap-1"><Clock size={12}/> Ward: {ward}</span>
+                      </div>
+
+                      {isCompleted && surgery.actualStartTime && surgery.actualEndTime && (
+                         <div className="mt-3 bg-gray-50 rounded-lg p-2 flex gap-4 text-xs text-gray-600 border border-gray-100">
+                           <p><strong>Started:</strong> {new Date(surgery.actualStartTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</p>
+                           <p><strong>Ended:</strong> {new Date(surgery.actualEndTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</p>
+                           <p><strong>Duration:</strong> {surgery.totalDuration}</p>
+                         </div>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="md:w-1/4 flex justify-end">
+                      {isInProgress && (
+                        <button 
+                          onClick={() => navigate(`/nurse/intraoperative-care?surgeryId=${surgery.id}`)}
+                          className="bg-[#061E8A] hover:bg-[#041B83] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md transition active:scale-95 flex items-center gap-2"
+                        >
+                          View Intraoperative Care <ChevronRight size={16} />
+                        </button>
+                      )}
+                      
+                      {isCompleted && (
+                        <button 
+                          onClick={() => navigate(`/nurse/intraoperative-care?surgeryId=${surgery.id}`)}
+                          className="bg-white hover:bg-gray-50 border border-gray-200 text-[#061E8A] px-5 py-2.5 rounded-xl text-sm font-bold transition active:scale-95 flex items-center gap-2"
+                        >
+                          <CheckCircle size={16} className="text-green-600" />
+                          View Nursing Record
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <button 
-                  onClick={() => setShowTaskModal(true)}
-                  className="w-full py-3 rounded-xl bg-[#061E8A] text-white text-xs font-bold shadow-md hover:bg-[#041B83] active:scale-95 transition mt-2"
-                >
-                  + Add custom task
-                </button>
-              </div>
-            </div>
+              );
+            })}
           </div>
-        </div>
-
-        {/* ─── Bottom Section: Ward Grid + Shift Progress ─── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Ward Occupancy Grid */}
-          <div className="lg:col-span-8">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-base font-black text-gray-900">Ward Occupancy Grid</h2>
-                <div className="flex items-center gap-4 text-[10px] font-semibold text-gray-500">
-                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#3B5BDB]" /> Occupied</span>
-                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-gray-300" /> Empty</span>
-                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#C92A2A]" /> Urgent</span>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                {wardGrid.map((row, ri) => (
-                  <div key={ri} className="grid grid-cols-8 gap-2">
-                    {row.map((cell) => (
-                      <Link
-                        to={`/nurse/beds?room=${cell.room}`}
-                        key={cell.room}
-                        className={`rounded-lg py-3 text-center text-sm font-bold ${getRoomColor(cell.status)} cursor-pointer hover:shadow-md transition`}
-                      >
-                        {cell.room}
-                      </Link>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Shift Progress */}
-          <div className="lg:col-span-4">
-            <div className="bg-gradient-to-br from-[#061E8A] to-[#041B83] text-white rounded-2xl p-6 shadow-sm">
-              <h3 className="text-base font-black">Shift Progress</h3>
-              <p className="text-xs text-white/70 mt-1 italic">4 hours remaining in current shift</p>
-
-              <div className="mt-6 space-y-4">
-                {/* Time Elapsed */}
-                <div>
-                  <div className="flex justify-between text-xs font-semibold mb-1.5">
-                    <span className="text-white/80">Time Elapsed</span>
-                    <span className="text-white font-bold">66%</span>
-                  </div>
-                  <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden">
-                    <div className="bg-white h-full rounded-full" style={{ width: "66%" }} />
-                  </div>
-                </div>
-
-                {/* Rounds Completed */}
-                <div>
-                  <div className="flex justify-between text-xs font-semibold mb-1.5">
-                    <span className="text-white/80">Rounds Completed</span>
-                    <span className="text-white font-bold">2/3</span>
-                  </div>
-                  <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden">
-                    <div className="bg-white h-full rounded-full" style={{ width: "66%" }} />
-                  </div>
-                </div>
-              </div>
-
-              <button 
-                onClick={handleRequestBreak}
-                className="w-full mt-6 py-3 rounded-xl bg-white text-[#061E8A] text-xs font-bold shadow-md hover:bg-gray-100 active:scale-95 transition"
-              >
-                Request Shift Break
-              </button>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
-
     </NurseLayout>
   );
 }

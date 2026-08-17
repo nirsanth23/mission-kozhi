@@ -17,6 +17,7 @@ public class DoctorProfileDto {
     private Boolean active;
     private String wardNumber;
     private String consultationRoom;
+    private Boolean mfaEnabled;
 
     public DoctorProfileDto() {}
 

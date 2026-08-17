@@ -431,3 +431,6 @@ export const markNotificationRead = (id) => axios.put(`${API_BASE}/notifications
 // Admin Security endpoints
 export const getLockedAccounts = () => axios.get(`${API_BASE}/security/locked-accounts`);
 export const unlockAccount = (id) => axios.post(`${API_BASE}/security/locked-accounts/${id}/unlock`);
+
+export const getUserTrustedDevices = (userId) => axios.get(`${API_BASE}/users/${userId}/trusted-devices`);
+export const revokeUserTrustedDevice = (userId, deviceId) => axios.delete(`${API_BASE}/users/${userId}/trusted-devices/${deviceId}`);

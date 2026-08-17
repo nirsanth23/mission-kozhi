@@ -12,24 +12,12 @@ import LabExtraServicesBilling from "./LabExtraServicesBilling";
 import InpatientBilling from "./InpatientBilling";
 
 export default function Billing() {
-  const [summary, setSummary] = useState({
+  const [metrics, setMetrics] = useState({
     totalCollected: 0.0,
+    outpatientCollections: 0.0,
+    inpatientCollections: 0.0,
     pendingInvoiceAmount: 0.0,
-    insuranceApproval: 0.0,
-    todaysTransactions: 0,
-    claimsSubmitted: 0,
-    rejectionQueries: 0,
-    averagePayout: 0.0,
-    reconciliationMatch: 100.0,
-    hospitalTrustAmount: 0.0,
-    aetnaAmount: 0.0,
-    totalCollectedChange: "+0%",
-    pendingInvoiceLabel: "Current Month",
-    insuranceApprovalLabel: "Target",
-    todaysTransactionsLabel: "Real-time",
-    hospitalTrustScheduleTime: "",
-    hospitalTrustScheduleDay: "today",
-    aetnaStatusText: "No pending claims"
+    todaysTransactions: 0
   });
 
   const [activeTab, setActiveTab] = useState(() => {
@@ -38,15 +26,139 @@ export default function Billing() {
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const getAmount = (item) => {
+    if (!item) return 0;
+    if (item.totalAmount !== undefined && item.totalAmount !== null && Number(item.totalAmount) > 0) {
+      return Number(item.totalAmount);
+    }
+    if (item.amount !== undefined && item.amount !== null && Number(item.amount) > 0) {
+      return Number(item.amount);
+    }
+    let roomSum = 0;
+    try {
+      if (item.roomChargesJson) {
+        const parsed = JSON.parse(item.roomChargesJson);
+        parsed.forEach(r => { roomSum += Number(r.total || 0); });
+      }
+    } catch (e) {}
+    let nurseSum = 0;
+    try {
+      if (item.nursingChargesJson) {
+        const parsed = JSON.parse(item.nursingChargesJson);
+        parsed.forEach(n => { nurseSum += Number(n.totalAmount || 0); });
+      }
+    } catch (e) {}
+    return roomSum + nurseSum;
+  };
+
+  const isToday = (item) => {
+    if (!item) return false;
+    const now = new Date();
+    const todayYMD = now.toISOString().split("T")[0]; // e.g. "2026-08-17"
+    const todayDateStr = now.toDateString(); // e.g. "Mon Aug 17 2026"
+    
+    const day = String(now.getDate()).padStart(2, "0"); // "17"
+    const singleDay = String(now.getDate());
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthName = monthNames[now.getMonth()];
+    const year = String(now.getFullYear());
+
+    const checkDateVal = (val) => {
+      if (!val) return false;
+      const str = String(val).trim();
+      if (str.startsWith(todayYMD)) return true;
+      if (str.includes(`${day} ${monthName}`) || str.includes(`${singleDay} ${monthName}`)) {
+        if (str.includes(year)) return true;
+      }
+      const d = new Date(str);
+      if (!isNaN(d.getTime()) && d.toDateString() === todayDateStr) {
+        return true;
+      }
+      return false;
+    };
+
+    // If paidDate is explicitly present, prioritize it!
+    if (item.paidDate) {
+      return checkDateVal(item.paidDate);
+    }
+    
+    if (checkDateVal(item.updatedAt)) return true;
+    if (checkDateVal(item.createdAt)) return true;
+    if (checkDateVal(item.date)) return true;
+    if (checkDateVal(item.dischargeDate)) return true;
+    if (checkDateVal(item.admitDate)) return true;
+
+    return false;
+  };
+
   const fetchSummary = async () => {
     try {
-      const res = await fetch("/api/receptionist/billing/summary", {
-        headers: getAuthHeaders()
+      const [consRes, labRes, inpatRes] = await Promise.all([
+        fetch("/api/receptionist/consultation-billing", { headers: getAuthHeaders() }),
+        fetch("/api/receptionist/lab-billing", { headers: getAuthHeaders() }),
+        fetch("/api/receptionist/inpatient-billing", { headers: getAuthHeaders() })
+      ]);
+
+      const consData = consRes.ok ? await consRes.json() : [];
+      const labData = labRes.ok ? await labRes.json() : [];
+      const inpatData = inpatRes.ok ? await inpatRes.json() : [];
+
+      const consList = Array.isArray(consData) ? consData : [];
+      const labList = Array.isArray(labData) ? labData : [];
+      const inpatList = Array.isArray(inpatData) ? inpatData : [];
+
+      // 1. Consultation Today Paid
+      const consTodayPaid = consList
+        .filter(item => ((item.status || "").toLowerCase() === "paid" || (item.status || "").toLowerCase() === "completed") && isToday(item))
+        .reduce((sum, item) => sum + getAmount(item), 0);
+
+      // 2. Lab & Extra Services Today Paid
+      const labTodayPaid = labList
+        .filter(item => ((item.status || "").toLowerCase() === "paid" || (item.status || "").toLowerCase() === "completed") && isToday(item))
+        .reduce((sum, item) => sum + getAmount(item), 0);
+
+      // 3. Inpatient Today Paid
+      const inpatTodayPaid = inpatList
+        .filter(item => ((item.status || "").toLowerCase() === "paid" || (item.status || "").toLowerCase() === "completed") && isToday(item))
+        .reduce((sum, item) => sum + getAmount(item), 0);
+
+      // Total Collected (Today Paid sum across all 3)
+      const totalCollected = consTodayPaid + labTodayPaid + inpatTodayPaid;
+
+      // Outpatient Collections (Today Paid sum for Consultation + Lab & Extra Services)
+      const outpatientCollections = consTodayPaid + labTodayPaid;
+
+      // Inpatient Collections (Today Paid sum for Inpatient only)
+      const inpatientCollections = inpatTodayPaid;
+
+      // Pending Invoice Amount (Pending sum across all 3)
+      const consPendingSum = consList
+        .filter(item => (item.status || "").toLowerCase() === "pending")
+        .reduce((sum, item) => sum + getAmount(item), 0);
+
+      const labPendingSum = labList
+        .filter(item => (item.status || "").toLowerCase() === "pending")
+        .reduce((sum, item) => sum + getAmount(item), 0);
+
+      const inpatPendingSum = inpatList
+        .filter(item => (item.status || "").toLowerCase() === "pending")
+        .reduce((sum, item) => sum + getAmount(item), 0);
+
+      const pendingInvoiceAmount = consPendingSum + labPendingSum + inpatPendingSum;
+
+      // Today's Transactions Count
+      const consTodayCount = consList.filter(isToday).length;
+      const labTodayCount = labList.filter(isToday).length;
+      const inpatTodayCount = inpatList.filter(isToday).length;
+      const todaysTransactions = consTodayCount + labTodayCount + inpatTodayCount;
+
+      setMetrics({
+        totalCollected,
+        outpatientCollections,
+        inpatientCollections,
+        pendingInvoiceAmount,
+        todaysTransactions
       });
-      if (res.ok) {
-        const data = await res.json();
-        setSummary(data);
-      }
     } catch (err) {
       console.error("Error fetching billing summary:", err);
     }
@@ -112,7 +224,7 @@ export default function Billing() {
 
         {/* Tab Selector */}
         <div className="flex bg-white border border-[#C5C5D4] rounded-[8px] p-1 shadow-sm shrink-0 items-center">
-          {["Consultation", "Lab & Extra Services", "Inpatient"].map((tab, index, arr) => (
+          {["Consultation", "Lab & Extra Services", "Inpatient"].map((tab) => (
             <React.Fragment key={tab}>
               <button
                 onClick={() => setActiveTab(tab)}
@@ -129,86 +241,89 @@ export default function Billing() {
         </div>
       </div>
 
-      {/* Metrics Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        {/* Card 1: Total Collected */}
-        <div className="bg-white border border-[#C5C5D4] rounded-[12px] pt-6 px-6 pb-10 shadow-sm flex flex-col justify-between h-[166px] transition-all duration-300 hover:shadow-md">
-          <div className="flex justify-between items-center">
-            <div className="w-9 h-9 rounded-[8px] bg-[#EFF6FF] flex items-center justify-center">
-              <img src="/total_collected_icon.png" alt="Total Collected" className="w-[22px] h-[16px]" />
+      {/* Metrics Cards Grid - 5 Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-5 mb-8">
+        {/* Card 1: TOTAL COLLECTED */}
+        <div className="bg-white border border-[#C5C5D4] rounded-[12px] p-5 shadow-sm flex flex-col justify-between h-[155px] transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center">
+            <div className="w-9 h-9 rounded-[8px] bg-[#EFF6FF] flex items-center justify-center text-[#061E8A]">
+              <CreditCard size={19} />
             </div>
-            <span className={`text-[12px] font-bold leading-4 font-['Inter',sans-serif] ${
-                summary.totalCollectedChange.startsWith('-') ? 'text-[#DC2626]' : 
-                summary.totalCollectedChange === '0%' ? 'text-[#454652]' : 'text-[#16A34A]'
-              }`}>
-              {summary.totalCollectedChange.startsWith('-') ? '↓' : summary.totalCollectedChange === '0%' ? '' : '↑'}{summary.totalCollectedChange}
-            </span>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[12px] font-medium tracking-[0.6px] uppercase leading-4 font-['Inter',sans-serif]">TOTAL COLLECTED</span>
-            <span className="text-[24px] font-semibold text-[#0B1C30] leading-8 tracking-[-0.24px] font-['Inter',sans-serif]">
-              Rs. {summary.totalCollected.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+              TOTAL COLLECTED
+            </span>
+            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+              Rs. {metrics.totalCollected.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
         </div>
 
-        {/* Card 2: Pending Invoices */}
-        <div className="bg-white border border-[#C5C5D4] rounded-[12px] pt-6 px-6 pb-10 shadow-sm flex flex-col justify-between h-[166px] transition-all duration-300 hover:shadow-md">
-          <div className="flex justify-between items-center">
-            <div className="w-9 h-9 rounded-[8px] bg-[#FFF2F2] flex items-center justify-center">
-              <img src="/pending_invoice_icon.png" alt="Pending Invoice" className="w-[19px] h-[21px]" />
+        {/* Card 2: OUTPATIENT COLLECTIONS */}
+        <div className="bg-white border border-[#C5C5D4] rounded-[12px] p-5 shadow-sm flex flex-col justify-between h-[155px] transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center">
+            <div className="w-9 h-9 rounded-[8px] bg-[#ECFDF5] flex items-center justify-center text-[#059669]">
+              <TrendingUp size={19} />
             </div>
-            <span className="text-[#454652] text-[12px] font-medium leading-4 font-['Inter',sans-serif]">
-              Current Month
-            </span>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[12px] font-medium tracking-[0.6px] uppercase leading-4 font-['Inter',sans-serif]">PENDING INVOICE AMOUNT</span>
-            <span className="text-[24px] font-semibold text-[#0B1C30] leading-8 tracking-[-0.24px] font-['Inter',sans-serif]">
-              Rs. {summary.pendingInvoiceAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+              OUTPATIENT COLLECTIONS
+            </span>
+            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+              Rs. {metrics.outpatientCollections.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
         </div>
 
-        {/* Card 3: Insurance Approval */}
-        <div className="bg-white border border-[#C5C5D4] rounded-[12px] pt-6 px-6 pb-10 shadow-sm flex flex-col justify-between h-[166px] transition-all duration-300 hover:shadow-md">
-          <div className="flex justify-between items-center">
-            <div className="w-[32px] h-[36px] rounded-[8px] bg-[#001261]/10 flex items-center justify-center text-[#001261]">
-              <ShieldCheck size={18} />
+        {/* Card 3: INPATIENT COLLECTIONS */}
+        <div className="bg-white border border-[#C5C5D4] rounded-[12px] p-5 shadow-sm flex flex-col justify-between h-[155px] transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center">
+            <div className="w-9 h-9 rounded-[8px] bg-[#F5F3FF] flex items-center justify-center text-[#7C3AED]">
+              <Building size={19} />
             </div>
-            <span className={`text-[12px] font-bold leading-4 font-['Inter',sans-serif] flex items-center gap-1 ${
-                summary.insuranceApproval >= 75 ? 'text-[#16A34A]' :
-                summary.insuranceApproval >= 50 ? 'text-[#D97706]' :
-                summary.insuranceApproval > 0 ? 'text-[#DC2626]' : 'text-[#454652]'
-              }`}>
-              {summary.insuranceApproval >= 75 ? <><CheckCircle size={13.33} /><span>Stable</span></> :
-               summary.insuranceApproval >= 50 ? <><AlertCircle size={13.33} /><span>Moderate</span></> :
-               summary.insuranceApproval > 0 ? <><AlertCircle size={13.33} /><span>Low</span></> :
-               <span>N/A</span>}
-            </span>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[12px] font-medium tracking-[0.6px] uppercase leading-4 font-['Inter',sans-serif]">INSURANCE APPROVAL %</span>
-            <span className="text-[24px] font-semibold text-[#0B1C30] leading-8 tracking-[-0.24px] font-['Inter',sans-serif]">
-              {summary.insuranceApproval}%
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+              INPATIENT COLLECTIONS
+            </span>
+            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+              Rs. {metrics.inpatientCollections.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
         </div>
 
-        {/* Card 4: Today's Transactions */}
-        <div className="bg-white border border-[#C5C5D4] rounded-[12px] pt-6 px-6 pb-10 shadow-sm flex flex-col justify-between h-[166px] transition-all duration-300 hover:shadow-md">
-          <div className="flex justify-between items-center">
-            <div className="w-[34px] h-[36px] rounded-[8px] bg-[#2170E4]/20 flex items-center justify-center">
-              <img src="/todays_transactions_icon.png" alt="Today's Transactions" className="w-[18px] h-[20px]" />
+        {/* Card 4: PENDING INVOICE AMOUNT */}
+        <div className="bg-white border border-[#C5C5D4] rounded-[12px] p-5 shadow-sm flex flex-col justify-between h-[155px] transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center">
+            <div className="w-9 h-9 rounded-[8px] bg-[#FFF2F2] flex items-center justify-center text-[#DC2626]">
+              <Clock size={19} />
             </div>
-            <span className="text-[#454652] text-[12px] font-medium leading-4 font-['Inter',sans-serif]">
-              Real-time
-            </span>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[12px] font-medium tracking-[0.6px] uppercase leading-4 font-['Inter',sans-serif]">TODAY'S TRANSACTIONS</span>
-            <span className="text-[24px] font-semibold text-[#0B1C30] leading-8 tracking-[-0.24px] font-['Inter',sans-serif]">
-              {summary.todaysTransactions}
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+              PENDING INVOICE AMOUNT
+            </span>
+            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+              Rs. {metrics.pendingInvoiceAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+          </div>
+        </div>
+
+        {/* Card 5: TODAY'S TRANSACTIONS */}
+        <div className="bg-white border border-[#C5C5D4] rounded-[12px] p-5 shadow-sm flex flex-col justify-between h-[155px] transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center">
+            <div className="w-9 h-9 rounded-[8px] bg-[#2170E4]/10 flex items-center justify-center text-[#061E8A]">
+              <BarChart3 size={19} />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+              TODAY'S TRANSACTIONS
+            </span>
+            <span className="text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+              {metrics.todaysTransactions}
             </span>
           </div>
         </div>

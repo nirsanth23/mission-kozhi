@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class SettingsService {
 
     private final ReceptionistRepository receptionistRepository;
+    private final com.hms.Backend.login.service.MfaService mfaService;
 
     public ReceptionistDto getCurrentlyLoggedInReceptionistProfile() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -53,6 +54,7 @@ public class SettingsService {
         dto.setProfilePic(receptionist.getProfilePic());
         dto.setNicImage(receptionist.getNicImage());
         dto.setStatus(receptionist.getStatus());
+        dto.setMfaEnabled(mfaService.checkMfaRequired(receptionist.getReceptionistId(), "RECEPTIONIST"));
         return dto;
     }
 }

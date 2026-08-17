@@ -33,9 +33,11 @@ import {
   X,
   Camera,
   ChevronRight,
+  Smartphone,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp } from "../../../services/adminService";
+import Swal from "sweetalert2";
+import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
 // ── Role config (only used for role badge label + icon + id key) ──────────────
@@ -214,7 +216,6 @@ const UserProfile = () => {
   const [togglingMfa, setTogglingMfa] = useState(false);
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
-  const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
   const [docModal, setDocModal] = useState({ isOpen: false, url: "", title: "" });
 
   // ── Inline Edit State ──
@@ -242,6 +243,65 @@ const UserProfile = () => {
     load();
   }, [id, role, nameFromUrl]);
 
+  const [trustedDevices, setTrustedDevices] = useState([]);
+  const [loadingDevices, setLoadingDevices] = useState(false);
+
+  const loadDevices = async () => {
+    try {
+      setLoadingDevices(true);
+      const staffId = user?.[cfg.idKey] || user?.id || id;
+      const res = await getUserTrustedDevices(staffId);
+      setTrustedDevices(res.data || []);
+    } catch (err) {
+      console.error("Failed to load user trusted devices:", err);
+    } finally {
+      setLoadingDevices(false);
+    }
+  };
+
+  const handleRevokeDevice = async (deviceId) => {
+    try {
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: "Revoke trust for this device? The user will have to complete MFA again.",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#0A1B44',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, revoke it!'
+      });
+
+      if (result.isConfirmed) {
+        const staffId = user?.[cfg.idKey] || user?.id || id;
+        await revokeUserTrustedDevice(staffId, deviceId);
+        Swal.fire({
+          icon: 'success',
+          title: 'Revoked!',
+          text: 'Device trust has been revoked.',
+          timer: 2000,
+          showConfirmButton: false,
+          toast: true,
+          position: 'top-end'
+        });
+        loadDevices();
+      }
+    } catch (err) {
+      console.error("Failed to revoke user device:", err);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to revoke trusted device.',
+        confirmButtonColor: '#0A1B44'
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "account") {
+      loadDevices();
+    }
+  }, [activeTab, id]);
+
   async function handleToggleStatus() {
     if (!user) return;
     setStatusLoading(true);
@@ -251,11 +311,10 @@ const UserProfile = () => {
       await updateUserStatus(id, next, role);
       setUser((u) => ({ ...u, status: next }));
     } catch (err) {
-      alert(err.message || "Failed to update user status.");
+      Swal.fire(err.message || "Failed to update user status.");
       setUser((u) => ({ ...u, status: u.status === "Active" ? "Deactivated" : "Active" }));
     } finally {
       setStatusLoading(false);
-      setShowDeactivateConfirm(false);
     }
   }
 
@@ -265,10 +324,29 @@ const UserProfile = () => {
     setTogglingMfa(true);
     try {
       const { toggleUserMfa } = await import("../../../services/adminService");
-      await toggleUserMfa(id, !mfaEnabled, role);
-    } catch { /* best-effort */ }
-    finally {
-      setMfaEnabled((v) => !v);
+      const staffId = user?.[cfg.idKey] || user?.id || id;
+      const res = await toggleUserMfa(staffId, !mfaEnabled, role);
+      const updatedVal = (res && typeof res.mfaEnabled === 'boolean') ? res.mfaEnabled : !mfaEnabled;
+      setMfaEnabled(updatedVal);
+      if (user) {
+        setUser((u) => ({ ...u, mfaEnabled: updatedVal }));
+      }
+      Swal.fire({
+        title: 'Success',
+        text: `MFA has been ${updatedVal ? 'enabled' : 'disabled'} successfully.`,
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      });
+    } catch (err) {
+      console.error("Failed to toggle MFA", err);
+      Swal.fire({
+        title: 'Error',
+        text: err.response?.data?.error || err.message || 'Failed to update MFA status.',
+        icon: 'error',
+        confirmButtonColor: '#0A1B44'
+      });
+    } finally {
       setTogglingMfa(false);
     }
   }
@@ -492,7 +570,7 @@ const UserProfile = () => {
           <div className="flex gap-4 text-center flex-shrink-0 sm:ml-auto">
             <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10  text-white min-w-[95px]">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8E6F8]/70">Staff ID</p>
-              <p className="text-[16px] font-black mt-1 font-mono">{staffId ? `#${staffId}` : "—"}</p>
+              <p className="text-[16px] font-black mt-1 font-mono">{staffId ? staffId : "—"}</p>
             </div>
             <div className="px-5 py-3 rounded-2xl bg-white/10 border border-white/10  text-white min-w-[95px]">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#D8E6F8]/70">Joined</p>
@@ -634,7 +712,6 @@ const UserProfile = () => {
               {activeTab === "account" && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <InfoCard icon={<Hash size={14} />} label="System ID" value={user?.id || id} mono />
                     <InfoCard icon={<Clock size={14} />} label="Last Login" value={user?.lastLogin ? formatDateTime(user.lastLogin) : "N/A"} />
                     <InfoCard icon={<Mail size={14} />} label="Email Verified" value={
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${user?.emailVerified
@@ -644,14 +721,16 @@ const UserProfile = () => {
                         {user?.emailVerified ? "Verified ✓" : "Pending Verification"}
                       </span>
                     } />
-                    <InfoCard icon={<Shield size={14} />} label="MFA Status" value={
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${mfaEnabled
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-slate-50 text-slate-500 border-slate-200"
-                        }`}>
-                        {mfaEnabled ? "Enabled" : "Disabled"}
-                      </span>
-                    } />
+                    <div className="sm:col-span-2">
+                      <InfoCard icon={<Shield size={14} />} label="MFA Status" value={
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${mfaEnabled
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-slate-50 text-slate-500 border-slate-200"
+                          }`}>
+                          {mfaEnabled ? "Enabled" : "Disabled"}
+                        </span>
+                      } />
+                    </div>
                   </div>
 
                   {/* MFA toggle */}
@@ -667,13 +746,16 @@ const UserProfile = () => {
                         </p>
                       </div>
                     </div>
-                    <button onClick={handleToggleMfa} disabled={togglingMfa} className="flex-shrink-0">
-                      {togglingMfa
-                        ? <Loader2 size={22} className="animate-spin text-slate-400" />
-                        : mfaEnabled
-                          ? <ToggleRight size={32} className="text-[#0A1B44] cursor-pointer" />
-                          : <ToggleLeft size={32} className="text-slate-300 cursor-pointer" />
-                      }
+                    <button 
+                      onClick={handleToggleMfa} 
+                      disabled={togglingMfa} 
+                      className="relative inline-flex items-center cursor-pointer flex-shrink-0"
+                    >
+                      <div className={`w-11 h-6 rounded-full transition-colors duration-300 ease-in-out ${mfaEnabled ? 'bg-[#0A1B44]' : 'bg-slate-300'} relative`}>
+                        <div className={`absolute top-1/2 -translate-y-1/2 left-[2px] w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform duration-300 ease-in-out flex items-center justify-center ${mfaEnabled ? 'translate-x-[20px]' : 'translate-x-0'}`}>
+                          {togglingMfa && <Loader2 size={12} className="animate-spin text-[#0A1B44]" />}
+                        </div>
+                      </div>
                     </button>
                   </div>
 
@@ -698,6 +780,46 @@ const UserProfile = () => {
                       {isResettingPassword ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />}
                       {isResettingPassword ? "Sending..." : "Send Link"}
                     </button>
+                  </div>
+
+                  {/* Remembered / Trusted Devices List */}
+                  <div className="flex flex-col gap-4 border border-slate-200/70 rounded-xl p-4 bg-white text-left mt-2 shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-sm">
+                        <Smartphone size={16} />
+                      </div>
+                      <div>
+                        <p className="text-[13px] font-bold text-slate-800">Remembered / Trusted Devices</p>
+                        <p className="text-[11.5px] text-slate-505 mt-0.5 leading-snug">
+                          Devices registered by this user that bypass the MFA challenge
+                        </p>
+                      </div>
+                    </div>
+
+                    {loadingDevices ? (
+                      <p className="text-sm text-gray-500 animate-pulse">Loading trusted devices...</p>
+                    ) : trustedDevices.length === 0 ? (
+                      <p className="text-xs text-gray-400 italic">No trusted devices registered.</p>
+                    ) : (
+                      <div className="flex flex-col gap-3 mt-2">
+                        {trustedDevices.map((device) => (
+                          <div key={device.id} className="flex justify-between items-center p-3 bg-[#F8FAFC] rounded-xl border border-slate-200/60">
+                            <div className="flex flex-col gap-0.5">
+                              <p className="text-[13.5px] font-bold text-slate-800">{device.deviceLabel || 'Unknown Device'}</p>
+                              <p className="text-[11px] text-slate-500">
+                                IP: {device.lastUsedIp || 'N/A'} • Expires: {device.expiresAt ? formatDateTime(device.expiresAt) : 'N/A'}
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => handleRevokeDevice(device.id)}
+                              className="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border border-red-205 cursor-pointer"
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -750,7 +872,7 @@ const UserProfile = () => {
                   label={isActive ? "Deactivate Account" : "Activate Account"}
                   variant={isActive ? "danger" : "success"}
                   loading={statusLoading}
-                  onClick={() => isActive ? setShowDeactivateConfirm(true) : handleToggleStatus()}
+                  onClick={handleToggleStatus}
                 />
               </div>
             )}
@@ -769,37 +891,6 @@ const UserProfile = () => {
         </div>
       </div>
 
-      {/* Deactivate confirm modal */}
-      {showDeactivateConfirm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30  px-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-7 text-center">
-            <div className="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center mx-auto mb-4">
-              <AlertTriangle size={22} className="text-red-500" />
-            </div>
-            <h3 className="text-[18px] font-bold text-gray-900 mb-2">Deactivate Account?</h3>
-            <p className="text-[13px] text-gray-500 mb-6 leading-relaxed">
-              This will prevent <span className="font-semibold text-gray-700">{user?.name}</span> from logging in.
-              You can reactivate at any time.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowDeactivateConfirm(false)}
-                className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-[13px] font-semibold text-gray-700 hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleToggleStatus}
-                disabled={statusLoading}
-                className="flex-1 px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                {statusLoading && <Loader2 size={13} className="animate-spin" />}
-                Deactivate
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {/* Document Viewer Modal */}
       {docModal.isOpen && (
         <div

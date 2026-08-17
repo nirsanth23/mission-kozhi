@@ -76,8 +76,6 @@ public class AmbulanceBookingController {
                     if (bookingDetails.getPickupLocation() != null) existingBooking.setPickupLocation(bookingDetails.getPickupLocation());
                     if (bookingDetails.getDestination() != null) existingBooking.setDestination(bookingDetails.getDestination());
                     if (bookingDetails.getEmergencyLevel() != null) existingBooking.setEmergencyLevel(bookingDetails.getEmergencyLevel());
-                    if (bookingDetails.getVehicleId() != null) existingBooking.setVehicleId(bookingDetails.getVehicleId());
-                    if (bookingDetails.getDriverId() != null) existingBooking.setDriverId(bookingDetails.getDriverId());
                     
                     return ResponseEntity.ok(bookingRepository.save(existingBooking));
                 })
@@ -116,38 +114,22 @@ public class AmbulanceBookingController {
             return ResponseEntity.badRequest().body(error);
         }
 
-        return bookingRepository.findById(id)
-                .map(booking -> {
-                    String current = booking.getStatus();
-                    if ("Completed".equalsIgnoreCase(current) || "Cancelled".equalsIgnoreCase(current)) {
-                        Map<String, String> error = new HashMap<>();
-                        error.put("error", "Cannot transition from a terminal state (" + current + ")");
-                        return ResponseEntity.badRequest().body(error);
-                    }
-
-                    if ("Cancelled".equalsIgnoreCase(targetStatus)) {
-                        booking.setStatus("Cancelled");
-                        return ResponseEntity.ok((Object) bookingRepository.save(booking));
-                    }
-
-                    // Strict sequential status check
-                    boolean isValid = false;
-                    if ("Requested".equalsIgnoreCase(current) && "Assigned".equalsIgnoreCase(targetStatus)) isValid = true;
-                    else if ("Assigned".equalsIgnoreCase(current) && "Dispatched".equalsIgnoreCase(targetStatus)) isValid = true;
-                    else if ("Dispatched".equalsIgnoreCase(current) && "On the Way".equalsIgnoreCase(targetStatus)) isValid = true;
-                    else if ("On the Way".equalsIgnoreCase(current) && "Arrived".equalsIgnoreCase(targetStatus)) isValid = true;
-                    else if ("Arrived".equalsIgnoreCase(current) && "Completed".equalsIgnoreCase(targetStatus)) isValid = true;
-
-                    if (!isValid) {
-                        Map<String, String> error = new HashMap<>();
-                        error.put("error", "Invalid status transition from " + current + " to " + targetStatus);
-                        return ResponseEntity.badRequest().body(error);
-                    }
-
-                    booking.setStatus(targetStatus);
-                    return ResponseEntity.ok((Object) bookingRepository.save(booking));
-                })
-                .orElse(ResponseEntity.notFound().build());
+        try {
+            AmbulanceBooking booking = ambulanceService.updateBookingStatus(id, targetStatus);
+            return ResponseEntity.ok(booking);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", e.getMessage());
+            // Map common error prefixes to standard HTTP status codes
+            HttpStatus status = HttpStatus.BAD_REQUEST;
+            if (e.getMessage().contains("Cannot transition from a terminal state") || 
+                e.getMessage().contains("Invalid status transition")) {
+                status = HttpStatus.CONFLICT;
+            }
+            return ResponseEntity.status(status).body(error);
+        }
     }
 
     @PutMapping("/{id}/cancel")

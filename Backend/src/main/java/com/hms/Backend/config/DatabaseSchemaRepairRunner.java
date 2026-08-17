@@ -34,6 +34,9 @@ public class DatabaseSchemaRepairRunner implements CommandLineRunner {
             log.info("Ensuring legacy day_index is dropped from doctor_duty_ward table...");
             jdbcTemplate.execute("ALTER TABLE doctor_duty_ward DROP COLUMN IF EXISTS day_index");
             
+            log.info("Checking and adding day column to doctor_duty_ward table...");
+            jdbcTemplate.execute("ALTER TABLE doctor_duty_ward ADD COLUMN IF NOT EXISTS day VARCHAR(50)");
+            
         } catch (Exception e) {
             log.warn("Database repair alert: " + e.getMessage());
         }
