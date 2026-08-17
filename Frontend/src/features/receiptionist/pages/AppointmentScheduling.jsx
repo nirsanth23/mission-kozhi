@@ -531,14 +531,14 @@ export default function AppointmentScheduling() {
           
           {selectedPatient && (
             <div className="bg-white border border-[#E0E7FF] rounded-2xl p-4 flex items-center gap-4 shadow-sm animate-in fade-in duration-300">
-              <div className="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center overflow-hidden ring-1 ring-gray-100">
-                <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=100" alt="" className="w-full h-full object-cover grayscale" />
+              <div className="w-11 h-11 bg-[#F0F4FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
+                <User size={22} className="text-[#061E8A]" />
               </div>
               <div className="flex-1">
                 <p className="text-[15px] font-bold text-[#061E8A] leading-tight">{selectedPatient.name}</p>
                 <p className="text-[11px] text-gray-400 font-bold mt-0.5">MRN: {selectedPatient.patientId} • <br/>{selectedPatient.gender}, {selectedPatient.age} Y</p>
               </div>
-              <button onClick={() => setSelectedPatient(null)} className="text-gray-300 hover:text-[#061E8A] transition self-start pt-1">
+              <button onClick={() => setSelectedPatient(null)} className="text-gray-300 hover:text-[#061E8A] transition self-start pt-1 cursor-pointer">
                 <X size={18} strokeWidth={2.5} />
               </button>
             </div>
@@ -866,15 +866,9 @@ export default function AppointmentScheduling() {
 
               {/* Patient */}
               <div className="flex items-center gap-4 h-[50px]">
-                {selectedPatient ? (
-                  <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0">
-                    <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=100" alt="" className="w-full h-full object-cover" />
-                  </div>
-                ) : (
-                  <div className="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center overflow-hidden shrink-0">
-                    <User size={20} className="text-gray-400" />
-                  </div>
-                )}
+                <div className="w-10 h-10 bg-[#F0F4FF] rounded-full flex items-center justify-center text-[#061E8A] shrink-0">
+                  <User size={18} className="text-[#061E8A]" />
+                </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Patient</p>
                   <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">{selectedPatient?.name || "No patient selected"}</p>

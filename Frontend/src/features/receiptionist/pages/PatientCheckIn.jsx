@@ -571,11 +571,6 @@ export default function PatientCheckIn() {
           <h1 className="ci-title">Patient Check-In</h1>
           <p className="ci-subtitle">Verify patient arrivals and issue queue tokens for their appointments.</p>
         </div>
-        <div className="ci-date-badge">
-          <Calendar size={16} className="ci-date-icon" />
-          <span className="ci-date-text">Today, {formattedDate}</span>
-          <ChevronDown size={14} className="ci-date-chevron" />
-        </div>
       </div>
 
       {/* ── Body ── */}
@@ -819,16 +814,8 @@ export default function PatientCheckIn() {
             <div className="ci-card ci-verify-card" ref={verifyCardRef}>
               <p className="ci-section-label">CURRENT APPOINTMENT VERIFICATION</p>
               <div className="ci-patient-row">
-                {/* Left Block: Avatar + Patient Info */}
+                {/* Left Block: Patient Info */}
                 <div className="ci-patient-left">
-                  {/* Avatar */}
-                  <div className="ci-avatar-wrapper">
-                    <img 
-                      src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(found.patientName)}&radius=50`} 
-                      alt={found.patientName} 
-                      className="ci-avatar-img" 
-                    />
-                  </div>
                   {/* Patient Info */}
                   <div className="ci-patient-info">
                     <h3 className="ci-patient-name">{found.patientName}</h3>
