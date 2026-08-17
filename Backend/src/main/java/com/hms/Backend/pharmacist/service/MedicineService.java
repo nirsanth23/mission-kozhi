@@ -31,6 +31,8 @@ import com.hms.Backend.admin.model.AdminInventoryMedicine;
 import com.hms.Backend.admin.model.InventoryItem;
 import com.hms.Backend.admin.model.AdminNotification;
 import com.hms.Backend.admin.repository.AdminNotificationRepository;
+import com.hms.Backend.admin.model.StockMovement;
+import com.hms.Backend.admin.repository.StockMovementRepository;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
@@ -57,6 +59,9 @@ public class MedicineService {
 
     @Autowired
     private AdminNotificationRepository adminNotificationRepository;
+
+    @Autowired
+    private StockMovementRepository stockMovementRepository;
 
     // Compute inventory totals server-side so every client sees identical stock and expiry calculations.
     public MedicineDto toDto(Medicine m) {
@@ -230,6 +235,17 @@ public class MedicineService {
             notif.setRead(false);
             notif.setCreatedAt(LocalDateTime.now());
             adminNotificationRepository.save(notif);
+            // Record stock movement in ledger as OUT with sourceTarget "Pharmacy Catalog"
+            StockMovement movement = new StockMovement();
+            movement.setDateTime(LocalDateTime.now());
+            movement.setItem(saved.getName());
+            movement.setCategory(saved.getGroup() != null && !saved.getGroup().isBlank() ? saved.getGroup() : "Medicines");
+            movement.setBatchNo(savedBatch.getVendorBatchId() != null ? savedBatch.getVendorBatchId() : (saved.getSku() + "-B1"));
+            movement.setType("OUT");
+            movement.setQty(-Math.abs(payload.getStock() != null ? payload.getStock() : 0));
+            movement.setSourceTarget("Pharmacy Catalog");
+            movement.setUser("Pharmacist");
+            stockMovementRepository.save(movement);
         } catch (Exception e) {
             System.err.println("Failed to sync new medicine to admin inventory or send notification: " + e.getMessage());
         }

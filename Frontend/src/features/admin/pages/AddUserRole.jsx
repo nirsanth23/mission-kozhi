@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { UserPlus, Upload, X, CheckCircle2, Loader2, ChevronRight } from "lucide-react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import Swal from 'sweetalert2';
+import toast from "react-hot-toast";
 import * as adminService from "../../../services/adminService";
 
 const AddUserRole = () => {
@@ -20,27 +20,6 @@ const AddUserRole = () => {
     const day = String(today.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
   };
-
-  // Premium Hospital-Themed Alert Mixin
-  const HospitalAlert = Swal.mixin({
-    width: '320px',
-    padding: '1.5rem',
-    color: '#0f172a',
-    confirmButtonColor: '#061E8A',
-    confirmButtonText: 'Continue',
-    customClass: {
-      popup: 'shadow-2xl border border-gray-100',
-      title: 'text-xl font-bold tracking-tight',
-      htmlContainer: 'text-sm text-gray-500 font-medium'
-    },
-    buttonsStyling: true,
-    showClass: {
-      popup: 'animate__animated animate__fadeIn animate__faster'
-    },
-    hideClass: {
-      popup: 'animate__animated animate__fadeOut animate__faster'
-    }
-  });
 
   // Common fields
   const [formData, setFormData] = useState({
@@ -272,23 +251,13 @@ const AddUserRole = () => {
     try {
       await adminService.sendOtp(formData.email);
       setOtpState(prev => ({ ...prev, sent: true }));
-      HospitalAlert.fire({
-        icon: 'success',
-        title: 'OTP Sent',
-        text: 'Check your email for code',
-        timer: 3000,
-        showConfirmButton: false
-      });
+      toast.success('Verification code sent to your email.');
     } catch (err) {
       console.error("Failed to send OTP", err);
       if (err.response?.data?.error) {
         setErrors((prev) => ({ ...prev, email: err.response.data.error }));
       } else {
-        HospitalAlert.fire({
-          icon: 'error',
-          title: 'System Error',
-          text: 'Failed to connect to mail server'
-        });
+        toast.error('Failed to connect to mail server');
       }
     } finally {
       setLoading(false);
@@ -297,11 +266,7 @@ const AddUserRole = () => {
 
   const handleVerifyOtp = async () => {
     if (!otpState.code || otpState.code.length !== 6) {
-      HospitalAlert.fire({
-        icon: 'warning',
-        title: 'Incomplete',
-        text: 'Please enter the full 6-digit code'
-      });
+      toast.error('Please enter the full 6-digit code');
       return;
     }
 
@@ -310,14 +275,11 @@ const AddUserRole = () => {
       const res = await adminService.verifyOtp(formData.email, otpState.code);
       if (res.valid) {
         setOtpState(prev => ({ ...prev, verified: true }));
+        toast.success('Email verified successfully!');
       }
     } catch (err) {
       console.error("OTP verification failed", err);
-      HospitalAlert.fire({
-        icon: 'error',
-        title: 'Invalid Code',
-        text: 'Verification failed'
-      });
+      toast.error('Invalid verification code');
     } finally {
       setOtpState(prev => ({ ...prev, verifying: false }));
     }
@@ -328,11 +290,7 @@ const AddUserRole = () => {
 
     if (!validateForm()) return;
     if (!otpState.verified) {
-      HospitalAlert.fire({
-        icon: 'info',
-        title: 'Verification',
-        text: 'Verify your email to continue'
-      });
+      toast.error('Please verify your email to continue');
       return;
     }
 
@@ -345,30 +303,12 @@ const AddUserRole = () => {
         payload.wardCode = null;
       }
       const response = await adminService.registerUser(payload);
-
-      HospitalAlert.fire({
-        icon: 'success',
-        title: 'Staff Registered',
-        html: `<div class="mt-2"><p class="font-bold text-gray-900">${response.message}</p><p class="mt-4 text-[13px] bg-gray-50 p-3 rounded-xl border border-gray-100 font-mono text-[#061E8A]">ID: ${response.generatedId}</p></div>`,
-        confirmButtonText: 'Done'
-      });
+      toast.success(response.message || `Staff registered successfully (ID: ${response.generatedId})`);
 
       navigate(`/admin/management/users?role=${role}`);
     } catch (err) {
       console.error("Failed to register user", err);
-      if (err.response?.data?.error) {
-        HospitalAlert.fire({
-          icon: 'error',
-          title: 'Registration Failed',
-          text: err.response.data.error
-        });
-      } else {
-        HospitalAlert.fire({
-          icon: 'error',
-          title: 'Error',
-          text: 'Unknown error occurred'
-        });
-      }
+      toast.error(err.response?.data?.error || 'Registration failed');
     } finally {
       setLoading(false);
     }

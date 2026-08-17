@@ -81,10 +81,10 @@ export default function NurseInventory() {
     }
 
     const value = await modal.prompt({
-      title: "Return Equipment",
-      message: `Enter quantity of ${item.itemName} to return to admin store. Available: ${availableQty}`,
+      title: "Mark as Returned",
+      message: `Enter quantity of ${item.itemName} to return back to central inventory. Available: ${availableQty}`,
       defaultValue: "1",
-      confirmText: "Return"
+      confirmText: "Mark as Returned"
     });
 
     if (value === null) return;
@@ -101,9 +101,9 @@ export default function NurseInventory() {
     try {
       const res = await returnNurseEquipment(item.id, qty);
       setWardInventory(prev => prev.map(row => row.id === item.id ? res.data : row));
-      toast.success(`${qty} ${item.itemName} returned to admin store.`);
+      toast.success(`${qty} ${item.itemName} returned to central inventory and restocked successfully.`);
     } catch (error) {
-      const message = error.response?.data || "Failed to return equipment.";
+      const message = error.response?.data || "Failed to mark as returned.";
       toast.error(message);
     }
   };
@@ -290,9 +290,9 @@ export default function NurseInventory() {
                           type="button"
                           onClick={() => handleReturnEquipment(item)}
                           disabled={(Number(item.currentStock) || 0) <= 0}
-                          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
                         >
-                          <RotateCcw size={14} /> Return
+                          <RotateCcw size={13} /> Mark as Returned
                         </button>
                       </td>
                     </tr>

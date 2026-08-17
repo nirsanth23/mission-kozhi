@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -108,6 +108,8 @@ export default function DutySchedule() {
   const [wardAssignments, setWardAssignments] = useState({});
   const [wardAddModal, setWardAddModal] = useState(null); // { wardId, shift, dayIndex }
   const [wardDoctorSearch, setWardDoctorSearch] = useState("");
+  const [removeDoctorTarget, setRemoveDoctorTarget] = useState(null);
+  const [conflictDoctorTarget, setConflictDoctorTarget] = useState(null);
 
   const fetchRooms = async () => {
     setIsRoomsLoading(true);
@@ -139,54 +141,33 @@ export default function DutySchedule() {
                 roomList.push({
                   id: bed.id,
                   roomNumber: rNum,
-                  status: match ? match.status : (currentRoom === rNum ? "Occupied" : "Available"),
-                  assignedDoctor: match ? match.assignedDoctor : (currentRoom === rNum ? selectedDoctor.name : null)
+                  isWardRoom: true,
+                  persistedInConsultationDb: !!match
                 });
               }
             });
           }
         }
-      } catch (bErr) {
-        console.warn("Failed to fetch beds for consultation rooms", bErr);
-      }
+      } catch (e) {}
 
-      // Fetch wards with CONSULTATION_ROOM clinicalAreaType
-      try {
-        const wardsRes = await fetch(`${API_HOST}/api/admin/wards`, { headers: getAuthHeader() });
-        if (wardsRes.ok) {
-          const allWards = await wardsRes.json();
-          if (Array.isArray(allWards)) {
-            const consultWards = allWards.filter(w => w.clinicalAreaType === "CONSULTATION_ROOM" || w.clinicalAreaType === "CONSULTATION");
-            consultWards.forEach(w => {
-              const rNum = w.name;
-              if (!roomList.some(r => r.roomNumber.toLowerCase() === rNum.toLowerCase())) {
-                const match = existingRooms.find(r => r.roomNumber?.toLowerCase() === rNum.toLowerCase());
-                roomList.push({
-                  id: w.id,
-                  roomNumber: rNum,
-                  status: match ? match.status : (currentRoom === rNum ? "Occupied" : "Available"),
-                  assignedDoctor: match ? match.assignedDoctor : (currentRoom === rNum ? selectedDoctor.name : null)
-                });
-              }
-            });
-          }
+      // Add database-only consultation rooms
+      existingRooms.forEach(room => {
+        if (!roomList.some(r => r.roomNumber?.toLowerCase() === room.roomNumber?.toLowerCase())) {
+          roomList.push(room);
         }
-      } catch (wErr) {}
+      });
 
-      // Fallback if no ward management rooms found
-      if (roomList.length === 0 && existingRooms.length > 0) {
-        existingRooms.forEach(r => roomList.push(r));
-      }
-
+      // Sort rooms naturally by room number
+      roomList.sort((a, b) => (a.roomNumber || "").localeCompare(b.roomNumber || "", undefined, { numeric: true }));
       setRooms(roomList);
     } catch (err) {
-      console.error("Failed to fetch rooms", err);
+      console.error("Error loading rooms:", err);
     } finally {
       setIsRoomsLoading(false);
     }
   };
 
-  const handleAddRoom = async () => {
+  const handleCreateRoom = async () => {
     if (!newRoomNumber.trim()) return;
     try {
       const res = await fetch(`${API_HOST}/api/admin/consultation-rooms`, {
@@ -197,13 +178,14 @@ export default function DutySchedule() {
       if (res.ok) {
         setNewRoomNumber("");
         fetchRooms();
-        Swal.fire({ title: "Success", text: "Room created", icon: "success", timer: 1200, showConfirmButton: false });
+        toast.success("Room created successfully");
       } else {
         const err = await res.json();
-        Swal.fire({ title: "Error", text: err.message || "Failed to create room", icon: "error" });
+        toast.error(err.message || "Failed to create room");
       }
     } catch (err) {
       console.error(err);
+      toast.error("Failed to create room");
     }
   };
 
@@ -223,13 +205,14 @@ export default function DutySchedule() {
       });
       if (res.ok) {
         fetchRooms();
-        Swal.fire({ title: "Deleted", text: "Room deleted", icon: "success", timer: 1200, showConfirmButton: false });
+        toast.success("Room deleted successfully");
       } else {
         const err = await res.json();
-        Swal.fire({ title: "Error", text: err.message || "Failed to delete room", icon: "error" });
+        toast.error(err.message || "Failed to delete room");
       }
     } catch (err) {
       console.error(err);
+      toast.error("Failed to delete room");
     }
   };
 
@@ -245,13 +228,7 @@ export default function DutySchedule() {
   const handleShiftRoom = async (roomNumber) => {
     setCurrentRoom(roomNumber);
     setIsManageRoomsModalOpen(false);
-    Swal.fire({ 
-      title: "Success", 
-      text: roomNumber ? "Room assigned successfully" : "Room unassigned successfully", 
-      icon: "success", 
-      timer: 1500, 
-      showConfirmButton: false 
-    });
+    toast.success(roomNumber ? "Room assigned successfully" : "Room unassigned successfully");
   };
 
   // Calculate the Start of the Current Week (Monday)
@@ -805,12 +782,7 @@ export default function DutySchedule() {
   };
 
   const showPastWarning = () => {
-    Swal.fire({
-      icon: "warning",
-      title: "Past Duty Schedule Not Allowed",
-      text: "You cannot schedule or modify duty fee assignments for past dates or past times.",
-      confirmButtonColor: "#061E8A",
-    });
+    toast.error("You cannot schedule or modify duty fee assignments for past dates or past times.");
   };
 
   // Handle Marking a Slot as 'Off Duty' for a specific date (Slot Override).
@@ -1870,36 +1842,31 @@ function WardDutyView({
     const targetId = typeof doctorTarget === "string" ? doctorTarget : doctorTarget.doctorId;
     const targetName = typeof doctorTarget === "string" ? doctorTarget : (doctorTarget.doctorName || targetId);
 
-    Swal.fire({
-      icon: "warning",
-      title: "Remove Doctor Assignment",
-      text: `Are you sure you want to remove ${targetName} from this shift assignment?`,
-      showCancelButton: true,
-      confirmButtonText: "Yes, Remove",
-      cancelButtonText: "Cancel",
-      confirmButtonColor: "#dc2626",
-      cancelButtonColor: "#64748b",
-      borderRadius: "15px"
-    }).then((result) => {
-      if (result.isConfirmed) {
-        setWardAssignments(prev => {
-          const ward = prev[wardId] || {};
-          const shiftData = ward[shift] || {};
-          const currentList = shiftData[dateStr] || shiftData[dayIndex] || [];
-          const updated = currentList.filter(d => (typeof d === "string" ? d : d.doctorId) !== targetId && (typeof d === "string" ? d : d.doctorName) !== targetName);
-          const updatedShift = { ...shiftData, [dateStr]: updated };
-          delete updatedShift[dayIndex];
-          const updatedWard = {
-            ...prev,
-            [wardId]: { ...ward, [shift]: updatedShift },
-          };
-          try {
-            localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
-          } catch (e) {}
-          return updatedWard;
-        });
-      }
+    setRemoveDoctorTarget({ wardId, shift, dayIndex, doctorTarget, targetName, targetId, dateStr });
+  };
+
+  const confirmRemoveDoctorAction = () => {
+    if (!removeDoctorTarget) return;
+    const { wardId, shift, dayIndex, targetId, targetName, dateStr } = removeDoctorTarget;
+    setRemoveDoctorTarget(null);
+
+    setWardAssignments(prev => {
+      const ward = prev[wardId] || {};
+      const shiftData = ward[shift] || {};
+      const currentList = shiftData[dateStr] || shiftData[dayIndex] || [];
+      const updated = currentList.filter(d => (typeof d === "string" ? d : d.doctorId) !== targetId && (typeof d === "string" ? d : d.doctorName) !== targetName);
+      const updatedShift = { ...shiftData, [dateStr]: updated };
+      delete updatedShift[dayIndex];
+      const updatedWard = {
+        ...prev,
+        [wardId]: { ...ward, [shift]: updatedShift },
+      };
+      try {
+        localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
+      } catch (e) {}
+      return updatedWard;
     });
+    toast.success(`${targetName} removed from shift assignment.`);
   };
 
   const handleSaveWard = async (wardKey, wardName) => {
@@ -1955,23 +1922,11 @@ function WardDutyView({
       }
     } catch (e) {}
     setWardEditingIndex(null);
-    Swal.fire({
-      icon: 'success',
-      title: 'Saved!',
-      text: `${unitType} doctor assignments updated successfully.`,
-      timer: 1500,
-      showConfirmButton: false,
-    });
+    toast.success(`${unitType} doctor assignments updated successfully.`);
   };
 
   const handleNotifyWard = (wardName) => {
-    Swal.fire({
-      icon: 'success',
-      title: 'Notification Sent',
-      text: `Weekly schedule notification sent for ${wardName}.`,
-      timer: 1500,
-      showConfirmButton: false,
-    });
+    toast.success(`Weekly schedule notification sent for ${wardName}.`);
   };
 
   const filteredDoctors = generalDoctors.filter(d =>
@@ -2155,6 +2110,18 @@ function WardDutyView({
           showPastWarning={showPastWarning}
         />
       )}
+
+      <AdminConfirmModal
+        open={!!removeDoctorTarget}
+        title="Remove Doctor Assignment"
+        message={`Are you sure you want to remove ${removeDoctorTarget?.targetName} from this shift assignment?`}
+        confirmText="Yes, Remove"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616]"
+        iconType="danger"
+        onConfirm={confirmRemoveDoctorAction}
+        onCancel={() => setRemoveDoctorTarget(null)}
+      />
     </div>
   );
 }
@@ -2192,6 +2159,7 @@ function WardAssignDoctorModal({
     generalDoctors.length > 0 ? getDocId(generalDoctors[0]) : ""
   );
   const [selectedShift, setSelectedShift] = useState(wardAddModal?.shift || "Day Shift");
+  const [conflictDoctorTarget, setConflictDoctorTarget] = useState(null);
 
   const handleAssign = () => {
     if (!selectedDoctorId) return;
@@ -2262,24 +2230,11 @@ function WardAssignDoctorModal({
     };
 
     if (conflictFound) {
-      Swal.fire({
-        icon: "warning",
-        title: "Schedule Conflict Warning",
-        html: `
-          <div class="text-left text-slate-600 text-sm space-y-2 mt-2">
-            <p>Doctor <strong class="text-slate-800">${doctorRecord.doctorName} (${doctorRecord.doctorId})</strong> is currently assigned to <strong class="text-slate-800">${conflictingRoomName}</strong> for the <strong>${conflictingShift}</strong> on this date.</p>
-            <p class="pt-2 font-medium text-slate-700">Would you still like to proceed with this assignment?</p>
-          </div>
-        `,
-        showCancelButton: true,
-        confirmButtonText: "Yes, Assign anyway",
-        cancelButtonText: "Cancel",
-        confirmButtonColor: "#061E8A",
-        cancelButtonColor: "#64748b",
-      }).then((result) => {
-        if (result.isConfirmed) {
-          executeAssign();
-        }
+      setConflictDoctorTarget({
+        doctorRecord,
+        conflictingRoomName,
+        conflictingShift,
+        executeAssign
       });
       return;
     }
@@ -2288,78 +2243,108 @@ function WardAssignDoctorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
-      <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-slate-800">Assign Doctor</h3>
-          <button
-            type="button"
-            onClick={() => setWardAddModal(null)}
-            className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="space-y-4">
-          {/* Doctor Selector */}
-          <div>
-            <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
-              Select Doctor
-            </label>
-            <select
-              value={selectedDoctorId}
-              onChange={(e) => setSelectedDoctorId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all cursor-pointer"
+    <>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
+        <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-bold text-slate-800">Assign Doctor</h3>
+            <button
+              type="button"
+              onClick={() => setWardAddModal(null)}
+              className="text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
             >
-              <option value="">Choose Doctor...</option>
-              {generalDoctors.map((doc, idx) => {
-                const dId = getDocId(doc);
-                const dName = getDocName(doc);
-                return (
-                  <option key={doc.id || idx} value={dId}>
-                    {dId} - {dName}
-                  </option>
-                );
-              })}
-            </select>
+              <X size={18} />
+            </button>
           </div>
 
-          {/* Time Slot (Shift) Selector */}
-          <div>
-            <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
-              Time Slot (Shift)
-            </label>
-            <select
-              value={selectedShift}
-              onChange={(e) => setSelectedShift(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all cursor-pointer"
-            >
-              <option value="Day Shift">Day Shift</option>
-              <option value="Night Shift">Night Shift</option>
-              <option value="ALL">Both Shifts (Day &amp; Night)</option>
-            </select>
-          </div>
-        </div>
+          <div className="space-y-4">
+            {/* Doctor Selector */}
+            <div>
+              <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+                Select Doctor
+              </label>
+              <select
+                value={selectedDoctorId}
+                onChange={(e) => setSelectedDoctorId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all cursor-pointer"
+              >
+                <option value="">Choose Doctor...</option>
+                {generalDoctors.map((doc, idx) => {
+                  const dId = getDocId(doc);
+                  const dName = getDocName(doc);
+                  return (
+                    <option key={doc.id || idx} value={dId}>
+                      {dName} ({dId})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
 
-        <div className="mt-6 flex gap-3">
-          <button
-            type="button"
-            onClick={() => setWardAddModal(null)}
-            className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleAssign}
-            disabled={!selectedDoctorId}
-            className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all disabled:opacity-50"
-          >
-            Assign Doctor
-          </button>
+            {/* Time Slot (Shift) Selector */}
+            <div>
+              <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
+                Time Slot (Shift)
+              </label>
+              <select
+                value={selectedShift}
+                onChange={(e) => setSelectedShift(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all cursor-pointer"
+              >
+                <option value="Day Shift">Day Shift</option>
+                <option value="Night Shift">Night Shift</option>
+                <option value="ALL">Both Shifts (Day &amp; Night)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-6 flex gap-3">
+            <button
+              type="button"
+              onClick={() => setWardAddModal(null)}
+              className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleAssign}
+              disabled={!selectedDoctorId}
+              className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all disabled:opacity-50"
+            >
+              Assign Doctor
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+
+      <AdminConfirmModal
+        open={!!conflictDoctorTarget}
+        title="Schedule Conflict Warning"
+        message={
+          conflictDoctorTarget ? (
+            <div className="text-left text-slate-600 text-xs space-y-2">
+              <p>
+                Doctor <strong>{conflictDoctorTarget.doctorRecord?.doctorName} ({conflictDoctorTarget.doctorRecord?.doctorId})</strong> is currently assigned to <strong>{conflictDoctorTarget.conflictingRoomName}</strong> for the <strong>{conflictDoctorTarget.conflictingShift}</strong> on this date.
+              </p>
+              <p className="font-semibold text-slate-700">
+                Would you still like to proceed with this assignment?
+              </p>
+            </div>
+          ) : ""
+        }
+        confirmText="Yes, Assign anyway"
+        cancelText="Cancel"
+        confirmColor="bg-[#061E8A] hover:bg-[#04155f]"
+        iconType="warning"
+        onConfirm={() => {
+          if (conflictDoctorTarget?.executeAssign) {
+            conflictDoctorTarget.executeAssign();
+          }
+          setConflictDoctorTarget(null);
+        }}
+        onCancel={() => setConflictDoctorTarget(null)}
+      />
+    </>
   );
 }

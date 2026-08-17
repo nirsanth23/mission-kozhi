@@ -8,4 +8,7 @@ import java.util.Optional;
 @Repository
 public interface LabTestPaymentRepository extends JpaRepository<LabTestPayment, Long> {
     Optional<LabTestPayment> findTopByOrderByIdDesc();
+
+    @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(l.amount), 0.0) FROM LabTestPayment l")
+    Double sumTotalAmount();
 }

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import {
   Pencil,
   ShoppingCart,
@@ -19,13 +19,15 @@ import {
   Edit2,
   Boxes,
   Tag,
-  Truck
+  Truck,
+  RotateCcw
 } from "lucide-react";
 import {
   updateInventoryItem,
   addInventoryItemStockBatch,
   deleteInventoryItemStockBatch,
   updateInventoryItemStockBatch,
+  mergeInventoryItemReturnBatch,
   addAdminInventoryMedicineStockBatch,
   deleteAdminInventoryMedicineStockBatch,
   getStockMovements
@@ -91,6 +93,12 @@ const getNextBatchId = (itemCode, batches = []) => {
   }, 0);
 
   return `${itemCode}-B${maxBatchNumber + 1}`;
+};
+
+const isReturnBatch = (batchId) => {
+  if (!batchId) return false;
+  const upper = String(batchId).toUpperCase();
+  return upper.startsWith("RETURN-") || upper.startsWith("RETUN-");
 };
 
 export default function InventoryItemDetails({
@@ -252,13 +260,13 @@ export default function InventoryItemDetails({
   const handleOrderSubmit = async (e) => {
     e.preventDefault();
     if (!orderForm.quantity || Number(orderForm.quantity) <= 0) {
-      Swal.fire({ icon: "warning", title: "Invalid Quantity", text: "Quantity must be greater than 0." });
+      toast.error("Quantity must be greater than 0.");
       return;
     }
 
     const today = new Date().toISOString().split("T")[0];
     if (orderForm.expiryDate && orderForm.expiryDate < today) {
-      Swal.fire({ icon: "warning", title: "Invalid Expiry Date", text: "Expiry date cannot be in the past." });
+      toast.error("Expiry date cannot be in the past.");
       return;
     }
 
@@ -268,7 +276,6 @@ export default function InventoryItemDetails({
       const calculatedStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
       const nextBatchId = getNextBatchId(itemCode, batches);
-
       const mfgDateVal = orderForm.manufacturingDate || today;
 
       let updatedData;
@@ -302,14 +309,7 @@ export default function InventoryItemDetails({
         };
       }
 
-      Swal.fire({
-        icon: "success",
-        title: "Stock Incremented",
-        text: `Successfully added ${quantityVal} units to "${viewingItem.name}".`,
-        confirmButtonColor: "#061E8A",
-        timer: 1500,
-        showConfirmButton: false
-      });
+      toast.success(`Successfully added ${quantityVal} units to "${viewingItem.name}".`);
 
       setBatches(prev => [
         {
@@ -329,7 +329,7 @@ export default function InventoryItemDetails({
       setOrderForm({ quantity: "", expiryDate: "", manufacturingDate: "" });
     } catch (err) {
       console.error("Failed to append stock batch:", err);
-      Swal.fire({ icon: "error", title: "Order Failed", text: "Failed to update database record." });
+      toast.error("Failed to update database record.");
     }
   };
 
@@ -346,13 +346,13 @@ export default function InventoryItemDetails({
   const handleEditBatchSubmit = async (e) => {
     e.preventDefault();
     if (!editBatchForm.quantity || Number(editBatchForm.quantity) <= 0) {
-      Swal.fire({ icon: "warning", title: "Invalid Quantity", text: "Quantity must be greater than 0." });
+      toast.error("Quantity must be greater than 0.");
       return;
     }
 
     const today = new Date().toISOString().split("T")[0];
     if (editBatchForm.expiryDate && editBatchForm.expiryDate < today) {
-      Swal.fire({ icon: "warning", title: "Invalid Expiry Date", text: "Expiry date cannot be in the past." });
+      toast.error("Expiry date cannot be in the past.");
       return;
     }
 
@@ -385,14 +385,7 @@ export default function InventoryItemDetails({
         await updateInventoryItem(viewingItem.id, updatedData);
       }
 
-      Swal.fire({
-        icon: "success",
-        title: "Batch Updated",
-        text: `Batch ${editingBatch.batchId} has been updated successfully.`,
-        confirmButtonColor: "#061E8A",
-        timer: 1500,
-        showConfirmButton: false
-      });
+      toast.success(`Batch ${editingBatch.batchId} updated successfully.`);
 
       setBatches(prev =>
         prev.map(b => b.id === editingBatch.id ? {
@@ -409,9 +402,11 @@ export default function InventoryItemDetails({
       setEditingBatch(null);
     } catch (err) {
       console.error("Failed to update batch:", err);
-      Swal.fire({ icon: "error", title: "Update Failed", text: "Failed to update database record." });
+      toast.error("Failed to update database record.");
     }
   };
+
+  const [mergeReturnTarget, setMergeReturnTarget] = useState(null);
 
   const handleDeleteBatch = (batchToDelete) => {
     setDeleteBatchTarget(batchToDelete);
@@ -426,8 +421,8 @@ export default function InventoryItemDetails({
       let serverUpdatedItem = null;
       if (batchToDelete.id) {
         serverUpdatedItem = viewingItem.isAdminMed
-          ? await deleteAdminInventoryMedicineStockBatch(viewingItem.rawId, batchToDelete.id)
-          : await deleteInventoryItemStockBatch(viewingItem.id, batchToDelete.id);
+          ? await deleteAdminInventoryMedicineStockBatch(viewingItem.rawId, batchToDelete.id, reason)
+          : await deleteInventoryItemStockBatch(viewingItem.id, batchToDelete.id, reason);
       }
       const nextBatches = batches.filter(b => b.id !== batchToDelete.id);
       setBatches(nextBatches);
@@ -444,17 +439,74 @@ export default function InventoryItemDetails({
       setViewingItem(updatedData);
       if (onUpdate) onUpdate(updatedData);
 
-      Swal.fire({
-        icon: "success",
-        title: "Batch Deleted",
-        text: `Batch ${batchToDelete.batchId} has been deleted. Stock balance updated to ${totalStock} units.`,
-        confirmButtonColor: "#061E8A",
-        timer: 1500,
-        showConfirmButton: false
-      });
+      toast.success(`Batch ${batchToDelete.batchId} deleted. Stock balance updated to ${totalStock} units.`);
     } catch (err) {
       console.error("Failed to delete batch:", err);
-      Swal.fire({ icon: "error", title: "Delete Failed", text: "Failed to delete batch from database." });
+      toast.error("Failed to delete batch from database.");
+    }
+  };
+
+  const executeMergeReturn = async () => {
+    if (!mergeReturnTarget) return;
+    const returnBatch = mergeReturnTarget;
+    setMergeReturnTarget(null);
+
+    const returnQty = Number(returnBatch.quantity || 0);
+    const primaryBatch = batches.find(
+      b => b.id !== returnBatch.id && !isReturnBatch(b.batchId)
+    );
+    const targetBatchId = primaryBatch?.batchId || `${itemCode}-B1`;
+
+    try {
+      let serverUpdatedItem = null;
+      if (returnBatch.id && !viewingItem.isAdminMed) {
+        try {
+          serverUpdatedItem = await mergeInventoryItemReturnBatch(viewingItem.id, returnBatch.id);
+        } catch (e) {
+          console.warn("Backend merge return endpoint fallback:", e);
+        }
+      }
+
+      let nextBatches;
+      if (serverUpdatedItem?.stockBatches?.length > 0) {
+        nextBatches = serverUpdatedItem.stockBatches
+          .filter(b => !b.deleted)
+          .map((b, idx) => ({
+            id: b.id || idx + 1,
+            date: b.manufacturingDate || new Date().toISOString().split("T")[0],
+            batchId: b.batchId || `${itemCode}-B${idx + 1}`,
+            quantity: Number(b.quantity || 0),
+            manufacturingDate: b.manufacturingDate || "",
+            expiryDate: b.expiryDate || ""
+          }));
+      } else {
+        if (primaryBatch) {
+          nextBatches = batches
+            .filter(b => b.id !== returnBatch.id)
+            .map(b => b.id === primaryBatch.id ? { ...b, quantity: Number(b.quantity || 0) + returnQty } : b);
+        } else {
+          nextBatches = batches.map(b => b.id === returnBatch.id ? { ...b, batchId: targetBatchId } : b);
+        }
+      }
+
+      setBatches(nextBatches);
+
+      const totalStock = Number(serverUpdatedItem?.stock ?? nextBatches.reduce((sum, b) => sum + Number(b.quantity || 0), 0));
+      const newStatus = totalStock === 0 ? "CRITICAL" : (totalStock < 100 ? "LOW STOCK" : "Active");
+      const updatedData = {
+        ...viewingItem,
+        ...(serverUpdatedItem || {}),
+        stock: totalStock,
+        status: newStatus
+      };
+
+      setViewingItem(updatedData);
+      if (onUpdate) onUpdate(updatedData);
+
+      toast.success(`${returnQty} units returned and stored back to ${targetBatchId}. Total active stock: ${totalStock} units.`);
+    } catch (err) {
+      console.error("Failed to merge return batch:", err);
+      toast.error("Failed to mark as returned and merge stock.");
     }
   };
 
@@ -647,10 +699,18 @@ export default function InventoryItemDetails({
                 {batches.length > 0 ? (
                   batches.map((batch, bi) => {
                     const isExpired = batch.expiryDate && new Date(batch.expiryDate) < new Date();
+                    const isReturned = isReturnBatch(batch.batchId);
                     return (
-                      <tr key={batch.id || bi} className={`hover:bg-slate-50/50 transition-colors ${isExpired ? 'bg-red-50/30' : ''}`}>
+                      <tr key={batch.id || bi} className={`hover:bg-slate-50/50 transition-colors ${isExpired ? 'bg-red-50/30' : isReturned ? 'bg-blue-50/20' : ''}`}>
                         <td className="px-8 py-4">
-                          <div className="text-[#061E8A] font-black font-mono text-xs">{batch.batchId}</div>
+                          <div className="text-[#061E8A] font-black font-mono text-xs flex items-center gap-1.5">
+                            {batch.batchId}
+                            {isReturned && (
+                              <span className="px-1.5 py-0.5 rounded bg-blue-100 text-[#061E8A] text-[9px] font-bold uppercase tracking-wider">
+                                Return
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[10px] text-slate-400 font-bold mt-0.5">Stock #{bi + 1}</div>
                         </td>
                         <td className="px-4 py-4 text-slate-500 font-medium">{formatDate(batch.manufacturingDate)}</td>
@@ -659,24 +719,35 @@ export default function InventoryItemDetails({
                         </td>
                         <td className="px-8 py-4 text-right text-slate-900 font-black">{Number(batch.quantity || 0).toLocaleString()} Units</td>
                         <td className="px-6 py-4 text-center">
-                          <div className="flex items-center justify-center gap-2">
+                          {isReturned ? (
                             <button
                               type="button"
-                              onClick={() => handleOpenEditBatch(batch)}
-                              className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
-                              title="Edit batch row"
+                              onClick={() => setMergeReturnTarget(batch)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#061E8A] hover:bg-[#04155f] text-white text-[11px] font-bold transition-all shadow-xs hover:scale-105 active:scale-95 cursor-pointer"
+                              title="Mark as return and store back to main stock batch"
                             >
-                              <PencilLine size={15} />
+                              <RotateCcw size={12} /> Mark as Return
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteBatch(batch)}
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                              title="Delete stock batch"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
+                          ) : (
+                            <div className="flex items-center justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditBatch(batch)}
+                                className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
+                                title="Edit batch row"
+                              >
+                                <PencilLine size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteBatch(batch)}
+                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                title="Delete stock batch"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -919,6 +990,24 @@ export default function InventoryItemDetails({
           </div>
         </div>
       )}
+
+      <AdminConfirmModal
+        open={!!mergeReturnTarget}
+        title="Mark as Return"
+        message={
+          mergeReturnTarget ? (
+            <span>
+              Store and move <strong className="text-slate-800 font-bold">{Number(mergeReturnTarget.quantity || 0)} units</strong> from return batch <code className="text-[#061E8A] font-black">{mergeReturnTarget.batchId}</code> back into primary stock batch? The stock batch balance will increase accordingly.
+            </span>
+          ) : ""
+        }
+        confirmText="Mark as Returned"
+        cancelText="Cancel"
+        confirmColor="bg-[#061E8A] hover:bg-[#04155f] focus:ring-blue-500/20"
+        iconType="info"
+        onConfirm={executeMergeReturn}
+        onCancel={() => setMergeReturnTarget(null)}
+      />
 
       <AdminConfirmModal
         open={!!deleteBatchTarget}

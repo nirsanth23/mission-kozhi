@@ -151,21 +151,46 @@ export default function DisposalDispatchManagement() {
     return pages;
   };
 
+  const shouldExcludeDetailKey = (key) => {
+    if (!key) return false;
+    const lower = key.trim().toLowerCase();
+    return (
+      lower.includes("item id") ||
+      lower.includes("medicine id") ||
+      lower.includes("serial") ||
+      lower === "item_id" ||
+      lower === "medicine_id" ||
+      lower === "serialnumber" ||
+      lower === "serial_number"
+    );
+  };
+
+  const cleanDetailString = (detailStr) => {
+    if (!detailStr) return "";
+    return detailStr
+      .split(", ")
+      .filter((part) => {
+        const key = part.split(": ")[0];
+        return !shouldExcludeDetailKey(key);
+      })
+      .join(", ");
+  };
+
   const handleExportCSV = () => {
-    const headers = ["ID", "Record Type", "Original ID", "Reference Code", "Item Name", "Reason", "Disposed At", "Disposed By", "Details"];
+    const headers = ["ID", "Record Type", "Reference Code", "Item Name", "Reason", "Disposed At", "Disposed By", "Details"];
     const csvRows = [headers.join(",")];
 
     filteredDisposals.forEach((d) => {
+      const cleanedDetails = cleanDetailString(d.details);
       const row = [
         d.id,
         d.recordType,
-        d.originalId,
         `"${(d.referenceCode || "").replace(/"/g, '""')}"`,
         `"${d.itemName.replace(/"/g, '""')}"`,
         `"${d.reason.replace(/"/g, '""')}"`,
         d.disposedAt,
         `"${(d.disposedBy || "System").replace(/"/g, '""')}"`,
-        `"${(d.details || "").replace(/"/g, '""')}"`
+        `"${cleanedDetails.replace(/"/g, '""')}"`
       ];
       csvRows.push(row.join(","));
     });
@@ -182,7 +207,9 @@ export default function DisposalDispatchManagement() {
   // Helper for Item detail preview/sub-title
   const getDetailPreview = (record) => {
     if (!record.details) return "No properties logged";
-    const items = record.details.split(", ");
+    const cleaned = cleanDetailString(record.details);
+    if (!cleaned) return "No properties logged";
+    const items = cleaned.split(", ");
     return items.slice(0, 3).join(" • ");
   };
 
@@ -451,7 +478,7 @@ export default function DisposalDispatchManagement() {
                     {/* Reference & Badge */}
                     <td className="py-4 px-6">
                       <div className="font-mono font-bold text-[#061E8A] text-xs bg-slate-50 border border-slate-200/60 px-2 py-0.5 rounded-md inline-block">
-                        {record.referenceCode || `#ID-${record.originalId}`}
+                        {record.referenceCode || "N/A"}
                       </div>
                       <div className="mt-1.5 block">
                         {getRecordTypeBadge(record.recordType)}
@@ -573,9 +600,6 @@ export default function DisposalDispatchManagement() {
                 {getRecordTypeIcon(selectedRecord.recordType)}
                 <div>
                   <h2 className="text-base font-black">Audit Detail Inspector</h2>
-                  <p className="text-[10px] text-blue-200 font-bold uppercase tracking-wider mt-0.5">
-                    Original ID: {selectedRecord.originalId}
-                  </p>
                 </div>
               </div>
               <button
@@ -632,24 +656,30 @@ export default function DisposalDispatchManagement() {
                 <div className="bg-white border border-slate-100 rounded-xl shadow-sm overflow-hidden text-xs">
                   {selectedRecord.details ? (
                     <div className="divide-y divide-slate-100 font-semibold text-slate-600">
-                      {selectedRecord.details.split(", ").map((detail, idx) => {
-                        const parts = detail.split(": ");
-                        if (parts.length >= 2) {
-                          const key = parts[0];
-                          const val = parts.slice(1).join(": ");
+                      {selectedRecord.details
+                        .split(", ")
+                        .filter((detail) => {
+                          const key = detail.split(": ")[0];
+                          return !shouldExcludeDetailKey(key);
+                        })
+                        .map((detail, idx) => {
+                          const parts = detail.split(": ");
+                          if (parts.length >= 2) {
+                            const key = parts[0];
+                            const val = parts.slice(1).join(": ");
+                            return (
+                              <div key={idx} className="p-3 flex justify-between gap-4">
+                                <span className="text-slate-400 font-bold">{key}</span>
+                                <span className="text-slate-700 font-extrabold text-right">{val}</span>
+                              </div>
+                            );
+                          }
                           return (
-                            <div key={idx} className="p-3 flex justify-between gap-4">
-                              <span className="text-slate-400 font-bold">{key}</span>
-                              <span className="text-slate-700 font-extrabold text-right">{val}</span>
+                            <div key={idx} className="p-3 text-slate-600">
+                              {detail}
                             </div>
                           );
-                        }
-                        return (
-                          <div key={idx} className="p-3 text-slate-600">
-                            {detail}
-                          </div>
-                        );
-                      })}
+                        })}
                     </div>
                   ) : (
                     <div className="p-4 text-center text-slate-400 italic">No snapshot details stored.</div>

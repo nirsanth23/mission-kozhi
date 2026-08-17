@@ -65,6 +65,28 @@ export default function useReadNotifications(
     }
   }, []);
 
+  const markAllAsRead = useCallback(() => {
+    let updatedReadIds = null;
+
+    setReadNotificationIds((current) => {
+      const next = markAllNotificationsAsRead(notifications, current);
+      if (
+        stringifyReadNotificationIds(next) === stringifyReadNotificationIds(current)
+      ) {
+        return current;
+      }
+
+      updatedReadIds = next;
+      return next;
+    });
+
+    if (updatedReadIds) {
+      persistReadIds(updatedReadIds).catch((error) => {
+        console.warn("Failed to persist all read notifications", error);
+      });
+    }
+  }, [notifications]);
+
   useEffect(() => {
     // Guard async callbacks so state is not touched after this hook unmounts.
     let mounted = true;
@@ -119,6 +141,7 @@ export default function useReadNotifications(
     readNotificationIds,
     setReadNotificationIds,
     markAsRead,
+    markAllAsRead,
     refreshReadNotificationIds: loadReadNotificationIds,
   };
 }

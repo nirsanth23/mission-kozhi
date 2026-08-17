@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Bell, Search, MessageSquare, LogOut, Settings, User } from "lucide-react";
+import { Bell, Search, MessageSquare, LogOut, Settings, User, CheckCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 import usePharmacistProfile from "../hooks/usePharmacistProfile";
@@ -155,6 +155,22 @@ export default function Topbar() {
     );
   }, [searchResults]);
 
+  const [syncVersion, setSyncVersion] = useState(0);
+
+  useEffect(() => {
+    const handleSync = () => {
+      setSyncVersion((v) => v + 1);
+    };
+    window.addEventListener("storage", handleSync);
+    window.addEventListener("hms_notification_added", handleSync);
+    window.addEventListener("pharmacist-notifications-sync", handleSync);
+    return () => {
+      window.removeEventListener("storage", handleSync);
+      window.removeEventListener("hms_notification_added", handleSync);
+      window.removeEventListener("pharmacist-notifications-sync", handleSync);
+    };
+  }, []);
+
   const notifications = useMemo(
     () =>
       sortNotificationsByCriticalThenLatest(
@@ -164,10 +180,10 @@ export default function Topbar() {
           pendingCount: pendingPrescriptions.length,
         })
       ),
-    [medicines, pendingPrescriptions.length, preferences]
+    [medicines, pendingPrescriptions.length, preferences, syncVersion]
   );
 
-  const { readNotificationIds, markAsRead } = useReadNotifications(notifications);
+  const { readNotificationIds, markAsRead, markAllAsRead } = useReadNotifications(notifications);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !readNotificationIds.includes(n.id)).length,
@@ -380,11 +396,26 @@ export default function Topbar() {
                   
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-white text-left">
-                      <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">Notifications</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">Notifications</span>
+                        {unreadCount > 0 && (
+                          <span className="text-[9px] font-black text-blue-500 bg-blue-50 px-2 py-0.5 rounded uppercase">
+                            {unreadCount} Active
+                          </span>
+                        )}
+                      </div>
                       {unreadCount > 0 && (
-                        <span className="text-[9px] font-black text-blue-500 bg-blue-50 px-2 py-0.5 rounded uppercase">
-                          {unreadCount} Active
-                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markAllAsRead();
+                          }}
+                          className="text-[10px] font-bold text-[#061E8A] hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <CheckCheck size={13} />
+                          Mark all read
+                        </button>
                       )}
                     </div>
                     

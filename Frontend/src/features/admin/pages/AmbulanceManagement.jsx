@@ -6,7 +6,7 @@ import {
   TrendingUp, Activity, FileText, Check, Upload, Trash, Phone, RotateCcw,
   ChevronLeft, ChevronRight
 } from "lucide-react";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import { 
   getVehicles, createVehicle, updateVehicle, deleteVehicle, getAvailableVehicles,
   getDrivers, createDriver, updateDriver, deleteDriver, getAvailableDrivers,
@@ -291,17 +291,17 @@ export default function AmbulanceManagement() {
   const handleAssignSubmit = async (e) => {
     e.preventDefault();
     if (!selectedAssignVehicle || !selectedAssignDriver) {
-      Swal.fire("Warning", "Please select both a vehicle and an available driver", "warning");
+      toast.error("Please select both a vehicle and an available driver");
       return;
     }
     try {
       await assignBooking(currentBookingForAssign.id, Number(selectedAssignVehicle), Number(selectedAssignDriver));
-      Swal.fire("Assigned!", "Ambulance and driver assigned successfully.", "success");
+      toast.success("Ambulance and driver assigned successfully.");
       setIsAssignModalOpen(false);
       fetchBookings();
     } catch (err) {
       const errMsg = err.response?.data?.error || "Failed to assign booking";
-      Swal.fire("Assignment Failed", errMsg, "error");
+      toast.error(errMsg);
     }
   };
 
@@ -312,9 +312,9 @@ export default function AmbulanceManagement() {
     // Validate phone digits
     if (!validatePhoneDigits(bookingCountryCode, bookingPhoneDigits)) {
       if (bookingCountryCode === "+94") {
-        Swal.fire("Validation Error", "Contact number must be exactly 9 digits (or 10 digits starting with 0).", "error");
+        toast.error("Contact number must be exactly 9 digits (or 10 digits starting with 0).");
       } else {
-        Swal.fire("Validation Error", "Please enter a valid phone number (7 to 10 digits).", "error");
+        toast.error("Please enter a valid phone number (7 to 10 digits).");
       }
       return;
     }
@@ -327,7 +327,7 @@ export default function AmbulanceManagement() {
       return b.contactNumber === fullPhone;
     });
     if (hasDuplicateBooking) {
-      Swal.fire("Validation Error", "An active ambulance request with this contact number already exists.", "error");
+      toast.error("An active ambulance request with this contact number already exists.");
       return;
     }
 
@@ -336,7 +336,7 @@ export default function AmbulanceManagement() {
       const now = new Date();
       const selectedDate = new Date(newBookingData.scheduledTime);
       if (selectedDate < now) {
-        Swal.fire("Validation Error", "Scheduled date/time cannot be in the past.", "error");
+        toast.error("Scheduled date/time cannot be in the past.");
         return;
       }
     }
@@ -357,7 +357,7 @@ export default function AmbulanceManagement() {
         data.scheduledTime = `${year}-${month}-${dayVal}T${hours}:${minutes}:${seconds}`;
       }
       await createBooking(data);
-      Swal.fire("Created!", "Ambulance request booked successfully.", "success");
+      toast.success("Ambulance request booked successfully.");
       setIsNewBookingModalOpen(false);
       setNewBookingData({
         patientName: "",
@@ -373,7 +373,7 @@ export default function AmbulanceManagement() {
       setBookingPhoneDigits("");
       fetchBookings();
     } catch (err) {
-      Swal.fire("Error", "Failed to create booking", "error");
+      toast.error("Failed to create booking");
     }
   };
 
@@ -382,7 +382,7 @@ export default function AmbulanceManagement() {
     e.preventDefault();
     try {
       await createVehicle(newVehicleData);
-      Swal.fire("Added!", "New vehicle added to the fleet.", "success");
+      toast.success("New vehicle added to the fleet.");
       setIsNewVehicleModalOpen(false);
       setNewVehicleData({
         plateNumber: "",
@@ -397,7 +397,7 @@ export default function AmbulanceManagement() {
       fetchVehicles();
     } catch (err) {
       const msg = err.response?.data?.error || "Failed to add vehicle";
-      Swal.fire("Error", msg, "error");
+      toast.error(msg);
     }
   };
 
@@ -408,9 +408,9 @@ export default function AmbulanceManagement() {
     // Validate phone digits
     if (!validatePhoneDigits(driverCountryCode, driverPhoneDigits)) {
       if (driverCountryCode === "+94") {
-        Swal.fire("Validation Error", "Contact number must be exactly 9 digits (or 10 digits starting with 0).", "error");
+        toast.error("Contact number must be exactly 9 digits (or 10 digits starting with 0).");
       } else {
-        Swal.fire("Validation Error", "Please enter a valid phone number (7 to 10 digits).", "error");
+        toast.error("Please enter a valid phone number (7 to 10 digits).");
       }
       return;
     }
@@ -422,21 +422,21 @@ export default function AmbulanceManagement() {
       return d.contactNumber === fullPhone;
     });
     if (hasDuplicateDriver) {
-      Swal.fire("Validation Error", "A driver with this contact number is already registered.", "error");
+      toast.error("A driver with this contact number is already registered.");
       return;
     }
 
     // Validate license expiry date (future dates only)
     const todayStr = getLocalYYYYMMDD(new Date());
     if (newDriverData.licenseExpiry < todayStr) {
-      Swal.fire("Validation Error", "License expiry date cannot be in the past.", "error");
+      toast.error("License expiry date cannot be in the past.");
       return;
     }
 
     try {
       const payload = { ...newDriverData, contactNumber: fullPhone };
       await createDriver(payload);
-      Swal.fire("Registered!", "New driver registered in the system.", "success");
+      toast.success("New driver registered in the system.");
       setIsNewDriverModalOpen(false);
       setNewDriverData({
         fullName: "",
@@ -451,7 +451,7 @@ export default function AmbulanceManagement() {
       fetchDrivers();
     } catch (err) {
       const msg = err.response?.data?.error || "Failed to register driver";
-      Swal.fire("Error", msg, "error");
+      toast.error(msg);
     }
   };
 
@@ -459,13 +459,13 @@ export default function AmbulanceManagement() {
   const handleCreateShift = async (e) => {
     e.preventDefault();
     if (!newShiftData.driverId || !newShiftData.shiftDate) {
-      Swal.fire("Warning", "Driver and Shift Date are required", "warning");
+      toast.error("Driver and Shift Date are required");
       return;
     }
 
     const todayStr = getLocalYYYYMMDD(new Date());
     if (newShiftData.shiftDate < todayStr) {
-      Swal.fire("Validation Error", "Shift date cannot be in the past.", "error");
+      toast.error("Shift date cannot be in the past.");
       return;
     }
 
@@ -476,12 +476,12 @@ export default function AmbulanceManagement() {
         endTime: newShiftData.endTime + ":00"
       };
       await createDriverShift(Number(newShiftData.driverId), payload);
-      Swal.fire("Scheduled!", "Shift scheduled successfully.", "success");
+      toast.success("Shift scheduled successfully.");
       setIsNewShiftModalOpen(false);
       fetchShiftsForWeek();
     } catch (err) {
       const msg = err.response?.data?.error || "Failed to schedule shift";
-      Swal.fire("Overlap Conflict", msg, "error");
+      toast.error(msg);
     }
   };
 
@@ -505,12 +505,12 @@ export default function AmbulanceManagement() {
     e.preventDefault();
     try {
       await updateVehicle(currentVehicleForEdit.id, editVehicleData);
-      Swal.fire("Updated!", "Vehicle details updated successfully.", "success");
+      toast.success("Vehicle details updated successfully.");
       setIsEditVehicleModalOpen(false);
       fetchVehicles();
     } catch (err) {
       const msg = err.response?.data?.error || "Failed to update vehicle";
-      Swal.fire("Error", msg, "error");
+      toast.error(msg);
     }
   };
 
@@ -537,7 +537,6 @@ export default function AmbulanceManagement() {
   };
 
   // Booking Status Flow Updates
-  // Booking Status Flow Updates
   const handleStatusUpdate = async (id, currentStatus, nextStatus) => {
     if (nextStatus === "Cancelled") {
       setCancelBookingTarget(id);
@@ -546,11 +545,11 @@ export default function AmbulanceManagement() {
 
     try {
       await updateBookingStatus(id, nextStatus);
-      Swal.fire("Updated", `Booking status advanced to ${nextStatus}`, "success");
+      toast.success(`Booking status advanced to ${nextStatus}`);
       fetchBookings();
     } catch (err) {
       const msg = err.response?.data?.error || "Invalid status transition";
-      Swal.fire("Error", msg, "error");
+      toast.error(msg);
     }
   };
 
@@ -561,10 +560,10 @@ export default function AmbulanceManagement() {
 
     try {
       await cancelBooking(id, reason);
-      Swal.fire("Cancelled", "Booking has been cancelled.", "success");
+      toast.success("Booking has been cancelled.");
       fetchBookings();
     } catch (err) {
-      Swal.fire("Error", "Failed to cancel booking", "error");
+      toast.error("Failed to cancel booking");
     }
   };
 
@@ -580,11 +579,11 @@ export default function AmbulanceManagement() {
 
     try {
       await deleteBooking(id);
-      Swal.fire("Deleted", "Booking deleted.", "success");
+      toast.success("Booking deleted.");
       fetchBookings();
     } catch (err) {
       const msg = err.response?.data?.error || "Failed to delete booking";
-      Swal.fire("Error", msg, "error");
+      toast.error(msg);
     }
   };
 
@@ -593,10 +592,10 @@ export default function AmbulanceManagement() {
     try {
       const updated = { ...driver, status: targetStatus };
       await updateDriver(driver.id, updated);
-      Swal.fire("Success", `Driver status set to ${targetStatus}`, "success");
+      toast.success(`Driver status set to ${targetStatus}`);
       fetchDrivers();
     } catch (err) {
-      Swal.fire("Error", "Failed to update driver status", "error");
+      toast.error("Failed to update driver status");
     }
   };
 
@@ -604,15 +603,14 @@ export default function AmbulanceManagement() {
   const toggleVehicleStatus = async (vehicle, targetStatus) => {
     try {
       const updated = { ...vehicle, status: targetStatus };
-      // Stamp last service date to today's date when reactivating from Maintenance
       if (vehicle.status === "Under Maintenance" && targetStatus === "Active") {
         updated.lastServiceDate = getLocalYYYYMMDD(new Date());
       }
       await updateVehicle(vehicle.id, updated);
-      Swal.fire("Success", `Vehicle status set to ${targetStatus}`, "success");
+      toast.success(`Vehicle status set to ${targetStatus}`);
       fetchVehicles();
     } catch (err) {
-      Swal.fire("Error", "Failed to update vehicle status", "error");
+      toast.error("Failed to update vehicle status");
     }
   };
 
@@ -628,10 +626,10 @@ export default function AmbulanceManagement() {
 
     try {
       await deleteDriverShift(driverId, shiftId);
-      Swal.fire("Deleted", "Shift has been deleted.", "success");
+      toast.success("Shift has been deleted.");
       fetchShiftsForWeek();
     } catch (err) {
-      Swal.fire("Error", "Failed to delete shift", "error");
+      toast.error("Failed to delete shift");
     }
   };
 
@@ -645,9 +643,9 @@ export default function AmbulanceManagement() {
       try {
         const res = await uploadFile(file, type);
         setNewVehicleData(prev => ({ ...prev, imageUrl: res.url }));
-        Swal.fire("Success", "Vehicle photo uploaded successfully", "success");
+        toast.success("Vehicle photo uploaded successfully");
       } catch (err) {
-        Swal.fire("Error", "Upload failed", "error");
+        toast.error("Upload failed");
       } finally {
         setUploadingImage(false);
       }
@@ -656,9 +654,9 @@ export default function AmbulanceManagement() {
       try {
         const res = await uploadFile(file, type);
         setEditVehicleData(prev => ({ ...prev, imageUrl: res.url }));
-        Swal.fire("Success", "Vehicle photo uploaded successfully", "success");
+        toast.success("Vehicle photo uploaded successfully");
       } catch (err) {
-        Swal.fire("Error", "Upload failed", "error");
+        toast.error("Upload failed");
       } finally {
         setUploadingImage(false);
       }
@@ -667,9 +665,9 @@ export default function AmbulanceManagement() {
       try {
         const res = await uploadFile(file, type);
         setNewDriverData(prev => ({ ...prev, licenseDocUrl: res.url }));
-        Swal.fire("Success", "Driver license document uploaded", "success");
+        toast.success("Driver license document uploaded");
       } catch (err) {
-        Swal.fire("Error", "Upload failed", "error");
+        toast.error("Upload failed");
       } finally {
         setUploadingDoc(false);
       }
@@ -678,9 +676,9 @@ export default function AmbulanceManagement() {
       try {
         const res = await uploadFile(file, type);
         setNewDriverData(prev => ({ ...prev, profileImageUrl: res.url }));
-        Swal.fire("Success", "Driver profile photo uploaded", "success");
+        toast.success("Driver profile photo uploaded");
       } catch (err) {
-        Swal.fire("Error", "Upload failed", "error");
+        toast.error("Upload failed");
       } finally {
         setUploadingProfile(false);
       }

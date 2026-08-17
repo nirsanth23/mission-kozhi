@@ -16,4 +16,7 @@ public interface ConsultationBillingRepository extends JpaRepository<Consultatio
     Optional<ConsultationBilling> findByAppointmentId(String appointmentId);
     
     void deleteByAppointmentId(String appointmentId);
+
+    @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(c.amount), 0.0) FROM ConsultationBilling c")
+    Double sumTotalAmount();
 }

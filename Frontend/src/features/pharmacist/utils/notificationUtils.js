@@ -212,13 +212,47 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
       if (savedApproved) {
         const parsedApproved = JSON.parse(savedApproved);
         if (Array.isArray(parsedApproved)) {
-          const pharmacyAlerts = parsedApproved.filter((item) => {
-            if (!item || typeof item !== "object") return false;
-            // Must explicitly belong to the Pharmacy department
-            if (item.department !== "Pharmacy") return false;
-            // Only stock approvals/rejections for pharmacy
-            return item.type === "approved-stock" || item.type === "rejected-stock";
-          });
+          const pharmacyAlerts = parsedApproved
+            .filter((item) => {
+              if (!item || typeof item !== "object") return false;
+              // Must explicitly belong to the Pharmacy department
+              if (item.department !== "Pharmacy") return false;
+              // Only stock approvals/rejections for pharmacy
+              return item.type === "approved-stock" || item.type === "rejected-stock" || item.type === "stock-transfer";
+            })
+            .map((item) => {
+              // Dynamically match against live medicines list to ensure route always points to the exact medicine
+              let matchedMed = null;
+              if (Array.isArray(medicines) && medicines.length > 0) {
+                matchedMed = medicines.find((m) => {
+                  if (item.medicineId && (String(m.id) === String(item.medicineId) || (m.sku && m.sku === item.medicineId))) {
+                    return true;
+                  }
+                  if (item.medicineName && m.name && m.name.toLowerCase().trim() === item.medicineName.toLowerCase().trim()) {
+                    return true;
+                  }
+                  if (item.item && m.name && m.name.toLowerCase().trim() === item.item.toLowerCase().trim()) {
+                    return true;
+                  }
+                  if (item.message && m.name) {
+                    const cleanName = m.name.toLowerCase().trim();
+                    if (item.message.toLowerCase().includes(`"${cleanName}"`) || item.message.toLowerCase().includes(cleanName)) {
+                      return true;
+                    }
+                  }
+                  return false;
+                });
+              }
+
+              const resolvedMedicineId = matchedMed?.id || item.medicineId;
+              const resolvedRoute = resolvedMedicineId ? `/medicines/${resolvedMedicineId}` : (item.route || "/inventory");
+
+              return {
+                ...item,
+                medicineId: resolvedMedicineId,
+                route: resolvedRoute
+              };
+            });
           notifications.push(...pharmacyAlerts);
         }
       }

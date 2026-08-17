@@ -14,7 +14,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import toast from 'react-hot-toast';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -101,7 +101,7 @@ export default function AddDepartment() {
                 headOfDepartment: dept.headOfDepartmentId || ''
               });
             } else {
-              Swal.fire({ icon: 'error', title: 'Not Found', text: 'Department not found.', confirmButtonColor: '#0F2E6B' });
+              toast.error('Department not found.');
               navigate('/admin/settings/department-lab');
             }
           }
@@ -148,7 +148,7 @@ export default function AddDepartment() {
 
   const handleSave = async () => {
     if (!formData.name || !formData.code) {
-      Swal.fire({ icon: 'error', title: 'Required Fields', text: 'Department Name and Code are required.', confirmButtonColor: '#0F2E6B' });
+      toast.error('Department Name and Code are required.');
       return;
     }
 
@@ -169,17 +169,11 @@ export default function AddDepartment() {
       
       await axios[method](url, payload, { headers: getHeaders() });
       
-      Swal.fire({
-        icon: 'success',
-        title: isEditMode ? 'Updated!' : 'Created!',
-        text: 'Department saved successfully.',
-        timer: 1500,
-        showConfirmButton: false
-      });
+      toast.success(isEditMode ? 'Department updated successfully.' : 'Department created successfully.');
       navigate('/admin/settings/department-lab');
     } catch (error) {
       console.error('Error saving department', error);
-      Swal.fire({ icon: 'error', title: 'Save Failed', text: 'An error occurred while saving the department.', confirmButtonColor: '#0F2E6B' });
+      toast.error('An error occurred while saving the department.');
     } finally {
       setSaving(false);
     }

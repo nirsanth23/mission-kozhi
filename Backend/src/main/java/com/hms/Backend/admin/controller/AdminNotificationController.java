@@ -45,6 +45,21 @@ public class AdminNotificationController {
         }
     }
 
+    @PutMapping("/mark-all-read")
+    public ResponseEntity<?> markAllAsRead() {
+        try {
+            List<AdminNotification> unread = notificationRepository.findByIsReadOrderByCreatedAtDesc(false);
+            for (AdminNotification n : unread) {
+                n.setRead(true);
+            }
+            notificationRepository.saveAll(unread);
+            return ResponseEntity.ok().build();
+        } catch (Exception ex) {
+            System.err.println("Failed to mark all notifications read: " + ex.getMessage());
+            return ResponseEntity.internalServerError().body(ex.getMessage());
+        }
+    }
+
     @PutMapping("/{id}/read")
     public ResponseEntity<?> markAsRead(@PathVariable Long id) {
         return notificationRepository.findById(id)

@@ -74,7 +74,11 @@ export default function MedicineDetails() {
     const [usageError, setUsageError] = useState("");
 
     const cachedMedicine = useMemo(
-        () => medicines.find((m) => String(m.id) === String(medicineId)),
+        () => medicines.find((m) =>
+            String(m.id) === String(medicineId) ||
+            (m.sku && m.sku.toLowerCase() === String(medicineId).toLowerCase()) ||
+            (m.name && m.name.toLowerCase().trim() === decodeURIComponent(String(medicineId)).toLowerCase().trim())
+        ),
         [medicines, medicineId]
     );
 
@@ -88,11 +92,17 @@ export default function MedicineDetails() {
             setIsLoading(true);
             setError("");
             try {
-                const data = await getMedicine(medicineId);
-                if (active) setRemoteMedicine(data);
+                // If medicineId is numeric, fetch by ID directly
+                const targetId = cachedMedicine?.id || (Number.isFinite(Number(medicineId)) ? medicineId : null);
+                if (targetId) {
+                    const data = await getMedicine(targetId);
+                    if (active) setRemoteMedicine(data);
+                } else if (cachedMedicine) {
+                    if (active) setRemoteMedicine(cachedMedicine);
+                }
             } catch (requestError) {
                 if (active) {
-                    setRemoteMedicine(null);
+                    setRemoteMedicine(cachedMedicine || null);
                     if (!cachedMedicine) {
                         setError(requestError?.response?.status === 404 ? "Medicine not found" : "Unable to load medicine details.");
                     }

@@ -31,6 +31,9 @@ public class DatabaseSchemaRepairRunner implements CommandLineRunner {
             log.info("Checking and adding nurse_type column to nurses table...");
             jdbcTemplate.execute("ALTER TABLE nurses ADD COLUMN IF NOT EXISTS nurse_type VARCHAR(255) DEFAULT 'Normal Nurse'");
             
+            log.info("Ensuring legacy day_index is dropped from doctor_duty_ward table...");
+            jdbcTemplate.execute("ALTER TABLE doctor_duty_ward DROP COLUMN IF EXISTS day_index");
+            
         } catch (Exception e) {
             log.warn("Database repair alert: " + e.getMessage());
         }

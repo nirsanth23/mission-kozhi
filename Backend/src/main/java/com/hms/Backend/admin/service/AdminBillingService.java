@@ -8,6 +8,11 @@ import com.hms.Backend.admin.model.AdminTransaction;
 import com.hms.Backend.admin.repository.AdminInvoiceRepository;
 import com.hms.Backend.admin.repository.AdminNotificationRepository;
 import com.hms.Backend.admin.repository.AdminTransactionRepository;
+import com.hms.Backend.pharmacist.repository.PrescriptionRepository;
+import com.hms.Backend.receptionist.repository.ConsultationBillingRepository;
+import com.hms.Backend.receptionist.repository.LabBillingRepository;
+import com.hms.Backend.receptionist.repository.LabTestPaymentRepository;
+import com.hms.Backend.receptionist.repository.NurseServicePaymentRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -30,13 +35,28 @@ public class AdminBillingService {
     private final AdminInvoiceRepository invoiceRepository;
     private final AdminTransactionRepository transactionRepository;
     private final AdminNotificationRepository notificationRepository;
+    private final PrescriptionRepository prescriptionRepository;
+    private final ConsultationBillingRepository consultationBillingRepository;
+    private final LabBillingRepository labBillingRepository;
+    private final LabTestPaymentRepository labTestPaymentRepository;
+    private final NurseServicePaymentRepository nurseServicePaymentRepository;
 
     public AdminBillingService(AdminInvoiceRepository invoiceRepository,
                                AdminTransactionRepository transactionRepository,
-                               AdminNotificationRepository notificationRepository) {
+                               AdminNotificationRepository notificationRepository,
+                               PrescriptionRepository prescriptionRepository,
+                               ConsultationBillingRepository consultationBillingRepository,
+                               LabBillingRepository labBillingRepository,
+                               LabTestPaymentRepository labTestPaymentRepository,
+                               NurseServicePaymentRepository nurseServicePaymentRepository) {
         this.invoiceRepository = invoiceRepository;
         this.transactionRepository = transactionRepository;
         this.notificationRepository = notificationRepository;
+        this.prescriptionRepository = prescriptionRepository;
+        this.consultationBillingRepository = consultationBillingRepository;
+        this.labBillingRepository = labBillingRepository;
+        this.labTestPaymentRepository = labTestPaymentRepository;
+        this.nurseServicePaymentRepository = nurseServicePaymentRepository;
     }
 
     public Page<AdminTransactionDto> getRecentTransactions(Pageable pageable) {
@@ -90,6 +110,52 @@ public class AdminBillingService {
 
         dto.setRevenueTrends(trends);
         dto.setTotalProcessedMonthlyRevenue(totalRevenue.doubleValue());
+
+        if (prescriptionRepository != null) {
+            BigDecimal todayPharmacyRev = prescriptionRepository.sumTodayFinishedBilledAmount(startOfDay);
+            if (todayPharmacyRev == null || todayPharmacyRev.compareTo(BigDecimal.ZERO) == 0) {
+                todayPharmacyRev = prescriptionRepository.sumTodayPharmacyBilledAmount(startOfDay);
+            }
+            BigDecimal totalPharmacyRev = prescriptionRepository.sumFinishedBilledAmount();
+            if (totalPharmacyRev == null || totalPharmacyRev.compareTo(BigDecimal.ZERO) == 0) {
+                totalPharmacyRev = prescriptionRepository.sumTotalPharmacyBilledAmount();
+            }
+
+            dto.setPharmacyTodayRevenue(todayPharmacyRev != null ? todayPharmacyRev.doubleValue() : 0.0);
+            dto.setPharmacyTotalRevenue(totalPharmacyRev != null ? totalPharmacyRev.doubleValue() : 0.0);
+        } else {
+            dto.setPharmacyTodayRevenue(0.0);
+            dto.setPharmacyTotalRevenue(0.0);
+        }
+
+        // Outpatient Billing: Consultation + Lab + Extra Services from Receptionist
+        Double consultSum = 0.0;
+        if (consultationBillingRepository != null) {
+            Double c = consultationBillingRepository.sumTotalAmount();
+            if (c != null) consultSum = c;
+        }
+
+        Double labSum = 0.0;
+        if (labBillingRepository != null) {
+            Double l1 = labBillingRepository.sumTotalAmount();
+            if (l1 != null) labSum += l1;
+        }
+        if (labTestPaymentRepository != null) {
+            Double l2 = labTestPaymentRepository.sumTotalAmount();
+            if (l2 != null) labSum += l2;
+        }
+
+        Double extraSum = 0.0;
+        if (nurseServicePaymentRepository != null) {
+            Double n1 = nurseServicePaymentRepository.sumTotalAmount();
+            if (n1 != null) extraSum += n1;
+        }
+
+        Double outpatientTotal = consultSum + labSum + extraSum;
+        dto.setOutpatientTotalBilling(outpatientTotal);
+        dto.setOutpatientConsultationBilling(consultSum);
+        dto.setOutpatientLabBilling(labSum);
+        dto.setOutpatientExtraServicesBilling(extraSum);
 
         return dto;
     }

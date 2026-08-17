@@ -66,7 +66,7 @@ export default function AddMedicineStock() {
             const newRequest = {
                 id: reqId,
                 priority: form.priority || "ROUTINE",
-                department: "Pharmacy Unit",
+                department: "Pharmacy",
                 requester: "Pharmacist Portal",
                 requestedOn: dateStr,
                 vendor: medicine.group ? `${medicine.group} Logistics` : "Central Pharma Logistics",

@@ -35,6 +35,11 @@ function getRowDate(row) {
     const parsed = new Date(val);
     if (!Number.isNaN(parsed.getTime())) return parsed;
   }
+  if (row.date && /^\d{2}\/\d{2}\/\d{4}$/.test(row.date)) {
+    const [day, month, year] = row.date.split("/").map(Number);
+    const parsed = new Date(year, month - 1, day);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
   if (row.dt && row.dt !== '-') {
     const parsed = new Date(row.dt);
     if (!Number.isNaN(parsed.getTime())) return parsed;
@@ -205,8 +210,9 @@ export default function Prescriptions() {
       const matchPriority = !selectedPriority || row.priority === selectedPriority;
       const matchDoctor = !selectedDoctor || row.doctor === selectedDoctor;
       const matchPayment = !selectedPayment || row.paymentType === selectedPayment;
-      const matchStartDate = !startDate || new Date(row.dt) >= new Date(startDate);
-      const matchEndDate = !endDate || new Date(row.dt) <= new Date(endDate);
+      const rowDate = getRowDate(row);
+      const matchStartDate = !startDate || rowDate >= new Date(startDate + "T00:00:00");
+      const matchEndDate = !endDate || rowDate <= new Date(endDate + "T23:59:59.999");
 
       return (
         matchSearch &&
@@ -254,7 +260,7 @@ export default function Prescriptions() {
         <div>
           <h1 className="text-3xl font-extrabold text-[#061E8A]">Prescription list</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
-            Overview for {formatOverviewDate()} • <span className="text-slate-400">Shift: {shiftLabel} (Inpatient)</span>
+            Overview for {formatOverviewDate()}
           </p>
         </div>
         <div>
