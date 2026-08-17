@@ -264,16 +264,20 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                           parsedRoom = [{ roomName, chargePerDay, daysStayed: days, total: chargePerDay * days }];
                         }
 
-                        return parsedRoom.map((item, idx) => (
-                          <tr key={idx} className="bg-white text-[13px]">
-                            <td className="px-3 py-2.5 font-medium text-[#0F172A]">
-                              {item.roomName || "General Ward Room"} x {item.daysStayed || 1} day(s)
-                            </td>
-                            <td className="px-3 py-2.5 font-bold text-[#0F172A] text-right">
-                              Rs. {Number(item.total || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </td>
-                          </tr>
-                        ));
+                        return parsedRoom.map((item, idx) => {
+                          const isOT = (item.roomName || "").toLowerCase().includes("operation theater") || 
+                                       (item.roomName || "").toLowerCase().includes("operation theatre");
+                          return (
+                            <tr key={idx} className="bg-white text-[13px]">
+                              <td className="px-3 py-2.5 font-medium text-[#0F172A]">
+                                {item.roomName || "General Ward Room"} {isOT ? "" : `x ${item.daysStayed || 1} day(s)`}
+                              </td>
+                              <td className="px-3 py-2.5 font-bold text-[#0F172A] text-right">
+                                Rs. {Number(item.total || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                            </tr>
+                          );
+                        });
                       })()}
                     </tbody>
                   </table>

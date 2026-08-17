@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, Save, X, Pill, DollarSign, Activity, Truck, Info } from "lucide-react";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import { parseValidatedPrice, isValidPriceInput } from "../../pharmacist/utils/medicinePriceValidation";
 import { parseValidatedStock, isValidStockInput } from "../../pharmacist/utils/medicineStockValidation";
@@ -223,20 +223,12 @@ export default function AddNewMedicine() {
     try {
       setIsSaving(true);
       await createAdminInventoryMedicine(adminMedicinePayload);
-
-      Swal.fire({
-        icon: 'success',
-        title: 'Medicine Added',
-        text: `"${adminMedicinePayload.name}" has been added and stored in the admin inventory medicines database successfully.`,
-        timer: 1800,
-        showConfirmButton: false,
-        confirmButtonColor: '#061E8A'
-      }).then(() => {
-        navigate("/admin/inventory-control");
-      });
+      toast.success(`"${adminMedicinePayload.name}" has been added to inventory.`);
+      navigate("/admin/inventory-control");
     } catch (err) {
       const apiMessage = err?.response?.data?.message || err?.response?.data?.error;
       setError(apiMessage || "Failed to add medicine. Please try again.");
+      toast.error(apiMessage || "Failed to add medicine.");
     } finally {
       setIsSaving(false);
     }

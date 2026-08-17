@@ -17,6 +17,7 @@ import {
   Bell 
 } from 'lucide-react';
 import Swal from '../utils/DoctorSwal';
+import { generatePagination } from '../../../utils/pagination';
 import { getDoctorPatients } from '../api/patientsApi';
 
 const MedicalRecords = () => {
@@ -345,18 +346,27 @@ const MedicalRecords = () => {
               <ChevronLeft size={16} />
             </button>
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <button
-                key={page}
-                onClick={() => setCurrentPage(page)}
-                className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
-                  ${currentPage === page 
-                    ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
-                    : 'border border-gray-200 text-gray-600 hover:bg-gray-55 bg-white'}`}
-              >
-                {page}
-              </button>
-            ))}
+            {generatePagination(currentPage, totalPages).map((page, idx) => {
+              if (page === '...') {
+                return (
+                  <span key={`dots-${idx}`} className="w-7 h-7 flex items-center justify-center text-gray-400 text-[12px] font-bold">
+                    ...
+                  </span>
+                );
+              }
+              return (
+                <button
+                  key={`page-${page}`}
+                  onClick={() => setCurrentPage(page)}
+                  className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
+                    ${currentPage === page 
+                      ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
+                      : 'border border-gray-200 text-gray-600 hover:bg-gray-55 bg-white'}`}
+                >
+                  {page}
+                </button>
+              );
+            })}
 
             <button 
               onClick={handleNextPage}
@@ -446,3 +456,4 @@ const MedicalRecords = () => {
 };
 
 export default MedicalRecords;
+

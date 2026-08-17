@@ -23,4 +23,6 @@ public interface AppointmentManagementRepository extends JpaRepository<PatientAp
     long countByAppointmentDateAndStatus(String date, String status);
 
     long countByAppointmentDate(String date);
+
+    List<PatientAppointment> findAllByOrderByAppointmentDateDescAppointmentTimeAsc();
 }

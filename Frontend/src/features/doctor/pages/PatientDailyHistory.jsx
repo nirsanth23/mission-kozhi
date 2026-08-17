@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Stethoscope, Pill, FlaskConical, Calendar, ClipboardList, Bed, Clock, User, AlertTriangle, FileText, Loader2, Activity } from 'lucide-react';
+import { ArrowLeft, Stethoscope, Pill, FlaskConical, Calendar, ClipboardList, Bed, Clock, User, AlertTriangle, FileText, Loader2, Activity, Clipboard, X } from 'lucide-react';
 import { getDetailedPatientTimeline } from '../api/patientVisitsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 
@@ -82,6 +82,7 @@ export default function PatientDailyHistory() {
 
   const [detailedEvents, setDetailedEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedImage, setSelectedImage] = useState(null);
 
   // Fetch detailed timeline from API and filter by selected date
   useEffect(() => {
@@ -131,6 +132,8 @@ export default function PatientDailyHistory() {
 
   // Filter events by activity type
   const prescriptions = detailedEvents.filter(e => (e.eventType || '').toLowerCase().includes('prescription'));
+  const medicalNotes = detailedEvents.filter(e => (e.eventType || '').toLowerCase() === 'medical note');
+  const allergies = detailedEvents.filter(e => (e.eventType || '').toLowerCase() === 'allergy');
   const labRequests = detailedEvents.filter(e => (e.eventType || '').toLowerCase().includes('lab request'));
   const dressings = detailedEvents.filter(e => (e.eventType || '').toLowerCase().includes('dressing request'));
   const surgeries = detailedEvents.filter(e => (e.eventType || '').toLowerCase().includes('surgery schedule'));
@@ -155,6 +158,8 @@ export default function PatientDailyHistory() {
   if (isAdmitted) overviewItems.push({ label: 'Admitted to ward', icon: Bed, color: 'text-indigo-600' });
   if (isMoved) overviewItems.push({ label: 'Moved ward', icon: Bed, color: 'text-indigo-600' });
   if (isDischarged) overviewItems.push({ label: 'Discharged', icon: Bed, color: 'text-indigo-600' });
+  if (medicalNotes.length > 0) overviewItems.push({ label: 'Clinical note entered', icon: ClipboardList, color: 'text-blue-600' });
+  if (allergies.length > 0) overviewItems.push({ label: 'Allergy Warning', icon: AlertTriangle, color: 'text-red-500' });
 
   if (loading) {
     return (
@@ -201,6 +206,94 @@ export default function PatientDailyHistory() {
         {/* LEFT COLUMN: Activity Breakdown */}
         <div className="lg:col-span-8 flex flex-col gap-6">
           
+          {/* MEDICAL NOTES */}
+          {medicalNotes.length > 0 && (
+            <div className="bg-white rounded-[1.5rem] p-6 shadow-sm border border-gray-150 flex flex-col gap-4">
+              <h3 className="text-[15px] font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-3">
+                <ClipboardList size={18} className="text-blue-600" />
+                Medical Notes
+              </h3>
+              <div className="flex flex-col gap-4">
+                {medicalNotes.map((note, idx) => (
+                  <div key={idx} className="bg-blue-50/50 rounded-2xl p-4 border border-blue-100 flex gap-4">
+                    <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                      <Clipboard size={18} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="text-[14px] font-bold text-gray-900">Clinical Note</h4>
+                        <span className="text-[11px] font-semibold text-gray-500 bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                          {formatSafeDate(note.timestamp)}
+                        </span>
+                      </div>
+                      <p className="text-[13px] font-medium text-gray-700 mt-1 whitespace-pre-wrap">{note.medicalNoteText}</p>
+                      
+                      {/* Attachments Grid */}
+                      {note.medicalNoteAttachments && note.medicalNoteAttachments.length > 0 && (
+                        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {note.medicalNoteAttachments.map((att, attIdx) => (
+                            <div key={attIdx} className="bg-white rounded-xl overflow-hidden border border-blue-200 shadow-sm">
+                              {att?.fileType && att.fileType.startsWith('image/') ? (
+                                <div 
+                                  onClick={() => setSelectedImage(att.fileData)}
+                                  className="cursor-pointer"
+                                >
+                                  <img src={att.fileData} alt="attachment" className="w-full h-24 object-cover hover:opacity-90 transition-opacity" />
+                                </div>
+                              ) : (
+                                <a href={att?.fileData} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center justify-center h-24 bg-gray-50 p-2 text-center hover:bg-gray-100 transition-colors">
+                                  <FileText size={24} className="text-blue-500 mb-1" />
+                                  <span className="text-[10px] font-bold text-gray-600 truncate w-full">{att?.fileName || 'Attachment'}</span>
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      
+                      <div className="mt-3 flex items-center gap-2">
+                        <Stethoscope size={14} className="text-gray-400" />
+                        <span className="text-[12px] font-semibold text-gray-600">{note.medicalNoteDoctorName}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ALLERGIES */}
+          {allergies.length > 0 && (
+            <div className="bg-white rounded-[1.5rem] p-6 shadow-sm border border-gray-150 flex flex-col gap-4">
+              <h3 className="text-[15px] font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-3">
+                <AlertTriangle size={18} className="text-red-500" />
+                Recorded Allergies
+              </h3>
+              <div className="flex flex-col gap-4">
+                {allergies.map((allergy, idx) => (
+                  <div key={idx} className="bg-red-50/50 rounded-2xl p-4 border border-red-100 flex gap-4">
+                    <div className="w-10 h-10 rounded-full bg-red-100 text-red-500 flex items-center justify-center shrink-0">
+                      <AlertTriangle size={18} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="text-[14px] font-bold text-gray-900">Allergy Warning</h4>
+                        <span className="text-[11px] font-semibold text-gray-500 bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                          {formatSafeDate(allergy.timestamp)}
+                        </span>
+                      </div>
+                      <p className="text-[13px] font-bold text-red-600 mt-1">{allergy.allergyDetails}</p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <Stethoscope size={14} className="text-gray-400" />
+                        <span className="text-[12px] font-semibold text-gray-600">{allergy.allergyDoctorName}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* PRESCRIPTIONS */}
           {prescriptions.length > 0 && (
             <div className="bg-white rounded-[1.5rem] p-6 shadow-sm border border-gray-150 flex flex-col gap-4">
@@ -585,6 +678,28 @@ export default function PatientDailyHistory() {
         </div>
 
       </div>
+
+      {/* Full-screen Image Modal */}
+      {selectedImage && (
+        <div 
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+          onClick={() => setSelectedImage(null)}
+        >
+          <div className="relative max-w-[90vw] max-h-[90vh]" onClick={e => e.stopPropagation()}>
+            <button 
+              onClick={() => setSelectedImage(null)}
+              className="fixed top-6 right-6 p-2 text-white/70 hover:text-white transition-colors bg-black/40 hover:bg-black/60 rounded-full z-50"
+            >
+              <X size={24} />
+            </button>
+            <img 
+              src={selectedImage} 
+              alt="Expanded view" 
+              className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -8,7 +8,8 @@ export default function AdminConfirmModal({
   confirmText = "Confirm",
   cancelText = "Cancel",
   confirmColor = "bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20",
-  iconType = "danger", // "danger", "success", "warning", "info"
+  iconType = "danger", // "danger", "success", "warning", "info", "question"
+  hideCancel = false,
   showReason = false,
   reasonPlaceholder = "-- Select Reason --",
   reasons = [], // Array of { value, label }
@@ -60,6 +61,13 @@ export default function AdminConfirmModal({
         return (
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600 border border-amber-100/50 mt-2">
             <AlertOctagon size={20} />
+          </div>
+        );
+      case "info":
+      case "question":
+        return (
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-[#061E8A] border border-blue-100/50 mt-2">
+            <HelpCircle size={20} />
           </div>
         );
       case "danger":
@@ -155,17 +163,19 @@ export default function AdminConfirmModal({
           )}
 
           {/* Action Buttons */}
-          <div className="mt-6 flex items-center gap-3 w-full border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="flex-grow bg-white border border-slate-200 text-slate-600 py-2 rounded-xl text-xs font-bold shadow-sm hover:bg-slate-50 transition-colors cursor-pointer"
-            >
-              {cancelText}
-            </button>
+          <div className={`mt-6 flex items-center gap-3 w-full border-t border-slate-100 pt-4 ${hideCancel ? "justify-center" : ""}`}>
+            {!hideCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="flex-grow bg-white border border-slate-200 text-slate-600 py-2 rounded-xl text-xs font-bold shadow-sm hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                {cancelText}
+              </button>
+            )}
             <button
               type="submit"
-              className={`flex-grow text-white py-2 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer ${confirmColor}`}
+              className={`${hideCancel ? "w-[130px] px-6" : "flex-grow"} text-white py-2 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer ${confirmColor}`}
             >
               {confirmText}
             </button>

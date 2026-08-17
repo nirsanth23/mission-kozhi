@@ -25,6 +25,7 @@ export function DoctorModalProvider({ children }) {
     cancelText: 'Cancel',
     confirmColor: 'bg-[#061E8A] hover:bg-[#0A2BA8] focus:ring-blue-500/20',
     iconType: 'info',
+      width: '400px',
     hideCancel: false,
     showReason: false,
     reasonPlaceholder: '-- Select Reason --',
@@ -48,6 +49,7 @@ export function DoctorModalProvider({ children }) {
         cancelText: options.cancelText || 'Cancel',
         confirmColor: options.confirmColor || 'bg-[#061E8A] hover:bg-[#0A2BA8]',
         iconType: options.iconType || 'info',
+          width: options.width || '400px',
         hideCancel: false,
         showReason: options.showReason || false,
         reasonPlaceholder: options.reasonPlaceholder || '-- Select Reason --',
@@ -75,6 +77,7 @@ export function DoctorModalProvider({ children }) {
         cancelText: '',
         confirmColor: options.confirmColor || 'bg-[#061E8A] hover:bg-[#0A2BA8]',
         iconType: options.iconType || 'info',
+          width: options.width || '400px',
         hideCancel: true,
         showReason: false,
         reasonPlaceholder: '',
@@ -105,6 +108,7 @@ export function DoctorModalProvider({ children }) {
         cancelText={modalState.cancelText}
         confirmColor={modalState.confirmColor}
         iconType={modalState.iconType}
+        width={modalState.width}
         hideCancel={modalState.hideCancel}
         showReason={modalState.showReason}
         reasonPlaceholder={modalState.reasonPlaceholder}

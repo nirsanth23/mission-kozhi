@@ -100,7 +100,7 @@ const Navbar = () => {
 
       // 1. Add newly incoming lab requests (status = SENT_TO_LAB)
       const newRequests = requests.filter(req => req.status === 'SENT_TO_LAB' && !req.assignedTo);
-      
+
       const newHighPriority = newRequests.filter(req => req.priority === 'high' && !alertedRequestsRef.current.has(req.itemId));
       if (newHighPriority.length > 0) {
         newHighPriority.forEach(req => {
@@ -181,7 +181,7 @@ const Navbar = () => {
       return;
     }
 
-    const reqMatches = allRequests.filter(req => 
+    const reqMatches = allRequests.filter(req =>
       (req.patientName && req.patientName.toLowerCase().includes(q)) ||
       (req.patientId && req.patientId.toLowerCase().includes(q)) ||
       (req.testName && req.testName.toLowerCase().includes(q)) ||
@@ -189,13 +189,13 @@ const Navbar = () => {
       (req.barcode && req.barcode.toLowerCase().includes(q))
     ).slice(0, 4);
 
-    const invMatches = allInventory.filter(item => 
+    const invMatches = allInventory.filter(item =>
       (item.itemName && item.itemName.toLowerCase().includes(q)) ||
       (item.itemCode && item.itemCode.toLowerCase().includes(q)) ||
       (item.barcode && item.barcode.toLowerCase().includes(q))
     ).slice(0, 4);
 
-    const routeMatches = staticRoutes.filter(route => 
+    const routeMatches = staticRoutes.filter(route =>
       route.label.toLowerCase().includes(q) ||
       route.description.toLowerCase().includes(q)
     ).slice(0, 4);
@@ -247,7 +247,7 @@ const Navbar = () => {
     setShowDropdown(false);
     setSearchQuery("");
     setActiveSuggestionIndex(-1);
-    
+
     if (item.type === 'route') {
       navigate(item.path);
     } else if (item.type === 'request') {
@@ -306,7 +306,7 @@ const Navbar = () => {
         console.error("Failed to mark notification as read", err);
       }
     }
-    
+
     if (notif.type === 'new_request') {
       navigate(`/lab/requests/${notif.itemId}`);
     } else if (notif.type === 'inventory_alert') {
@@ -320,11 +320,11 @@ const Navbar = () => {
     <nav className="bg-white border-b border-gray-100 px-8 py-1 no-print shadow-sm sticky top-0 z-50">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/lab/dashboard')}>
-          <img 
-            src={hospitalLogo} 
-            alt={`${hospitalName} Logo`} 
-            className="object-contain" 
-            style={{ width: "110px", height: "62px" }} 
+          <img
+            src={hospitalLogo}
+            alt={`${hospitalName} Logo`}
+            className="object-contain"
+            style={{ width: "110px", height: "62px" }}
           />
           <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
             <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
@@ -369,7 +369,7 @@ const Navbar = () => {
           {/* Search Suggestions Dropdown */}
           {showDropdown && (searchQuery.trim().length > 0 || staticRoutes.length > 0) && (
             <div className="absolute top-full left-0 right-0 mt-2 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[100] max-h-[480px] overflow-y-auto divide-y divide-gray-100 animate-in fade-in slide-in-from-top-2 duration-200">
-              
+
               {/* Shortcuts (Shown initially or matching search) */}
               {((searchQuery.trim() === "" ? staticRoutes : filteredSuggestions.routes).length > 0) && (
                 <div className="p-3">
@@ -384,9 +384,8 @@ const Navbar = () => {
                         <button
                           key={route.path}
                           onClick={() => handleSelectSuggestion({ type: 'route', ...route })}
-                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${
-                            isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
-                          }`}
+                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
+                            }`}
                         >
                           <div>
                             <p className="text-xs font-bold leading-snug">{route.label}</p>
@@ -414,9 +413,8 @@ const Navbar = () => {
                         <button
                           key={req.itemId}
                           onClick={() => handleSelectSuggestion({ type: 'request', ...req })}
-                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${
-                            isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
-                          }`}
+                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
+                            }`}
                         >
                           <div>
                             <p className="text-xs font-bold leading-snug">
@@ -453,9 +451,8 @@ const Navbar = () => {
                         <button
                           key={item.id}
                           onClick={() => handleSelectSuggestion({ type: 'inventory', ...item })}
-                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${
-                            isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
-                          }`}
+                          className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between group ${isSelected ? "bg-blue-50/80 text-[#061E8A]" : "hover:bg-gray-50 text-gray-700"
+                            }`}
                         >
                           <div>
                             <p className="text-xs font-bold leading-snug">{item.itemName}</p>
@@ -463,9 +460,8 @@ const Navbar = () => {
                               Catalog No: {item.catalogNumber || "N/A"}
                             </p>
                           </div>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                            isLowStock ? "bg-red-50 text-red-600 border border-red-100" : "bg-gray-50 text-gray-500"
-                          }`}>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${isLowStock ? "bg-red-50 text-red-600 border border-red-100" : "bg-gray-50 text-gray-500"
+                            }`}>
                             {item.quantity} {item.unit || "units"}
                           </span>
                         </button>
@@ -476,14 +472,14 @@ const Navbar = () => {
               )}
 
               {/* Empty State */}
-              {searchQuery.trim() !== "" && 
-               filteredSuggestions.routes.length === 0 && 
-               filteredSuggestions.requests.length === 0 && 
-               filteredSuggestions.inventory.length === 0 && (
-                <div className="py-8 text-center text-gray-400 text-xs font-medium">
-                  No matching patients, requests, or items found
-                </div>
-              )}
+              {searchQuery.trim() !== "" &&
+                filteredSuggestions.routes.length === 0 &&
+                filteredSuggestions.requests.length === 0 &&
+                filteredSuggestions.inventory.length === 0 && (
+                  <div className="py-8 text-center text-gray-400 text-xs font-medium">
+                    No matching patients, requests, or items found
+                  </div>
+                )}
             </div>
           )}
         </div>
@@ -493,7 +489,7 @@ const Navbar = () => {
           <div className="flex items-center gap-3 text-gray-500">
             {/* Notifications Bell */}
             <div className="relative">
-              <button 
+              <button
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group"
               >
@@ -509,7 +505,7 @@ const Navbar = () => {
               {showNotifications && (
                 <>
                   <div className="fixed inset-0 z-40 dropdown-overlay" onClick={() => setShowNotifications(false)}></div>
-                  
+
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-white">
                       <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">Notifications</span>
@@ -519,23 +515,22 @@ const Navbar = () => {
                         </span>
                       )}
                     </div>
-                    
+
                     <div className="max-h-64 overflow-y-auto divide-y divide-gray-50">
                       {notifications.length > 0 ? (
                         notifications.map((notif) => (
-                          <div 
-                            key={notif.id} 
+                          <div
+                            key={notif.id}
                             onClick={() => handleNotificationClick(notif)}
                             className="p-4 hover:bg-blue-50/30 transition-colors cursor-pointer flex gap-3 items-start"
                           >
-                            <div className={`w-1 h-8 rounded-full flex-shrink-0 mt-0.5 ${
-                              notif.priority === 'critical' 
-                                ? 'bg-red-500' 
-                                : notif.priority === 'warning' 
-                                  ? 'bg-orange-400' 
+                            <div className={`w-1 h-8 rounded-full flex-shrink-0 mt-0.5 ${notif.priority === 'critical'
+                                ? 'bg-red-500'
+                                : notif.priority === 'warning'
+                                  ? 'bg-orange-400'
                                   : 'bg-blue-500'
-                            }`}></div>
-                            
+                              }`}></div>
+
                             <div className="flex-1 min-w-0">
                               <p className="text-[11px] font-bold text-gray-700 leading-tight truncate">{notif.title}</p>
                               <p className="text-[10px] text-gray-400 font-medium mt-0.5 leading-snug whitespace-pre-wrap">{notif.message}</p>

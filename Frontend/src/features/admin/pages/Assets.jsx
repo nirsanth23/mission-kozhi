@@ -17,9 +17,8 @@ import {
   Wrench,
   Percent,
   CheckCircle2,
-  AlertCircle
 } from "lucide-react";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import { getAllAssets, createAsset, updateAsset, deleteAsset } from "../../../services/adminService";
 import ConfirmDisposalModal from "../../pharmacist/components/ConfirmDisposalModal.jsx";
 import AdminConfirmModal from "../components/AdminConfirmModal";
@@ -110,6 +109,8 @@ export default function Assets() {
   const [editingAsset, setEditingAsset] = useState(null);
   const [disposalTarget, setDisposalTarget] = useState(null);
   const [maintenanceTarget, setMaintenanceTarget] = useState(null);
+  const [restoreTarget, setRestoreTarget] = useState(null);
+  const [restoreValue, setRestoreValue] = useState("");
 
   // Form states
   const [form, setForm] = useState({
@@ -210,71 +211,53 @@ export default function Assets() {
     const isCurrentlyInMaintenance = asset.badge === "MAINTENANCE DUE";
 
     if (isCurrentlyInMaintenance) {
-      Swal.fire({
-        title: "Restore Asset to Service",
-        text: `Enter the current product value for ${asset.name} (Original Purchase Value: $${asset.purchaseValue}):`,
-        input: "number",
-        inputAttributes: {
-          min: 0,
-          step: "0.01"
-        },
-        inputValue: asset.currentValue !== undefined && asset.currentValue !== null ? asset.currentValue : asset.purchaseValue,
-        showCancelButton: true,
-        confirmButtonColor: "#10B981",
-        cancelButtonColor: "#061E8A",
-        confirmButtonText: "Restore to Service",
-        cancelButtonText: "Cancel",
-        inputValidator: (value) => {
-          if (!value || isNaN(parseFloat(value)) || parseFloat(value) < 0) {
-            return "Please enter a valid positive number.";
-          }
-        }
-      }).then(async (result) => {
-        if (result.isConfirmed) {
-          const newCurrentValue = parseFloat(result.value);
-          try {
-            const payload = {
-              ...asset,
-              assetId: asset.assetId || asset.id,
-              name: asset.name,
-              badge: "STANDARD",
-              badgeType: "standard",
-              serialNumber: "",
-              category: asset.category,
-              purchaseDate: asset.purchaseDate,
-              purchaseValue: asset.purchaseValue,
-              currentValue: newCurrentValue,
-              location: asset.location,
-              subLocation: asset.subLocation
-            };
-
-            await updateAsset(asset.id, payload);
-
-            // Add entry to activity logs
-            const newLog = {
-              id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
-              message: `Asset ${asset.name} was returned to active service with a value of $${newCurrentValue} by ${getAdminName()}.`,
-              time: "Just now"
-            };
-            setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
-
-            Swal.fire({
-              toast: true,
-              position: "top-end",
-              icon: "success",
-              title: `${asset.name} is now Operational.`,
-              showConfirmButton: false,
-              timer: 2000
-            });
-            fetchAssets();
-          } catch (err) {
-            console.error("Failed to update asset status:", err);
-            Swal.fire("Error", "Failed to restore asset to service.", "error");
-          }
-        }
-      });
+      setRestoreTarget(asset);
+      setRestoreValue(String(asset.currentValue !== undefined && asset.currentValue !== null ? asset.currentValue : (asset.purchaseValue || 0)));
     } else {
       setMaintenanceTarget(asset);
+    }
+  };
+
+  const confirmRestoreAction = async () => {
+    if (!restoreTarget) return;
+    const asset = restoreTarget;
+    const newCurrentValue = parseFloat(restoreValue);
+    if (isNaN(newCurrentValue) || newCurrentValue < 0) {
+      toast.error("Please enter a valid positive number for asset value.");
+      return;
+    }
+    setRestoreTarget(null);
+
+    try {
+      const payload = {
+        ...asset,
+        assetId: asset.assetId || asset.id,
+        name: asset.name,
+        badge: "STANDARD",
+        badgeType: "standard",
+        serialNumber: "",
+        category: asset.category,
+        purchaseDate: asset.purchaseDate,
+        purchaseValue: asset.purchaseValue,
+        currentValue: newCurrentValue,
+        location: asset.location,
+        subLocation: asset.subLocation
+      };
+
+      await updateAsset(asset.id, payload);
+
+      const newLog = {
+        id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
+        message: `Asset ${asset.name} was returned to active service with a value of $${newCurrentValue} by ${getAdminName()}.`,
+        time: "Just now"
+      };
+      setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+
+      toast.success(`${asset.name} is now Operational.`);
+      fetchAssets();
+    } catch (err) {
+      console.error("Failed to update asset status:", err);
+      toast.error("Failed to restore asset to service.");
     }
   };
 
@@ -301,7 +284,6 @@ export default function Assets() {
 
       await updateAsset(asset.id, payload);
 
-      // Add entry to activity logs
       const newLog = {
         id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
         message: `Asset ${asset.name} was checked in for maintenance (Reason: ${reason || "Routine Check"}) by ${getAdminName()}.`,
@@ -309,38 +291,31 @@ export default function Assets() {
       };
       setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-      Swal.fire({
-        toast: true,
-        position: "top-end",
-        icon: "success",
-        title: `${asset.name} sent to Maintenance.`,
-        showConfirmButton: false,
-        timer: 2000
-      });
+      toast.success(`${asset.name} sent to Maintenance.`);
       fetchAssets();
     } catch (err) {
       console.error("Failed to send asset to maintenance:", err);
-      Swal.fire("Error", "Failed to update maintenance status.", "error");
+      toast.error("Failed to update maintenance status.");
     }
   };
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.location.trim() || !form.purchaseValue) {
-      Swal.fire("Error", "Please fill out all required fields.", "error");
+      toast.error("Please fill out all required fields.");
       return;
     }
 
     const purchaseVal = parseFloat(form.purchaseValue);
     if (isNaN(purchaseVal) || purchaseVal < 0) {
-      Swal.fire("Error", "Purchase value cannot be negative.", "error");
+      toast.error("Purchase value cannot be negative.");
       return;
     }
 
     if (form.currentValue) {
       const currentVal = parseFloat(form.currentValue);
       if (isNaN(currentVal) || currentVal < 0) {
-        Swal.fire("Error", "Current value cannot be negative.", "error");
+        toast.error("Current value cannot be negative.");
         return;
       }
     }
@@ -371,14 +346,7 @@ export default function Assets() {
         };
         setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-        Swal.fire({
-          toast: true,
-          position: "top-end",
-          icon: "success",
-          title: "Asset updated successfully.",
-          showConfirmButton: false,
-          timer: 1800
-        });
+        toast.success("Asset updated successfully.");
       } else {
         // Add
         await createAsset(payload);
@@ -390,20 +358,13 @@ export default function Assets() {
         };
         setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-        Swal.fire({
-          toast: true,
-          position: "top-end",
-          icon: "success",
-          title: "Asset registered successfully.",
-          showConfirmButton: false,
-          timer: 1800
-        });
+        toast.success("Asset registered successfully.");
       }
       fetchAssets();
       setIsModalOpen(false);
     } catch (err) {
       console.error("Failed to save asset:", err);
-      Swal.fire("Error", "Failed to save asset to database.", "error");
+      toast.error("Failed to save asset to database.");
     }
   };
 
@@ -1283,23 +1244,48 @@ export default function Assets() {
             };
             setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-            Swal.fire({
-              toast: true,
-              position: "top-end",
-              icon: "success",
-              title: `${disposalTarget.name} disposed successfully.`,
-              showConfirmButton: false,
-              timer: 2000
-            });
+            toast.success(`${disposalTarget.name} disposed successfully.`);
             fetchAssets();
           } catch (err) {
             console.error("Failed to delete asset:", err);
-            Swal.fire("Error", "Failed to delete asset from database.", "error");
+            toast.error("Failed to delete asset from database.");
           } finally {
             setDisposalTarget(null);
           }
         }}
         onCancel={() => setDisposalTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!restoreTarget}
+        title="Restore Asset to Service"
+        message={
+          restoreTarget ? (
+            <div className="space-y-3 text-left">
+              <p className="text-xs text-slate-600">
+                Enter the updated valuation for <strong>{restoreTarget.name}</strong> (Original Purchase Value: ${restoreTarget.purchaseValue}):
+              </p>
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 block mb-1">Current Valuation ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={restoreValue}
+                  onChange={(e) => setRestoreValue(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold outline-none focus:border-[#061E8A] focus:bg-white"
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+          ) : ""
+        }
+        confirmText="Restore to Service"
+        cancelText="Cancel"
+        confirmColor="bg-[#10B981] hover:bg-[#059669]"
+        iconType="success"
+        onConfirm={confirmRestoreAction}
+        onCancel={() => setRestoreTarget(null)}
       />
 
       <AdminConfirmModal

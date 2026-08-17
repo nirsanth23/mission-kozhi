@@ -16,6 +16,11 @@ import com.hms.Backend.admin.model.AdminServiceLabPricing;
 import com.hms.Backend.admin.repository.AdminServiceLabPricingRepository;
 import com.hms.Backend.receptionist.model.LabTestPayment;
 import com.hms.Backend.receptionist.service.LabTestPaymentService;
+import com.hms.Backend.doctor.dto.LabResultDto;
+import com.hms.Backend.lab.model.LabResult;
+import com.hms.Backend.lab.model.LabReportPdf;
+import com.hms.Backend.lab.repository.LabResultRepository;
+import com.hms.Backend.lab.repository.LabReportPdfRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,6 +43,8 @@ public class DoctorLabRequestService {
     private final PatientVisitService patientVisitService;
     private final AdminServiceLabPricingRepository pricingRepository;
     private final LabTestPaymentService labTestPaymentService;
+    private final LabResultRepository labResultRepository;
+    private final LabReportPdfRepository labReportPdfRepository;
 
     @Transactional
     // Sets up and registers a brand new lab request into the database
@@ -196,14 +203,54 @@ public class DoctorLabRequestService {
     private LabRequestItemResponseDto toItemDto(DoctorLabRequestItem item) {
         LabRequestItemResponseDto dto = new LabRequestItemResponseDto();
         dto.setId(item.getId());
+        if (item.getRequest() != null) {
+            dto.setPatientCode(item.getRequest().getPatientCode());
+            dto.setPatientName(item.getRequest().getPatientName());
+        }
         dto.setTestCode(item.getTestCode());
         dto.setTestName(item.getTestName());
         dto.setStatus(item.getStatus());
+        dto.setEmergency(item.getEmergency());
         dto.setAssignedTo(item.getAssignedTo());
         dto.setStartedAt(item.getStartedAt());
         dto.setCompletedAt(item.getCompletedAt());
         dto.setResultValue(item.getResultValue());
 
+        // Fetch LabResult
+        labResultRepository.findByRequestItemId(item.getId()).ifPresent(result -> {
+            LabResultDto resDto = new LabResultDto();
+            resDto.setId(result.getId());
+            resDto.setValueNumber(result.getValueNumber());
+            resDto.setUnit(result.getUnit());
+            resDto.setValueText(result.getValueText());
+            resDto.setResultData(result.getResultData());
+            resDto.setReferenceFlags(result.getReferenceFlags());
+            resDto.setSubmittedAt(result.getSubmittedAt());
+            resDto.setSubmittedBy(result.getSubmittedBy());
+            resDto.setOverallComments(result.getOverallComments());
+            if (result.getResultStatus() != null) {
+                resDto.setResultStatus(result.getResultStatus().name());
+            }
+            resDto.setValidatedBy(result.getValidatedBy());
+            resDto.setValidatedAt(result.getValidatedAt());
+            resDto.setValidationNotes(result.getValidationNotes());
+            dto.setResult(resDto);
+        });
+
+        // Fetch Pdf Url
+        labReportPdfRepository.findByRequestItemId(item.getId()).ifPresent(pdf -> {
+            dto.setPdfUrl(pdf.getPdfUrl());
+        });
+
         return dto;
+    }
+
+    public LabRequestItemResponseDto getRequestItemById(Long itemId) {
+        return requestRepository.findAll().stream()
+                .flatMap(req -> req.getItems().stream())
+                .filter(item -> item.getId().equals(itemId))
+                .findFirst()
+                .map(this::toItemDto)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found with id: " + itemId));
     }
 }

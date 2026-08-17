@@ -1,7 +1,9 @@
 import axios from "axios";
 
-// ─── Global response interceptor ────────────────────────────────────────────
-axios.interceptors.response.use(
+const labAxios = axios.create();
+
+// ─── Local response interceptor ────────────────────────────────────────────
+labAxios.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
@@ -36,19 +38,19 @@ const getAuthHeaders = () => {
 
 // Fetch lab technician profile
 export const getLabProfile = async () => {
-    const response = await axios.get(`${API_BASE}/profile`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/profile`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Update lab technician profile
 export const updateLabProfile = async (profileData) => {
-    const response = await axios.put(`${API_BASE}/profile`, profileData, { headers: getAuthHeaders() });
+    const response = await labAxios.put(`${API_BASE}/profile`, profileData, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Fetch lab test requests
 export const getLabRequests = async (status = null) => {
-    const response = await axios.get(`${API_BASE}/requests`, {
+    const response = await labAxios.get(`${API_BASE}/requests`, {
         params: { status },
         headers: getAuthHeaders()
     });
@@ -57,25 +59,25 @@ export const getLabRequests = async (status = null) => {
 
 // Fetch dashboard statistics
 export const getLabDashboardStats = async () => {
-    const response = await axios.get(`${API_BASE}/dashboard`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/dashboard`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Fetch active tests assigned to current technician
 export const getMyActiveTests = async () => {
-    const response = await axios.get(`${API_BASE}/my-active-tests`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/my-active-tests`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Take ownership of a test request
 export const takeTest = async (id) => {
-    const response = await axios.post(`${API_BASE}/requests/${id}/take`, null, { headers: getAuthHeaders() });
+    const response = await labAxios.post(`${API_BASE}/requests/${id}/take`, null, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Mark test sample as collected
 export const collectSample = async (id) => {
-    const response = await axios.post(`${API_BASE}/requests/${id}/collect-sample`, null, {
+    const response = await labAxios.post(`${API_BASE}/requests/${id}/collect-sample`, null, {
         headers: getAuthHeaders()
     });
     return response.data;
@@ -83,7 +85,7 @@ export const collectSample = async (id) => {
 
 // Mark test as processing or sent to machine
 export const sendToMachine = async (id) => {
-    const response = await axios.post(`${API_BASE}/requests/${id}/send-to-machine`, null, {
+    const response = await labAxios.post(`${API_BASE}/requests/${id}/send-to-machine`, null, {
         headers: getAuthHeaders()
     });
     return response.data;
@@ -101,7 +103,7 @@ export const submitLabResult = async (id, resultData, file = null) => {
         formData.append('file', file);
     }
 
-    const response = await axios.post(`${API_BASE}/requests/${id}/submit-result`, formData, {
+    const response = await labAxios.post(`${API_BASE}/requests/${id}/submit-result`, formData, {
         headers: {
             ...getAuthHeaders(),
             'Content-Type': 'multipart/form-data'
@@ -112,37 +114,37 @@ export const submitLabResult = async (id, resultData, file = null) => {
 
 // Fetch details for a specific test
 export const getTestDetails = async (id) => {
-    const response = await axios.get(`${API_BASE}/requests/${id}`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/requests/${id}`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Fetch full lab report by request ID
 export const getLabReport = async (requestId) => {
-    const response = await axios.get(`${API_BASE}/reports/${requestId}`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/reports/${requestId}`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Fetch lab availability schedule
 export const getAvailability = async () => {
-    const response = await axios.get(`${API_BASE}/availability`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/availability`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Toggle technician availability status
 export const toggleAvailability = async (id) => {
-    const response = await axios.patch(`${API_BASE}/availability/${id}/toggle`, null, { headers: getAuthHeaders() });
+    const response = await labAxios.patch(`${API_BASE}/availability/${id}/toggle`, null, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Get expected result template format
 export const getResultTemplate = async (itemId) => {
-    const response = await axios.get(`${API_BASE}/requests/${itemId}/result-template`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/requests/${itemId}/result-template`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Get individual item report
 export const getReportByItem = async (itemId) => {
-    const response = await axios.get(`${API_BASE}/reports/item/${itemId}`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/reports/item/${itemId}`, { headers: getAuthHeaders() });
     return response.data;
 };
 
@@ -228,7 +230,7 @@ export const getItemHistory = (itemId) =>
         `${API_BASE}/inventory/items/${itemId}/history`,
         { headers: getAuthHeaders() });
 export const generateInventoryPdf = async (data) => {
-    const response = await axios.post(`${API_BASE}/inventory/generate-pdf`, data, {
+    const response = await labAxios.post(`${API_BASE}/inventory/generate-pdf`, data, {
         headers: getAuthHeaders()
     });
     return response.data;
@@ -242,7 +244,7 @@ export const getMyReports = (params) =>
 
 // Download generated file blob
 export const downloadFile = async (url) => {
-    const response = await axios.get(url, {
+    const response = await labAxios.get(url, {
         headers: getAuthHeaders(),
         responseType: 'blob'
     });
@@ -251,14 +253,14 @@ export const downloadFile = async (url) => {
 
 // Notification Endpoints
 export const getMyNotifications = async () => {
-    const response = await axios.get(`${API_BASE}/notifications`, {
+    const response = await labAxios.get(`${API_BASE}/notifications`, {
         headers: getAuthHeaders()
     });
     return response.data;
 };
 
 export const markNotificationRead = async (id) => {
-    const response = await axios.post(`${API_BASE}/notifications/${id}/read`, null, {
+    const response = await labAxios.post(`${API_BASE}/notifications/${id}/read`, null, {
         headers: getAuthHeaders()
     });
     return response.data;
@@ -266,7 +268,7 @@ export const markNotificationRead = async (id) => {
 
 // Fetch previous test results for a patient + test code
 export const getTestHistory = async (patientCode, testCode) => {
-    const response = await axios.get(`${API_BASE}/patient/${patientCode}/test-history`, {
+    const response = await labAxios.get(`${API_BASE}/patient/${patientCode}/test-history`, {
         params: { testCode },
         headers: getAuthHeaders()
     });
@@ -278,7 +280,7 @@ export const saveLabDraft = async (id, resultData, file = null) => {
     const formData = new FormData();
     formData.append('result', new Blob([JSON.stringify(resultData)], { type: 'application/json' }));
     if (file) formData.append('file', file);
-    const response = await axios.post(`${API_BASE}/requests/${id}/save-draft`, formData, {
+    const response = await labAxios.post(`${API_BASE}/requests/${id}/save-draft`, formData, {
         headers: { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' }
     });
     return response.data;
@@ -287,7 +289,7 @@ export const saveLabDraft = async (id, resultData, file = null) => {
 // Get existing draft for a test item
 export const getLabDraft = async (id) => {
     try {
-        const response = await axios.get(`${API_BASE}/requests/${id}/draft`, { headers: getAuthHeaders() });
+        const response = await labAxios.get(`${API_BASE}/requests/${id}/draft`, { headers: getAuthHeaders() });
         return response.data;
     } catch (e) {
         if (e.response?.status === 204) return null;
@@ -296,20 +298,20 @@ export const getLabDraft = async (id) => {
 };
 
 export const getResultForValidation = async (itemId) => {
-  const response = await axios.get(`${API_BASE}/requests/${itemId}/result`, { headers: getAuthHeaders() });
+  const response = await labAxios.get(`${API_BASE}/requests/${itemId}/result`, { headers: getAuthHeaders() });
   return response.data;
 };
 
 // Get all tests pending peer validation (excludes own submissions)
 export const getPendingValidation = async () => {
-    const response = await axios.get(`${API_BASE}/pending-validation`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/pending-validation`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // Validate and release a lab result (generates PDF + sends email)
 export const validateAndRelease = async (id, notes = '') => {
     const params = notes ? { notes } : {};
-    const response = await axios.post(`${API_BASE}/requests/${id}/validate-release`, null, {
+    const response = await labAxios.post(`${API_BASE}/requests/${id}/validate-release`, null, {
         params,
         headers: getAuthHeaders()
     });
@@ -318,7 +320,7 @@ export const validateAndRelease = async (id, notes = '') => {
 
 // Return a result to DRAFT for correction
 export const returnForCorrection = async (id, notes) => {
-    const response = await axios.post(`${API_BASE}/requests/${id}/return-correction${notes ? `?notes=${encodeURIComponent(notes)}` : ''}`, null, {
+    const response = await labAxios.post(`${API_BASE}/requests/${id}/return-correction${notes ? `?notes=${encodeURIComponent(notes)}` : ''}`, null, {
         headers: getAuthHeaders()
     });
     return response.data;
@@ -328,7 +330,7 @@ export const returnForCorrection = async (id, notes) => {
 export const uploadSignature = async (file) => {
     const formData = new FormData();
     formData.append('file', file);
-    const response = await axios.post(`${API_BASE}/profile/signature`, formData, {
+    const response = await labAxios.post(`${API_BASE}/profile/signature`, formData, {
         headers: { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' }
     });
     return response.data;
@@ -336,25 +338,25 @@ export const uploadSignature = async (file) => {
 
 // Get current technician's signature URL/path
 export const getMySignature = async () => {
-    const response = await axios.get(`${API_BASE}/profile/signature`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/profile/signature`, { headers: getAuthHeaders() });
     return response.data;
 };
 
 // ─── Messaging ───────────────────────────────────────────────────────────────
 
 export const getInbox = async () => {
-  const res = await axios.get(`${API_BASE}/messages/inbox`, { headers: getAuthHeaders() });
+  const res = await labAxios.get(`${API_BASE}/messages/inbox`, { headers: getAuthHeaders() });
   return res.data;
 };
 
 export const getSentMessages = async () => {
-  const res = await axios.get(`${API_BASE}/messages/sent`, { headers: getAuthHeaders() });
+  const res = await labAxios.get(`${API_BASE}/messages/sent`, { headers: getAuthHeaders() });
   return res.data;
 };
 
 export const getUnreadMessageCount = async () => {
   try {
-    const response = await axios.get(`${API_BASE}/messages/unread-count`, { headers: getAuthHeaders() });
+    const response = await labAxios.get(`${API_BASE}/messages/unread-count`, { headers: getAuthHeaders() });
     return response.data;
   } catch (e) {
     return { count: 0 };
@@ -362,25 +364,25 @@ export const getUnreadMessageCount = async () => {
 };
 
 export const getMessageById = async (id) => {
-  const res = await axios.get(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
+  const res = await labAxios.get(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
   return res.data;
 };
 
 export const getMessageThread = async (parentId) => {
-  const res = await axios.get(`${API_BASE}/messages/thread/${parentId}`, { headers: getAuthHeaders() });
+  const res = await labAxios.get(`${API_BASE}/messages/thread/${parentId}`, { headers: getAuthHeaders() });
   return res.data;
 };
 
 export const sendMessage = async (payload) => {
-  const res = await axios.post(`${API_BASE}/messages/send`, payload, { headers: getAuthHeaders() });
+  const res = await labAxios.post(`${API_BASE}/messages/send`, payload, { headers: getAuthHeaders() });
   return res.data;
 };
 
 export const deleteMessage = async (id) => {
-  await axios.delete(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
+  await labAxios.delete(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
 };
 
 export const getColleagues = async () => {
-  const res = await axios.get(`${API_BASE}/messages/colleagues`, { headers: getAuthHeaders() });
+  const res = await labAxios.get(`${API_BASE}/messages/colleagues`, { headers: getAuthHeaders() });
   return res.data;
 };

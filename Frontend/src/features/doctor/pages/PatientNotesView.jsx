@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { Paperclip, Image as ImageIcon } from 'lucide-react';
 import { getDoctorPatient } from '../api/patientsApi';
 import { getVisitDetails } from '../api/patientVisitsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';

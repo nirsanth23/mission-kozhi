@@ -35,8 +35,10 @@ import {
   ChevronRight,
   Smartphone,
 } from "lucide-react";
-import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice } from "../../../services/adminService";
+import toast from "react-hot-toast";
 import Swal from "sweetalert2";
+import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice } from "../../../services/adminService";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 // ── Role config (only used for role badge label + icon + id key) ──────────────
 const ROLE_CONFIG = {
@@ -317,6 +319,8 @@ const UserProfile = () => {
     }
   }
 
+  const [emailOtpModal, setEmailOtpModal] = useState({ open: false, email: "", otp: "", profilePicUrl: "" });
+
   async function handleToggleMfa() {
     setTogglingMfa(true);
     try {
@@ -352,20 +356,10 @@ const UserProfile = () => {
     setIsResettingPassword(true);
     try {
       const response = await sendPasswordResetLink(id, role);
-      Swal.fire({
-        title: 'Email Sent!',
-        text: response.message || 'Password reset link sent successfully.',
-        icon: 'success',
-        confirmButtonColor: '#0A1B44'
-      });
+      toast.success(response.message || 'Password reset link sent successfully.');
     } catch (error) {
       console.error("Password reset error:", error);
-      Swal.fire({
-        title: 'Error',
-        text: error.response?.data?.error || 'Failed to send password reset link.',
-        icon: 'error',
-        confirmButtonColor: '#0A1B44'
-      });
+      toast.error(error.response?.data?.error || 'Failed to send password reset link.');
     } finally {
       setIsResettingPassword(false);
     }
@@ -386,6 +380,28 @@ const UserProfile = () => {
   };
 
   // ── Handle Inline Edit Save ──
+  async function finalizeSaveProfile(profilePicUrl) {
+    const payload = {
+      role: role,
+      name: editForm.name,
+      email: editForm.email,
+      phone: editForm.phone,
+      phoneCode: editForm.phoneCode,
+      profilePic: profilePicUrl,
+      assignedLab: editForm.assignedLab,
+      department: editForm.department,
+      wardNumber: editForm.wardNumber,
+      nurseType: editForm.nurseType
+    };
+
+    await updateUserProfile(id, payload);
+    setUser({ ...user, ...editForm, profilePic: profilePicUrl });
+    setIsEditing(false);
+    setNewProfilePic(null);
+    setPreviewUrl(null);
+    toast.success("Profile saved successfully.");
+  }
+
   async function handleSaveEdit() {
     setSavingEdit(true);
     try {
@@ -399,7 +415,7 @@ const UserProfile = () => {
 
       // 1.5. If email changed, require OTP verification
       if (editForm.email !== user.email) {
-        setSavingEdit(false); // Pause loading state
+        setSavingEdit(false);
         try {
           await sendOtp(editForm.email);
           let resendTimer = 60;
@@ -497,41 +513,33 @@ const UserProfile = () => {
           }
           setSavingEdit(true); // Resume saving state
         } catch (error) {
-          Swal.fire({
-            title: 'Error',
-            text: error.response?.data?.error || 'Failed to send OTP to the new email address.',
-            icon: 'error',
-            confirmButtonColor: '#0A1B44'
-          });
+          toast.error(error.response?.data?.error || 'Failed to send OTP to the new email address.');
           return;
         }
       }
 
-      // 2. Prepare payload for backend
-      const payload = {
-        role: role,
-        name: editForm.name,
-        email: editForm.email,
-        phone: editForm.phone,
-        phoneCode: editForm.phoneCode,
-        profilePic: profilePicUrl,
-        assignedLab: editForm.assignedLab,
-        department: editForm.department,
-        wardNumber: editForm.wardNumber,
-        nurseType: editForm.nurseType
-      };
-
-      // 3. Call update API
-      await updateUserProfile(id, payload);
-
-      // 4. Update local state
-      setUser({ ...user, ...editForm, profilePic: profilePicUrl });
-      setIsEditing(false);
-      setNewProfilePic(null);
-      setPreviewUrl(null);
+      await finalizeSaveProfile(profilePicUrl);
     } catch (err) {
       console.error("Save failed:", err);
-      Swal.fire("Failed to save changes: " + (err.response?.data?.error || err.message));
+      toast.error("Failed to save changes: " + (err.response?.data?.error || err.message));
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleVerifyOtpAndSave() {
+    if (!emailOtpModal.otp || emailOtpModal.otp.trim().length !== 6) {
+      toast.error("Please enter the 6-digit OTP.");
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      await verifyOtp(emailOtpModal.email, emailOtpModal.otp.trim());
+      const picUrl = emailOtpModal.profilePicUrl;
+      setEmailOtpModal({ open: false, email: "", otp: "", profilePicUrl: "" });
+      await finalizeSaveProfile(picUrl);
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Invalid OTP");
     } finally {
       setSavingEdit(false);
     }
@@ -1052,6 +1060,36 @@ const UserProfile = () => {
           </div>
         </div>
       )}
+
+      <AdminConfirmModal
+        open={emailOtpModal.open}
+        title="Verify New Email"
+        message={
+          <div className="space-y-3 text-left">
+            <p className="text-xs text-slate-600">
+              We sent a 6-digit verification code to <strong>{emailOtpModal.email}</strong>. Please enter it below to authorize this change:
+            </p>
+            <div>
+              <label className="text-[11px] font-bold text-slate-500 block mb-1">6-Digit Verification Code</label>
+              <input
+                type="text"
+                maxLength={6}
+                value={emailOtpModal.otp}
+                onChange={(e) => setEmailOtpModal(prev => ({ ...prev, otp: e.target.value }))}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-center text-lg font-bold tracking-widest outline-none focus:border-[#061E8A] focus:bg-white"
+                placeholder="123456"
+                autoFocus
+              />
+            </div>
+          </div>
+        }
+        confirmText="Verify & Save"
+        cancelText="Cancel"
+        confirmColor="bg-[#061E8A] hover:bg-[#04155f]"
+        iconType="info"
+        onConfirm={handleVerifyOtpAndSave}
+        onCancel={() => setEmailOtpModal({ open: false, email: "", otp: "", profilePicUrl: "" })}
+      />
     </div>
   );
 };

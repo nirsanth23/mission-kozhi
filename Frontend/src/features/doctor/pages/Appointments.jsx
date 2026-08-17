@@ -141,9 +141,6 @@ const Appointments = () => {
   const [doctorCode, setDoctorCode] = useState('');
   const [loadingDoctor, setLoadingDoctor] = useState(true);
 
-  const [activeMenu, setActiveMenu] = useState(null);
-  const [scheduleTab, setScheduleTab] = useState('Day');
-
   // Time slot form states
   const [consultationDuration, setConsultationDuration] = useState('30 Minutes');
   const [gapBetweenSlots, setGapBetweenSlots] = useState('5 Minutes');
@@ -318,14 +315,12 @@ const Appointments = () => {
 
   const handleCancel = (id) => {
     setAppointments(prev => prev.filter(app => app.id !== id));
-    setActiveMenu(null);
   };
 
   const changeSelectedDateBy = (days) => {
     try {
       const next = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() + days);
       setSelectedDate(next);
-      setActiveMenu(null);
     } catch (e) {
       // ignore
     }
@@ -389,24 +384,9 @@ const Appointments = () => {
             </p>
           </div>
 
-          {/* ================= TAB BAR & DATE SWITCHER ================= */}
-          <div className="grid grid-cols-1 md:grid-cols-3 items-center justify-between bg-white rounded-[1.25rem] p-3 shadow-sm border border-gray-100 gap-4">
-            {/* Left Col: Tabs */}
-            <div className="flex bg-gray-100 p-1 rounded-xl w-fit">
-              {['Day', 'Week', 'Month'].map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setScheduleTab(tab)}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all outline-none bg-transparent
-                    ${scheduleTab === tab ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-
-            {/* Middle Col: Centered Date Switcher with fixed width for arrows */}
+          {/* ================= DATE SWITCHER ================= */}
+          <div className="relative flex items-center justify-center bg-white rounded-[1.25rem] p-3 shadow-sm border border-gray-100 gap-4">
+            
             <div className="flex items-center justify-center gap-1 mx-auto">
               <button 
                 onClick={handlePrevDate} 
@@ -420,15 +400,26 @@ const Appointments = () => {
               </span>
               <button 
                 onClick={handleNextDate} 
-                className="text-gray-400 hover:text-gray-600 outline-none bg-transparent p-1 shrink-0"
+                className="text-gray-400 hover:text-gray-600 outline-none bg-transparent p-1 shrink-0 z-10"
                 aria-label="Next day"
               >
                 <ChevronRight size={20} strokeWidth={2.5} />
               </button>
             </div>
 
-            {/* Right Col: Empty Spacer to balance grid centering */}
-            <div className="hidden md:block"></div>
+            <div className="absolute right-4">
+              <button
+                onClick={() => setSelectedDate(today)}
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all outline-none ${
+                  isSelectedDateToday 
+                    ? 'text-gray-400 bg-gray-50 cursor-default' 
+                    : 'text-[#061E8A] bg-[#EAF6FF] hover:bg-[#D4EFFF] shadow-sm cursor-pointer'
+                }`}
+                disabled={isSelectedDateToday}
+              >
+                Today
+              </button>
+            </div>
           </div>
 
           {/* ================= SCHEDULE LIST CARD ================= */}
@@ -538,32 +529,6 @@ const Appointments = () => {
                         )}
                       </div>
 
-                      <div className="relative">
-                        <button 
-                          onClick={() => setActiveMenu(activeMenu === app.id ? null : app.id)}
-                          className="text-gray-400 hover:text-gray-600 p-1 outline-none bg-transparent"
-                          aria-label="Appointment Actions"
-                        >
-                          <MoreVertical size={18} />
-                        </button>
-
-                          {activeMenu === app.id && (
-                            <div className="absolute right-0 mt-2 w-40 bg-white rounded-xl shadow-xl border border-gray-150 z-50 py-2">
-                              <button 
-                                onClick={() => setActiveMenu(null)}
-                                className="w-full text-left px-4 py-2 text-[12px] font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2 outline-none bg-transparent"
-                              >
-                                <RotateCcw size={14} className="text-[#4DA3D4]" /> Reschedule
-                              </button>
-                              <button 
-                                onClick={() => handleCancel(app.id)}
-                                className="w-full text-left px-4 py-2 text-[12px] font-bold text-[#D84B4B] hover:bg-red-50 flex items-center gap-2 outline-none bg-transparent"
-                              >
-                                <XCircle size={14} /> Cancel
-                              </button>
-                            </div>
-                          )}
-                        </div>
                       </div>
                     </div>
                   );

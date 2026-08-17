@@ -236,6 +236,11 @@ public class AuthService {
         }
 
         String verificationResult = mfaService.verifyCode(username, code);
+        
+        if ("EXPIRED".equals(verificationResult)) {
+            throw new RuntimeException("Verification code has expired. Please request a new one.");
+        }
+
         boolean isValid = "VALID".equals(verificationResult);
 
         if (!isValid) {
@@ -250,9 +255,7 @@ public class AuthService {
             userRepository.save(user);
             
             int attemptsLeft = 5 - attempts;
-            if ("EXPIRED".equals(verificationResult)) {
-                throw new RuntimeException("Verification code has expired. " + attemptsLeft + " attempts left. Please log in again to receive a new code.");
-            } else if ("EXPIRED_OR_NOT_FOUND".equals(verificationResult)) {
+            if ("EXPIRED_OR_NOT_FOUND".equals(verificationResult)) {
                 throw new RuntimeException("No active verification session found. Please log in again.");
             } else {
                 throw new RuntimeException("Invalid verification code. " + attemptsLeft + " attempts left.");

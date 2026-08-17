@@ -39,23 +39,39 @@ export function calculatePrescriptionBill(items = [], medicines = []) {
     medicines.map((medicine) => [normalizeName(medicine.name), medicine])
   );
 
-  // Compute enriched line items: quantity, resolved unitPrice, lineTotal and
-  // a flag (missingPrice) so the UI can surface items that need manual pricing.
+  // Compute enriched line items: quantity, resolved unitPrice, lineTotal, stock availability,
+  // and flags so the UI can accurately identify shortages.
   const lineItems = (items || []).map((item) => {
-    const quantity = parseQuantity(item.qty);
-    const medObj = medicineMap.get(normalizeName(item.medicine));
-    const unitPrice = parseNumber(medObj?.price) || 0;
+    const rawName = item.medicine || item.medicineName || "";
+    const quantity = parseQuantity(item.qty || item.quantity);
+    const medObj = medicineMap.get(normalizeName(rawName));
+    const unitPrice = parseNumber(medObj?.price) || parseNumber(item.unitPrice) || 0;
     const lineTotal = quantity * unitPrice;
+
+    // Available stock from medicine object or API itemDto
+    let availableStock = 0;
+    if (medObj && typeof medObj.stock === "number") {
+      availableStock = medObj.stock;
+    } else if (item.availableStock !== undefined && item.availableStock !== null) {
+      availableStock = Number(item.availableStock) || 0;
+    }
+
+    const isOutOfStock = quantity > availableStock;
 
     return {
       ...item,
+      medicine: rawName,
+      medicineName: rawName,
+      qty: item.qty || item.quantity || quantity,
       quantity,
       unitPrice,
       lineTotal,
       missingPrice: unitPrice <= 0,
-      strength: medObj?.strength || "",
-      dosageForm: medObj?.dosageForm || "",
-      expiryDate: medObj?.expiryDate || "",
+      strength: medObj?.strength || item.strength || "",
+      dosageForm: medObj?.dosageForm || item.dosageForm || "Capsule",
+      expiryDate: medObj?.expiryDate || item.expiryDate || "",
+      availableStock,
+      isOutOfStock,
     };
   });
 
@@ -63,6 +79,8 @@ export function calculatePrescriptionBill(items = [], medicines = []) {
   // block checkout or show a warning to the user.
   const total = lineItems.reduce((sum, item) => sum + item.lineTotal, 0);
   const unpricedCount = lineItems.filter((item) => item.missingPrice).length;
+  const outOfStockItems = lineItems.filter((item) => item.isOutOfStock);
+  const hasInsufficientStock = outOfStockItems.length > 0;
 
-  return { lineItems, total, unpricedCount };
+  return { lineItems, total, unpricedCount, outOfStockItems, hasInsufficientStock };
 }

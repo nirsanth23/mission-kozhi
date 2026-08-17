@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, Link } from "react-router-dom";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
@@ -65,12 +65,12 @@ export default function InventoryControl() {
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const tabs = ["All Items", "Consumables", "Equipment", "Laundry", "Medicines", "Pharmacy"];
+  const tabs = ["All Items", "Consumables", "Equipment", "Medicines", "Pharmacy"];
 
   const navigate = useNavigate();
 
 
-  const { fetchMedicines, updateMedicine, fetchActiveSuppliers } = useMedicines();
+  const { fetchMedicines, updateMedicine, fetchActiveSuppliers, medicines } = useMedicines();
   const [inventoryItems, setInventoryItems] = useState([]);
   const [adminMedicines, setAdminMedicines] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -185,40 +185,24 @@ export default function InventoryControl() {
     e.preventDefault();
     const { itemId, toDepartment, quantity } = movementForm;
     if (!itemId || !toDepartment || !quantity) {
-      Swal.fire({
-        icon: "warning",
-        title: "Incomplete Fields",
-        text: "Please fill in all the details for stock transfer."
-      });
+      toast.error("Please fill in all the details for stock transfer.");
       return;
     }
 
     const selectedItem = combinedMovementItems.find(item => item.id === itemId);
     if (!selectedItem) {
-      Swal.fire({
-        icon: "error",
-        title: "Error",
-        text: "Selected inventory item not found."
-      });
+      toast.error("Selected inventory item not found.");
       return;
     }
 
     const qtyNum = Number(quantity);
     if (qtyNum <= 0) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid Quantity",
-        text: "Transfer quantity must be greater than zero."
-      });
+      toast.error("Transfer quantity must be greater than zero.");
       return;
     }
 
     if (qtyNum > selectedItem.stock) {
-      Swal.fire({
-        icon: "warning",
-        title: "Insufficient Stock",
-        text: `Cannot transfer ${qtyNum} units. Only ${selectedItem.stock} units of "${selectedItem.name}" are available in stock.`
-      });
+      toast.error(`Cannot transfer ${qtyNum} units. Only ${selectedItem.stock} units of "${selectedItem.name}" are available.`);
       return;
     }
 
@@ -256,41 +240,79 @@ export default function InventoryControl() {
           });
         }
 
-        // Log central StockMovement record for pharmacy transfers
+        // Log central StockMovement record for items transferred to pharmacy (marked as OUT in ledger)
+        const now = new Date();
+        const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const movementEntry = {
+          dateTime: formattedDate,
+          item: selectedItem.name,
+          category: selectedItem.category || "Medicines",
+          batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
+          type: "OUT",
+          qty: -Math.abs(qtyNum),
+          sourceTarget: `${toDepartment || "Pharmacy"}`,
+          user: "Admin (Stock Transfer)"
+        };
+
         try {
-          const movementType = getTransferMovementType(selectedItem.category);
-          const movementEntry = {
-            item: selectedItem.name,
-            category: selectedItem.category || "General",
-            batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
-            type: movementType,
-            qty: -Math.abs(qtyNum),
-            sourceTarget: `${toDepartment || "Pharmacy"}`,
-            user: "Admin (Stock Transfer)"
-          };
           await createStockMovement(movementEntry);
         } catch (e) {
-          console.error("Failed to log movement:", e);
+          console.error("Failed to log movement to database:", e);
+        }
+
+        try {
+          const savedMovements = localStorage.getItem("hms_stock_movements");
+          const movementList = savedMovements ? JSON.parse(savedMovements) : [];
+          localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementList]));
+        } catch (e) {
+          console.error("Failed to save local stock movement:", e);
+        }
+
+        window.dispatchEvent(new Event("stock_movements_updated"));
+
+        // Create notification in pharmacist portal for received stock
+        const isPharmacyTarget = !toDepartment || toDepartment === "Pharmacy" || toDepartment === "Pharmacist";
+        if (isPharmacyTarget) {
+          try {
+            const savedApproved = localStorage.getItem("hms_approved_notifications");
+            const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+            const pharmacyMatch = (medicines || []).find(m =>
+              (selectedItem.rawItem?.sku && m.sku === selectedItem.rawItem.sku) ||
+              (selectedItem.name && m.name?.toLowerCase().trim() === selectedItem.name?.toLowerCase().trim()) ||
+              (selectedItem.originalMedId && String(m.id) === String(selectedItem.originalMedId))
+            );
+            const targetMedId = pharmacyMatch?.id || selectedItem.originalMedId || (selectedItem.source === "medicine" ? selectedItem.id : null);
+            const newNotif = {
+              id: `admin-transfer-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+              type: "approved-stock",
+              department: "Pharmacy",
+              severity: "success",
+              title: "Stock Received from Admin",
+              message: `Admin transferred ${qtyNum} units of "${selectedItem.name}" to Pharmacy. Stocks dispatched to inventory.`,
+              medicineName: selectedItem.name,
+              item: selectedItem.name,
+              medicineId: targetMedId,
+              route: targetMedId ? `/medicines/${targetMedId}` : "/inventory",
+              firstSeenAt: Date.now()
+            };
+            localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+            window.dispatchEvent(new Event("storage"));
+            window.dispatchEvent(new Event("hms_notification_added"));
+            window.dispatchEvent(new Event("pharmacist-notifications-sync"));
+          } catch (e) {
+            console.error("Failed to save pharmacist notification:", e);
+          }
         }
       }
 
-      Swal.fire({
-        icon: "success",
-        title: "Transfer Successful",
-        html: `Successfully transferred <strong>${qtyNum}</strong> units of <strong>${selectedItem.name}</strong> to the <strong>${toDepartment}</strong> department.`,
-        confirmButtonColor: "#061E8A"
-      });
+      toast.success(`Transferred ${qtyNum} units of ${selectedItem.name} to ${toDepartment}.`);
 
       setIsMovementModalOpen(false);
       loadInventory();
       fetchMedicines?.();
     } catch (err) {
       console.error("Failed to perform stock transfer:", err);
-      Swal.fire({
-        icon: "error",
-        title: "Transfer Failed",
-        text: "An error occurred while trying to process the stock transfer."
-      });
+      toast.error("An error occurred while trying to process the stock transfer.");
     }
   };
 
@@ -339,11 +361,7 @@ export default function InventoryControl() {
       setInventoryItems([...mappedItems, ...mappedMeds]);
     } catch (err) {
       console.error("Failed to load inventory:", err);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to fetch inventory from the server.'
-      });
+      toast.error("Failed to fetch inventory from the server.");
     } finally {
       setLoading(false);
     }
@@ -366,7 +384,7 @@ export default function InventoryControl() {
 
   const filteredMedicines = useMemo(() => {
     if (activeTab !== "Pharmacy") return [];
-    return (adminMedicines || []).filter(med => {
+    return (medicines || []).filter(med => {
       const name = med.name || "";
       const group = med.group || "";
       const sku = med.sku || "";
@@ -374,7 +392,7 @@ export default function InventoryControl() {
         group.toLowerCase().includes(searchQuery.toLowerCase()) ||
         sku.toLowerCase().includes(searchQuery.toLowerCase());
     });
-  }, [activeTab, searchQuery, adminMedicines]);
+  }, [activeTab, searchQuery, medicines]);
 
   const handleStartEdit = (item) => {
     setEditingItem(item);
@@ -396,29 +414,18 @@ export default function InventoryControl() {
 
     try {
       if (itemToDelete?.isAdminMed) {
-        await deleteAdminInventoryMedicine(itemToDelete.rawId || id);
+        await deleteAdminInventoryMedicine(itemToDelete.rawId || id, reason);
       } else {
-        await deleteInventoryItem(id);
+        await deleteInventoryItem(id, reason);
       }
       setInventoryItems(prev => prev.filter(item => item.id !== id));
       if (viewingItem && viewingItem.id === id) {
         setViewingItem(null);
       }
-      Swal.fire({
-        title: "Deleted!",
-        text: `Item "${name}" has been removed from records. Reason: ${reason || "Not specified"}.`,
-        icon: "success",
-        confirmButtonColor: "#061E8A",
-        timer: 1500,
-        showConfirmButton: false
-      });
+      toast.success(`Item "${name}" removed from records.`);
     } catch (err) {
       console.error("Failed to delete item:", err);
-      Swal.fire({
-        icon: "error",
-        title: "Delete Failed",
-        text: "Failed to remove the item from the server."
-      });
+      toast.error("Failed to remove the item from the server.");
     }
   };
 
@@ -610,26 +617,46 @@ export default function InventoryControl() {
                   </tr>
                 ) : (
                   paginatedDataset.map((medicine) => {
-                    const activeStock = medicine.activeStock ?? medicine.stock ?? 0;
+                    const activeStock = Number(medicine.activeStock ?? medicine.stock ?? 0);
                     const isLow = activeStock < 100;
                     const costVal = medicine.price ? parseFloat(medicine.price) : 0;
                     const status = activeStock === 0 ? "CRITICAL" : (isLow ? "LOW STOCK" : "Active");
+                    const unitLabel = medicine.dosageForm || "Units";
+
+                    const itemData = {
+                      ...medicine,
+                      id: `med-${medicine.id}`,
+                      originalMedId: medicine.id,
+                      rawId: medicine.id,
+                      source: "medicine",
+                      name: medicine.name,
+                      category: medicine.group || "Pharmacy",
+                      stock: activeStock,
+                      unit: unitLabel,
+                      cost: costVal,
+                      status: status,
+                      isLow: isLow,
+                      sku: medicine.sku || `MED-${medicine.id}`,
+                      batchNo: medicine.vendorBatchId || (medicine.sku ? `${medicine.sku}-B1` : "N/A"),
+                      rawItem: medicine
+                    };
 
                     return (
                       <tr key={medicine.id} className="hover:bg-slate-50/50 transition-colors bg-white">
                         <td className="py-4 px-6">
-                          <p className="font-bold text-[#061E8A] leading-tight">{medicine.name}</p>
+                          <p onClick={() => setViewingItem(itemData)} className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">{medicine.name}</p>
                           <p className="text-[10px] text-gray-400 mt-1 font-semibold">{medicine.sku || `MED-${medicine.id}`}</p>
                         </td>
                         <td className="py-4 px-6 font-semibold text-gray-450">{medicine.group || "Pharmacist Medicine"}</td>
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-3">
                             <span className={`font-bold min-w-[55px] ${isLow ? "text-[#D84B4B]" : "text-gray-700"}`}>
-                              {activeStock.toString().padStart(2, "0")} Units
+                              {activeStock.toString().padStart(2, "0")} {unitLabel}
                             </span>
                             <div className="w-16 bg-slate-100 rounded-full h-1 overflow-hidden hidden sm:block">
-                              <div className={`${isLow ? "bg-[#D84B4B]" : "bg-[#0D7A5F]"} h-full rounded-full`} style={{ width: `${Math.min(100, (activeStock / 200) * 100)}%` }}></div>
+                              <div className={`${isLow ? (activeStock === 0 ? "bg-[#E57373]" : "bg-orange-500") : "bg-[#0D7A5F]"} h-full rounded-full`} style={{ width: `${Math.min(100, (activeStock / 200) * 100)}%` }}></div>
                             </div>
+                            <span className={`w-1.5 h-1.5 rounded-full ${isLow ? "bg-[#D84B4B]" : "bg-transparent"}`}></span>
                           </div>
                         </td>
                         <td className="py-4 px-6 font-bold text-gray-600">${costVal.toFixed(2)}</td>
@@ -643,7 +670,24 @@ export default function InventoryControl() {
                             {status}
                           </span>
                         </td>
-                        <td className="py-4 px-6 text-center font-bold text-slate-350">—</td>
+                        <td className="py-4 px-6">
+                          <div className="flex items-center justify-center gap-3">
+                            <button
+                              onClick={() => setViewingItem(itemData)}
+                              className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                              title="View Details"
+                            >
+                              <Eye size={13} />
+                            </button>
+                            <button
+                              onClick={() => handleOpenMovementModal(itemData)}
+                              className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
+                              title="Stock Movement / Transfer"
+                            >
+                              <TrendingUp size={14} />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     );
                   })

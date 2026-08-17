@@ -120,4 +120,5 @@ public class PatientRegistrationService {
     public void deletePatient(String nic) {
         patientRegistrationRepository.deleteById(nic);
     }
+
 }

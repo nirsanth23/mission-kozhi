@@ -27,7 +27,7 @@ import {
   Edit2,
   Trash2,
 } from "lucide-react";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { getAllBloodUnits, updateBloodUnit, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor, getAllBloodRequests, updateBloodRequestStatus } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
@@ -307,20 +307,10 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       setBloodRequests((prev) =>
         prev.map((req) => (req.id === row.dbId ? { ...req, status: "Rejected" } : req))
       );
-      Swal.fire({
-        icon: "success",
-        title: "Transfer Rejected",
-        text: "Blood transfer request rejected successfully.",
-        timer: 1600,
-        showConfirmButton: false,
-      });
+      toast.success("Blood transfer request rejected successfully.");
     } catch (err) {
       console.error("Failed to reject request:", err);
-      Swal.fire({
-        icon: "error",
-        title: "Error",
-        text: "Failed to record rejection.",
-      });
+      toast.error("Failed to record rejection.");
     }
   };
 
@@ -336,21 +326,8 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
     const availableUnits = matchingAvailableUnits.reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0);
 
     if (availableUnits < reqQty) {
-      Swal.fire({
-        icon: "warning",
-        title: "Transfer Cannot Be Accepted",
-        html: `No sufficient blood units available in inventory for group <b>${rawGroup}</b>.<br/><br/>` +
-          `Available: <b>${availableUnits} Unit(s)</b> | Requested: <b>${reqQty} Unit(s)</b>.<br/><br/>` +
-          `Please reject this transfer with a reason.`,
-        confirmButtonText: "Reject Transfer Now",
-        showCancelButton: true,
-        cancelButtonText: "Cancel",
-        confirmButtonColor: "#dc2626",
-      }).then((result) => {
-        if (result.isConfirmed) {
-          handleRejectTransfer(row);
-        }
-      });
+      toast.error(`Insufficient blood units in inventory for ${rawGroup} (Available: ${availableUnits}, Requested: ${reqQty}).`);
+      handleRejectTransfer(row);
       return;
     }
 
@@ -369,14 +346,21 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       let remainingToDeduct = reqQty;
       for (const u of matchingAvailableUnits) {
         if (remainingToDeduct <= 0) break;
-        const currentQty = Number(u.quantity) || 1;
-        if (currentQty <= remainingToDeduct) {
-          remainingToDeduct -= currentQty;
-          await updateBloodUnit(u.id, { ...u, quantity: 0, status: "Transferred" });
+        const currentSampleQty = Number(u.quantity) || 1;
+        if (currentSampleQty <= remainingToDeduct) {
+          remainingToDeduct -= currentSampleQty;
+          await updateBloodUnit(u.id, {
+            ...u,
+            status: "Transferred",
+            quantity: 0
+          });
         } else {
-          const newQty = currentQty - remainingToDeduct;
+          const newQty = currentSampleQty - remainingToDeduct;
           remainingToDeduct = 0;
-          await updateBloodUnit(u.id, { ...u, quantity: newQty });
+          await updateBloodUnit(u.id, {
+            ...u,
+            quantity: newQty
+          });
         }
       }
 
@@ -387,20 +371,10 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       setBloodRequests((prev) =>
         prev.map((req) => (req.id === row.dbId ? { ...req, status: "Approved" } : req))
       );
-      Swal.fire({
-        icon: "success",
-        title: "Transfer Accepted",
-        text: `Blood unit transfer for ${row.patient} (${row.rawBloodGroup}, ${reqQty} Unit${reqQty > 1 ? 's' : ''}) accepted and inventory updated.`,
-        timer: 1600,
-        showConfirmButton: false,
-      });
+      toast.success(`Blood unit transfer for ${row.patient} accepted.`);
     } catch (err) {
       console.error("Failed to accept request:", err);
-      Swal.fire({
-        icon: "error",
-        title: "Error",
-        text: "Failed to approve blood unit transfer.",
-      });
+      toast.error("Failed to approve blood unit transfer.");
     }
   };
 
@@ -710,18 +684,11 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
 
     try {
       await deleteBloodUnit(id);
-      Swal.fire({
-        toast: true,
-        position: "top-end",
-        icon: "success",
-        title: `Unit ${unitId} deleted successfully.`,
-        showConfirmButton: false,
-        timer: 2000
-      });
+      toast.success(`Unit ${unitId} deleted successfully.`);
       if (fetchSamples) fetchSamples();
     } catch (err) {
       console.error(err);
-      Swal.fire("Error", "Failed to delete blood unit.", "error");
+      toast.error("Failed to delete blood unit.");
     }
   };
 
@@ -1087,19 +1054,12 @@ function DonorManagementTab() {
       } else {
         await registerDonor(payload);
       }
-      Swal.fire({
-        toast: true,
-        position: "top-end",
-        icon: "success",
-        title: editingDonorId ? "Donor updated successfully" : "Donor registered successfully",
-        showConfirmButton: false,
-        timer: 2000
-      });
+      toast.success(editingDonorId ? "Donor updated successfully" : "Donor registered successfully");
       handleCloseModal();
       fetchDonors();
     } catch (err) {
       console.error(err);
-      Swal.fire("Error", editingDonorId ? "Failed to update donor." : "Failed to register donor.", "error");
+      toast.error(editingDonorId ? "Failed to update donor." : "Failed to register donor.");
     } finally {
       setIsSaving(false);
     }
@@ -1154,18 +1114,11 @@ function DonorManagementTab() {
 
     try {
       await deleteDonor(id);
-      Swal.fire({
-        toast: true,
-        position: "top-end",
-        icon: "success",
-        title: `Donor ${name} deleted successfully.`,
-        showConfirmButton: false,
-        timer: 2000
-      });
+      toast.success(`Donor ${name} deleted successfully.`);
       fetchDonors();
     } catch (err) {
       console.error(err);
-      Swal.fire("Error", "Failed to delete donor.", "error");
+      toast.error("Failed to delete donor.");
     }
   };
 

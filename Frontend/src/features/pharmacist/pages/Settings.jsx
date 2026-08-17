@@ -47,10 +47,10 @@ export default function Settings() {
   } = usePharmacistPreferences();
 
   // Security & Privacy states
-  const [policyTimeout, setPolicyTimeout] = useState("30");
+  const [sessionTimeout, setSessionTimeout] = useState("30");
   const [trustedDevices, setTrustedDevices] = useState([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
-  const [twoFactor, setTwoFactor] = useState(true);
+  const [isMfaEnforced, setIsMfaEnforced] = useState(false);
 
   // Keep the profile form in sync with backend data so the user edits the latest values.
   useEffect(() => {
@@ -64,7 +64,13 @@ export default function Settings() {
     const loadPolicy = async () => {
       try {
         const policy = await getSecurityPolicy();
-        if (policy?.sessionTimeout) setPolicyTimeout(policy.sessionTimeout);
+        if (policy?.sessionTimeout) setSessionTimeout(policy.sessionTimeout);
+        
+        // Determine if MFA is enforced for Pharmacist
+        const enforcedRoles = policy?.mfaEnforcedRoles || "";
+        const globallyEnabled = policy?.mfaEnabledGlobally || false;
+        
+        setIsMfaEnforced(globallyEnabled || enforcedRoles.includes("PHARMACIST"));
       } catch (err) {
         console.error("Failed to load policy:", err);
       }

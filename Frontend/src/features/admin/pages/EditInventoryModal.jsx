@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import { Edit2, Boxes, DollarSign, Tag, Truck, Info, X, Save, ArrowLeft } from "lucide-react";
 import { updateInventoryItem, updateAdminInventoryMedicine } from "../../../services/adminService";
 
@@ -51,25 +51,25 @@ export default function EditInventoryModal({
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editForm.name.trim()) {
-      Swal.fire({ icon: "warning", title: "Missing Name", text: "Item name is required." });
+      toast.error("Item name is required.");
       return;
     }
     if (!editForm.category.trim()) {
-      Swal.fire({ icon: "warning", title: "Missing Category", text: "Category is required." });
+      toast.error("Category is required.");
       return;
     }
     if (editForm.stock === "" || Number(editForm.stock) < 0) {
-      Swal.fire({ icon: "warning", title: "Invalid Stock", text: "Stock must be a positive number." });
+      toast.error("Stock must be a positive number.");
       return;
     }
     if (editForm.cost === "" || Number(editForm.cost) < 0) {
-      Swal.fire({ icon: "warning", title: "Invalid Cost", text: "Unit price must be a positive number." });
+      toast.error("Unit price must be a positive number.");
       return;
     }
 
     const today = new Date().toISOString().split("T")[0];
     if (editForm.expirationDate && editForm.expirationDate < today) {
-      Swal.fire({ icon: "warning", title: "Invalid Expiration Date", text: "Expiration date cannot be in the past." });
+      toast.error("Expiration date cannot be in the past.");
       return;
     }
 
@@ -99,20 +99,13 @@ export default function EditInventoryModal({
         await updateInventoryItem(editingItem.id, updatedData);
       }
 
-      Swal.fire({
-        icon: "success",
-        title: "Item Updated",
-        text: `"${updatedData.name}" has been updated successfully.`,
-        confirmButtonColor: "#061E8A",
-        timer: 1500,
-        showConfirmButton: false
-      });
+      toast.success(`"${updatedData.name}" updated successfully.`);
 
       onSave(updatedData);
       setEditingItem(null);
     } catch (err) {
       console.error("Failed to update item:", err);
-      Swal.fire({ icon: "error", title: "Update Failed", text: "Failed to update database record." });
+      toast.error("Failed to update database record.");
     }
   };
 

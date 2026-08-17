@@ -63,6 +63,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/pharmacist/prescriptions", "/api/pharmacist/prescriptions/**").hasAnyRole("PHARMACIST", "ADMIN", "DOCTOR", "RECEPTIONIST", "NURSE")
                         // Role-based access control per URL prefix
                         .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/doctor/inpatients/admit", "/api/doctor/inpatients/admit/**").hasAnyRole("DOCTOR", "ADMIN", "RECEPTIONIST")
                         .requestMatchers("/api/doctor", "/api/doctor/**").hasAnyRole("DOCTOR", "ADMIN")
                         .requestMatchers("/api/nurse", "/api/nurse/**").hasAnyRole("NURSE", "ADMIN")
                         .requestMatchers("/api/pharmacist", "/api/pharmacist/**").hasAnyRole("PHARMACIST", "ADMIN", "DOCTOR", "RECEPTIONIST", "NURSE")

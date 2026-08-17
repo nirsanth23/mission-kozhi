@@ -46,13 +46,20 @@ public class InventoryItemController {
     }
 
     @DeleteMapping("/{id}")
-    public void deleteInventoryItem(@PathVariable Long id) {
-        inventoryItemService.deleteInventoryItem(id);
+    public void deleteInventoryItem(
+            @PathVariable Long id, 
+            @org.springframework.web.bind.annotation.RequestParam(value = "reason", required = false) String reason
+    ) {
+        inventoryItemService.deleteInventoryItem(id, reason);
     }
 
     @DeleteMapping("/{itemId}/batches/{batchId}")
-    public InventoryItem deleteStockBatch(@PathVariable Long itemId, @PathVariable Long batchId) {
-        return inventoryItemService.deleteStockBatch(itemId, batchId);
+    public InventoryItem deleteStockBatch(
+            @PathVariable Long itemId, 
+            @PathVariable Long batchId,
+            @org.springframework.web.bind.annotation.RequestParam(value = "reason", required = false) String reason
+    ) {
+        return inventoryItemService.deleteStockBatch(itemId, batchId, reason);
     }
 
     @PutMapping("/{itemId}/batches/{batchId}")
@@ -62,5 +69,13 @@ public class InventoryItemController {
             @RequestBody InventoryItemStockBatch batch
     ) {
         return inventoryItemService.updateStockBatch(itemId, batchId, batch);
+    }
+
+    @PostMapping("/{itemId}/batches/{batchId}/merge-return")
+    public InventoryItem mergeReturnBatch(
+            @PathVariable Long itemId,
+            @PathVariable Long batchId
+    ) {
+        return inventoryItemService.mergeReturnBatch(itemId, batchId);
     }
 }

@@ -79,8 +79,8 @@ const Patients = () => {
                 <th className="py-4 px-6 rounded-l-xl">Patient</th>
                 <th className="py-4 px-6">Contact</th>
                 <th className="py-4 px-6">Age</th>
-                <th className="py-4 px-6">Registered</th>
-                <th className="py-4 px-6">Admitted On</th>
+                <th className="py-4 px-6">Gender</th>
+                <th className="py-4 px-6">Inpatient</th>
                 <th className="py-4 px-6 text-center rounded-r-xl">Action</th>
               </tr>
             </thead>
@@ -123,16 +123,18 @@ const Patients = () => {
                       <span className="text-[13px] font-bold text-gray-700">{patient.age}</span>
                     </td>
 
-                    {/* Registered */}
+                    {/* Gender */}
                     <td className="py-4 px-6">
                       <span className="inline-flex items-center px-3 py-1 rounded-md bg-gray-50 text-[12px] font-bold text-gray-600 border border-gray-100">
-                        {patient.registeredDate}
+                        {patient.sex}
                       </span>
                     </td>
 
-                    {/* Admitted On */}
+                    {/* Inpatient */}
                     <td className="py-4 px-6">
-                      <span className="text-[13px] font-bold text-gray-600">{patient.admittedOnLabel}</span>
+                      <span className="text-[13px] font-bold text-gray-600">
+                        {patient.isInpatient ? 'Yes' : 'No'}
+                      </span>
                     </td>
 
                     {/* Action */}

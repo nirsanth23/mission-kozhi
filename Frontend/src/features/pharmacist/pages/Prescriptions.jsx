@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import { getPrescriptionRows } from "../utils/prescriptionViewModels.js";
+import { getPrescriptionRows, derivePriority } from "../utils/prescriptionViewModels.js";
+import { calculatePrescriptionBill } from "../utils/prescriptionBilling.js";
 import Swal from "sweetalert2";
 
 function normalizeStatus(value) {
@@ -33,6 +34,11 @@ function getRowDate(row) {
   const val = row.dispensedAt || row.queuedAt;
   if (val) {
     const parsed = new Date(val);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  if (row.date && /^\d{2}\/\d{2}\/\d{4}$/.test(row.date)) {
+    const [day, month, year] = row.date.split("/").map(Number);
+    const parsed = new Date(year, month - 1, day);
     if (!Number.isNaN(parsed.getTime())) return parsed;
   }
   if (row.dt && row.dt !== '-') {
@@ -119,13 +125,15 @@ export default function Prescriptions() {
   // Resolve all datasets into standard view-models
   const allPendingRows = useMemo(
     () => {
-      const rows = getPrescriptionRows("pending", pendingPrescriptions, patientHistory, medicines);
+      const rows = getPrescriptionRows("pending", pendingPrescriptions, patientHistory, medicines)
+        .filter((row) => !normalizeStatus(row.status).includes("CANCEL") && !Boolean(row.deleted) && !normalizeStatus(row.status).includes("DISPENSED") && !normalizeStatus(row.status).includes("FINISHED"));
       return rows.slice().sort((a, b) => {
-        const priorityOrder = { CRITICAL: 1, URGENT: 2, ROUTINE: 3 };
+        const priorityOrder = { CRITICAL: 1, EMERGENCY: 1, URGENT: 2, HIGH: 2, ROUTINE: 3 };
         const pA = priorityOrder[a.priority] || 3;
         const pB = priorityOrder[b.priority] || 3;
         if (pA !== pB) return pA - pB;
-        return getRowDate(b) - getRowDate(a);
+        // FIFO order: prescribed earliest first at the top
+        return getRowDate(a) - getRowDate(b);
       });
     },
     [pendingPrescriptions, patientHistory, medicines]
@@ -133,27 +141,44 @@ export default function Prescriptions() {
 
   const allFinishedRows = useMemo(
     () => {
-      const rows = getPrescriptionRows("finished", pendingPrescriptions, patientHistory, medicines);
+      const rows = getPrescriptionRows("finished", pendingPrescriptions, patientHistory, medicines)
+        .filter((row) => !normalizeStatus(row.status).includes("CANCEL") && !Boolean(row.deleted) && (normalizeStatus(row.status).includes("DISPENSED") || normalizeStatus(row.status).includes("FINISHED") || normalizeStatus(row.status).includes("COMPLETE")));
       return rows.slice().sort((a, b) => getRowDate(b) - getRowDate(a));
+    },
+    [pendingPrescriptions, patientHistory, medicines]
+  );
+
+  const allCancelledRows = useMemo(
+    () => {
+      const combined = [...pendingPrescriptions, ...patientHistory];
+      const rows = combined.filter((row) => normalizeStatus(row.status).includes("CANCEL") || Boolean(row.deleted));
+      const uniqueMap = new Map();
+      rows.forEach((r) => {
+        const key = r.dbId || r.pid;
+        if (key && !uniqueMap.has(key)) uniqueMap.set(key, r);
+      });
+      return Array.from(uniqueMap.values())
+        .map((r) => ({
+          ...r,
+          priority: derivePriority(r),
+          bill: calculatePrescriptionBill(r.items, medicines),
+        }))
+        .sort((a, b) => getRowDate(b) - getRowDate(a));
     },
     [pendingPrescriptions, patientHistory, medicines]
   );
 
   // Combine both arrays to compute dynamic totals and handle the "All" view option
   const allCombinedRows = useMemo(() => {
-    const combined = [...allPendingRows, ...allFinishedRows];
+    const combined = [...allPendingRows, ...allFinishedRows, ...allCancelledRows];
     return combined.sort((a, b) => getRowDate(b) - getRowDate(a));
-  }, [allPendingRows, allFinishedRows]);
+  }, [allPendingRows, allFinishedRows, allCancelledRows]);
 
   // Map backend stats dynamically into the dashboard metric card logic
-  const totalCount = allCombinedRows.length;
   const pendingCount = allPendingRows.length;
   const finishedCount = allFinishedRows.length;
-
-  const cancelledCount = useMemo(
-    () => allCombinedRows.filter((row) => normalizeStatus(row.status).includes("CANCEL")).length,
-    [allCombinedRows]
-  );
+  const cancelledCount = allCancelledRows.length;
+  const totalCount = allCombinedRows.length;
 
   const onHoldCount = useMemo(
     () => allCombinedRows.filter((row) => normalizeStatus(row.status).includes("HOLD")).length,
@@ -166,18 +191,18 @@ export default function Prescriptions() {
   );
 
   const pendingCriticalCount = useMemo(
-    () => allPendingRows.filter((row) => row.priority === "CRITICAL").length,
+    () => allPendingRows.filter((row) => row.priority === "CRITICAL" || row.priority === "EMERGENCY").length,
     [allPendingRows]
   );
 
   const pendingUrgentCount = useMemo(
-    () => allPendingRows.filter((row) => row.priority === "URGENT").length,
+    () => allPendingRows.filter((row) => row.priority === "URGENT" || row.priority === "HIGH").length,
     [allPendingRows]
   );
 
   const totalBilledAmount = useMemo(
-    () => patientHistory.reduce((sum, entry) => sum + (entry.billedAmount || 0), 0),
-    [patientHistory]
+    () => allFinishedRows.reduce((sum, entry) => sum + (entry.billedAmount || 0), 0),
+    [allFinishedRows]
   );
 
   const shiftLabel = useMemo(() => {
@@ -192,7 +217,7 @@ export default function Prescriptions() {
     let source = allCombinedRows;
     if (activeTab === "pending") source = allPendingRows;
     if (activeTab === "finished") source = allFinishedRows;
-    if (activeTab === "cancelled") source = allCombinedRows.filter((row) => normalizeStatus(row.status).includes("CANCEL"));
+    if (activeTab === "cancelled") source = allCancelledRows;
     if (activeTab === "onhold") source = allCombinedRows.filter((row) => normalizeStatus(row.status).includes("HOLD"));
 
     return source.filter((row) => {
@@ -205,8 +230,9 @@ export default function Prescriptions() {
       const matchPriority = !selectedPriority || row.priority === selectedPriority;
       const matchDoctor = !selectedDoctor || row.doctor === selectedDoctor;
       const matchPayment = !selectedPayment || row.paymentType === selectedPayment;
-      const matchStartDate = !startDate || new Date(row.dt) >= new Date(startDate);
-      const matchEndDate = !endDate || new Date(row.dt) <= new Date(endDate);
+      const rowDate = getRowDate(row);
+      const matchStartDate = !startDate || rowDate >= new Date(startDate + "T00:00:00");
+      const matchEndDate = !endDate || rowDate <= new Date(endDate + "T23:59:59.999");
 
       return (
         matchSearch &&
@@ -217,7 +243,7 @@ export default function Prescriptions() {
         matchEndDate
       );
     });
-  }, [activeTab, allCombinedRows, allPendingRows, allFinishedRows, searchTerm, selectedPriority, selectedDoctor, selectedPayment, startDate, endDate]);
+  }, [activeTab, allCombinedRows, allPendingRows, allFinishedRows, allCancelledRows, searchTerm, selectedPriority, selectedDoctor, selectedPayment, startDate, endDate]);
 
   // Slicing pagination windows
   const totalPages = Math.ceil(filteredRows.length / rowsPerPage) || 1;
@@ -254,7 +280,7 @@ export default function Prescriptions() {
         <div>
           <h1 className="text-3xl font-extrabold text-[#061E8A]">Prescription list</h1>
           <p className="text-slate-500 mt-1 font-medium text-sm">
-            Overview for {formatOverviewDate()} • <span className="text-slate-400">Shift: {shiftLabel} (Inpatient)</span>
+            Overview for {formatOverviewDate()}
           </p>
         </div>
         <div>
@@ -511,9 +537,14 @@ export default function Prescriptions() {
                   statusStyles = "bg-amber-50 text-amber-600 border border-amber-100";
                 }
 
-                const detailRoute = isRowPending
-                  ? `/prescription/${row.pid}?id=${row.dbId}`
-                  : `/prescription/${row.pid}?source=finished&id=${row.dbId}`;
+                const isRowCancelled = normStatus.includes("CANCEL") || Boolean(row.deleted);
+                const isRowDispensed = normStatus.includes("DISPENSED") || normStatus.includes("FINISHED");
+
+                const detailRoute = isRowCancelled
+                  ? `/prescription/${row.pid}?source=cancelled&id=${row.dbId}`
+                  : isRowDispensed
+                    ? `/prescription/${row.pid}?source=finished&id=${row.dbId}`
+                    : `/prescription/${row.pid}?id=${row.dbId}`;
 
                 const formattedDate = row.dt && row.dt !== '-'
                   ? row.dt

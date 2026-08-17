@@ -26,7 +26,24 @@ public class AppointmentManagementService {
     @Autowired
     private DoctorDutyConsultationRepository dutyConsultationRepository;
 
+    public void syncPastAppointments() {
+        String todayStr = LocalDate.now().toString();
+        try {
+            List<PatientAppointment> all = appointmentManagementRepository.findAll();
+            for (PatientAppointment a : all) {
+                if ("Scheduled".equalsIgnoreCase(a.getStatus())) {
+                    String d = a.getAppointmentDate();
+                    if (d != null && !d.trim().isEmpty() && d.trim().compareTo(todayStr) < 0) {
+                        a.setStatus("Cancelled");
+                        appointmentManagementRepository.save(a);
+                    }
+                }
+            }
+        } catch (Exception e) {}
+    }
+
     public AppointmentManagementDashboardDto getDashboard(String date, String dept) {
+        syncPastAppointments();
         String targetDate = (date != null && !date.isEmpty()) ? date : LocalDate.now().toString();
 
         List<PatientAppointment> dayAppointments;
@@ -36,7 +53,7 @@ public class AppointmentManagementService {
             dayAppointments = appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(targetDate);
         }
 
-        List<PatientAppointment> allAppointments = appointmentManagementRepository.findAll();
+        List<PatientAppointment> allAppointments = appointmentManagementRepository.findAllByOrderByAppointmentDateDescAppointmentTimeAsc();
 
         List<Doctor> allDoctors = doctorRepository.findAll();
         Set<String> activeDoctorNames = dayAppointments.stream()
@@ -151,6 +168,7 @@ public class AppointmentManagementService {
     }
 
     public List<PatientAppointment> getFilteredAppointments(String date, String status) {
+        syncPastAppointments();
         if (date != null && !date.isEmpty() && status != null && !status.isEmpty()) {
             return appointmentManagementRepository.findByAppointmentDateAndStatus(date, status);
         } else if (date != null && !date.isEmpty()) {
@@ -158,6 +176,6 @@ public class AppointmentManagementService {
         } else if (status != null && !status.isEmpty()) {
             return appointmentManagementRepository.findByStatus(status);
         }
-        return appointmentManagementRepository.findAll();
+        return appointmentManagementRepository.findAllByOrderByAppointmentDateDescAppointmentTimeAsc();
     }
 }
