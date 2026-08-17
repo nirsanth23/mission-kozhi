@@ -39,11 +39,33 @@ export function derivePriority(item) {
   return "ROUTINE";
 }
 
+export function getPriorityRank(priority) {
+  const norm = String(priority || "").trim().toUpperCase();
+  if (norm === "CRITICAL" || norm === "EMERGENCY") return 1;
+  if (norm === "URGENT" || norm === "HIGH") return 2;
+  return 3; // ROUTINE, NORMAL, etc.
+}
+
 export function getPrescriptionRows(activeTab, pendingPrescriptions = [], patientHistory = [], medicines = []) {
-  const list = activeTab === "pending" ? pendingPrescriptions : patientHistory;
+  const isPending = activeTab === "pending";
+  const list = isPending ? pendingPrescriptions : patientHistory;
 
   return [...list]
-    .sort((a, b) => getRowTimestamp(a) - getRowTimestamp(b))
+    .sort((a, b) => {
+      if (isPending) {
+        // Critical / Emergency prescriptions are displayed at the very top
+        const rankA = getPriorityRank(derivePriority(a));
+        const rankB = getPriorityRank(derivePriority(b));
+        if (rankA !== rankB) {
+          return rankA - rankB; // Lower rank number = higher visual priority (Critical at top)
+        }
+        // FIFO order: Earliest prescribed first at the top
+        return getRowTimestamp(a) - getRowTimestamp(b);
+      } else {
+        // Finished history: Most recently dispensed first
+        return getRowTimestamp(b) - getRowTimestamp(a);
+      }
+    })
     .map((item) => ({
       ...item,
       priority: derivePriority(item),
@@ -66,15 +88,29 @@ export function resolvePrescriptionDetailsData({
     ? patientHistory.find((h) => h.dbId === historyId)
     : patientHistory.find((h) => h.pid === pid);
 
+  const isCancelledView = source === "cancelled";
   const isFinishedView = source === "finished";
-  const data = isFinishedView ? historyData : (pendingData || historyData);
-  const isDispensed = isFinishedView || (!pendingData && Boolean(historyData));
+
+  let data = null;
+  if (isCancelledView) {
+    data = historyData || pendingData;
+  } else if (isFinishedView) {
+    data = historyData;
+  } else {
+    data = pendingData || historyData;
+  }
+
+  const normStatus = String(data?.status || "").toUpperCase();
+  const isCancelled = isCancelledView || normStatus.includes("CANCEL") || Boolean(data?.deleted);
+  const isDispensed = !isCancelled && (isFinishedView || normStatus.includes("DISPENSED") || normStatus.includes("FINISHED") || (!pendingData && Boolean(historyData)));
 
   return {
     pendingData,
     historyData,
     data,
     isDispensed,
+    isCancelled,
     isFinishedView,
+    isCancelledView,
   };
 }

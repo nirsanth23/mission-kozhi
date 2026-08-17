@@ -114,6 +114,7 @@ public class PrescriptionService {
             String strength = "";
             String dosageForm = "";
             String expiryDate = "";
+            int availableStock = 0;
             if (item.getMedicineName() != null) {
                 Optional<com.hms.Backend.pharmacist.model.Medicine> medOpt = medicineRepository.findByNameIgnoreCase(item.getMedicineName().trim());
                 if (medOpt.isPresent()) {
@@ -124,6 +125,11 @@ public class PrescriptionService {
                     expiryDate = (med.getStockBatches() != null && !med.getStockBatches().isEmpty()) 
                         ? med.getStockBatches().get(0).getExpiryDate() 
                         : "";
+                    if (med.getStockBatches() != null) {
+                        availableStock = med.getStockBatches().stream()
+                                .mapToInt(b -> b.getQuantity() != null ? Math.max(0, b.getQuantity()) : 0)
+                                .sum();
+                    }
                 }
             }
             itemDto.setUnitPrice(unitPrice);
@@ -133,6 +139,7 @@ public class PrescriptionService {
             itemDto.setStrength(strength);
             itemDto.setDosageForm(dosageForm);
             itemDto.setExpiryDate(expiryDate);
+            itemDto.setAvailableStock(availableStock);
             return itemDto;
         }).toList();
 
@@ -155,13 +162,40 @@ public class PrescriptionService {
     }
 
     // Keep pending and finished endpoints separate so each client view can be fetched independently.
+    // Pending prescriptions follow Critical-first, then FIFO (prescribed first / oldest timestamp at the top).
     public List<PrescriptionDto> getPendingPrescriptions() {
         return prescriptionRepository
-                .findByStatusOrderBySentToPharmacyAtDesc("SENT_TO_PHARMACY")
+                .findAll()
                 .stream()
-                .filter(p -> p.getDeleted() == null || !p.getDeleted())
+                .filter(p -> (p.getDeleted() == null || !p.getDeleted()) && "SENT_TO_PHARMACY".equalsIgnoreCase(p.getStatus()))
+                .sorted((a, b) -> {
+                    int pA = getPriorityRank(a.getPriority());
+                    int pB = getPriorityRank(b.getPriority());
+                    if (pA != pB) {
+                        return Integer.compare(pA, pB);
+                    }
+                    if (a.getSentToPharmacyAt() != null && b.getSentToPharmacyAt() != null) {
+                        int timeCmp = a.getSentToPharmacyAt().compareTo(b.getSentToPharmacyAt());
+                        if (timeCmp != 0) return timeCmp;
+                    } else if (a.getSentToPharmacyAt() != null) {
+                        return -1;
+                    } else if (b.getSentToPharmacyAt() != null) {
+                        return 1;
+                    }
+                    Long idA = a.getId() != null ? a.getId() : 0L;
+                    Long idB = b.getId() != null ? b.getId() : 0L;
+                    return Long.compare(idA, idB);
+                })
                 .map(this::toDto)
                 .toList();
+    }
+
+    private int getPriorityRank(String priority) {
+        if (priority == null) return 3;
+        String p = priority.trim().toUpperCase();
+        if (p.equals("CRITICAL") || p.equals("EMERGENCY")) return 1;
+        if (p.equals("URGENT") || p.equals("HIGH")) return 2;
+        return 3;
     }
 
     public List<PrescriptionDto> getFinishedPrescriptions() {
@@ -187,6 +221,13 @@ public class PrescriptionService {
         // Stamp update time whenever pharmacy touches status so history views have a reliable timeline.
         String previousStatus = prescription.getStatus();
         String status = extractStatus(payload);
+
+        // Validate stock availability before changing status to DISPENSED
+        if ("DISPENSED".equalsIgnoreCase(status) && !"DISPENSED".equalsIgnoreCase(previousStatus)) {
+            validateStockForPrescription(prescription);
+            deductStockForPrescription(prescription);
+        }
+
         prescription.setStatus(status);
         prescription.setUpdatedAt(LocalDateTime.now());
 
@@ -195,13 +236,47 @@ public class PrescriptionService {
             prescription.setBilledAmount(billedAmount);
         }
 
-        // Deduct stock for every dispensed medicine only on the first DISPENSED transition
-        // to avoid double-deducting if the endpoint is called again on an already-dispensed prescription.
-        if ("DISPENSED".equalsIgnoreCase(status) && !"DISPENSED".equalsIgnoreCase(previousStatus)) {
-            deductStockForPrescription(prescription);
-        }
-
         return toDto(prescriptionRepository.save(prescription));
+    }
+
+    /**
+     * Validate that all prescribed items have sufficient stock available in inventory.
+     * Throws ResponseStatusException if any item exceeds the available stock.
+     */
+    private void validateStockForPrescription(Prescription prescription) {
+        if (prescription.getItems() == null) return;
+
+        for (com.hms.Backend.pharmacist.model.PrescriptionItem item : prescription.getItems()) {
+            String medicineName = item.getMedicineName();
+            if (medicineName == null || medicineName.isBlank()) continue;
+
+            int requiredQty = (int) Math.round(parseQuantity(item.getQuantity()));
+            if (requiredQty <= 0) continue;
+
+            Optional<Medicine> medOpt = medicineRepository.findByNameIgnoreCase(medicineName.trim());
+            if (medOpt.isEmpty()) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot dispense: Medicine '" + medicineName + "' is not registered in pharmacy inventory."
+                );
+            }
+
+            Medicine medicine = medOpt.get();
+            List<MedicineStock> batches = medicine.getStockBatches();
+            int totalAvailable = 0;
+            if (batches != null) {
+                totalAvailable = batches.stream()
+                        .mapToInt(b -> b.getQuantity() != null ? Math.max(0, b.getQuantity()) : 0)
+                        .sum();
+            }
+
+            if (requiredQty > totalAvailable) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot dispense prescription: Insufficient inventory stock for '" + medicineName + "'. Prescribed: " + requiredQty + ", Available in pharmacy: " + totalAvailable
+                );
+            }
+        }
     }
 
     /**

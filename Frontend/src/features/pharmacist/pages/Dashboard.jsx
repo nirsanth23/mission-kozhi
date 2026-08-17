@@ -160,13 +160,13 @@ export default function Dashboard() {
     () => {
       return [...pendingPrescriptions]
         .sort((a, b) => {
-          const priorityOrder = { CRITICAL: 1, URGENT: 2, ROUTINE: 3 };
+          const priorityOrder = { CRITICAL: 1, EMERGENCY: 1, URGENT: 2, HIGH: 2, ROUTINE: 3 };
           const pA = priorityOrder[derivePriority(a)] || 3;
           const pB = priorityOrder[derivePriority(b)] || 3;
           if (pA !== pB) return pA - pB;
 
-          const aTime = a.queuedAt ? new Date(a.queuedAt).getTime() : Number.MAX_SAFE_INTEGER;
-          const bTime = b.queuedAt ? new Date(b.queuedAt).getTime() : Number.MAX_SAFE_INTEGER;
+          const aTime = a.queuedAt ? new Date(a.queuedAt).getTime() : (a.dbId || Number.MAX_SAFE_INTEGER);
+          const bTime = b.queuedAt ? new Date(b.queuedAt).getTime() : (b.dbId || Number.MAX_SAFE_INTEGER);
           return aTime - bTime;
         })
         .slice(0, 5)
