@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import toast from "react-hot-toast";
 import { ArrowLeft, Save, X, Info, Droplet, Beaker, ClipboardList, Thermometer, Calendar, UserPlus, Plus } from "lucide-react";
-import Swal from "sweetalert2";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { createBloodUnit, getBloodUnitById, updateBloodUnit, getAllDonors, getAllBloodUnits, registerDonor } from "../../../services/adminService";
 
@@ -268,39 +268,14 @@ export default function AddBloodUnit() {
         timer: 1800,
         showConfirmButton: false
       });
+      toast.success(`Donor ${newDonor.name} registered successfully.`);
     } catch (err) {
       console.error("Failed to register donor:", err);
-      HospitalAlert.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to register donor.'
-      });
+      toast.error('Failed to register donor.');
     } finally {
       setIsRegisteringDonor(false);
     }
   };
-
-  // Premium Hospital-Themed Alert Mixin
-  const HospitalAlert = Swal.mixin({
-    width: '320px',
-    padding: '1.5rem',
-    color: '#0f172a',
-    borderRadius: '12px',
-    confirmButtonColor: '#061E8A',
-    confirmButtonText: 'Continue',
-    customClass: {
-      popup: 'shadow-2xl border border-gray-100 font-sans',
-      title: 'text-lg font-bold tracking-tight',
-      htmlContainer: 'text-sm text-gray-500 font-medium'
-    },
-    buttonsStyling: true,
-    showClass: {
-      popup: 'animate__animated animate__fadeIn animate__faster'
-    },
-    hideClass: {
-      popup: 'animate__animated animate__fadeOut animate__faster'
-    }
-  });
 
   // Generate unique blood unit ID and set defaults on mount, or load details if in Edit Mode
   useEffect(() => {
@@ -326,11 +301,8 @@ export default function AddBloodUnit() {
           setTimeout(() => setInitialLoadDone(true), 50);
         } catch (err) {
           console.error(err);
-          HospitalAlert.fire({
-            icon: "error",
-            title: "Error",
-            text: "Failed to load blood unit details."
-          }).then(() => navigate("/admin/blood-bank"));
+          toast.error("Failed to load blood unit details.");
+          navigate("/admin/blood-bank");
         }
       };
       loadDetails();
@@ -473,22 +445,11 @@ export default function AddBloodUnit() {
         await createBloodUnit(bloodUnitPayload);
       }
 
-      HospitalAlert.fire({
-        icon: 'success',
-        title: isEdit ? 'Blood Unit Updated' : 'Blood Unit Registered',
-        text: `Blood Unit ${form.unitId} (${form.bloodGroup}) ${isEdit ? 'updated' : 'registered'} successfully in storage.`,
-        timer: 1800,
-        showConfirmButton: false
-      }).then(() => {
-        navigate("/admin/blood-bank");
-      });
+      toast.success(`Blood Unit ${form.unitId} (${form.bloodGroup}) ${isEdit ? 'updated' : 'registered'} successfully.`);
+      navigate("/admin/blood-bank");
     } catch (err) {
       console.error(err);
-      HospitalAlert.fire({
-        icon: 'error',
-        title: 'Error',
-        text: isEdit ? 'Failed to update blood unit.' : 'Failed to write blood unit to database.'
-      });
+      toast.error(isEdit ? 'Failed to update blood unit.' : 'Failed to register blood unit.');
     } finally {
       setIsSaving(false);
     }

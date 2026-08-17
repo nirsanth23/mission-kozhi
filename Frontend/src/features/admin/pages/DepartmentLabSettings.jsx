@@ -16,7 +16,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import toast from 'react-hot-toast';
 import AdminConfirmModal from '../components/AdminConfirmModal';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
@@ -72,29 +72,25 @@ function DepartmentLabSettings() {
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [viewDetailsTarget, setViewDetailsTarget] = useState(null);
   
   // Local state for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8; // changed from 6 to 8
 
   const fetchData = async () => {
-    setLoading(true);
-    setError('');
     try {
+      setLoading(true);
       const [deptRes, statsRes] = await Promise.all([
         axios.get(`${API_BASE_URL}/api/admin/settings/departments`, { headers: getHeaders() }),
-        axios.get(`${API_BASE_URL}/api/admin/settings/departments/dashboard`, { headers: getHeaders() }).catch(() => ({ data: null }))
+        axios.get(`${API_BASE_URL}/api/admin/settings/departments/dashboard`, { headers: getHeaders() }).catch(() => ({ data: {} }))
       ]);
-      
-      if (deptRes.data && Array.isArray(deptRes.data)) {
-        setDepartments(deptRes.data);
-      }
-      if (statsRes.data) {
-        setStats(statsRes.data);
-      }
+      setDepartments(deptRes.data || []);
+      setStats(statsRes.data || {});
+      setError('');
     } catch (err) {
-      console.error('Error fetching department data:', err);
-      setError('Could not load departments. Please check backend connection.');
+      console.error(err);
+      setError('Failed to fetch departments data.');
     } finally {
       setLoading(false);
     }
@@ -104,13 +100,7 @@ function DepartmentLabSettings() {
     fetchData();
   }, []);
 
-  // Modal logic removed, handled by AddDepartment.jsx
-
-  const deleteDepartment = (dept) => {
-    setDeleteTarget(dept);
-  };
-
-  const confirmDeleteDepartmentAction = async (reason) => {
+  const confirmDeleteAction = async () => {
     if (!deleteTarget) return;
     const { id, name } = deleteTarget;
     setDeleteTarget(null);
@@ -125,21 +115,9 @@ function DepartmentLabSettings() {
         totalDepartments: Math.max(0, prev.totalDepartments - 1)
       }));
 
-      Swal.fire({
-        icon: 'success',
-        title: 'Deleted!',
-        text: `Department "${name}" has been deleted.`,
-        timer: 1500,
-        showConfirmButton: false,
-        backdrop: false
-      });
+      toast.success(`Department "${name}" deleted.`);
     } catch {
-      Swal.fire({
-        icon: 'error',
-        title: 'Delete Failed',
-        text: 'Could not delete department.',
-        confirmButtonColor: '#D84B4B'
-      });
+      toast.error('Could not delete department.');
     }
   };
 
@@ -379,22 +357,7 @@ function DepartmentLabSettings() {
                       <div className="flex items-center justify-end gap-3.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            Swal.fire({
-                              title: `Department: ${row.name}`,
-                              html: `
-                                <div class="text-left space-y-2 text-[14px]">
-                                  <p><strong>Type:</strong> ${row.type}</p>
-                                  <p><strong>HOD/Incharge:</strong> ${row.hodName || 'Not assigned'}</p>
-                                  <p><strong>Staff Breakdown:</strong> ${docs} Doctors, ${nurses} Nurses (Total: ${row.totalStaff || (docs+nurses)})</p>
-                                  <p><strong>Status:</strong> ${row.status.toUpperCase()}</p>
-                                  <p class="mt-2 text-slate-500"><strong>Description:</strong><br/>${row.description || 'No description provided.'}</p>
-                                </div>
-                              `,
-                              confirmButtonColor: '#0F2E6B',
-                              confirmButtonText: 'Close'
-                            });
-                          }}
+                          onClick={() => setViewDetailsTarget(row)}
                           className="text-slate-400 hover:text-slate-600 transition cursor-pointer"
                           title="View Details"
                         >
@@ -410,7 +373,7 @@ function DepartmentLabSettings() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => deleteDepartment(row)}
+                          onClick={() => setDeleteTarget(row)}
                           className="text-slate-400 hover:text-[#D84B4B] transition cursor-pointer"
                           title="Delete"
                         >
@@ -539,12 +502,7 @@ function DepartmentLabSettings() {
           <button 
             type="button"
             className="w-full mt-6 bg-white hover:bg-blue-50 text-[#0F2E6B] text-[13.5px] font-bold py-3 rounded-xl shadow-md transition active:scale-98 cursor-pointer"
-            onClick={() => Swal.fire({
-              title: 'Staffing Schedules',
-              text: 'Redirecting to duty schedules settings...',
-              icon: 'info',
-              confirmButtonColor: '#0F2E6B'
-            })}
+            onClick={() => navigate('/duty-schedule')}
           >
             View Schedules
           </button>
@@ -552,7 +510,29 @@ function DepartmentLabSettings() {
 
       </div>
 
-      {/* Modal removed - now using dedicated AddDepartment page */}
+      <AdminConfirmModal
+        open={!!viewDetailsTarget}
+        title={`Department: ${viewDetailsTarget?.name}`}
+        message={
+          viewDetailsTarget ? (
+            <span className="block text-left space-y-1.5 text-xs text-slate-600">
+              <span className="block"><strong>Type:</strong> {viewDetailsTarget.type}</span>
+              <span className="block"><strong>HOD / Incharge:</strong> {viewDetailsTarget.hodName || 'Not assigned'}</span>
+              <span className="block"><strong>Staff Breakdown:</strong> {viewDetailsTarget.totalDoctors || 0} Doctors, {viewDetailsTarget.totalNurses || 0} Nurses</span>
+              <span className="block"><strong>Status:</strong> <span className="uppercase font-bold text-emerald-600">{viewDetailsTarget.status}</span></span>
+              {viewDetailsTarget.description && (
+                <span className="block pt-1 text-slate-500 italic">"{viewDetailsTarget.description}"</span>
+              )}
+            </span>
+          ) : ""
+        }
+        hideCancel={true}
+        confirmText="Close"
+        confirmColor="bg-[#061E8A] hover:bg-[#04155f]"
+        iconType="info"
+        onConfirm={() => setViewDetailsTarget(null)}
+        onCancel={() => setViewDetailsTarget(null)}
+      />
 
       <AdminConfirmModal
         open={!!deleteTarget}
@@ -570,7 +550,7 @@ function DepartmentLabSettings() {
           { value: "Incorrect Entry", label: "Incorrect Entry" },
           { value: "Other", label: "Other (Specify...)" }
         ]}
-        onConfirm={confirmDeleteDepartmentAction}
+        onConfirm={confirmDeleteAction}
         onCancel={() => setDeleteTarget(null)}
       />
     </section>

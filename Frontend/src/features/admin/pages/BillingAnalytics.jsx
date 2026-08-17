@@ -3,7 +3,7 @@ import {
   DollarSign, ShieldCheck, FileText, TrendingUp, Search, Receipt,
   CheckCircle, AlertCircle, Clock, ChevronLeft, ChevronRight, Edit,
   FileDown, Percent, Shield, Plus, X, ArrowUpRight, ArrowDownRight,
-  Filter, Bell, Printer, User
+  Filter, Bell, Printer, User, Pill, UserCheck, Stethoscope
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
@@ -27,7 +27,13 @@ export default function BillingAnalytics() {
   const [stats, setStats] = useState({
     dailyCollections: 0,
     outstandingInvoicesCount: 0,
-    revenueTrends: []
+    revenueTrends: [],
+    pharmacyTodayRevenue: 0,
+    pharmacyTotalRevenue: 0,
+    outpatientTotalBilling: 0,
+    outpatientConsultationBilling: 0,
+    outpatientLabBilling: 0,
+    outpatientExtraServicesBilling: 0
   });
   const [loading, setLoading] = useState(true);
 
@@ -51,10 +57,81 @@ export default function BillingAnalytics() {
         getBillingTransactions(0, 50).catch(() => ({ data: { content: [] } }))
       ]);
 
+      let pharmacyTodayRevenue = dashRes.data?.pharmacyTodayRevenue;
+      let pharmacyTotalRevenue = dashRes.data?.pharmacyTotalRevenue;
+
+      if (pharmacyTodayRevenue === undefined || pharmacyTodayRevenue === null) {
+        try {
+          const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+          const pharmRes = await fetch("/api/pharmacist/prescriptions/finished", {
+            headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {}
+          });
+          if (pharmRes.ok) {
+            const list = await pharmRes.json();
+            if (Array.isArray(list)) {
+              const now = new Date();
+              const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+              const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+
+              const todayEntries = list.filter((p) => {
+                const dateVal = p.dispensedAt || p.updatedAt || p.sentToPharmacyAt;
+                if (!dateVal) return false;
+                const d = new Date(dateVal);
+                return d >= todayStart && d < todayEnd;
+              });
+
+              pharmacyTodayRevenue = todayEntries.reduce((sum, p) => sum + Number(p.billedAmount || 0), 0);
+              pharmacyTotalRevenue = list.reduce((sum, p) => sum + Number(p.billedAmount || 0), 0);
+            }
+          }
+        } catch (e) {
+          pharmacyTodayRevenue = 0;
+          pharmacyTotalRevenue = 0;
+        }
+      }
+
+      // Outpatient Billings: Consultation + Lab + Extra Services from Receptionist
+      let outpatientBilling = dashRes.data?.outpatientTotalBilling;
+      let consultBilling = dashRes.data?.outpatientConsultationBilling;
+      let labBilling = dashRes.data?.outpatientLabBilling;
+      let extraBilling = dashRes.data?.outpatientExtraServicesBilling;
+
+      if (outpatientBilling === undefined || outpatientBilling === null || outpatientBilling === 0) {
+        try {
+          const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+          const authH = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+          const [consultRes, labRes, labPayRes, extraRes] = await Promise.all([
+            fetch("/api/receptionist/consultation-billing", { headers: authH }).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch("/api/receptionist/lab-billing", { headers: authH }).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch("/api/receptionist/lab-test-payments", { headers: authH }).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch("/api/receptionist/nurse-service-payments", { headers: authH }).then(r => r.ok ? r.json() : []).catch(() => [])
+          ]);
+
+          const cSum = (Array.isArray(consultRes) ? consultRes : []).reduce((acc, c) => acc + Number(c.amount || 0), 0);
+          const lSum = (Array.isArray(labRes) ? labRes : []).reduce((acc, l) => acc + Number(l.amount || 0), 0) +
+                        (Array.isArray(labPayRes) ? labPayRes : []).reduce((acc, l) => acc + Number(l.amount || 0), 0);
+          const eSum = (Array.isArray(extraRes) ? extraRes : []).reduce((acc, e) => acc + Number(e.amount || 0), 0);
+
+          consultBilling = cSum;
+          labBilling = lSum;
+          extraBilling = eSum;
+          outpatientBilling = cSum + lSum + eSum;
+        } catch (e) {
+          outpatientBilling = 0;
+        }
+      }
+
       setStats({
         dailyCollections: dashRes.data?.dailyCollections || 0,
         outstandingInvoicesCount: dashRes.data?.outstandingInvoicesCount || 0,
-        revenueTrends: dashRes.data?.revenueTrends || []
+        revenueTrends: dashRes.data?.revenueTrends || [],
+        pharmacyTodayRevenue: Number(pharmacyTodayRevenue || 0),
+        pharmacyTotalRevenue: Number(pharmacyTotalRevenue || 0),
+        outpatientTotalBilling: Number(outpatientBilling || 0),
+        outpatientConsultationBilling: Number(consultBilling || 0),
+        outpatientLabBilling: Number(labBilling || 0),
+        outpatientExtraServicesBilling: Number(extraBilling || 0)
       });
 
       setInvoices(invRes.data?.content || []);
@@ -80,10 +157,12 @@ export default function BillingAnalytics() {
   // --- Handlers ---
   const handleKPIFilter = (filterType) => {
     switch (filterType) {
+      case 'Outpatient': setInvSearch("Consultation"); break;
       case 'Outstanding': setInvStatusFilter("Pending"); break;
       case 'Overdue': setInvStatusFilter("Overdue"); break;
       case 'Refunds': setTxnSearch("Refund"); break;
-      case 'All': setInvStatusFilter("All"); setTxnSearch(""); break;
+      case 'Pharmacy': setInvSearch("Pharmacy"); break;
+      case 'All': setInvStatusFilter("All"); setTxnSearch(""); setInvSearch(""); break;
       default: break;
     }
     toast.success(`Filtered by ${filterType}`);
@@ -118,35 +197,72 @@ export default function BillingAnalytics() {
     setLockInvoiceTarget(null);
 
     try {
-      const res = await lockInvoice(invoiceId);
-      setInvoices(invoices.map(i => i.id === invoiceId ? res.data : i));
-      if (selectedInvoice?.id === invoiceId) {
-        setSelectedInvoice(res.data);
-      }
-      toast.success("Invoice locked securely.");
-    } catch (err) {
+      await lockInvoice(invoiceId);
+      toast.success(`Invoice ${selectedInvoice?.invoiceNumber || invoiceId} locked.`);
+      loadData();
+    } catch (e) {
       toast.error("Failed to lock invoice.");
     }
   };
 
-  const handlePrintReceipt = () => {
-    window.print();
+  const handleProcessPaymentSubmit = async (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const invoiceId = selectedInvoice?.id;
+    if (!invoiceId) return;
+
+    try {
+      await processPayment(invoiceId, {
+        amount: parseFloat(form.get("amount")),
+        method: form.get("method"),
+        notes: form.get("notes")
+      });
+      toast.success("Payment recorded successfully!");
+      setActiveModal(null);
+      loadData();
+    } catch (err) {
+      toast.error("Failed to record payment.");
+    }
   };
 
-  // --- Filtered Data ---
-  const filteredInvoices = invoices.filter(i => {
-    const matchesSearch = (i.patientName || "").toLowerCase().includes(invSearch.toLowerCase()) || (i.invoiceNumber || "").toLowerCase().includes(invSearch.toLowerCase());
-    const matchesStatus = invStatusFilter === "All" ? true : i.status === invStatusFilter || (invStatusFilter === "Pending" && (i.status === "Pending" || i.status === "Overdue"));
-    return matchesSearch && matchesStatus;
+  const handleProcessRefundSubmit = async (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const invoiceId = selectedInvoice?.id;
+    if (!invoiceId) return;
+
+    try {
+      await processRefund(invoiceId, {
+        amount: parseFloat(form.get("amount")),
+        method: form.get("method")
+      }, form.get("reason"));
+      toast.success("Refund processed successfully!");
+      setActiveModal(null);
+      loadData();
+    } catch (err) {
+      toast.error("Failed to process refund.");
+    }
+  };
+
+  // Filtered Lists
+  const filteredInvoices = invoices.filter(inv => {
+    const matchesStatus = invStatusFilter === "All" || inv.status === invStatusFilter;
+    const search = invSearch.toLowerCase();
+    const matchesSearch = !invSearch ||
+      (inv.invoiceNumber && inv.invoiceNumber.toLowerCase().includes(search)) ||
+      (inv.patientName && inv.patientName.toLowerCase().includes(search));
+    return matchesStatus && matchesSearch;
   });
 
   const filteredTxns = transactions.filter(t => {
+    if (!txnSearch) return true;
     const term = txnSearch.toLowerCase();
     const tId = String(t.transactionId || "").toLowerCase();
-    const pName = String(t.paymentName || t.payer || "").toLowerCase();
+    const pName = String(t.patientName || t.paymentName || t.payer || "").toLowerCase();
     const tType = String(t.type || "").toLowerCase();
     return tId.includes(term) || pName.includes(term) || tType.includes(term);
   });
+  const filteredTransactions = filteredTxns;
 
   return (
     <div className="space-y-5 max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-[#F8FAFC]/50 p-2 print:bg-white print:p-0">
@@ -186,15 +302,19 @@ export default function BillingAnalytics() {
           <div className="mt-3 text-[11px] font-semibold text-emerald-600 flex items-center gap-1"><ArrowUpRight size={13} /> +12% from yesterday</div>
         </div>
 
-        <div onClick={() => handleKPIFilter('Outstanding')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-blue-600 cursor-pointer hover:shadow-sm transition-all group">
+        <div onClick={() => handleKPIFilter('Outpatient')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-blue-600 cursor-pointer hover:shadow-sm transition-all group">
           <div className="flex justify-between items-start">
             <div>
               <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Outpatient Billings</div>
-              <div className="text-2xl font-black text-slate-800">{outstandingCount}</div>
+              <div className="text-2xl font-black text-slate-800">
+                ${(stats.outpatientTotalBilling ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
-            <div className="p-2 bg-blue-50 text-[#061E8A] rounded-lg group-hover:scale-105 transition-transform"><FileText size={20} /></div>
+            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover:scale-105 transition-transform"><UserCheck size={20} /></div>
           </div>
-          <div className="mt-3 text-[11px] font-semibold text-slate-400 flex items-center gap-1">Requires follow-up</div>
+          <div className="mt-3 text-[11px] font-semibold text-blue-600 flex items-center gap-1">
+            <ArrowUpRight size={13} /> Consultation + Lab + Extra
+          </div>
         </div>
 
         <div onClick={() => handleKPIFilter('Overdue')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-amber-500 cursor-pointer hover:shadow-sm transition-all group">
@@ -208,15 +328,17 @@ export default function BillingAnalytics() {
           <div className="mt-3 text-[11px] font-semibold text-amber-600 flex items-center gap-1"><AlertCircle size={13} /> Action required</div>
         </div>
 
-        <div onClick={() => handleKPIFilter('Refunds')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-[#061E8A] cursor-pointer hover:shadow-sm transition-all group">
+        <div onClick={() => handleKPIFilter('Pharmacy')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-[#061E8A] cursor-pointer hover:shadow-sm transition-all group">
           <div className="flex justify-between items-start">
             <div>
               <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Pharmacy Billings</div>
-              <div className="text-2xl font-black text-slate-800">{refundsProcessed}</div>
+              <div className="text-2xl font-black text-slate-800">
+                ${(stats.pharmacyTodayRevenue ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
-            <div className="p-2 bg-blue-50 text-[#061E8A] rounded-lg group-hover:scale-105 transition-transform"><FileText size={20} /></div>
+            <div className="p-2 bg-blue-50 text-[#061E8A] rounded-lg group-hover:scale-105 transition-transform"><Pill size={20} /></div>
           </div>
-          <div className="mt-3 text-[11px] font-semibold text-slate-400 flex items-center gap-1">This month</div>
+          <div className="mt-3 text-[11px] font-semibold text-emerald-600 flex items-center gap-1"><ArrowUpRight size={13} /> Today's revenue</div>
         </div>
       </div>
 

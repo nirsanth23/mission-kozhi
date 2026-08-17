@@ -15,6 +15,10 @@ import com.hms.Backend.admin.model.StockMovement;
 import com.hms.Backend.admin.repository.InventoryItemRepository;
 import com.hms.Backend.admin.repository.InventoryItemStockBatchRepository;
 import com.hms.Backend.admin.repository.StockMovementRepository;
+import com.hms.Backend.admin.model.DisposalRecord;
+import com.hms.Backend.admin.repository.DisposalRecordRepository;
+import org.springframework.security.core.context.SecurityContextHolder;
+import java.time.LocalDateTime;
 
 @Service
 public class InventoryItemService {
@@ -22,15 +26,28 @@ public class InventoryItemService {
     private final InventoryItemRepository inventoryItemRepository;
     private final InventoryItemStockBatchRepository stockBatchRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final DisposalRecordRepository disposalRecordRepository;
 
     public InventoryItemService(
             InventoryItemRepository inventoryItemRepository,
             InventoryItemStockBatchRepository stockBatchRepository,
-            StockMovementRepository stockMovementRepository
+            StockMovementRepository stockMovementRepository,
+            DisposalRecordRepository disposalRecordRepository
     ) {
         this.inventoryItemRepository = inventoryItemRepository;
         this.stockBatchRepository = stockBatchRepository;
         this.stockMovementRepository = stockMovementRepository;
+        this.disposalRecordRepository = disposalRecordRepository;
+    }
+
+    private String getCurrentUsername() {
+        try {
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.isAuthenticated()) {
+                return auth.getName();
+            }
+        } catch (Exception ignored) {}
+        return "Admin";
     }
 
     @Transactional
@@ -158,7 +175,7 @@ public class InventoryItemService {
     }
 
     @Transactional
-    public InventoryItem deleteStockBatch(Long itemId, Long batchId) {
+    public InventoryItem deleteStockBatch(Long itemId, Long batchId, String reason) {
         InventoryItem item = findOrThrow(itemId);
         InventoryItemStockBatch batch = stockBatchRepository.findById(batchId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Inventory stock batch not found"));
@@ -171,6 +188,17 @@ public class InventoryItemService {
 
         item.setStock(getActiveBatchTotal(item));
         inventoryItemRepository.save(item);
+
+        DisposalRecord record = new DisposalRecord();
+        record.setRecordType("STOCK_BATCH");
+        record.setOriginalId(batch.getId());
+        record.setReferenceCode(batch.getBatchId());
+        record.setItemName(item.getName() + " (Batch " + batch.getBatchId() + ")");
+        record.setReason(reason != null && !reason.trim().isEmpty() ? reason : "Deleted");
+        record.setDetails("Item ID: " + itemId + ", Batch ID: " + batch.getBatchId() + ", Quantity: " + batch.getQuantity() + ", Expiry: " + batch.getExpiryDate());
+        record.setDisposedAt(LocalDateTime.now());
+        record.setDisposedBy(getCurrentUsername());
+        disposalRecordRepository.save(record);
 
         return getInventoryItemById(itemId);
     }
@@ -197,9 +225,79 @@ public class InventoryItemService {
     }
 
     @Transactional
-    public void deleteInventoryItem(Long id) {
+    public InventoryItem mergeReturnBatch(Long itemId, Long batchId) {
+        InventoryItem item = findOrThrow(itemId);
+        InventoryItemStockBatch returnBatch = stockBatchRepository.findById(batchId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Inventory stock batch not found"));
+        if (returnBatch.getInventoryItem() == null || !itemId.equals(returnBatch.getInventoryItem().getId())) {
+            throw new ResponseStatusException(NOT_FOUND, "Inventory stock batch not found for this item");
+        }
+
+        int returnQty = returnBatch.getQuantity() != null ? returnBatch.getQuantity() : 0;
+        if (returnQty <= 0) {
+            returnBatch.setDeleted(true);
+            stockBatchRepository.save(returnBatch);
+            return getInventoryItemById(itemId);
+        }
+
+        // Find primary non-return active batch for this item
+        List<InventoryItemStockBatch> activeBatches = stockBatchRepository.findByInventoryItemId(itemId).stream()
+                .filter(b -> !Boolean.TRUE.equals(b.getDeleted()))
+                .filter(b -> !b.getId().equals(batchId))
+                .filter(b -> b.getBatchId() == null || (!b.getBatchId().toUpperCase().startsWith("RETURN-") && !b.getBatchId().toUpperCase().startsWith("RETUN-")))
+                .toList();
+
+        InventoryItemStockBatch targetBatch;
+        if (!activeBatches.isEmpty()) {
+            targetBatch = activeBatches.get(0);
+            targetBatch.setQuantity((targetBatch.getQuantity() != null ? targetBatch.getQuantity() : 0) + returnQty);
+            stockBatchRepository.save(targetBatch);
+        } else {
+            String baseSku = (item.getSku() != null && !item.getSku().isBlank()) ? item.getSku().trim().toUpperCase() : ("SKU-" + String.format("%03d", item.getId()));
+            returnBatch.setBatchId(baseSku + "-B1");
+            stockBatchRepository.save(returnBatch);
+            item.setStock(getActiveBatchTotal(item));
+            inventoryItemRepository.save(item);
+            return getInventoryItemById(itemId);
+        }
+
+        // Mark return batch as deleted/absorbed
+        returnBatch.setDeleted(true);
+        stockBatchRepository.save(returnBatch);
+
+        item.setStock(getActiveBatchTotal(item));
+        inventoryItemRepository.save(item);
+
+        try {
+            StockMovement movement = new StockMovement();
+            movement.setItem(item.getName());
+            movement.setCategory(item.getCategory() != null ? item.getCategory() : "Equipment");
+            movement.setBatchNo(targetBatch.getBatchId());
+            movement.setType("IN");
+            movement.setQty(returnQty);
+            movement.setSourceTarget((returnBatch.getBatchId() != null ? returnBatch.getBatchId() : "Returned Batch") + " -> " + targetBatch.getBatchId());
+            movement.setUser(getCurrentUsername() != null ? getCurrentUsername() : "Admin");
+            stockMovementRepository.save(movement);
+        } catch (Exception ignored) {}
+
+        return getInventoryItemById(itemId);
+    }
+
+    @Transactional
+    public void deleteInventoryItem(Long id, String reason) {
         InventoryItem item = findOrThrow(id);
         inventoryItemRepository.delete(item);
+
+        DisposalRecord record = new DisposalRecord();
+        record.setRecordType("ASSET");
+        record.setOriginalId(item.getId());
+        record.setReferenceCode(item.getSku());
+        record.setItemName(item.getName());
+        record.setReason(reason != null && !reason.trim().isEmpty() ? reason : "Deleted");
+        record.setDetails("Category: " + item.getCategory() + ", Supplier: " + item.getSupplier() + ", Location: " + item.getStorageLocation() + ", Stock: " + item.getStock());
+        record.setDisposedAt(LocalDateTime.now());
+        record.setDisposedBy(getCurrentUsername());
+        disposalRecordRepository.save(record);
     }
 
     private InventoryItem findOrThrow(Long id) {

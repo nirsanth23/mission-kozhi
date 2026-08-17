@@ -18,7 +18,7 @@ import com.hms.Backend.admin.model.Department;
 import com.hms.Backend.admin.service.DepartmentService;
 
 @RestController
-@RequestMapping("/api/admin/settings/departments")
+@RequestMapping({"/api/admin/settings/departments", "/api/admin/departments"})
 @ConditionalOnProperty(name = "admin.department.enabled", havingValue = "true", matchIfMissing = true)
 public class DepartmentController {
 
@@ -33,7 +33,7 @@ public class DepartmentController {
         return departmentService.getDepartments();
     }
 
-    @GetMapping("/dashboard")
+    @GetMapping({"/dashboard", "/stats"})
     public com.hms.Backend.admin.dto.DepartmentDashboardStats getDashboardStats() {
         return departmentService.getDepartmentDashboardStats();
     }

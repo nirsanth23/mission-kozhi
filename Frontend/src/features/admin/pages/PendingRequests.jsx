@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-
-import Swal from "sweetalert2";
+import toast from "react-hot-toast";
 import axios from "axios";
 import { getAllInventoryItems, getAdminInventoryMedicines, transferAdminInventoryMedicineToPharmacy, createStockMovement, getPendingNurseSupplyRequests, approveNurseSupplyRequest, rejectNurseSupplyRequest } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
@@ -33,6 +32,7 @@ export default function PendingRequests() {
   const [selectedRequestId, setSelectedRequestId] = useState("");
   const [approveTarget, setApproveTarget] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
+  const [outOfStockTarget, setOutOfStockTarget] = useState(null);
 
   const loadRequests = async () => {
     try {
@@ -287,23 +287,7 @@ export default function PendingRequests() {
     const availableStock = adminMed ? (adminMed.stock || 0) : 0;
 
     if (!adminMed || availableStock < requestedQty) {
-      Swal.fire({
-        icon: "error",
-        title: "Cannot Approve: Out of Stock",
-        html: `Insufficient stock in Admin Inventory.<br/><br/>Requested: <strong>${requestedQty}</strong> units<br/>Available in Admin: <strong>${availableStock}</strong> units.<br/><br/>This request will be rejected and marked as out of stock.`,
-        confirmButtonColor: "#D84B4B",
-        confirmButtonText: "Reject Request Now"
-      }).then((result) => {
-        if (result.isConfirmed) {
-          executeReject(request, `Out of stock in Admin Inventory (Available: ${availableStock}, Requested: ${requestedQty})`);
-          Swal.fire({
-            icon: "info",
-            title: "Request Rejected",
-            text: `Request #${request.id} has been automatically rejected due to insufficient stock in Admin Inventory.`,
-            confirmButtonColor: "#061E8A"
-          });
-        }
-      });
+      setOutOfStockTarget({ request, requestedQty, availableStock });
       return;
     }
 
@@ -354,16 +338,34 @@ export default function PendingRequests() {
         
         // Record stock movement entry in ledger for approved request (for local requests only)
         if (!request.isDbRequest) {
+          const now = new Date();
+          const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const targetLocation = isPharmacyRequest ? "Pharmacy" : (request.department || "Requested Stock");
           const movementEntry = {
+            dateTime: formattedDate,
             item: adminMed.name,
             category: adminMed.group || "Medicines",
             batchNo: adminMed.batchId || adminMed.sku || "N/A",
             type: "OUT",
             qty: -Math.abs(requestedQty),
-            sourceTarget: `Pharmacy (${request.department || "Requested Stock"})`,
+            sourceTarget: targetLocation,
             user: "Admin (Approved Request)"
           };
-          await createStockMovement(movementEntry);
+          try {
+            await createStockMovement(movementEntry);
+          } catch (err) {
+            console.error("Failed to post stock movement to database:", err);
+          }
+
+          try {
+            const savedMovements = localStorage.getItem("hms_stock_movements");
+            const movementList = savedMovements ? JSON.parse(savedMovements) : [];
+            localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementList]));
+          } catch (err) {
+            console.error("Failed to save local stock movement:", err);
+          }
+
+          window.dispatchEvent(new Event("stock_movements_updated"));
         }
 
         window.dispatchEvent(new Event("storage"));
@@ -374,12 +376,7 @@ export default function PendingRequests() {
       }
     }
 
-    Swal.fire({
-      icon: "success",
-      title: "Request Approved & Stocks Sent",
-      text: `Request #${request.id} for ${adminMed.name} has been approved and ${requestedQty} units have been transferred from Admin stock.`,
-      confirmButtonColor: "#061E8A"
-    });
+    toast.success(`Request #${request.id} for ${adminMed.name} approved (${requestedQty} units).`);
   };
 
   // Handle Reject Action
@@ -394,13 +391,7 @@ export default function PendingRequests() {
     setRejectTarget(null);
 
     executeReject(request, reason);
-
-    Swal.fire({
-      icon: "info",
-      title: "Request Rejected",
-      text: `Request #${request.id} has been rejected and cancelled.`,
-      confirmButtonColor: "#061E8A"
-    });
+    toast.error(`Request #${request.id} rejected.`);
   };
 
   // Priority color formatting helper
@@ -731,6 +722,30 @@ export default function PendingRequests() {
         ]}
         onConfirm={confirmRejectAction}
         onCancel={() => setRejectTarget(null)}
+      />
+
+      <AdminConfirmModal
+        open={!!outOfStockTarget}
+        title="Cannot Approve: Out of Stock"
+        message={
+          outOfStockTarget ? (
+            <span>
+              Insufficient stock in Admin Inventory. Requested: <strong className="text-red-600">{outOfStockTarget.requestedQty} units</strong>, Available: <strong className="text-slate-700">{outOfStockTarget.availableStock} units</strong>. Would you like to reject this request now?
+            </span>
+          ) : ""
+        }
+        confirmText="Reject Request"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        onConfirm={() => {
+          if (outOfStockTarget) {
+            executeReject(outOfStockTarget.request, `Out of stock in Admin Inventory (Available: ${outOfStockTarget.availableStock}, Requested: ${outOfStockTarget.requestedQty})`);
+            toast.error(`Request #${outOfStockTarget.request.id} rejected due to insufficient stock.`);
+            setOutOfStockTarget(null);
+          }
+        }}
+        onCancel={() => setOutOfStockTarget(null)}
       />
     </div>
   );

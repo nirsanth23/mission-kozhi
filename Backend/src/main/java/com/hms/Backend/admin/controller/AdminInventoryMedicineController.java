@@ -47,13 +47,20 @@ public class AdminInventoryMedicineController {
     }
 
     @DeleteMapping("/{id}")
-    public void deleteMedicine(@PathVariable Long id) {
-        adminMedicineService.deleteMedicine(id);
+    public void deleteMedicine(
+            @PathVariable Long id, 
+            @org.springframework.web.bind.annotation.RequestParam(value = "reason", required = false) String reason
+    ) {
+        adminMedicineService.deleteMedicine(id, reason);
     }
 
     @DeleteMapping("/{medId}/batches/{batchId}")
-    public AdminInventoryMedicine deleteStockBatch(@PathVariable Long medId, @PathVariable Long batchId) {
-        return adminMedicineService.deleteStockBatch(medId, batchId);
+    public AdminInventoryMedicine deleteStockBatch(
+            @PathVariable Long medId, 
+            @PathVariable Long batchId,
+            @org.springframework.web.bind.annotation.RequestParam(value = "reason", required = false) String reason
+    ) {
+        return adminMedicineService.deleteStockBatch(medId, batchId, reason);
     }
 
     @PostMapping("/{id}/transfer")

@@ -188,8 +188,10 @@ export const updateInventoryItem = async (id, data) => {
   return response.data;
 };
 
-export const deleteInventoryItem = async (id) => {
-  const response = await axios.delete(`${API_BASE}/inventory/${id}`);
+export const deleteInventoryItem = async (id, reason) => {
+  const response = await axios.delete(`${API_BASE}/inventory/${id}`, {
+    params: reason ? { reason } : {}
+  });
   return response.data;
 };
 
@@ -198,13 +200,20 @@ export const addInventoryItemStockBatch = async (id, batchData) => {
   return response.data;
 };
 
-export const deleteInventoryItemStockBatch = async (id, batchId) => {
-  const response = await axios.delete(`${API_BASE}/inventory/${id}/batches/${batchId}`);
+export const deleteInventoryItemStockBatch = async (id, batchId, reason) => {
+  const response = await axios.delete(`${API_BASE}/inventory/${id}/batches/${batchId}`, {
+    params: reason ? { reason } : {}
+  });
   return response.data;
 };
 
 export const updateInventoryItemStockBatch = async (id, batchId, batchData) => {
   const response = await axios.put(`${API_BASE}/inventory/${id}/batches/${batchId}`, batchData);
+  return response.data;
+};
+
+export const mergeInventoryItemReturnBatch = async (id, batchId) => {
+  const response = await axios.post(`${API_BASE}/inventory/${id}/batches/${batchId}/merge-return`);
   return response.data;
 };
 
@@ -224,8 +233,10 @@ export const updateAdminInventoryMedicine = async (id, data) => {
   return response.data;
 };
 
-export const deleteAdminInventoryMedicine = async (id) => {
-  const response = await axios.delete(`${API_BASE}/inventory-medicines/${id}`);
+export const deleteAdminInventoryMedicine = async (id, reason) => {
+  const response = await axios.delete(`${API_BASE}/inventory-medicines/${id}`, {
+    params: reason ? { reason } : {}
+  });
   return response.data;
 };
 
@@ -239,8 +250,10 @@ export const addAdminInventoryMedicineStockBatch = async (id, batchData) => {
   return response.data;
 };
 
-export const deleteAdminInventoryMedicineStockBatch = async (id, batchId) => {
-  const response = await axios.delete(`${API_BASE}/inventory-medicines/${id}/batches/${batchId}`);
+export const deleteAdminInventoryMedicineStockBatch = async (id, batchId, reason) => {
+  const response = await axios.delete(`${API_BASE}/inventory-medicines/${id}/batches/${batchId}`, {
+    params: reason ? { reason } : {}
+  });
   return response.data;
 };
 
