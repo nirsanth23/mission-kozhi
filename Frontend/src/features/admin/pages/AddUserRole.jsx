@@ -72,6 +72,25 @@ const AddUserRole = () => {
     code: "",
     verifying: false
   });
+  const [resendTimer, setResendTimer] = useState(0);
+  const [expiryTimer, setExpiryTimer] = useState(0);
+
+  React.useEffect(() => {
+    let interval;
+    if (resendTimer > 0 || expiryTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer(prev => prev > 0 ? prev - 1 : 0);
+        setExpiryTimer(prev => prev > 0 ? prev - 1 : 0);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [resendTimer, expiryTimer]);
+
+  const formatTime = (seconds) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
 
   // List of available laboratories
   const [labs, setLabs] = useState([
@@ -271,7 +290,9 @@ const AddUserRole = () => {
     setLoading(true);
     try {
       await adminService.sendOtp(formData.email);
-      setOtpState(prev => ({ ...prev, sent: true }));
+      setOtpState(prev => ({ ...prev, sent: true, code: "" }));
+      setResendTimer(60);
+      setExpiryTimer(300);
       HospitalAlert.fire({
         icon: 'success',
         title: 'OTP Sent',
@@ -308,8 +329,10 @@ const AddUserRole = () => {
     setOtpState(prev => ({ ...prev, verifying: true }));
     try {
       const res = await adminService.verifyOtp(formData.email, otpState.code);
-      if (res.valid) {
+      if (res.valid || res.message) { // Handle both response formats
         setOtpState(prev => ({ ...prev, verified: true }));
+        setExpiryTimer(0);
+        setResendTimer(0);
       }
     } catch (err) {
       console.error("OTP verification failed", err);
@@ -560,7 +583,8 @@ const AddUserRole = () => {
                   value={formData.nic}
                   onChange={handleInputChange}
                   required
-                  placeholder="e.g. 199012345678 or 987654321V"
+                  placeholder="e.g. 199012345678 or 901234567V"
+                  maxLength={12}
                   className={`w-full px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${errors.nic ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
                     }`}
                 />
@@ -619,6 +643,8 @@ const AddUserRole = () => {
                     onChange={(e) => {
                       handleInputChange(e);
                       setOtpState({ sent: false, verified: false, code: "", verifying: false });
+                      setResendTimer(0);
+                      setExpiryTimer(0);
                     }}
                     disabled={otpState.verified}
                     required
@@ -631,29 +657,49 @@ const AddUserRole = () => {
                     <button
                       type="button"
                       onClick={handleSendOtp}
-                      disabled={loading || !formData.email}
+                      disabled={loading || !formData.email || (otpState.sent && resendTimer > 0)}
                       className="px-4 py-2.5 bg-[#061E8A] text-white rounded-[10px] text-[13px] font-semibold hover:bg-[#04155f] disabled:opacity-50 transition-colors flex items-center justify-center min-w-[100px] cursor-pointer"
                     >
-                      {loading ? <Loader2 size={16} className="animate-spin" /> : (otpState.sent ? "Resend OTP" : "Send OTP")}
+                      {loading ? <Loader2 size={16} className="animate-spin" /> : (
+                        otpState.sent 
+                          ? (resendTimer > 0 ? `Resend in ${resendTimer}s` : "Resend OTP") 
+                          : "Send OTP"
+                      )}
                     </button>
                   )}
                 </div>
+                {otpState.sent && !otpState.verified && (
+                  <div className="flex justify-end mt-1">
+                    <div className="w-[100px] flex justify-center">
+                      {expiryTimer > 0 ? (
+                         <span className="text-[11px] font-bold text-red-500">
+                           Expires in {formatTime(expiryTimer)}
+                         </span>
+                      ) : (
+                         <span className="text-[11px] font-bold text-red-500">
+                           OTP Expired
+                         </span>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {errors.email && <p className="text-red-500 text-[12px] mt-1">{errors.email}</p>}
 
                 {otpState.sent && !otpState.verified && (
-                  <div className="mt-3 p-4 bg-blue-50/50 border border-blue-100 rounded-[10px] flex items-center gap-3">
+                  <div className="mt-3 p-4 bg-blue-50/50 border border-blue-100 rounded-[10px] flex items-center gap-3 relative">
                     <input
                       type="text"
                       maxLength={6}
                       placeholder="Enter 6-digit code"
                       value={otpState.code}
                       onChange={(e) => setOtpState(prev => ({ ...prev, code: e.target.value.replace(/\D/g, '') }))}
-                      className="w-full max-w-[180px] px-3 py-2 border border-blue-200 rounded-md text-[14px] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 tracking-widest text-center bg-white"
+                      disabled={expiryTimer === 0}
+                      className="w-full max-w-[180px] px-3 py-2 border border-blue-200 rounded-md text-[14px] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 tracking-widest text-center bg-white disabled:bg-gray-100 disabled:text-gray-400"
                     />
                     <button
                       type="button"
                       onClick={handleVerifyOtp}
-                      disabled={otpState.verifying || otpState.code.length !== 6}
+                      disabled={otpState.verifying || otpState.code.length !== 6 || expiryTimer === 0}
                       className="px-4 py-2 bg-[#061E8A] text-white rounded-md text-[13px] font-semibold hover:bg-[#04155f] disabled:opacity-50 transition-colors flex items-center gap-2 shadow-sm cursor-pointer"
                     >
                       {otpState.verifying ? <Loader2 size={14} className="animate-spin" /> : "Verify Code"}

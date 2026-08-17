@@ -279,32 +279,41 @@ public class AdminDashboardService {
         return activeAlerts;
     }
 
-    private boolean isCurrentMonth(String dateStr) {
+    boolean isCurrentMonth(String dateStr) {
         if (dateStr == null || dateStr.trim().isEmpty()) {
             return false;
         }
         String clean = dateStr.trim();
-        // Regex or contains check for "2026-07"
-        if (clean.contains("2026-07") || clean.contains("2026/07") || clean.contains("07-2026") || clean.contains("07/2026")) {
+        
+        java.time.YearMonth currentYM = java.time.YearMonth.now();
+        int currentYear = currentYM.getYear();
+        int currentMonth = currentYM.getMonthValue();
+        
+        String yearStr = String.valueOf(currentYear);
+        String monthStr = String.format("%02d", currentMonth);
+        
+        // Regex or contains check for dynamic current year/month
+        if (clean.contains(yearStr + "-" + monthStr) || clean.contains(yearStr + "/" + monthStr) || 
+            clean.contains(monthStr + "-" + yearStr) || clean.contains(monthStr + "/" + yearStr)) {
             return true;
         }
         try {
             java.time.LocalDate date = java.time.LocalDate.parse(clean);
-            return date.getYear() == 2026 && date.getMonthValue() == 7;
+            return date.getYear() == currentYear && date.getMonthValue() == currentMonth;
         } catch (Exception e1) {
             try {
                 java.time.LocalDateTime dateTime = java.time.LocalDateTime.parse(clean);
-                return dateTime.getYear() == 2026 && dateTime.getMonthValue() == 7;
+                return dateTime.getYear() == currentYear && dateTime.getMonthValue() == currentMonth;
             } catch (Exception e2) {
                 try {
                     java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
                     java.time.LocalDate date = java.time.LocalDate.parse(clean, dtf);
-                    return date.getYear() == 2026 && date.getMonthValue() == 7;
+                    return date.getYear() == currentYear && date.getMonthValue() == currentMonth;
                 } catch (Exception e3) {
                     try {
                         java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy");
                         java.time.LocalDate date = java.time.LocalDate.parse(clean, dtf);
-                        return date.getYear() == 2026 && date.getMonthValue() == 7;
+                        return date.getYear() == currentYear && date.getMonthValue() == currentMonth;
                     } catch (Exception e4) {
                         throw new IllegalArgumentException("Unable to parse date: " + dateStr);
                     }

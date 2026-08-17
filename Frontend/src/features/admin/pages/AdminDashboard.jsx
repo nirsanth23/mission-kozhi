@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
     Users,
@@ -18,6 +18,8 @@ import {
     CheckCircle2,
     Clock,
     Activity,
+    RefreshCw,
+    X,
 } from "lucide-react";
 import { getDoctors } from "../services/doctorService";
 import {
@@ -32,6 +34,7 @@ import {
     getAdminSettings,
     markNotificationRead,
     getBillingDashboardStats,
+    getOTDashboardStats,
 } from "../../../services/adminService";
 import { useMedicines } from "../../pharmacist/context/MedicineContext.jsx";
 
@@ -182,7 +185,12 @@ export default function AdminDashboard() {
     });
     const [bedsData, setBedsData] = useState([]);
     const [alerts, setAlerts] = useState([]);
+    const [otStats, setOtStats] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [lastUpdated, setLastUpdated] = useState(null);
+    const [timeSinceUpdate, setTimeSinceUpdate] = useState("Just now");
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [hasFetchError, setHasFetchError] = useState(false);
 
     const activeAlertsCount = useMemo(
         () => alerts.filter((a) => !a.acknowledged).length,
@@ -198,6 +206,28 @@ export default function AdminDashboard() {
             staffCounts.pharmacists
         );
     }, [staffCounts]);
+
+    const staffProportions = useMemo(() => {
+        const total = totalStaffCount || 1; // avoid division by zero
+        const clinical = staffCounts.doctors + staffCounts.nurses;
+        const support = staffCounts.labTechnicians + staffCounts.pharmacists;
+        const admin = staffCounts.receptionists;
+        
+        return {
+            clinicalPct: ((clinical / total) * 100).toFixed(1),
+            supportPct: ((support / total) * 100).toFixed(1),
+            adminPct: ((admin / total) * 100).toFixed(1)
+        };
+    }, [staffCounts, totalStaffCount]);
+
+    const labTestPct = useMemo(() => {
+        // Pending requests (urgent + routine) are treated as total lab queue. 
+        // If 0, use a baseline capacity of 50 to avoid division by zero.
+        const totalPending = (summaryData.pendingLabUrgent || 0) + (summaryData.pendingLabRoutine || 0);
+        const denominator = totalPending > 0 ? totalPending : 50;
+        const ratio = ((summaryData.activeLabTests || 0) / denominator) * 100;
+        return Math.min(ratio, 100).toFixed(1);
+    }, [summaryData]);
 
     const bedStats = useMemo(() => {
         const total = bedsData.length;
@@ -223,14 +253,14 @@ export default function AdminDashboard() {
         }
     };
 
-    useEffect(() => {
-        let active = true;
+    const fetchCounts = useCallback(async (isInitialLoad = false) => {
+        if (isInitialLoad) setLoading(true);
+        else setIsRefreshing(true);
 
         const readSettledData = (result, fallback) =>
             result?.status === "fulfilled" ? result.value : fallback;
 
-        async function fetchCounts() {
-            setLoading(true);
+        try {
             const [
                 doctorsResult,
                 nursesResult,
@@ -242,6 +272,7 @@ export default function AdminDashboard() {
                 alertsResult,
                 billingResult,
                 settingsResult,
+                otStatsResult,
             ] = await Promise.allSettled([
                 getDoctors(),
                 getAllNurses(),
@@ -253,9 +284,8 @@ export default function AdminDashboard() {
                 getAdminDashboardAlerts(),
                 getBillingDashboardStats(),
                 getAdminSettings(),
+                getOTDashboardStats(),
             ]);
-
-            if (!active) return;
 
             const doctors = readSettledData(doctorsResult, []);
             const nurses = readSettledData(nursesResult, []);
@@ -267,6 +297,10 @@ export default function AdminDashboard() {
             const alertsList = readSettledData(alertsResult, { data: [] });
             const billing = readSettledData(billingResult, { data: { dailyCollections: 0.0, revenueTrends: [] } });
             const settingsObj = readSettledData(settingsResult, { data: { dailyRevenueTarget: 40000.0 } });
+            const ot = readSettledData(otStatsResult, { data: null });
+
+            const anyCriticalError = [summaryResult, billingResult, alertsResult].some(r => r.status === "rejected");
+            setHasFetchError(anyCriticalError);
 
             setStaffCounts({
                 doctors: Array.isArray(doctors) ? doctors.length : 0,
@@ -279,17 +313,52 @@ export default function AdminDashboard() {
             setBedsData(Array.isArray(beds) ? beds : []);
             setSummaryData(summary?.data || summary);
             setAlerts(alertsList?.data || alertsList);
+            setOtStats(ot?.data || ot);
             setBillingStats(billing?.data || billing);
             setSettings(settingsObj?.data || settingsObj);
-            setLoading(false);
+            
+            setLastUpdated(new Date());
+        } catch (error) {
+            console.error("Failed to fetch dashboard data:", error);
+        } finally {
+            if (isInitialLoad) setLoading(false);
+            else setIsRefreshing(false);
         }
-
-        fetchCounts();
-
-        return () => {
-            active = false;
-        };
     }, []);
+
+    // Initial load
+    useEffect(() => {
+        fetchCounts(true);
+    }, [fetchCounts]);
+
+    // Polling every 60 seconds
+    useEffect(() => {
+        const intervalId = setInterval(() => {
+            if (document.visibilityState !== "hidden") {
+                fetchCounts(false);
+            }
+        }, 60000);
+        return () => clearInterval(intervalId);
+    }, [fetchCounts]);
+
+    // Update 'timeSinceUpdate' string
+    useEffect(() => {
+        if (!lastUpdated) return;
+
+        const updateString = () => {
+            const seconds = Math.floor((new Date() - lastUpdated) / 1000);
+            if (seconds < 60) {
+                setTimeSinceUpdate(`Updated ${seconds}s ago`);
+            } else {
+                const minutes = Math.floor(seconds / 60);
+                setTimeSinceUpdate(`Updated ${minutes}m ago`);
+            }
+        };
+
+        updateString(); // initial update
+        const intervalId = setInterval(updateString, 5000); // update string every 5 seconds
+        return () => clearInterval(intervalId);
+    }, [lastUpdated]);
 
     const formatRevenue = (val) => {
         return typeof val === 'number'
@@ -305,10 +374,50 @@ export default function AdminDashboard() {
 
     return (
         <div style={{ fontFamily: "'Poppins', sans-serif" }} className="space-y-6">
+            {hasFetchError && (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <AlertCircle size={18} className="text-red-500" />
+                        <p className="text-sm font-semibold text-red-800">
+                            Some dashboard data failed to load — showing partial results.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <button 
+                            onClick={() => fetchCounts(false)}
+                            className="text-xs font-bold bg-white text-red-700 px-3 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 transition-colors cursor-pointer"
+                        >
+                            Retry
+                        </button>
+                        <button 
+                            onClick={() => setHasFetchError(false)}
+                            className="text-red-400 hover:text-red-600 transition-colors cursor-pointer"
+                        >
+                            <X size={18} />
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* Top Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Dashboard</h1>
+                    <div className="flex items-center gap-3">
+                        <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Dashboard</h1>
+                        <button 
+                            onClick={() => fetchCounts(false)}
+                            disabled={isRefreshing}
+                            className={`p-1.5 rounded-lg text-slate-400 hover:text-[#061E8A] hover:bg-blue-50 transition-colors ${isRefreshing ? "animate-spin text-[#061E8A]" : "cursor-pointer"}`}
+                            title="Refresh dashboard"
+                        >
+                            <RefreshCw size={18} />
+                        </button>
+                        {lastUpdated && (
+                            <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                                {timeSinceUpdate}
+                            </span>
+                        )}
+                    </div>
                     <p className="text-sm font-medium text-slate-400 mt-0.5">Welcome back! Here's what's happening today across the hospital.</p>
                 </div>
 
@@ -334,7 +443,9 @@ export default function AdminDashboard() {
                             {summaryData.totalAdmissions !== undefined ? summaryData.totalAdmissions.toLocaleString() : 0}
                         </p>
                     </div>
-                    <p className="text-xs font-semibold text-slate-500 mt-2">Admitted this month (Jul 2026)</p>
+                    <p className="text-xs font-semibold text-slate-500 mt-2">
+                        Admitted this month ({new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })})
+                    </p>
                 </div>
 
                 {/* Card 2: BED OCCUPANCY */}
@@ -448,17 +559,47 @@ export default function AdminDashboard() {
                                 ))
                             )}
 
-                            {/* Equipment / OT / HVAC placeholder alert */}
-                            <div className="p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 opacity-60 flex items-center justify-between gap-4">
-                                <div className="flex items-start gap-3">
-                                    <div className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 bg-slate-300" />
-                                    <div>
-                                        <p className="text-xs font-extrabold text-slate-400">Facilities & OT monitoring</p>
-                                        <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Sensor integration coming soon.</p>
+                            {/* Equipment / OT Monitoring */}
+                            {otStats ? (
+                                <Link 
+                                    to="/admin/operation-theatre"
+                                    className={`p-4 rounded-xl border flex items-center justify-between gap-4 transition-all ${
+                                        (otStats.pendingClearance > 0 || otStats.emergencySurgeries > 0)
+                                            ? "bg-amber-50/40 border-amber-100 hover:bg-amber-50"
+                                            : "bg-slate-50/50 border-slate-100 hover:bg-slate-50"
+                                    }`}
+                                >
+                                    <div className="flex items-start gap-3">
+                                        <div className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${
+                                            (otStats.pendingClearance > 0 || otStats.emergencySurgeries > 0)
+                                                ? "bg-amber-500 animate-pulse"
+                                                : "bg-blue-400"
+                                        }`} />
+                                        <div>
+                                            <p className={`text-xs font-extrabold ${
+                                                (otStats.pendingClearance > 0 || otStats.emergencySurgeries > 0)
+                                                    ? "text-slate-800"
+                                                    : "text-slate-700"
+                                            }`}>Facilities & OT Monitoring</p>
+                                            <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                                                {(otStats.totalOTRooms || 0) - (otStats.availableOTRooms || 0)}/{otStats.totalOTRooms || 0} rooms occupied • {otStats.pendingClearance || 0} pending clearance
+                                                {otStats.emergencySurgeries > 0 && ` • ${otStats.emergencySurgeries} emergencies active`}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <ChevronRight size={16} className="text-slate-400" />
+                                </Link>
+                            ) : (
+                                <div className="p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 opacity-60 flex items-center justify-between gap-4">
+                                    <div className="flex items-start gap-3">
+                                        <div className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 bg-slate-300" />
+                                        <div>
+                                            <p className="text-xs font-extrabold text-slate-400">Facilities & OT monitoring</p>
+                                            <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Loading data...</p>
+                                        </div>
                                     </div>
                                 </div>
-                                <span className="text-[10px] font-black text-slate-400 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">COMING SOON</span>
-                            </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -479,9 +620,9 @@ export default function AdminDashboard() {
                                     <span className="text-lg font-black text-[#061E8A]">{totalStaffCount || 0}</span>
                                 </div>
                                 <div className="flex gap-1.5 h-2 w-full rounded-full overflow-hidden bg-slate-100">
-                                    <div className="bg-[#061E8A] w-[40%] rounded-l-full" />
-                                    <div className="bg-[#4FC3F7] w-[35%]" />
-                                    <div className="bg-slate-200 w-[25%] rounded-r-full" />
+                                    <div className="bg-[#061E8A] rounded-l-full" style={{ width: `${staffProportions.clinicalPct}%` }} title={`Clinical: ${staffProportions.clinicalPct}%`} />
+                                    <div className="bg-[#4FC3F7]" style={{ width: `${staffProportions.supportPct}%` }} title={`Support: ${staffProportions.supportPct}%`} />
+                                    <div className="bg-slate-200 rounded-r-full" style={{ width: `${staffProportions.adminPct}%` }} title={`Admin: ${staffProportions.adminPct}%`} />
                                 </div>
                             </div>
 
@@ -492,7 +633,7 @@ export default function AdminDashboard() {
                                     <span className="text-lg font-black text-emerald-600">{summaryData.activeLabTests || 0}</span>
                                 </div>
                                 <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                                    <div className="bg-emerald-600 h-full rounded-full w-[65%]" />
+                                    <div className="bg-emerald-600 h-full rounded-full" style={{ width: `${labTestPct}%` }} title={`${labTestPct}% of pending lab requests`} />
                                 </div>
                             </div>
                         </div>
