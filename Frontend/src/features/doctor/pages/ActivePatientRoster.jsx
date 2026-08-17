@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import Swal from '../utils/DoctorSwal';
+import { generatePagination } from '../../../utils/pagination';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorRoster } from '../api/inpatientApi';
 
@@ -545,18 +546,27 @@ const ActivePatientRoster = () => {
               <ChevronLeft size={16} />
             </button>
             
-            {Array.from({ length: totalPages }, (_, i) => (
-              <button
-                key={i + 1}
-                onClick={() => setCurrentPage(i + 1)}
-                className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
-                  ${currentPage === i + 1 
-                    ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
-                    : 'border border-gray-200 text-gray-600 hover:bg-gray-50 bg-white'}`}
-              >
-                {i + 1}
-              </button>
-            ))}
+            {generatePagination(currentPage, totalPages).map((page, idx) => {
+              if (page === '...') {
+                return (
+                  <span key={`dots-${idx}`} className="w-7 h-7 flex items-center justify-center text-gray-400 text-[12px] font-bold">
+                    ...
+                  </span>
+                );
+              }
+              return (
+                <button
+                  key={`page-${page}`}
+                  onClick={() => setCurrentPage(page)}
+                  className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
+                    ${currentPage === page 
+                      ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-sm' 
+                      : 'border border-gray-200 text-gray-600 hover:bg-gray-50 bg-white'}`}
+                >
+                  {page}
+                </button>
+              );
+            })}
 
             <button 
               onClick={handleNextPage}
@@ -574,3 +584,4 @@ const ActivePatientRoster = () => {
 };
 
 export default ActivePatientRoster;
+

@@ -93,8 +93,8 @@ public class DoctorPatientsController {
         String doctorName = doctor.getName();
         String specialization = doctor.getSpecialization() != null ? doctor.getSpecialization().trim() : "";
 
-        // 3. Get current duty info (type + unit name) for the day
-        DoctorDutyTrackerService.DutyInfo dutyInfo = dutyTrackerService.getTodayDutyInfo(currentDoctorCode);
+        // 3. Get current duty info (type + unit name) for the day, respecting the exact current time
+        DoctorDutyTrackerService.DutyInfo dutyInfo = dutyTrackerService.getCurrentDutyInfo(currentDoctorCode);
 
         // 4. Collect patient IDs based on role + duty
         Set<String> patientIds = new LinkedHashSet<>();

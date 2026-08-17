@@ -475,12 +475,6 @@ const PatientDetails = () => {
                   <div className="w-[84px] h-[84px] rounded-full overflow-hidden bg-gray-100 border border-gray-200 shadow-xs">
                     <User className="w-full h-full p-4 text-[#061E8A] bg-blue-50/50" />
                   </div>
-                  <span className={`mt-2.5 px-3 py-1 rounded-full text-[10.5px] font-black uppercase tracking-wider border text-center
-                    ${patient.isInpatient 
-                      ? 'bg-red-50 text-red-600 border-red-100' 
-                      : 'bg-blue-50 text-blue-600 border-blue-100'}`}>
-                    {patient.isInpatient ? '! Critical Care' : 'Standard Care'}
-                  </span>
                 </div>
                 
                 <div>
