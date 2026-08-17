@@ -34,6 +34,9 @@ public class NursePatientService {
     @Autowired
     private com.hms.Backend.doctor.repository.DoctorInpatientRepository doctorInpatientRepository;
 
+    @Autowired
+    private com.hms.Backend.login.util.JwtUtil jwtUtil;
+
     private List<NursePatientResponseDto> mapDoctorInpatientsToDtoList(List<com.hms.Backend.doctor.model.DoctorInpatient> inpatients) {
         return inpatients.stream().map(inpatient -> {
             NursePatientResponseDto dto = new NursePatientResponseDto();
@@ -564,33 +567,53 @@ public class NursePatientService {
             ));
     }
 
-    public void assignBedToPatient(String patientId, String bedNumberStr) {
-        com.hms.Backend.doctor.model.DoctorInpatient patient = doctorInpatientRepository.findFirstByPatientIdOrderByIdDesc(patientId)
-                .orElseThrow(() -> new IllegalArgumentException("Patient not found"));
-        
+    private String resolveNurseId(String token) {
+        if (token != null && token.startsWith("Bearer ")) {
+            return jwtUtil.extractUsername(token.substring(7));
+        }
+        throw new IllegalArgumentException("Unauthorized: Invalid token");
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void assignBedToPatient(String patientId, String bedNumberStr, String token) {
+        String nurseId = resolveNurseId(token);
+        com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+        String assignedWard = context.getTargetName();
+        if (assignedWard == null || assignedWard.trim().isEmpty()) {
+            throw new IllegalArgumentException("No active ward assignment for today.");
+        }
+
+        // 1. Lock Patient First
+        List<com.hms.Backend.doctor.model.DoctorInpatient> patients = doctorInpatientRepository.findWithLockByPatientIdAndStatusActive(patientId);
+        if (patients.isEmpty()) {
+            throw new IllegalArgumentException("Patient does not have an active inpatient admission.");
+        }
+        com.hms.Backend.doctor.model.DoctorInpatient patient = patients.get(0);
+
+        // Validation against assigned ward
+        if (patient.getWard() == null || !patient.getWard().equalsIgnoreCase(assignedWard)) {
+            throw new IllegalArgumentException("Patient does not belong to your assigned ward.");
+        }
+
+        if (patient.getBed() != null && !patient.getBed().trim().isEmpty() && !patient.getBed().equals("-")) {
+            throw new IllegalArgumentException("Patient is already assigned to a bed.");
+        }
+
         int bedNumber = Integer.parseInt(bedNumberStr);
-        
-        com.hms.Backend.admin.model.Bed bed = bedRepository.findByBedNumber(bedNumber)
-                .orElseThrow(() -> new IllegalArgumentException("Bed not found"));
-        
+
+        // 2. Lock Destination Bed
+        com.hms.Backend.admin.model.Bed bed = bedRepository.findWithLockByWardUnitAndBedNumber(assignedWard, bedNumber)
+                .orElseThrow(() -> new IllegalArgumentException("Bed not found in your assigned ward"));
+
         if (!"Available".equals(bed.getStatus())) {
             throw new IllegalArgumentException("Selected bed is not available");
         }
-        
-        // If patient already has a bed, make it available
-        if (patient.getBed() != null && !patient.getBed().trim().isEmpty() && !patient.getBed().equals("-")) {
-            try {
-                int oldBedNumber = Integer.parseInt(patient.getBed());
-                bedRepository.findByBedNumber(oldBedNumber).ifPresent(oldBed -> {
-                    oldBed.setStatus("Available");
-                    bedRepository.save(oldBed);
-                });
-            } catch (NumberFormatException ignored) {}
-        }
-        
+
+        // 3. Update Patient
         patient.setBed(bedNumberStr);
         doctorInpatientRepository.save(patient);
-        
+
+        // 4. Update Bed
         bed.setStatus("Occupied");
         bed.setPatientId(patient.getPatientId());
         bed.setPatientName(patient.getPatientName());
@@ -598,11 +621,102 @@ public class NursePatientService {
         bed.setDoctorName(patient.getDoctorName());
         bedRepository.save(bed);
 
-        // Sync with Receptionist Inpatient entity
+        // 5. Sync with Receptionist Inpatient entity
         java.util.Optional<com.hms.Backend.receptionist.model.Inpatient> receptionistInpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusOrderByCreatedAtDesc(patientId, "ADMITTED");
         if (receptionistInpatientOpt.isPresent()) {
             com.hms.Backend.receptionist.model.Inpatient receptionistInpatient = receptionistInpatientOpt.get();
             receptionistInpatient.setRoom(bedNumberStr);
+            inpatientRepository.save(receptionistInpatient);
+        }
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void moveBedWithinWard(String patientId, String toBedStr, String token) {
+        String nurseId = resolveNurseId(token);
+        com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+        String assignedWard = context.getTargetName();
+        if (assignedWard == null || assignedWard.trim().isEmpty()) {
+            throw new IllegalArgumentException("No active ward assignment for today.");
+        }
+
+        // 1. Lock Patient First
+        List<com.hms.Backend.doctor.model.DoctorInpatient> patients = doctorInpatientRepository.findWithLockByPatientIdAndStatusActive(patientId);
+        if (patients.isEmpty()) {
+            throw new IllegalArgumentException("Patient does not have an active inpatient admission.");
+        }
+        com.hms.Backend.doctor.model.DoctorInpatient patient = patients.get(0);
+
+        if (patient.getWard() == null || !patient.getWard().equalsIgnoreCase(assignedWard)) {
+            throw new IllegalArgumentException("Patient does not belong to your assigned ward.");
+        }
+
+        String fromBedStr = patient.getBed();
+        if (fromBedStr == null || fromBedStr.trim().isEmpty() || fromBedStr.equals("-")) {
+            throw new IllegalArgumentException("Patient currently has no bed assigned. Use Assign Bed instead.");
+        }
+
+        if (fromBedStr.equals(toBedStr)) {
+            throw new IllegalArgumentException("Destination bed is the same as the current bed.");
+        }
+
+        int fromBedNumber;
+        int toBedNumber;
+        try {
+            fromBedNumber = Integer.parseInt(fromBedStr);
+            toBedNumber = Integer.parseInt(toBedStr);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid bed number format.");
+        }
+
+        com.hms.Backend.admin.model.Bed fromBed = null;
+        com.hms.Backend.admin.model.Bed toBed = null;
+
+        // 2. Lock Beds Deterministically
+        if (fromBedNumber < toBedNumber) {
+            fromBed = bedRepository.findWithLockByWardUnitAndBedNumber(assignedWard, fromBedNumber)
+                    .orElseThrow(() -> new IllegalArgumentException("Consistency Error: Current bed not found."));
+            toBed = bedRepository.findWithLockByWardUnitAndBedNumber(assignedWard, toBedNumber)
+                    .orElseThrow(() -> new IllegalArgumentException("Destination bed not found in your assigned ward."));
+        } else {
+            toBed = bedRepository.findWithLockByWardUnitAndBedNumber(assignedWard, toBedNumber)
+                    .orElseThrow(() -> new IllegalArgumentException("Destination bed not found in your assigned ward."));
+            fromBed = bedRepository.findWithLockByWardUnitAndBedNumber(assignedWard, fromBedNumber)
+                    .orElseThrow(() -> new IllegalArgumentException("Consistency Error: Current bed not found."));
+        }
+
+        if (!patientId.equals(fromBed.getPatientId())) {
+            throw new IllegalArgumentException("Consistency Error: Current bed does not belong to this patient.");
+        }
+
+        if (!"Available".equals(toBed.getStatus())) {
+            throw new IllegalArgumentException("Destination bed is no longer available.");
+        }
+
+        // 3. Clear Old Bed
+        fromBed.setStatus("Available");
+        fromBed.setPatientId(null);
+        fromBed.setPatientName(null);
+        fromBed.setDoctorId(null);
+        fromBed.setDoctorName(null);
+        bedRepository.save(fromBed);
+
+        // 4. Update Patient
+        patient.setBed(toBedStr);
+        doctorInpatientRepository.save(patient);
+
+        // 5. Occupy New Bed
+        toBed.setStatus("Occupied");
+        toBed.setPatientId(patient.getPatientId());
+        toBed.setPatientName(patient.getPatientName());
+        toBed.setDoctorId(patient.getDoctorId());
+        toBed.setDoctorName(patient.getDoctorName());
+        bedRepository.save(toBed);
+
+        // 6. Sync with Receptionist Inpatient entity
+        java.util.Optional<com.hms.Backend.receptionist.model.Inpatient> receptionistInpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusOrderByCreatedAtDesc(patientId, "ADMITTED");
+        if (receptionistInpatientOpt.isPresent()) {
+            com.hms.Backend.receptionist.model.Inpatient receptionistInpatient = receptionistInpatientOpt.get();
+            receptionistInpatient.setRoom(toBedStr);
             inpatientRepository.save(receptionistInpatient);
         }
     }

@@ -137,6 +137,14 @@ export default function NurseSettings() {
     }
   };
 
+  const validateField = (field, value) => {
+    let error = null;
+    if (!value.trim()) {
+      error = `${field.charAt(0).toUpperCase() + field.slice(1)} is required`;
+    }
+    setErrors(prev => ({ ...prev, [field]: error }));
+  };
+
   const validate = () => {
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = "Name is required";
@@ -417,7 +425,11 @@ export default function NurseSettings() {
                                 <input
                                   type="text"
                                   value={formData.name}
-                                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                  onChange={(e) => {
+                                    setFormData({ ...formData, name: e.target.value });
+                                    if (errors.name) validateField('name', e.target.value);
+                                  }}
+                                  onBlur={(e) => validateField('name', e.target.value)}
                                   className="mt-0.5 w-full bg-white border-2 border-[#061E8A]/20 focus:border-[#061E8A] rounded-xl px-3 py-2 text-[13px] font-medium outline-none transition-all"
                                   placeholder="Enter full name"
                                 />

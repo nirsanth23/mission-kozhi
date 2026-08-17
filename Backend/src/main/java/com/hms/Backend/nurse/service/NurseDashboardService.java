@@ -57,64 +57,31 @@ public class NurseDashboardService {
     @Autowired
     private com.hms.Backend.nurse.service.NursePatientService nursePatientService;
 
+    @Autowired
+    private com.hms.Backend.nurse.service.NurseContextService nurseContextService;
+
     public Map<String, Object> getDashboardStats(String nurseId) {
         if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
             return getGlobalStats();
         }
 
-        java.time.LocalDate today = java.time.LocalDate.now(HOSPITAL_ZONE);
-        List<com.hms.Backend.admin.model.AdminDutyShiftAssignment> todayAssignments = 
-                dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(nurseId, today);
+        com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+        
+        String realTimeRole = context.getAssignmentType() != null ? context.getAssignmentType() : "Nurse";
+        String assignedWard = context.getAssignedWardCode() != null ? context.getAssignedWardCode() : "Assigned Ward";
+        String shiftLabel = context.getShiftLabel() != null ? context.getShiftLabel() : "Active Shift";
 
-        com.hms.Backend.admin.model.AdminDutyShiftAssignment activeAssignment = null;
-        java.time.LocalTime now = java.time.LocalTime.now(HOSPITAL_ZONE);
-
-        for (com.hms.Backend.admin.model.AdminDutyShiftAssignment assignment : todayAssignments) {
-            if (assignment.getShift() != null && assignment.getShift().getStartTime() != null && assignment.getShift().getEndTime() != null) {
-                try {
-                    java.time.LocalTime start = java.time.LocalTime.parse(assignment.getShift().getStartTime().trim(), TIME_FORMATTER);
-                    java.time.LocalTime end = java.time.LocalTime.parse(assignment.getShift().getEndTime().trim(), TIME_FORMATTER);
-                    
-                    if (start.isAfter(end)) {
-                        if (now.equals(start) || now.isAfter(start) || now.equals(end) || now.isBefore(end)) {
-                            activeAssignment = assignment;
-                            break;
-                        }
-                    } else {
-                        if ((now.equals(start) || now.isAfter(start)) && (now.equals(end) || now.isBefore(end))) {
-                            activeAssignment = assignment;
-                            break;
-                        }
-                    }
-                } catch (Exception e) {}
-            }
-        }
-
-        if (activeAssignment == null && !todayAssignments.isEmpty()) {
-            activeAssignment = todayAssignments.get(0);
-        }
-
-        com.hms.Backend.admin.model.Nurse nurseObj = nurseRepository.findByNurseId(nurseId).orElse(null);
-        String realTimeRole = "Nurse";
-        if (nurseObj != null) {
-            if (nurseObj.getNurseCategory() != null && !nurseObj.getNurseCategory().isEmpty()) {
-                realTimeRole = nurseObj.getNurseCategory();
-            } else if (nurseObj.getNurseType() != null && !nurseObj.getNurseType().isEmpty()) {
-                realTimeRole = nurseObj.getNurseType();
-            }
-        }
-
-        if (activeAssignment == null) {
+        if (!"ACTIVE".equals(context.getDutyContextStatus())) {
             Map<String, Object> emptyStats = new HashMap<>();
             emptyStats.put("assignedWard", null);
             emptyStats.put("shiftLabel", null);
-            emptyStats.put("patientsInWard", 0);
-            emptyStats.put("bedsOccupied", 0);
-            emptyStats.put("bedsTotal", 0);
-            emptyStats.put("criticalPatientsCount", 0);
-            emptyStats.put("pendingTasksCount", 0);
+            emptyStats.put("patientsInWard", null);
+            emptyStats.put("bedsOccupied", null);
+            emptyStats.put("bedsTotal", null);
+            emptyStats.put("criticalPatientsCount", null);
+            emptyStats.put("pendingTasksCount", null);
             emptyStats.put("role", realTimeRole);
-            emptyStats.put("nurseCategory", realTimeRole);
+            emptyStats.put("nurseCategory", context.getNurseCategory());
             emptyStats.put("patientsInAssignedArea", new java.util.ArrayList<>());
             emptyStats.put("criticalAlerts", new java.util.ArrayList<>());
             emptyStats.put("recentWardActivity", new java.util.ArrayList<>());
@@ -122,24 +89,9 @@ public class NurseDashboardService {
             return emptyStats;
         }
 
-        String assignedWard = "Assigned Ward";
-        String shiftLabel = "Active Shift";
-        String role = realTimeRole;
-
-        if (activeAssignment.getShift() != null) {
-            shiftLabel = activeAssignment.getShift().getShiftLabel() != null ? activeAssignment.getShift().getShiftLabel() : "Active Shift";
-            if (activeAssignment.getShift().getUnit() != null) {
-                String unitName = activeAssignment.getShift().getUnit().getUnitName();
-                if (unitName != null && unitName.contains(" (") && unitName.endsWith(")")) {
-                    unitName = unitName.substring(0, unitName.indexOf(" (")).trim();
-                }
-                assignedWard = unitName;
-            }
-        }
-        
         Map<String, Object> stats = new HashMap<>();
-        stats.put("role", role);
-        stats.put("nurseCategory", role);
+        stats.put("role", realTimeRole);
+        stats.put("nurseCategory", context.getNurseCategory());
         stats.put("shiftLabel", shiftLabel);
         stats.put("assignedWard", assignedWard);
         

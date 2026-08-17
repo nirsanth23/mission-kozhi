@@ -11,6 +11,7 @@ import {
 import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, RotateCcw } from 'lucide-react';
 import NurseLayout from '../component/layout/NurseLayout';
 import { useModal } from '../../../components/ModalProvider';
+import { useNurseProfile } from '../context/NurseProfileContext';
 
 const SUPPLY_REQUEST_CATEGORIES = ['Equipment', 'Consumables'];
 
@@ -33,6 +34,8 @@ const isHeadNurseContext = (ctx) => {
 
 const NurseSupplyRequest = () => {
   const modal = useModal();
+  const { profile } = useNurseProfile();
+  const isOTNurse = profile?.nurseCategory === 'OT_NURSE';
   const [context, setContext] = useState(null);
   const [loadingContext, setLoadingContext] = useState(true);
 
@@ -595,16 +598,22 @@ const NurseSupplyRequest = () => {
 
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Quantity <span className="text-red-500">*</span></label>
                   <input
                     type="number"
                     name="quantity"
                     min="1"
+                    step="1"
                     value={formData.quantity}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none ${
+                      formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) ? 'border-red-500' : 'border-gray-300'
+                    }`}
                     required
                   />
+                  {formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) && (
+                    <p className="text-[10px] text-red-500 font-bold mt-1">Quantity must be a positive integer.</p>
+                  )}
                 </div>
 
                 <div>
@@ -617,7 +626,6 @@ const NurseSupplyRequest = () => {
                   >
                     <option value="ROUTINE">Routine</option>
                     <option value="URGENT">Urgent</option>
-                    <option value="EMERGENCY">Emergency</option>
                   </select>
                 </div>
 
@@ -736,13 +744,13 @@ const NurseSupplyRequest = () => {
             </div>
 
             {/* Current Inventory Section */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6">
-              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-500" />
-                  Current Ward Inventory (Approved Stock)
-                </h2>
-              </div>
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6">
+            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-500" />
+                {isOTNurse ? 'Current OT Inventory' : 'Current Ward Inventory'} (Approved Stock)
+              </h2>
+            </div>
 
               {approvedInventory.length === 0 ? (
                 <div className="p-8 text-center text-gray-500 text-sm">

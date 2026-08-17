@@ -3,13 +3,14 @@ import { useLocation, useNavigate, Link } from "react-router-dom";
 import { Users, HeartPulse, FileText } from "lucide-react";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { getWardContextPatients } from "../../../services/nurseService";
 
 export default function NursePatientList() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { assignmentType, hasReliableContext } = useNurseProfile();
+  const {  assignmentType, hasReliableContext , nurseContext } = useNurseProfile();
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -22,6 +23,7 @@ export default function NursePatientList() {
   const fetchPatients = async () => {
     try {
       setLoading(true);
+      if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { setLoading(false); return; }
       
       if (!assignedTo && !filter) {
         const response = await getWardContextPatients();
@@ -52,6 +54,9 @@ export default function NursePatientList() {
   const handleRowClick = (patientId) => {
     navigate(`/nurse/service-charges?patientId=${patientId}`);
   };
+  if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { return <NurseLayout><div className="p-8 max-w-7xl mx-auto space-y-6"><NurseDutyBlock /></div></NurseLayout>; }
+
+
 
   return (
     <NurseLayout>
@@ -65,9 +70,6 @@ export default function NursePatientList() {
           </Link>
           <Link to="/nurse/vitals" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
             <HeartPulse size={16} /> Vitals
-          </Link>
-          <Link to="/nurse/daily-notes" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
-            <FileText size={16} /> Daily Notes
           </Link>
         </div>
         {loading && <p className="text-gray-500">Loading patients…</p>}
@@ -101,10 +103,14 @@ export default function NursePatientList() {
                     <td className="px-4 py-2 text-sm text-gray-800">{p.diagnosis || "-"}</td>
                     <td className="px-4 py-2 text-sm text-gray-800">{p.bed ? (p.room ? `${p.room}/${p.bed}` : p.bed) : "Not assigned"}</td>
                     <td className={`px-4 py-2 text-sm font-medium ${
+                      !p.lastVitalsTime ? "text-gray-500" :
                       p.status?.toLowerCase() === "critical" ? "text-[#C92A2A]" :
                       p.status?.toLowerCase() === "urgent" ? "text-[#C92A2A]" :
+                      p.status?.toLowerCase() === "stable" ? "text-emerald-600" :
                       "text-gray-700"
-                    }`}> {p.status || "-"} </td>
+                    }`}>
+                      {!p.lastVitalsTime ? "Not Assessed" : (p.status || "Status Not Set")}
+                    </td>
                     <td className="px-4 py-2 text-sm text-gray-600">{p.lastVitalsTime ? new Date(p.lastVitalsTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "-"}</td>
                   </tr>
                 ))}

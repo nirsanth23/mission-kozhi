@@ -5,6 +5,8 @@ import { getServices, getMyServiceCharges, createServiceCharge, createBatchServi
 import { updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
+import NurseDutyBlock from "../components/NurseDutyBlock";
+import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 
 export default function NurseServiceCharges() {
@@ -14,7 +16,7 @@ export default function NurseServiceCharges() {
   const initialPatientId = query.get("patientId") || "";
   const dressingRequestId = query.get("dressingRequestId") || null;
 
-  const { profile, assignmentType } = useNurseProfile();
+  const {  profile, assignmentType , nurseContext } = useNurseProfile();
   const role = assignmentType?.toUpperCase() || 'STAFF_NURSE';
 
   // Determine allowed tabs based on role
@@ -162,13 +164,7 @@ export default function NurseServiceCharges() {
 
       await createBatchServiceCharges(payload);
       
-      Swal.fire({
-        icon: 'success',
-        title: 'Charges Submitted',
-        text: 'All service charges have been submitted and sent to Receptionist Billing.',
-        timer: 2000,
-        showConfirmButton: false
-      });
+      toast.success('All service charges have been submitted and sent to Receptionist Billing.');
 
       setSuccess('All service charges successfully recorded.');
       setCart([]);
@@ -176,28 +172,7 @@ export default function NurseServiceCharges() {
     } catch (err) {
       console.error(err);
       setError('Failed to submit service charges.');
-      Swal.fire('Error', 'Failed to submit service charges', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCompleteDressing = async () => {
-    try {
-      setSubmitting(true);
-      await updateDressingRequestStatus(dressingRequestId, 'Completed');
-      Swal.fire({
-        icon: 'success',
-        title: 'Dressing Completed',
-        text: 'The dressing request has been successfully completed.',
-        timer: 1500,
-        showConfirmButton: false
-      });
-      setTimeout(() => {
-        navigate('/nurse/dressing-requests');
-      }, 1500);
-    } catch (error) {
-      Swal.fire('Error', 'Failed to complete dressing request', 'error');
+      toast.error('Failed to submit service charges');
     } finally {
       setSubmitting(false);
     }
@@ -221,16 +196,6 @@ export default function NurseServiceCharges() {
             </p>
           </div>
 
-          {dressingRequestId && (
-            <button
-              onClick={handleCompleteDressing}
-              disabled={submitting}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-2.5 px-5 rounded-xl flex items-center gap-2 transition-all shadow-sm disabled:opacity-50"
-            >
-              <CheckCircle2 size={18} />
-              Complete Dressing Request
-            </button>
-          )}
         </div>
 
         {/* ================= NOTIFICATIONS ================= */}
