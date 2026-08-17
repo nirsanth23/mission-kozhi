@@ -146,6 +146,7 @@ function mapPrescription(p) {
       dosageForm: it.dosageForm || "",
       expiryDate: it.expiryDate || "",
       specialInstructions: it.specialInstructions || "",
+      availableStock: it.availableStock !== undefined ? it.availableStock : null,
     })),
   };
 }
@@ -312,6 +313,7 @@ export function PrescriptionProvider({ children }) {
 
     } catch (err) {
       console.error("Failed to dispense:", err);
+      throw err;
     }
   };
 

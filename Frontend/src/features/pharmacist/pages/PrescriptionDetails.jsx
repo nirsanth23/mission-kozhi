@@ -12,10 +12,13 @@ import {
   CheckCircle,
   FileText,
   Info,
-  ShieldCheck
+  ShieldCheck,
+  AlertCircle
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
+import { useMedicines } from "../context/MedicineContext.jsx";
 import { resolvePrescriptionDetailsData } from "../utils/prescriptionViewModels.js";
+import { calculatePrescriptionBill } from "../utils/prescriptionBilling.js";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import Swal from "sweetalert2";
@@ -50,11 +53,15 @@ const formatDateTime = (isoString) => {
   }
 };
 
+const labelCls = "block text-[10px] font-black text-slate-400 uppercase tracking-widest";
+const valCls = "text-xs font-black text-slate-800";
+
 export default function PrescriptionDetails() {
   const { pid } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { pendingPrescriptions, getPendingByPid, patientHistory, submitDispense, cancelPrescription } = usePrescription();
+  const { medicines } = useMedicines();
 
   const [patientDetails, setPatientDetails] = useState(null);
   const [doctorDetails, setDoctorDetails] = useState(null);
@@ -64,7 +71,7 @@ export default function PrescriptionDetails() {
   const historyIdParam = searchParams.get("id");
   const historyId = historyIdParam ? Number(historyIdParam) : null;
 
-  const { data, isDispensed } = useMemo(
+  const { data, isDispensed, isCancelled } = useMemo(
     () =>
       resolvePrescriptionDetailsData({
         pid,
@@ -90,22 +97,30 @@ export default function PrescriptionDetails() {
   }, [data?.items]);
 
   const displayTotal = useMemo(() => {
-    if (isDispensed) {
+    if (isDispensed || isCancelled) {
       return data?.billedAmount || 0;
     }
     return subtotal;
-  }, [isDispensed, data?.billedAmount, subtotal]);
+  }, [isDispensed, isCancelled, data?.billedAmount, subtotal]);
 
   const bill = useMemo(() => {
-    if (!data?.items) return { lineItems: [], total: 0 };
+    if (!data?.items) return { lineItems: [], total: 0, outOfStockItems: [], hasInsufficientStock: false };
+    const computed = calculatePrescriptionBill(data.items, medicines);
     return {
-      lineItems: data.items,
-      total: displayTotal
+      ...computed,
+      total: (isDispensed || isCancelled) ? (data?.billedAmount ?? computed.total) : computed.total
     };
-  }, [data, displayTotal]);
+  }, [data?.items, data?.billedAmount, medicines, isDispensed, isCancelled]);
 
   const [isVerified, setIsVerified] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
+
+  useEffect(() => {
+    if (isDispensed || isCancelled) {
+      setIsVerified(true);
+      setIsPaid(true);
+    }
+  }, [isDispensed, isCancelled]);
 
   useEffect(() => {
     if (!data) return;
@@ -185,8 +200,49 @@ export default function PrescriptionDetails() {
   }
 
   const handleSubmit = async () => {
-    await submitDispense(data.pid, bill.total);
-    navigate("/prescriptions?tab=finished");
+    if (bill.hasInsufficientStock) {
+      const shortageDetails = bill.outOfStockItems
+        .map(i => `<li class="py-1"><strong>${i.medicine || i.medicineName}</strong>: Prescribed <strong>${i.quantity}</strong> units (Available in pharmacy: <strong class="text-red-600">${i.availableStock}</strong> units)</li>`)
+        .join("");
+
+      await Swal.fire({
+        icon: "error",
+        title: "Cannot Dispense Prescription",
+        html: `
+          <div class="text-left text-slate-700 text-sm space-y-2 mt-2">
+            <p class="font-bold text-red-600">The following prescribed medicines exceed current pharmacy inventory stock:</p>
+            <ul class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 list-disc list-inside leading-relaxed">
+              ${shortageDetails}
+            </ul>
+            <p class="text-xs text-slate-500 pt-1">The system does not allow dispension when prescribed quantity exceeds available inventory. Please replenish pharmacy stock or contact the prescriber.</p>
+          </div>
+        `,
+        confirmButtonColor: "#061E8A",
+        confirmButtonText: "Understood"
+      });
+      return;
+    }
+
+    try {
+      await submitDispense(data.pid, bill.total);
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: "Prescription dispensed successfully.",
+        showConfirmButton: false,
+        timer: 2000
+      });
+      navigate("/prescriptions?tab=finished");
+    } catch (err) {
+      const errMsg = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to dispense prescription.";
+      Swal.fire({
+        icon: "error",
+        title: "Cannot Dispense",
+        text: errMsg,
+        confirmButtonColor: "#061E8A"
+      });
+    }
   };
 
   const handlePrintPDF = () => {
@@ -424,13 +480,13 @@ export default function PrescriptionDetails() {
         {/* TOP BREADCRUMB / GO BACK ROW */}
         <div className="flex justify-between items-center bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
           <Link
-            to={source === "finished" ? "/prescriptions?tab=finished" : "/prescriptions"}
+            to={isCancelled ? "/prescriptions?tab=cancelled" : isDispensed ? "/prescriptions?tab=finished" : "/prescriptions"}
             className="flex items-center gap-2 text-slate-500 hover:text-slate-800 transition-colors text-xs font-bold"
           >
             <ArrowLeft size={16} /> Back to Prescription list
           </Link>
           <div className="flex gap-3">
-            {!isDispensed && (
+            {!isDispensed && !isCancelled && (
               <button
                 type="button"
                 onClick={handleCancelPrescription}
@@ -460,11 +516,14 @@ export default function PrescriptionDetails() {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-extrabold text-[#061E8A]">Prescription Details</h1>
-              <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded border ${isDispensed
-                ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                : 'bg-amber-50 text-amber-600 border-amber-100'
+              <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded border ${
+                isCancelled
+                  ? 'bg-red-50 text-red-600 border-red-100'
+                  : isDispensed
+                    ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
+                    : 'bg-amber-50 text-amber-600 border-amber-100'
                 }`}>
-                {isDispensed ? "Dispensed" : "Pending"}
+                {isCancelled ? "Cancelled" : isDispensed ? "Dispensed" : "Pending"}
               </span>
             </div>
             <p className="text-slate-500 text-xs font-medium mt-1">Prescribed on {data.date || "Today"}</p>
@@ -477,11 +536,13 @@ export default function PrescriptionDetails() {
             </div>
             <div>
               <span className={labelCls}>STATUS</span>
-              <span className={`text-xs font-extrabold ${isDispensed ? 'text-emerald-600' : 'text-amber-600'}`}>
-                {isDispensed ? "Dispensed" : "Pending"}
+              <span className={`text-xs font-extrabold ${
+                isCancelled ? 'text-red-600' : isDispensed ? 'text-emerald-600' : 'text-amber-600'
+              }`}>
+                {isCancelled ? "Cancelled" : isDispensed ? "Dispensed" : "Pending"}
               </span>
             </div>
-            <div><span className={labelCls}>ISSUE DATE</span><span className={valCls}>Today, 10 May 2024</span></div>
+            <div><span className={labelCls}>ISSUE DATE</span><span className={valCls}>{data.date || "Today, 10 May 2024"}</span></div>
             <div><span className={labelCls}>PRESCRIPTION TYPE</span><span className="text-xs font-extrabold text-slate-800">New Prescription</span></div>
           </div>
         </div>
@@ -547,16 +608,52 @@ export default function PrescriptionDetails() {
                   <tr>
                     <th className="px-6 py-3">Medicine</th>
                     <th className="px-4 py-3">Form</th>
-                    <th className="px-4 py-3">Qty</th>
+                    <th className="px-4 py-3">Prescribed Qty</th>
+                    <th className="px-4 py-3">Available Stock</th>
+                    <th className="px-4 py-3">Stock Status</th>
                     <th className="px-4 py-3">Duration</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50 text-slate-700 font-bold">
                   {bill.lineItems.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-4 text-slate-900">{item.medicine}</td>
+                    <tr
+                      key={idx}
+                      className={`transition-colors ${
+                        item.isOutOfStock && !isDispensed
+                          ? "bg-rose-50/60 hover:bg-rose-50"
+                          : "hover:bg-slate-50/50"
+                      }`}
+                    >
+                      <td className="px-6 py-4">
+                        <p className="text-slate-900 font-bold">{item.medicine || item.medicineName}</p>
+                        {item.strength && (
+                          <p className="text-[10px] text-slate-400 font-normal mt-0.5">{item.strength}</p>
+                        )}
+                      </td>
                       <td className="px-4 py-4 text-slate-500 font-medium">{item.dosageForm || "Capsule"}</td>
-                      <td className="px-4 py-4 text-slate-900">{item.qty}</td>
+                      <td className="px-4 py-4 text-slate-900 font-extrabold">{item.qty}</td>
+                      <td className="px-4 py-4">
+                        <span
+                          className={`font-black ${
+                            item.isOutOfStock && !isDispensed
+                              ? "text-rose-600 font-extrabold"
+                              : "text-emerald-600 font-bold"
+                          }`}
+                        >
+                          {item.availableStock !== undefined ? `${item.availableStock} Units` : "-"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
+                        {item.isOutOfStock && !isDispensed ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black uppercase bg-rose-100 text-rose-700 border border-rose-200">
+                            <AlertCircle size={10} /> Insufficient Stock
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-50 text-emerald-600 border border-emerald-100">
+                            <CheckCircle size={10} /> In Stock
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-4 text-slate-600">{item.duration || "4 Days"}</td>
                     </tr>
                   ))}
@@ -601,6 +698,54 @@ export default function PrescriptionDetails() {
           {/* RIGHT 4-COLUMNS SYSTEM SIDEBAR TRACK: Timeline & Billing */}
           <div className="col-span-12 lg:col-span-4 space-y-6">
 
+            {/* Context Cancelled Notice Window */}
+            {isCancelled && (
+              <div className="p-5 rounded-2xl border bg-red-50 border-red-200 text-red-900 space-y-2.5">
+                <div className="flex gap-2.5 items-start">
+                  <AlertTriangle className="text-red-600 shrink-0 mt-0.5" size={18} />
+                  <div className="w-full">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-red-800">
+                      Prescription Cancelled
+                    </h4>
+                    <p className="text-[11px] font-semibold mt-1 leading-relaxed text-red-700">
+                      This prescription was cancelled and removed from the active dispensing queue.
+                    </p>
+                    {(data.cancellationReason || data.notes) && (
+                      <div className="mt-2.5 bg-white/80 p-2.5 rounded-xl border border-red-200/80 text-xs font-medium text-red-900">
+                        <span className="font-bold text-red-800">Cancellation Note / Reason: </span>
+                        <span>{data.cancellationReason || data.notes}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Context Stock Shortage Warning Window */}
+            {bill.hasInsufficientStock && !isDispensed && !isCancelled && (
+              <div className="p-5 rounded-2xl border bg-rose-50 border-rose-200 text-rose-900 space-y-2.5">
+                <div className="flex gap-2.5 items-start">
+                  <AlertCircle className="text-rose-600 shrink-0 mt-0.5" size={18} />
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-rose-800">
+                      Inventory Shortage Detected
+                    </h4>
+                    <p className="text-[11px] font-semibold mt-1 leading-relaxed text-rose-700">
+                      Prescribed quantity exceeds available pharmacy inventory. Dispensing is locked until stock is replenished.
+                    </p>
+                    <ul className="mt-2 space-y-1 text-[11px] font-bold text-rose-800">
+                      {bill.outOfStockItems.map((item, i) => (
+                        <li key={i} className="flex items-center justify-between bg-white/80 px-2.5 py-1 rounded-lg border border-rose-200/60">
+                          <span>{item.medicine || item.medicineName}</span>
+                          <span>Need: <strong>{item.quantity}</strong> | In Stock: <span className="text-rose-700 font-black">{item.availableStock}</span></span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Dispensing Checklist Module */}
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
               <h3 className="text-xs font-black text-[#061E8A] uppercase tracking-wider mb-5 flex items-center gap-1.5">
@@ -619,7 +764,7 @@ export default function PrescriptionDetails() {
                   />
                   <div>
                     <p className="text-xs font-bold text-slate-800">Prescription Created</p>
-                    <p className="text-[10px] text-slate-400 font-medium">10 May 2024, 10:00 AM</p>
+                    <p className="text-[10px] text-slate-400 font-medium">{data.date || "10 May 2024"}</p>
                   </div>
                 </div>
 
@@ -628,13 +773,15 @@ export default function PrescriptionDetails() {
                   <input
                     type="checkbox"
                     id="verify-rx"
-                    checked={isVerified}
-                    disabled={isDispensed}
+                    checked={isCancelled ? false : isVerified}
+                    disabled={isDispensed || isCancelled}
                     onChange={(e) => setIsVerified(e.target.checked)}
                     className="w-4 h-4 text-emerald-600 accent-emerald-600 bg-white border-slate-400 rounded focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed"
                   />
                   <label htmlFor="verify-rx" className="cursor-pointer disabled:cursor-not-allowed">
-                    <p className={`text-xs font-bold ${isVerified ? 'text-emerald-700' : 'text-slate-800'}`}>{isVerified ? "Prescription Verified" : "Verify prescription details"}</p>
+                    <p className={`text-xs font-bold ${isCancelled ? 'text-slate-400 line-through' : isVerified ? 'text-emerald-700' : 'text-slate-800'}`}>
+                      {isCancelled ? "Verification Cancelled" : isVerified ? "Prescription Verified" : "Verify prescription details"}
+                    </p>
                   </label>
                 </div>
 
@@ -643,13 +790,15 @@ export default function PrescriptionDetails() {
                   <input
                     type="checkbox"
                     id="pay-bill"
-                    checked={isPaid}
-                    disabled={isDispensed}
+                    checked={isCancelled ? false : isPaid}
+                    disabled={isDispensed || isCancelled}
                     onChange={(e) => setIsPaid(e.target.checked)}
                     className="w-4 h-4 text-emerald-600 accent-emerald-600 bg-white border-slate-400 rounded focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed"
                   />
                   <label htmlFor="pay-bill" className="cursor-pointer disabled:cursor-not-allowed">
-                    <p className={`text-xs font-bold ${isPaid ? 'text-emerald-700' : 'text-slate-800'}`}>{isPaid ? "Bill Paid" : "Mark bill as paid"}</p>
+                    <p className={`text-xs font-bold ${isCancelled ? 'text-slate-400 line-through' : isPaid ? 'text-emerald-700' : 'text-slate-800'}`}>
+                      {isCancelled ? "Payment Voided" : isPaid ? "Bill Paid" : "Mark bill as paid"}
+                    </p>
                   </label>
                 </div>
 
@@ -707,7 +856,12 @@ export default function PrescriptionDetails() {
           >
             <Printer size={16} /> Print Prescription
           </button>
-          {isDispensed ? (
+          {isCancelled ? (
+            <div className="flex items-center gap-2 px-5 py-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-600 shadow-sm animate-fade-in-up">
+              <AlertTriangle size={16} className="text-red-500" />
+              Prescription Cancelled
+            </div>
+          ) : isDispensed ? (
             <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-100 rounded-xl text-xs font-bold text-emerald-600 shadow-sm animate-fade-in-up">
               <CheckCircle size={16} className="text-emerald-500" />
               Dispensed Successfully
@@ -724,13 +878,16 @@ export default function PrescriptionDetails() {
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={!isVerified || !isPaid}
-                className={`px-6 py-2.5 text-white rounded-xl text-xs font-bold shadow-lg transition-all ${(!isVerified || !isPaid)
-                  ? 'bg-slate-300 shadow-none cursor-not-allowed text-slate-500'
-                  : 'bg-[#061E8A] shadow-blue-900/10 hover:bg-[#04155f]'
+                disabled={!isVerified || !isPaid || bill.hasInsufficientStock}
+                className={`px-6 py-2.5 text-white rounded-xl text-xs font-bold shadow-lg transition-all ${
+                  bill.hasInsufficientStock
+                    ? 'bg-rose-600 shadow-rose-900/10 cursor-not-allowed opacity-90'
+                    : (!isVerified || !isPaid)
+                      ? 'bg-slate-300 shadow-none cursor-not-allowed text-slate-500'
+                      : 'bg-[#061E8A] shadow-blue-900/10 hover:bg-[#04155f]'
                   }`}
               >
-                Proceed to Dispense →
+                {bill.hasInsufficientStock ? 'Cannot Dispense (Insufficient Stock)' : 'Proceed to Dispense →'}
               </button>
             </div>
           )}
@@ -756,7 +913,7 @@ export default function PrescriptionDetails() {
               timer: 2000
             });
             setIsCancelModalOpen(false);
-            navigate(-1);
+            navigate("/prescriptions?tab=cancelled");
           } catch (error) {
             console.error("Failed to cancel prescription", error);
             Swal.fire("Error", "Failed to cancel prescription.", "error");

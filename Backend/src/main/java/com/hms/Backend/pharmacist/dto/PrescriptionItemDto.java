@@ -19,6 +19,7 @@ public class PrescriptionItemDto {
     private String expiryDate;
     private String duration;
     private String specialInstructions;
+    private Integer availableStock;
 
 
 
