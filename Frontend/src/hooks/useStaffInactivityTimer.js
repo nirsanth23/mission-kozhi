@@ -33,8 +33,11 @@ export default function useStaffInactivityTimer(defaultTimeoutMinutes = 30, logi
   const resetTimer = () => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
     }
-    timeoutRef.current = setTimeout(handleTimeout, actualTimeoutRef.current * 60 * 1000);
+    if (actualTimeoutRef.current > 0) {
+      timeoutRef.current = setTimeout(handleTimeout, actualTimeoutRef.current * 60 * 1000);
+    }
   };
 
   useEffect(() => {
@@ -46,7 +49,7 @@ export default function useStaffInactivityTimer(defaultTimeoutMinutes = 30, logi
     const fetchPolicy = async () => {
       try {
         const policy = await getSecurityPolicy();
-        if (policy && policy.sessionTimeoutMinutes) {
+        if (policy && policy.sessionTimeoutMinutes !== undefined) {
           actualTimeoutRef.current = policy.sessionTimeoutMinutes;
           resetTimer(); // Reset the timer so it uses the newly fetched timeout
         }

@@ -429,11 +429,12 @@ export const createDirectTransfer = async (itemId, itemName, quantity, wardCode)
 };
 
 // Admin Dashboard Summary & Alerts
-export const getAdminDashboardSummary = () => adminAxios.get(`${API_BASE}/dashboard/summary`);
-export const getAdminDashboardAlerts = () => adminAxios.get(`${API_BASE}/dashboard/alerts`);
-export const acknowledgeLabAlert = (id) => adminAxios.post(`${API_BASE}/dashboard/alerts/lab/${id}/acknowledge`);
-export const getAdminSettings = () => adminAxios.get(`${API_BASE}/settings`);
-export const markNotificationRead = (id) => adminAxios.put(`${API_BASE}/notifications/${id}/read`);
+export const getAdminDashboardSummary = () => axios.get(`${API_BASE}/dashboard/summary`);
+export const getAdminDashboardAlerts = () => axios.get(`${API_BASE}/dashboard/alerts`);
+export const acknowledgeLabAlert = (id) => axios.post(`${API_BASE}/dashboard/alerts/lab/${id}/acknowledge`);
+export const getAdminSettings = () => axios.get(`${API_BASE}/settings`);
+export const markNotificationRead = (id) => axios.put(`${API_BASE}/notifications/${id}/read`);
+export const getOTDashboardStats = () => axios.get(`${API_BASE}/surgeries/dashboard`);
 
 // Admin Security endpoints
 export const getLockedAccounts = () => adminAxios.get(`${API_BASE}/security/locked-accounts`);
