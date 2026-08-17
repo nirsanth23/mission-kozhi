@@ -63,6 +63,10 @@ public class AmbulanceBookingController {
         if (booking.getBookingTime() == null) {
             booking.setBookingTime(LocalDateTime.now());
         }
+        if (booking.getBookingId() == null || booking.getBookingId().trim().isEmpty()) {
+            Long maxId = bookingRepository.findMaxId();
+            booking.setBookingId("AMB" + (maxId != null ? maxId + 1 : 1));
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(bookingRepository.save(booking));
     }
 
@@ -71,7 +75,7 @@ public class AmbulanceBookingController {
         return bookingRepository.findById(id)
                 .map(existingBooking -> {
                     if (bookingDetails.getPatientName() != null) existingBooking.setPatientName(bookingDetails.getPatientName());
-                    if (bookingDetails.getPatientId() != null) existingBooking.setPatientId(bookingDetails.getPatientId());
+                    if (bookingDetails.getBookingId() != null) existingBooking.setBookingId(bookingDetails.getBookingId());
                     if (bookingDetails.getContactNumber() != null) existingBooking.setContactNumber(bookingDetails.getContactNumber());
                     if (bookingDetails.getPickupLocation() != null) existingBooking.setPickupLocation(bookingDetails.getPickupLocation());
                     if (bookingDetails.getDestination() != null) existingBooking.setDestination(bookingDetails.getDestination());

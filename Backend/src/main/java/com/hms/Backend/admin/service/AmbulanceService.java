@@ -109,13 +109,15 @@ public class AmbulanceService {
         LocalDateTime queryStart = LocalDateTime.of(date, startTime);
         LocalDateTime queryEnd = LocalDateTime.of(date, endTime);
 
-        // Find active drivers
-        List<AmbulanceDriver> activeDrivers = driverRepository.findByStatus("Active");
+        // Find active drivers (case-insensitive)
+        List<AmbulanceDriver> activeDrivers = driverRepository.findAll().stream()
+                .filter(d -> "Active".equalsIgnoreCase(d.getStatus()))
+                .collect(Collectors.toList());
 
-        // Find shifts covering this window
+        // Find shifts covering the current dispatch time (startTime)
         List<AmbulanceDriverShift> shifts = shiftRepository.findByShiftDate(date).stream()
                 .filter(s -> !"Cancelled".equalsIgnoreCase(s.getStatus()))
-                .filter(s -> !s.getStartTime().isAfter(startTime) && !s.getEndTime().isBefore(endTime))
+                .filter(s -> !s.getStartTime().isAfter(startTime) && !s.getEndTime().isBefore(startTime))
                 .collect(Collectors.toList());
 
         // Drivers who are on-shift

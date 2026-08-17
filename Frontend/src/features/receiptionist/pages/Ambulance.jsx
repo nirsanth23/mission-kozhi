@@ -1,22 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { Search, MapPin, AlertCircle, Clock, CheckCircle2, XCircle, MoreVertical, Send, Car, ChevronDown, Edit, Trash } from 'lucide-react';
+import { Search, MapPin, AlertCircle, Clock, CheckCircle2, XCircle, MoreVertical, Send, Car, ChevronDown, Edit, Trash, Filter } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { getAuthHeaders as getRecAuthHeaders } from '../services/receptionistService';
 
 export default function Ambulance() {
   const [activeVehicles, setActiveVehicles] = useState(0);
   const [emergencyCalls, setEmergencyCalls] = useState(0);
 
+  const DEFAULT_HOSPITAL_ADDRESS = "No. 42, Park Road, Colombo 05, Sri Lanka";
+
   // New Booking State
-  const [patientSearch, setPatientSearch] = useState('');
-  const [selectedPatient, setSelectedPatient] = useState(null);
-  const [patients, setPatients] = useState([]);
-  const [showDropdown, setShowDropdown] = useState(false);
-  
+  const [patientName, setPatientName] = useState('');
   const [emergencyLevel, setEmergencyLevel] = useState('');
   const [selectedVehicle, setSelectedVehicle] = useState('');
   const [selectedDriver, setSelectedDriver] = useState('');
   const [pickupPoint, setPickupPoint] = useState('');
-  const [destination, setDestination] = useState('');
+  const [destination, setDestination] = useState(DEFAULT_HOSPITAL_ADDRESS);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingBookingId, setEditingBookingId] = useState(null);
 
@@ -33,10 +32,9 @@ export default function Ambulance() {
 
   // Auth helper
   const getAuthHeaders = () => {
-    const token = localStorage.getItem('token') || 'mock-admin-token';
     return {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      ...getRecAuthHeaders()
     };
   };
 
@@ -46,19 +44,14 @@ export default function Ambulance() {
 
   const fetchInitialData = async () => {
     try {
-      // 1. Fetch patients
-      const pRes = await fetch("/api/patients/all", { headers: getAuthHeaders() });
-      if (pRes.ok) {
-        const pData = await pRes.json();
-        setPatients(pData);
-      }
-
-      // 2. Fetch Active Vehicles
+      // 1. Fetch Active Vehicles (Exclude Inactive / Maintenance)
       try {
         const vRes = await fetch("/api/admin/ambulance/vehicles", { headers: getAuthHeaders() });
         if (vRes.ok) {
           const vData = await vRes.json();
-          const active = vData.filter(v => v.status === 'Active');
+          const active = (Array.isArray(vData) ? vData : []).filter(v => 
+            (v.status || '').toUpperCase() === 'ACTIVE'
+          );
           setActiveVehiclesList(active);
           setActiveVehicles(active.length);
         }
@@ -66,7 +59,7 @@ export default function Ambulance() {
         console.error("Could not fetch active vehicles", e);
       }
 
-      // 3. Fetch Available Drivers (current time + 2 hours window)
+      // 2. Fetch Available Drivers (current shift window)
       try {
         const now = new Date();
         const offset = now.getTimezoneOffset() * 60000;
@@ -75,13 +68,13 @@ export default function Ambulance() {
         const dateStr = localNow.toISOString().split('T')[0];
         const startTimeStr = localNow.toISOString().split('T')[1].substring(0, 8);
         
-        const localEnd = new Date(localNow.getTime() + 2 * 60 * 60 * 1000); // 2 hours from now
+        const localEnd = new Date(localNow.getTime() + 2 * 60 * 60 * 1000); // 2 hours window
         const endTimeStr = localEnd.toISOString().split('T')[1].substring(0, 8);
 
         const dRes = await fetch(`/api/admin/ambulance/drivers/available?date=${dateStr}&startTime=${startTimeStr}&endTime=${endTimeStr}`, { headers: getAuthHeaders() });
         if (dRes.ok) {
           const dData = await dRes.json();
-          setAvailableDriversList(dData);
+          setAvailableDriversList(Array.isArray(dData) ? dData : []);
         }
       } catch (e) {
         console.error("Could not fetch available drivers", e);
@@ -101,7 +94,7 @@ export default function Ambulance() {
       if (bRes.ok) {
         const bData = await bRes.json();
         const activeStatuses = ['Requested', 'Assigned', 'Dispatched', 'On the Way', 'Arrived', 'Completed'];
-        const filtered = bData.filter(b => activeStatuses.includes(b.status));
+        const filtered = (Array.isArray(bData) ? bData : []).filter(b => activeStatuses.includes(b.status));
         setBookings(filtered);
         
         const inTransitCount = filtered.filter(b => ['Assigned', 'Dispatched', 'On the Way', 'Arrived'].includes(b.status)).length;
@@ -114,33 +107,30 @@ export default function Ambulance() {
     }
   };
 
-  const handlePatientSearchChange = (e) => {
-    const val = e.target.value;
-    setPatientSearch(val);
-    setSelectedPatient(null);
-    if (val.trim()) {
-      setShowDropdown(true);
-    } else {
-      setShowDropdown(false);
-    }
-  };
-
-  const selectPatient = (p) => {
-    setSelectedPatient(p);
-    setPatientSearch(`${p.name} (${p.patientId || p.id})`);
-    setShowDropdown(false);
-  };
-
   const handleDispatch = async (e) => {
     e.preventDefault();
-    if (!selectedPatient) {
-      Swal.fire("Error", "Please select a registered patient.", "error");
+
+    if (!patientName.trim()) {
+      Swal.fire("Validation Error", "Please enter the patient name.", "warning");
       return;
     }
-    if (!emergencyLevel || !selectedVehicle || !selectedDriver || !pickupPoint || !destination) {
-      Swal.fire("Error", "All fields are required.", "error");
+    if (!emergencyLevel) {
+      Swal.fire("Validation Error", "Please select emergency level.", "warning");
       return;
     }
+    if (!selectedVehicle) {
+      Swal.fire("Validation Error", "Please select an ambulance vehicle.", "warning");
+      return;
+    }
+    if (!selectedDriver) {
+      Swal.fire("Validation Error", "Please select an available ambulance driver.", "warning");
+      return;
+    }
+    if (!pickupPoint.trim()) {
+      Swal.fire("Validation Error", "Please enter pickup point.", "warning");
+      return;
+    }
+    const finalDestination = destination.trim() || "No. 42, Park Road, Colombo 05, Sri Lanka";
 
     setIsSubmitting(true);
     let parsedDriver = {};
@@ -154,16 +144,15 @@ export default function Ambulance() {
     } catch(e) {}
 
     const payload = {
-      patientId: selectedPatient.patientId || String(selectedPatient.id),
-      patientName: selectedPatient.name,
+      patientName: patientName.trim(),
       emergencyLevel: emergencyLevel,
-      ambulanceType: parsedVehicle.type,
+      ambulanceType: parsedVehicle.type || "Basic Life Support (BLS)",
+      pickupLocation: pickupPoint.trim(),
+      destination: finalDestination,
+      contactNumber: "0000000000",
+      requestedBy: "Receptionist",
       vehicleId: parsedVehicle.id,
-      driverId: parsedDriver.id,
-      pickupLocation: pickupPoint,
-      destination: destination,
-      contactNumber: selectedPatient.mobileNumber || selectedPatient.contactNumber || "N/A",
-      requestedBy: "Receptionist"
+      driverId: parsedDriver.id
     };
 
     if (editingBookingId) {
@@ -174,7 +163,6 @@ export default function Ambulance() {
           body: JSON.stringify(payload)
         });
         
-        // Re-assign in case vehicle/driver changed
         await fetch(`/api/admin/ambulance/bookings/${editingBookingId}/assign`, {
           method: "PUT",
           headers: getAuthHeaders(),
@@ -213,9 +201,8 @@ export default function Ambulance() {
           body: JSON.stringify({ vehicleId: parsedVehicle.id, driverId: parsedDriver.id })
         });
 
-        Swal.fire("Assigned!", "Ambulance has been successfully assigned.", "success");
+        Swal.fire("Assigned!", "Ambulance dispatch booking has been successfully created and assigned.", "success");
         resetForm();
-        // Refresh bookings
         fetchBookings();
       } else {
         Swal.fire("Error", "Failed to dispatch ambulance.", "error");
@@ -229,24 +216,21 @@ export default function Ambulance() {
   };
 
   const resetForm = () => {
-    setPatientSearch('');
-    setSelectedPatient(null);
+    setPatientName('');
     setEmergencyLevel('');
     setSelectedVehicle('');
     setSelectedDriver('');
     setPickupPoint('');
-    setDestination('');
+    setDestination(DEFAULT_HOSPITAL_ADDRESS);
     setEditingBookingId(null);
   };
 
   const handleEdit = (booking) => {
     setEditingBookingId(booking.id);
-    const p = { name: booking.patientName, patientId: booking.patientId, contactNumber: booking.contactNumber };
-    setSelectedPatient(p);
-    setPatientSearch(`${p.name} (${p.patientId})`);
-    setEmergencyLevel(booking.emergencyLevel);
-    setPickupPoint(booking.pickupLocation);
-    setDestination(booking.destination);
+    setPatientName(booking.patientName || '');
+    setEmergencyLevel(booking.emergencyLevel || '');
+    setPickupPoint(booking.pickupLocation || '');
+    setDestination(booking.destination || '');
     
     // Attempt to pre-select vehicle
     const vehicleStr = JSON.stringify({ id: booking.vehicleId, type: booking.ambulanceType });
@@ -296,7 +280,7 @@ export default function Ambulance() {
     if (!isoString) return "—";
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      return d.toLocaleDateString("en-GB", { day: '2-digit', month: 'short', year: 'numeric' });
     } catch {
       return "—";
     }
@@ -330,13 +314,7 @@ export default function Ambulance() {
     return <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#64748B] text-[10px] font-bold tracking-wider uppercase">ROUTINE</span>;
   };
 
-  const filteredPatients = patients.filter(p => {
-    const query = patientSearch.toLowerCase();
-    return (p.name && p.name.toLowerCase().includes(query)) || (p.patientId && String(p.patientId).toLowerCase().includes(query));
-  }).slice(0, 5);
-
   const filteredBookings = bookings.filter(b => {
-    // Treat Dispatched/On the Way/Arrived as Assigned for filter purposes
     let effectiveStatus = b.status;
     if (['Dispatched', 'On the Way', 'Arrived'].includes(b.status)) {
       effectiveStatus = 'Assigned';
@@ -349,6 +327,8 @@ export default function Ambulance() {
     }
     return true;
   });
+
+  const isFormIncomplete = !patientName.trim() || !emergencyLevel || !selectedVehicle || !selectedDriver || !pickupPoint.trim() || !destination.trim();
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Inter',sans-serif]">
@@ -371,9 +351,8 @@ export default function Ambulance() {
       </div>
 
       <div className="flex gap-6">
-        {/* Left Column */}
+        {/* Left Column: Booking Form */}
         <div className="w-[400px] flex-shrink-0 flex flex-col gap-6">
-          {/* New Dispatch Booking */}
           <div className="bg-white rounded-[12px] border border-[#E2E8F0] shadow-sm p-6 relative">
             {editingBookingId && (
               <div className="absolute top-0 right-0 bg-[#EFF6FF] text-[#2563EB] px-3 py-1 rounded-bl-[12px] rounded-tr-[12px] text-[12px] font-bold cursor-pointer hover:bg-[#DBEAFE] transition-colors flex items-center gap-1" onClick={resetForm}>
@@ -388,45 +367,33 @@ export default function Ambulance() {
             </div>
 
             <form onSubmit={handleDispatch} className="flex flex-col gap-5">
-              {/* Patient Search */}
-              <div className="relative">
-                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Patient Search/ID</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={patientSearch}
-                    onChange={handlePatientSearchChange}
-                    onFocus={() => { if(patientSearch.trim()) setShowDropdown(true); }}
-                    onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
-                    placeholder="Enter ID or search name..."
-                    className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] px-3 text-[14px] outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all"
-                  />
-                  {showDropdown && filteredPatients.length > 0 && (
-                    <div className="absolute z-10 w-full mt-1 bg-white border border-[#E2E8F0] rounded-lg shadow-lg overflow-hidden">
-                      {filteredPatients.map((p, i) => (
-                        <div
-                          key={i}
-                          onClick={() => selectPatient(p)}
-                          className="px-4 py-2.5 hover:bg-[#F8FAFC] cursor-pointer border-b border-[#F1F5F9] last:border-0"
-                        >
-                          <div className="font-semibold text-[#0F172A] text-[13px]">{p.name}</div>
-                          <div className="text-[#64748B] text-[11px] font-medium">{p.patientId || p.id}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+              {/* Patient Name Text Input */}
+              <div>
+                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
+                  Patient Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={patientName}
+                  onChange={e => setPatientName(e.target.value)}
+                  placeholder="Enter patient name..."
+                  className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] px-3 text-[14px] outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all"
+                  required
+                />
               </div>
 
               {/* Level & Vehicle */}
               <div className="flex gap-4">
                 <div className="flex-1">
-                  <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Emergency Level</label>
+                  <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
+                    Emergency Level <span className="text-rose-500">*</span>
+                  </label>
                   <div className="relative">
                     <select 
                       value={emergencyLevel}
                       onChange={e => setEmergencyLevel(e.target.value)}
                       className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-3 pr-10 text-[14px] text-[#334155] outline-none focus:border-[#2563EB] bg-white appearance-none"
+                      required
                     >
                       <option value="" disabled>Select Level...</option>
                       <option value="Level 1 (Critical)">Level 1 (Critical)</option>
@@ -437,38 +404,50 @@ export default function Ambulance() {
                   </div>
                 </div>
                 <div className="flex-1">
-                  <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Ambulance Vehicle</label>
+                  <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
+                    Ambulance Vehicle <span className="text-rose-500">*</span>
+                  </label>
                   <div className="relative">
                     <select
                       value={selectedVehicle}
                       onChange={e => setSelectedVehicle(e.target.value)}
                       className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-3 pr-10 text-[14px] text-[#334155] outline-none focus:border-[#2563EB] bg-white appearance-none"
+                      required
                     >
                       <option value="" disabled>Select Vehicle...</option>
-                      {activeVehiclesList.map((v, i) => (
-                        <option key={i} value={JSON.stringify({ id: v.id, type: `${v.plateNumber} - ${v.vehicleType}` })}>
-                          {v.plateNumber} - {v.vehicleType}
-                        </option>
-                      ))}
+                      {activeVehiclesList.length === 0 ? (
+                        <option value="" disabled>No active vehicles available</option>
+                      ) : (
+                        activeVehiclesList.map((v, i) => (
+                          <option key={i} value={JSON.stringify({ id: v.id, type: `${v.plateNumber} - ${v.vehicleType}` })}>
+                            {v.plateNumber} - {v.vehicleType}
+                          </option>
+                        ))
+                      )}
                     </select>
                     <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] pointer-events-none" />
                   </div>
                 </div>
               </div>
 
-              {/* Driver */}
+              {/* Driver (Only Active on Shift Today) */}
               <div>
-                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Ambulance Driver</label>
+                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
+                  Ambulance Driver <span className="text-rose-500">*</span>
+                </label>
                 <div className="relative">
                   <select
                     value={selectedDriver}
                     onChange={e => setSelectedDriver(e.target.value)}
                     className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-3 pr-10 text-[14px] text-[#334155] outline-none focus:border-[#2563EB] bg-white appearance-none"
+                    required
                   >
-                    <option value="" disabled>Select Available Driver...</option>
+                    <option value="" disabled>
+                      {availableDriversList.length === 0 ? "No Driver Currently On Active Shift" : "Select Available Driver..."}
+                    </option>
                     {availableDriversList.map((d, i) => (
                       <option key={i} value={JSON.stringify({ id: d.id, name: d.fullName })}>
-                        {d.fullName} ({d.contactNumber})
+                        {d.fullName} ({d.contactNumber || 'Driver'})
                       </option>
                     ))}
                   </select>
@@ -478,7 +457,9 @@ export default function Ambulance() {
 
               {/* Pickup Point */}
               <div>
-                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Pickup Point</label>
+                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
+                  Pickup Point <span className="text-rose-500">*</span>
+                </label>
                 <div className="relative">
                   <div className="absolute left-3 top-1/2 -translate-y-1/2">
                     <MapPin size={16} className="text-[#94A3B8]" />
@@ -489,13 +470,16 @@ export default function Ambulance() {
                     onChange={e => setPickupPoint(e.target.value)}
                     placeholder="Current location or address..."
                     className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-9 pr-3 text-[14px] outline-none focus:border-[#2563EB] transition-all"
+                    required
                   />
                 </div>
               </div>
 
               {/* Destination */}
               <div>
-                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Destination</label>
+                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
+                  Destination <span className="text-rose-500">*</span>
+                </label>
                 <div className="relative">
                   <div className="absolute left-3 top-1/2 -translate-y-1/2">
                     <MapPin size={16} className="text-[#94A3B8]" />
@@ -504,8 +488,8 @@ export default function Ambulance() {
                     type="text"
                     value={destination}
                     onChange={e => setDestination(e.target.value)}
-                    placeholder="Hospital wing or drop-off address..."
-                    className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-9 pr-3 text-[14px] outline-none focus:border-[#2563EB] transition-all"
+                    placeholder="No. 42, Park Road, Colombo 05, Sri Lanka"
+                    className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-9 pr-3 text-[14px] outline-none focus:border-[#2563EB] transition-all placeholder:text-slate-400"
                   />
                 </div>
               </div>
@@ -514,7 +498,7 @@ export default function Ambulance() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full h-[46px] bg-[#C53030] hover:bg-[#9B2C2C] disabled:bg-[#FC8181] text-white rounded-[8px] font-semibold text-[15px] flex items-center justify-center gap-2 transition-colors mt-2"
+                className="w-full h-[46px] bg-[#C53030] hover:bg-[#9B2C2C] active:bg-[#822727] text-white rounded-[8px] font-semibold text-[15px] flex items-center justify-center gap-2 transition-all mt-2 shadow-sm cursor-pointer"
               >
                 <Send size={16} />
                 <span>{editingBookingId ? "Update Booking" : "Confirm & Dispatch"}</span>
@@ -523,19 +507,31 @@ export default function Ambulance() {
           </div>
         </div>
 
-        {/* Right Column */}
+        {/* Right Column: Bookings Table */}
         <div className="flex-1 flex flex-col gap-6">
-          {/* Active & Historical Bookings */}
           <div className="bg-white rounded-[12px] border border-[#E2E8F0] shadow-sm flex flex-col h-full overflow-hidden">
             <div className="flex items-center justify-between p-6 border-b border-[#E2E8F0]">
-              <h2 className="text-[18px] font-bold text-[#0F172A]">Active & Historical Bookings</h2>
+              <h2 className="text-[18px] font-bold text-[#0F172A]">Active &amp; Historical Bookings</h2>
               <div className="flex items-center gap-3">
-                <button onClick={() => setShowFilters(!showFilters)} className={`px-4 py-2 border text-[13px] font-semibold rounded-md transition-colors ${showFilters ? 'bg-gray-100 border-gray-300 text-gray-700' : 'border-[#CBD5E1] text-[#334155] hover:bg-gray-50'}`}>Filters</button>
+                <button
+                  onClick={() => setShowFilters(!showFilters)}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 border rounded-lg text-xs font-semibold transition-all shadow-2xs cursor-pointer ${
+                    showFilters || filterDate || filterStatus
+                      ? "bg-[#061E8A]/10 border-[#061E8A]/30 text-[#061E8A]"
+                      : "border-slate-200 text-slate-700 bg-white hover:bg-slate-50"
+                  }`}
+                >
+                  <Filter size={14} className={showFilters || filterDate || filterStatus ? "text-[#061E8A]" : "text-slate-500"} />
+                  <span>Filters</span>
+                  {(filterDate || filterStatus) && (
+                    <span className="w-2 h-2 rounded-full bg-[#061E8A]"></span>
+                  )}
+                </button>
               </div>
             </div>
 
             {showFilters && (
-              <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex gap-4">
+              <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex gap-4 animate-in fade-in duration-150">
                 <div className="flex-1">
                   <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Date</label>
                   <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} className="w-full h-[38px] border border-[#CBD5E1] rounded-[8px] px-3 text-[13px] outline-none focus:border-[#2563EB]" />
@@ -554,7 +550,7 @@ export default function Ambulance() {
                   </div>
                 </div>
                 <div className="flex items-end">
-                  <button onClick={() => { setFilterDate(''); setFilterStatus(''); }} className="h-[38px] px-4 text-[13px] font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors">Clear</button>
+                  <button onClick={() => { setFilterDate(''); setFilterStatus(''); }} className="h-[38px] px-4 text-[13px] font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer">Clear</button>
                 </div>
               </div>
             )}
@@ -567,7 +563,7 @@ export default function Ambulance() {
                     <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Patient Name</th>
                     <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Type</th>
                     <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Status</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Date & Time</th>
+                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Date &amp; Time</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -583,11 +579,10 @@ export default function Ambulance() {
                     filteredBookings.map((booking, idx) => (
                       <tr key={booking.id || idx} className="border-b border-[#E2E8F0] hover:bg-[#F8FAFC] transition-colors">
                         <td className="py-4 px-6 text-[14px] font-bold text-[#2563EB]">
-                          #{booking.requestedBy === 'Receptionist' ? `AMB${booking.id}` : (booking.bookingId || "AMB-XXXX")}
+                          {booking.bookingId || (`AMB${booking.id}`)}
                         </td>
                         <td className="py-4 px-6">
                           <div className="text-[14px] font-bold text-[#1E293B]">{booking.patientName}</div>
-                          <div className="text-[12px] text-[#94A3B8] font-medium mt-0.5">ID: {booking.patientId || "—"}</div>
                         </td>
                         <td className="py-4 px-6">
                           {getTypeBadge(booking.emergencyLevel)}
@@ -606,7 +601,7 @@ export default function Ambulance() {
               </table>
             </div>
 
-            {/* Pagination Mock */}
+            {/* Pagination footer */}
             <div className="p-4 border-t border-[#E2E8F0] bg-[#F8FAFC] flex justify-between items-center text-[13px] text-[#64748B]">
               <span>Showing 1-{Math.min(10, filteredBookings.length)} of {filteredBookings.length} entries</span>
               <div className="flex gap-1">

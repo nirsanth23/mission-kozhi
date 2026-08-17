@@ -2,9 +2,7 @@ package com.hms.Backend.receptionist.service;
 
 import com.hms.Backend.admin.model.Bed;
 import com.hms.Backend.admin.repository.BedRepository;
-import com.hms.Backend.receptionist.model.AmbulanceRecep;
 import com.hms.Backend.receptionist.model.Inpatient;
-import com.hms.Backend.receptionist.repository.AmbulanceRecepRepository;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,13 +21,11 @@ import static org.mockito.Mockito.*;
 public class InpatientAndAmbulanceRecepTest {
 
     @InjectMocks private InpatientService inpatientService;
-    @InjectMocks private AmbulanceRecepService ambulanceRecepService;
 
     @Mock private InpatientRepository inpatientRepository;
     @Mock private BedRepository bedRepository;
     @Mock private PatientCleanupService patientCleanupService;
     @Mock private InpatientBillingService inpatientBillingService;
-    @Mock private AmbulanceRecepRepository ambulanceRecepRepository;
 
     @Test
     void testSaveInpatient_OccupiesBed() {
@@ -135,22 +131,6 @@ public class InpatientAndAmbulanceRecepTest {
         assertEquals("DISCHARGED", result.getStatus());
         assertEquals("Available", bed.getStatus());
         verify(inpatientBillingService, times(1)).createBillingRecord(inpatient);
-    }
-
-    @Test
-    void testAmbulanceRecepService_CreateBooking_Sequencing() {
-        AmbulanceRecep booking = new AmbulanceRecep();
-        booking.setPatientName("Alice");
-
-        when(ambulanceRecepRepository.findMaxId()).thenReturn(14L);
-        when(ambulanceRecepRepository.save(booking)).thenAnswer(inv -> inv.getArgument(0));
-
-        AmbulanceRecep result = ambulanceRecepService.createBooking(booking);
-
-        assertNotNull(result);
-        assertEquals("AMB15", result.getBookingId());
-        assertEquals("Requested", result.getStatus());
-        assertNotNull(result.getBookingTime());
     }
 
     private java.lang.reflect.Field getField(Class<?> clazz, String fieldName) {
