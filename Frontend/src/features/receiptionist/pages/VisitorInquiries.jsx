@@ -460,14 +460,8 @@ export default function VisitorInquiries() {
       {/* ───── Header ───── */}
       <div className="vi-header">
         <div>
-
           <h1 className="vi-title">Visitor inquiry</h1>
           <p className="vi-subtitle">Assist visitors and manage all inquiries and visitor pass requests.</p>
-        </div>
-        <div className="vi-date-badge">
-          <Calendar size={16} className="vi-date-icon" />
-          <span className="vi-date-text">Today, {formattedDate}</span>
-          <ChevronDown size={14} className="vi-date-chevron" />
         </div>
       </div>
 

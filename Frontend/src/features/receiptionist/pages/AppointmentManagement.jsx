@@ -931,13 +931,6 @@ export default function AppointmentManagement() {
             </select>
             <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
           </div>
-
-          <button
-            onClick={fetchDashboard}
-            className="flex items-center justify-center border border-[#E2E8F0] rounded-[8px] bg-white w-[54px] h-[40px] text-[#0F172A] hover:bg-gray-50 transition shadow-sm flex-shrink-0"
-          >
-            <ListFilter size={20} />
-          </button>
         </div>
       </div>
 
@@ -1604,8 +1597,6 @@ export default function AppointmentManagement() {
                   >
                     <option value="Cash">Cash</option>
                     <option value="Card">Card</option>
-                    <option value="Online">Online</option>
-                    <option value="Insurance">Insurance</option>
                   </select>
                 </div>
 

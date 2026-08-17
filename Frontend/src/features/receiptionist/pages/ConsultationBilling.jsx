@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Search, ListFilter, MoreVertical, Edit, Trash2, X } from "lucide-react";
+import React, { useState } from "react";
+import { Search, ListFilter, Eye, X } from "lucide-react";
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
 
@@ -10,104 +10,47 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
   const [doctorFilter, setDoctorFilter] = useState("");
   const [methodFilter, setMethodFilter] = useState("All");
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
-  const [actionMenuOpenId, setActionMenuOpenId] = useState(null);
 
-  // Edit modal states
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [editForm, setEditForm] = useState({
-    id: null,
-    patientName: "",
-    patientRef: "",
-    doctorName: "",
-    amount: "",
-    method: "Credit Card",
-    status: "Completed"
-  });
+  // View modal states
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [selectedTx, setSelectedTx] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [statusChoice, setStatusChoice] = useState("Pending");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Close action menu when clicking outside
-  useEffect(() => {
-    const handleClickOutside = () => setActionMenuOpenId(null);
-    if (actionMenuOpenId !== null) {
-      document.addEventListener("click", handleClickOutside);
-      return () => document.removeEventListener("click", handleClickOutside);
-    }
-  }, [actionMenuOpenId]);
-
-  const handleDeleteTransaction = async (id) => {
-    const result = await Swal.fire({
-      title: "Delete Transaction?",
-      text: "This action cannot be undone.",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#DC2626",
-      cancelButtonColor: "#64748B",
-      confirmButtonText: "Delete"
-    });
-    if (result.isConfirmed) {
-      try {
-        const res = await fetch(`/api/receptionist/consultation-billing/${id}`, {
-          method: "DELETE",
-          headers: getAuthHeaders()
-        });
-        if (res.ok) {
-          Swal.fire({ title: "Deleted", icon: "success", timer: 1200, showConfirmButton: false });
-          onUpdate();
-        } else {
-          throw new Error("Delete failed");
-        }
-      } catch (err) {
-        console.error(err);
-        Swal.fire({ title: "Error", text: "Could not delete transaction.", icon: "error", confirmButtonColor: "#001261" });
-      }
-    }
+  const handleOpenViewModal = (tx) => {
+    setSelectedTx(tx);
+    setPaymentMethod(tx.method && tx.method !== "-" ? tx.method : "Cash");
+    setStatusChoice(tx.status || "Pending");
+    setIsViewModalOpen(true);
   };
 
-  const openEditModal = (tx) => {
-    setEditForm({
-      id: tx.id,
-      patientName: tx.patientName,
-      patientRef: tx.patientRef || "Ref-Auto",
-      doctorName: tx.doctorName || "",
-      amount: tx.amount,
-      method: tx.method,
-      status: tx.status
-    });
-    setIsEditModalOpen(true);
-    setActionMenuOpenId(null);
-  };
-
-  const handleEditInputChange = (e) => {
-    const { name, value } = e.target;
-    setEditForm(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleEditSubmit = async (e) => {
-    e.preventDefault();
+  const handleSavePaymentStatus = async () => {
+    if (!selectedTx) return;
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/receptionist/consultation-billing/${editForm.id}`, {
+      const res = await fetch(`/api/receptionist/consultation-billing/${selectedTx.id}`, {
         method: "PUT",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({
-          patientName: editForm.patientName?.trim() || "",
-          patientRef: editForm.patientRef?.trim() || "",
-          doctorName: editForm.doctorName?.trim() || "",
-          amount: parseFloat(editForm.amount),
-          method: editForm.method,
-          status: editForm.status
+          patientName: selectedTx.patientName,
+          patientRef: selectedTx.patientRef || selectedTx.appointmentId || "",
+          doctorName: selectedTx.doctorName || "",
+          amount: Number(selectedTx.amount),
+          method: paymentMethod,
+          status: statusChoice
         })
       });
       if (res.ok) {
-        Swal.fire({ title: "Updated", icon: "success", timer: 1200, showConfirmButton: false });
-        setIsEditModalOpen(false);
+        Swal.fire({ title: "Payment Updated", icon: "success", timer: 1500, showConfirmButton: false });
+        setIsViewModalOpen(false);
         onUpdate();
       } else {
         throw new Error("Update failed");
       }
     } catch (err) {
       console.error(err);
-      Swal.fire({ title: "Error", text: "Could not update transaction.", icon: "error", confirmButtonColor: "#001261" });
+      Swal.fire({ title: "Error", text: "Could not update payment status.", icon: "error", confirmButtonColor: "#001261" });
     } finally {
       setIsSubmitting(false);
     }
@@ -118,7 +61,7 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
                           (tx.patientRef?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
                           (tx.invoiceId?.toLowerCase() || "").includes(searchQuery.toLowerCase());
     
-    const matchesStatus = statusFilter === "All" || tx.status.toLowerCase() === statusFilter.toLowerCase();
+    const matchesStatus = statusFilter === "All" || tx.status?.toLowerCase() === statusFilter.toLowerCase();
     
     const txDate = tx.createdAt ? new Date(tx.createdAt).toISOString().split('T')[0] : "";
     const matchesDate = !dateFilter || txDate === dateFilter;
@@ -175,10 +118,8 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
                   <label className="text-[11px] font-semibold text-gray-500 uppercase">Method</label>
                   <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="w-full mt-1 h-8 px-2 border rounded text-xs">
                     <option value="All">All</option>
-                    <option value="Credit Card">Credit Card</option>
-                    <option value="Insurance (Medicare)">Insurance (Medicare)</option>
-                    <option value="Insurance (Aetna)">Insurance (Aetna)</option>
-                    <option value="Cash Deposit">Cash Deposit</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
                   </select>
                 </div>
                 <div>
@@ -208,13 +149,12 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Method</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Amount</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Status</th>
-              <th className="px-3 py-4 text-[12px] font-semibold tracking-wider text-center">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 bg-white">
             {isLoading ? (
               <tr>
-                <td colSpan="8" className="px-6 py-8 text-center text-sm text-gray-500">
+                <td colSpan="7" className="px-6 py-8 text-center text-sm text-gray-500">
                   <div className="flex justify-center items-center gap-2">
                     <div className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
                     Loading transactions...
@@ -223,7 +163,7 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
               </tr>
             ) : filteredTransactions.length === 0 ? (
               <tr>
-                <td colSpan="8" className="px-6 py-8 text-center text-sm text-gray-500 font-medium">
+                <td colSpan="7" className="px-6 py-8 text-center text-sm text-gray-500 font-medium">
                   No transactions found matching criteria.
                 </td>
               </tr>
@@ -240,44 +180,20 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
                   </td>
                   <td className="px-6 py-4 text-[#454652]">{tx.method}</td>
                   <td className="px-6 py-4 font-semibold text-[#0B1C30] w-[160px]">
-                    Rs. {tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    Rs. {Number(tx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                   <td className="px-6 py-4">
                     <span
                       className={`inline-flex items-center justify-center w-[64px] h-[19px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
-                        tx.status.toLowerCase() === "paid" || tx.status.toLowerCase() === "completed"
+                        tx.status?.toLowerCase() === "paid" || tx.status?.toLowerCase() === "completed"
                           ? "bg-[#DCFCE7] text-[#15803D]"
-                          : tx.status.toLowerCase() === "pending"
+                          : tx.status?.toLowerCase() === "pending"
                           ? "bg-[#FEF3C7] text-[#B45309]"
                           : "bg-[#FFDAD6] text-[#BA1A1A]"
                       }`}
                     >
                       {tx.status}
                     </span>
-                  </td>
-                  <td className="px-3 py-4 text-center w-[60px] relative">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setActionMenuOpenId(actionMenuOpenId === tx.id ? null : tx.id); }}
-                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition cursor-pointer"
-                    >
-                      <MoreVertical size={16} className="text-[#64748B]" />
-                    </button>
-                    {actionMenuOpenId === tx.id && (
-                      <div className="absolute right-4 top-12 w-36 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={() => openEditModal(tx)}
-                          className="w-full text-left px-4 py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Edit size={13} className="text-[#2563EB]" /> Edit
-                        </button>
-                        <button
-                          onClick={() => { setActionMenuOpenId(null); handleDeleteTransaction(tx.id); }}
-                          className="w-full text-left px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Trash2 size={13} /> Delete
-                        </button>
-                      </div>
-                    )}
                   </td>
                 </tr>
               ))
@@ -286,64 +202,134 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
         </table>
       </div>
 
-      {/* Edit Transaction Modal */}
-      {isEditModalOpen && (
+      {/* View Transaction Details Modal */}
+      {isViewModalOpen && selectedTx && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[500px] overflow-hidden relative">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
+          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden relative animate-in fade-in zoom-in duration-150">
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC] shrink-0">
               <div className="flex items-center gap-2 text-[#061E8A]">
-                <Edit size={20} />
-                <h3 className="text-[16px] font-bold text-[#0F172A]">Edit Consultation</h3>
+                <Eye size={20} />
+                <h3 className="text-[16px] font-bold text-[#0F172A]">Transaction Details</h3>
               </div>
-              <button onClick={() => setIsEditModalOpen(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B]">
+              <button 
+                onClick={() => setIsViewModalOpen(false)} 
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B] cursor-pointer"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Patient Name *</label>
-                <input type="text" name="patientName" value={editForm.patientName} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" required />
+            {/* Modal Body */}
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="grid grid-cols-2 gap-y-4 gap-x-6">
+                {/* 1. Invoice ID & Status Row */}
+                <div className="col-span-2 flex justify-between border-b border-gray-100 pb-3 mb-1">
+                  <div>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Invoice ID</p>
+                    <p className="text-[14px] font-bold text-[#0F172A] mt-0.5">{selectedTx.invoiceId || "N/A"}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
+                    <p className={`text-[13px] font-bold mt-0.5 ${
+                      (statusChoice || selectedTx.status)?.toLowerCase() === "paid" || (statusChoice || selectedTx.status)?.toLowerCase() === "completed"
+                        ? "text-[#15803D]"
+                        : "text-[#B45309]"
+                    }`}>
+                      {statusChoice || selectedTx.status || "Pending"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 2. Patient Name & Patient ID */}
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient Name</p>
+                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedTx.patientName}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient ID</p>
+                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedTx.appointmentId || selectedTx.patientRef || "—"}</p>
+                </div>
+
+                {/* 3. Date (No Doctor Name as requested) */}
+                <div className="col-span-2">
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Date</p>
+                  <p className="text-[14px] font-medium text-[#0F172A] mt-0.5">
+                    {selectedTx.createdAt ? new Date(selectedTx.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : selectedTx.date || "N/A"}
+                  </p>
+                </div>
+
+                {/* 4. Bottom Section based on Status */}
+                {selectedTx.status?.toLowerCase() === "paid" || selectedTx.status?.toLowerCase() === "completed" ? (
+                  /* Paid state: exactly like Pic 1 */
+                  <div className="col-span-2 border-t border-gray-100 pt-4 mt-2 flex justify-between items-center">
+                    <div>
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Payment Method</p>
+                      <p className="text-[14px] font-bold text-[#0F172A] mt-0.5">{selectedTx.method || "Cash"}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
+                      <p className="text-[20px] font-bold text-[#001261] mt-0.5">
+                        Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  /* Pending state: exactly like Pic 2 (Payment Method & Status selects on top of Total Amount) */
+                  <>
+                    <div>
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Payment Method</p>
+                      <select 
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value)}
+                        className="mt-1 h-9 w-full px-2.5 border border-[#C5C5D4] rounded-lg text-[13px] font-medium bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A] shadow-sm cursor-pointer"
+                      >
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
+                      <select 
+                        value={statusChoice}
+                        onChange={(e) => setStatusChoice(e.target.value)}
+                        className="mt-1 h-9 w-full px-2.5 border border-[#C5C5D4] rounded-lg text-[13px] font-medium bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A] shadow-sm cursor-pointer"
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="Paid">Paid</option>
+                      </select>
+                    </div>
+
+                    <div className="col-span-2 border-t border-gray-100 pt-3 mt-1 flex justify-between items-center">
+                      <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
+                      <p className="text-[20px] font-bold text-[#001261]">
+                        Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Doctor Name</label>
-                <input type="text" name="doctorName" value={editForm.doctorName || ""} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Amount (Rs.) *</label>
-                <input type="number" step="0.01" name="amount" value={editForm.amount} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A]" required />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Payment Method</label>
-                <select name="method" value={editForm.method} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer">
-                  <option value="Cash">Cash</option>
-                  <option value="Card">Card</option>
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold tracking-wider text-[#64748B] uppercase block">Status</label>
-                <select name="status" value={editForm.status} onChange={handleEditInputChange}
-                  className="w-full h-11 px-4 border border-[#E2E8F0] rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all text-[#0F172A] cursor-pointer">
-                  <option value="Paid">Paid</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Declined">Declined</option>
-                </select>
-              </div>
-              <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
-                <button type="button" onClick={() => setIsEditModalOpen(false)}
-                  className="px-5 py-2.5 bg-white border border-[#CBD5E1] rounded-lg text-sm font-bold text-[#334155] hover:bg-slate-50 transition cursor-pointer">
-                  Cancel
+            </div>
+
+            {/* Footer Buttons */}
+            <div className="bg-gray-50 border-t border-gray-100 p-4 flex justify-end gap-3 shrink-0">
+              <button 
+                onClick={() => setIsViewModalOpen(false)}
+                className="px-5 py-2 bg-white border border-gray-300 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+              >
+                Close
+              </button>
+              {selectedTx.status?.toLowerCase() === "pending" && (
+                <button 
+                  onClick={handleSavePaymentStatus}
+                  disabled={isSubmitting}
+                  className="px-5 py-2 bg-[#001261] rounded-lg text-sm font-bold text-white hover:opacity-90 transition disabled:bg-slate-400 cursor-pointer flex items-center gap-2"
+                >
+                  {isSubmitting ? "Saving..." : "Save Payment"}
                 </button>
-                <button type="submit" disabled={isSubmitting}
-                  className="px-5 py-2.5 bg-[#001261] hover:opacity-90 disabled:bg-slate-400 rounded-lg text-sm font-bold text-white transition shadow-md cursor-pointer flex items-center gap-1.5">
-                  {isSubmitting ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </form>
+              )}
+            </div>
           </div>
         </div>
       )}

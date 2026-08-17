@@ -33,5 +33,15 @@ public class InpatientBilling {
     @Column(columnDefinition = "TEXT")
     private String nursingChargesJson;
 
+    private String paidDate;
+
+    @org.hibernate.annotations.CreationTimestamp
+    @Column(name = "created_at", updatable = false)
+    private java.time.LocalDateTime createdAt;
+
+    @org.hibernate.annotations.UpdateTimestamp
+    @Column(name = "updated_at")
+    private java.time.LocalDateTime updatedAt;
+
     public InpatientBilling() {}
 }
