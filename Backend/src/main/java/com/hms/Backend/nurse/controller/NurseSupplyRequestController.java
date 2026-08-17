@@ -68,6 +68,15 @@ public class NurseSupplyRequestController {
         return ResponseEntity.ok(supplyRequestService.createDirectTransfer(itemId, itemName, quantity, wardCode, username));
     }
 
+    @PutMapping("/{id}/cancel")
+    public ResponseEntity<?> cancelRequest(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(supplyRequestService.cancelRequest(id));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
     @GetMapping("/stock-movements")
     public ResponseEntity<List<com.hms.Backend.admin.model.StockMovement>> getWardStockMovements() {
         return ResponseEntity.ok(supplyRequestService.getWardStockMovements());

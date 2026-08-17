@@ -639,6 +639,26 @@ public class NurseSupplyRequestService {
         return mapToDto(requestRepository.save(request));
     }
 
+    public NurseSupplyRequestDto cancelRequest(Long id) {
+        NurseSupplyRequest request = requestRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Request not found"));
+                
+        String nurseId = getCurrentUserId();
+        if (!nurseId.equals(request.getRequesterNurseId())) {
+            throw new RuntimeException("Unauthorized: You can only cancel your own requests.");
+        }
+        
+        if (!"PENDING".equalsIgnoreCase(request.getStatus())) {
+            throw new RuntimeException("Only PENDING requests can be cancelled.");
+        }
+        
+        request.setStatus("CANCELLED");
+        request.setProcessedBy(nurseId);
+        request.setProcessedAt(LocalDateTime.now(HOSPITAL_ZONE));
+        
+        return mapToDto(requestRepository.save(request));
+    }
+
     
     private NurseSupplyRequestDto mapToDto(NurseSupplyRequest req) {
         NurseSupplyRequestDto dto = new NurseSupplyRequestDto();

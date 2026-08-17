@@ -134,6 +134,7 @@ export const getSupplyRequests = () => nurseService.get(`/inventory/supply-reque
 export const getNurseSupplyItems = () => nurseService.get('/supply-requests/items');
 export const createNurseSupplyRequest = (data) => nurseService.post('/supply-requests', data);
 export const getMyNurseSupplyRequests = () => nurseService.get('/supply-requests/my');
+export const cancelNurseSupplyRequest = (id) => nurseService.put(`/supply-requests/${id}/cancel`);
 export const getNurseStockMovements = () => nurseService.get('/supply-requests/stock-movements');
 // Physicians / Staff
 export const getOnCallPhysicians = () => nurseService.get(`/physicians/on-call`);

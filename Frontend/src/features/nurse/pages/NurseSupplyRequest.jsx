@@ -6,11 +6,14 @@ import {
   getMyNurseSupplyRequests,
   getNurseStockMovements,
   getNurseInventory,
-  returnNurseEquipment
+  returnNurseEquipment,
+  cancelNurseSupplyRequest
 } from '../../../services/nurseService';
-import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, RotateCcw } from 'lucide-react';
+import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, RotateCcw, XCircle } from 'lucide-react';
 import NurseLayout from '../component/layout/NurseLayout';
 import { useModal } from '../../../components/ModalProvider';
+import NurseConfirmModal from '../component/common/NurseConfirmModal';
+import toast from "react-hot-toast";
 
 const SUPPLY_REQUEST_CATEGORIES = ['Equipment', 'Consumables'];
 
@@ -54,6 +57,8 @@ const NurseSupplyRequest = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  
+  const [cancelModalState, setCancelModalState] = useState({ isOpen: false, requestId: null });
 
   const categories = useMemo(() => {
     const cats = new Set(
@@ -287,6 +292,23 @@ const NurseSupplyRequest = () => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
+  
+  const initiateCancelRequest = (id) => {
+    setCancelModalState({ isOpen: true, requestId: id });
+  };
+  
+  const confirmCancelRequest = async () => {
+    if (!cancelModalState.requestId) return;
+    try {
+      await cancelNurseSupplyRequest(cancelModalState.requestId);
+      toast.success('Request cancelled successfully');
+      setCancelModalState({ isOpen: false, requestId: null });
+      fetchData();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to cancel request.');
+      setCancelModalState({ isOpen: false, requestId: null });
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -295,6 +317,11 @@ const NurseSupplyRequest = () => {
 
     if (!formData.itemId || !formData.quantity || !formData.reason) {
       setError('Please fill in all required fields.');
+      return;
+    }
+    
+    if (Number(formData.quantity) <= 0) {
+      setError('Quantity must be greater than 0.');
       return;
     }
 
@@ -402,6 +429,16 @@ const NurseSupplyRequest = () => {
             <p className="text-sm mt-2 opacity-80">Current Role: HEAD_NURSE</p>
           </div>
         </div>
+        <NurseConfirmModal
+        isOpen={cancelModalState.isOpen}
+        onClose={() => setCancelModalState({ isOpen: false, requestId: null })}
+        onConfirm={confirmCancelRequest}
+        title="Cancel Supply Request?"
+        message="Are you sure you want to cancel this pending request? This action cannot be undone."
+        confirmText="Cancel Request"
+        cancelText="Keep Request"
+        variant="danger"
+      />
       </NurseLayout>
     );
   }
@@ -602,9 +639,14 @@ const NurseSupplyRequest = () => {
                   min="1"
                   value={formData.quantity}
                   onChange={handleInputChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
+                  className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none ${
+                    formData.quantity !== '' && Number(formData.quantity) <= 0 ? 'border-red-500' : 'border-gray-300'
+                  }`}
                   required
                 />
+                {formData.quantity !== '' && Number(formData.quantity) <= 0 && (
+                  <p className="text-[10px] text-red-500 font-bold mt-1">Quantity must be greater than 0</p>
+                )}
               </div>
 
               <div>
@@ -668,6 +710,7 @@ const NurseSupplyRequest = () => {
                       <th className="p-4 font-medium">Priority</th>
                       <th className="p-4 font-medium">Status</th>
                       <th className="p-4 font-medium">Remarks</th>
+                      <th className="p-4 font-medium">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -701,6 +744,17 @@ const NurseSupplyRequest = () => {
                         </td>
                         <td className="p-4 text-sm text-gray-600 max-w-[150px] truncate" title={req.pharmacistRemarks || '-'}>
                           {req.pharmacistRemarks || '-'}
+                        </td>
+                        <td className="p-4">
+                           {req.status === 'PENDING' && (
+                              <button
+                                onClick={() => initiateCancelRequest(req.id)}
+                                className="text-red-500 hover:text-red-700 p-1 rounded-md hover:bg-red-50 transition-colors"
+                                title="Cancel Request"
+                              >
+                                <XCircle size={18} />
+                              </button>
+                            )}
                         </td>
                       </tr>
                     ))}
@@ -827,6 +881,16 @@ const NurseSupplyRequest = () => {
         </div>
       </div>
     </div>
+      <NurseConfirmModal
+        isOpen={cancelModalState.isOpen}
+        onClose={() => setCancelModalState({ isOpen: false, requestId: null })}
+        onConfirm={confirmCancelRequest}
+        title="Cancel Supply Request?"
+        message="Are you sure you want to cancel this pending request? This action cannot be undone."
+        confirmText="Cancel Request"
+        cancelText="Keep Request"
+        variant="danger"
+      />
     </NurseLayout>
   );
 };

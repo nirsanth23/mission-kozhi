@@ -267,10 +267,11 @@ export default function NurseDashboard() {
                         <td className="py-3 text-[13px] font-semibold text-gray-900">{p.patientName}</td>
                         <td className="py-3">
                           <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide uppercase ${
-                            p.status === 'Critical' ? 'bg-rose-100 text-rose-700' : 
-                            p.status === 'Stable' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'
+                            (!p.lastVitals || p.lastVitals === 'N/A' || p.lastVitals === "No records") ? 'bg-gray-200 text-gray-700' :
+                            p.status?.toLowerCase() === 'critical' ? 'bg-rose-100 text-rose-700' : 
+                            p.status?.toLowerCase() === 'stable' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'
                           }`}>
-                            {p.status}
+                            {(!p.lastVitals || p.lastVitals === 'N/A' || p.lastVitals === "No records") ? "Not Assessed" : (p.status || "Status Not Set")}
                           </span>
                         </td>
                         <td className="py-3 text-[12px] font-medium text-gray-500">{p.lastVitals}</td>
