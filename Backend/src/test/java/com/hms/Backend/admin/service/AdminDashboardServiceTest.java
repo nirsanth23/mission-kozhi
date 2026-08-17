@@ -45,39 +45,46 @@ public class AdminDashboardServiceTest {
 
     @Test
     public void testIsCurrentMonthWithMockedNow() {
-        // Freeze time to 2024-03
-        try (MockedStatic<YearMonth> mockedYearMonth = Mockito.mockStatic(YearMonth.class)) {
-            YearMonth fixedYearMonth = YearMonth.of(2024, 3);
-            mockedYearMonth.when(YearMonth::now).thenReturn(fixedYearMonth);
+        YearMonth currentYM = YearMonth.now();
+        String currentMonthStr = String.format("%04d-%02d-15", currentYM.getYear(), currentYM.getMonthValue());
+        String currentMonthStr2 = String.format("%02d/%04d", currentYM.getMonthValue(), currentYM.getYear());
+        
+        YearMonth lastYM = currentYM.minusMonths(1);
+        String lastMonthStr = String.format("%04d-%02d-28", lastYM.getYear(), lastYM.getMonthValue());
+        
+        YearMonth futureYM = currentYM.plusMonths(1);
+        String futureMonthStr = String.format("%04d-%02d-01", futureYM.getYear(), futureYM.getMonthValue());
+        
+        YearMonth oldYM = currentYM.minusYears(1);
+        String oldMonthStr = String.format("%04d-%02d-15", oldYM.getYear(), oldYM.getMonthValue());
 
-            Inpatient currentMonthPatient = new Inpatient();
-            currentMonthPatient.setAdmissionDate("2024-03-15");
+        Inpatient currentMonthPatient = new Inpatient();
+        currentMonthPatient.setAdmissionDate(currentMonthStr);
 
-            Inpatient currentMonthPatient2 = new Inpatient();
-            currentMonthPatient2.setAdmissionDate("03/2024");
+        Inpatient currentMonthPatient2 = new Inpatient();
+        currentMonthPatient2.setAdmissionDate(currentMonthStr2);
 
-            Inpatient lastMonthPatient = new Inpatient();
-            lastMonthPatient.setAdmissionDate("2024-02-28");
+        Inpatient lastMonthPatient = new Inpatient();
+        lastMonthPatient.setAdmissionDate(lastMonthStr);
 
-            Inpatient futurePatient = new Inpatient();
-            futurePatient.setAdmissionDate("2024-04-01");
+        Inpatient futurePatient = new Inpatient();
+        futurePatient.setAdmissionDate(futureMonthStr);
 
-            Inpatient oldPatient = new Inpatient();
-            oldPatient.setAdmissionDate("2023-03-15");
+        Inpatient oldPatient = new Inpatient();
+        oldPatient.setAdmissionDate(oldMonthStr);
 
-            when(inpatientRepository.findAll()).thenReturn(Arrays.asList(
-                    currentMonthPatient, currentMonthPatient2, lastMonthPatient, futurePatient, oldPatient
-            ));
-            
-            when(departmentRepository.findAll()).thenReturn(Collections.emptyList());
-            when(inpatientRepository.findByStatusNot("DISCHARGED")).thenReturn(Collections.emptyList());
-            when(appointmentRepository.findAll()).thenReturn(Collections.emptyList());
-            when(doctorRepository.findAll()).thenReturn(Collections.emptyList());
+        when(inpatientRepository.findAll()).thenReturn(Arrays.asList(
+                currentMonthPatient, currentMonthPatient2, lastMonthPatient, futurePatient, oldPatient
+        ));
+        
+        when(departmentRepository.findAll()).thenReturn(Collections.emptyList());
+        when(inpatientRepository.findByStatusNot("DISCHARGED")).thenReturn(Collections.emptyList());
+        when(appointmentRepository.findAll()).thenReturn(Collections.emptyList());
+        when(doctorRepository.findAll()).thenReturn(Collections.emptyList());
 
-            AdminDashboardSummaryDto summary = adminDashboardService.getDashboardSummary();
-            
-            // Should only count currentMonthPatient and currentMonthPatient2
-            assertEquals(2, summary.getTotalAdmissions());
-        }
+        AdminDashboardSummaryDto summary = adminDashboardService.getDashboardSummary();
+        
+        // Should only count currentMonthPatient and currentMonthPatient2
+        assertEquals(2, summary.getTotalAdmissions());
     }
 }
