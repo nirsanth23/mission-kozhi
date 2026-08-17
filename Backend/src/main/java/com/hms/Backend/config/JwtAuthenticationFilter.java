@@ -26,6 +26,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final com.hms.Backend.patient_portal.repository.PatientPortalAccountRepository portalAccountRepository;
     private final com.hms.Backend.login.repository.UserRepository userRepository;
+    private final com.hms.Backend.login.repository.StaffSessionRepository staffSessionRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -68,6 +69,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType("application/json");
                     response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"Account disabled or not found\"}");
+                    return;
+                }
+                
+                // Verify StaffSession
+                String jti = jwtUtil.extractJti(jwt);
+                if (jti == null || staffSessionRepository.findByJti(jti).isEmpty()) {
+                    log.warn("JWT rejected for {}: Token is revoked or session is invalid.", username);
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"Session invalid or expired\"}");
                     return;
                 }
             }

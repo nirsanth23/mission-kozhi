@@ -16,6 +16,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 @Service
@@ -25,6 +26,7 @@ public class AmbulanceService {
     private final AmbulanceDriverRepository driverRepository;
     private final AmbulanceDriverShiftRepository shiftRepository;
     private final AmbulanceBookingRepository bookingRepository;
+    private static final Logger logger = Logger.getLogger(AmbulanceService.class.getName());
 
     private static final int TRIP_DURATION_HOURS = 2;
 
@@ -157,6 +159,13 @@ public class AmbulanceService {
         AmbulanceBooking booking = bookingRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Booking not found with id: " + id));
 
+        if ("Completed".equalsIgnoreCase(booking.getStatus()) || "Cancelled".equalsIgnoreCase(booking.getStatus())) {
+            throw new IllegalStateException("Cannot assign booking in a terminal state (" + booking.getStatus() + ")");
+        }
+        if (!"Requested".equalsIgnoreCase(booking.getStatus())) {
+            throw new IllegalStateException("Booking must be in Requested state to be assigned");
+        }
+
         AmbulanceVehicle vehicle = vehicleRepository.findById(vehicleId)
                 .orElseThrow(() -> new IllegalArgumentException("Vehicle not found with id: " + vehicleId));
 
@@ -171,6 +180,18 @@ public class AmbulanceService {
         // 2. Driver status must be Active
         if (!"Active".equalsIgnoreCase(driver.getStatus())) {
             throw new IllegalStateException("Driver is not active (status: " + driver.getStatus() + ")");
+        }
+        
+        // Expiry checks
+        LocalDate today = LocalDate.now();
+        if (driver.getLicenseExpiry() != null && driver.getLicenseExpiry().isBefore(today)) {
+            throw new IllegalStateException("DRIVER_LICENSE_EXPIRED");
+        }
+        if (vehicle.getFitnessCertExpiry() != null && vehicle.getFitnessCertExpiry().isBefore(today)) {
+            throw new IllegalStateException("VEHICLE_FITNESS_EXPIRED");
+        }
+        if (vehicle.getInsuranceExpiry() != null && vehicle.getInsuranceExpiry().isBefore(today)) {
+            throw new IllegalStateException("VEHICLE_INSURANCE_EXPIRED");
         }
 
         LocalDateTime bookingStart = booking.getScheduledTime() != null ? booking.getScheduledTime() : booking.getBookingTime();
@@ -190,17 +211,7 @@ public class AmbulanceService {
             }
         }
         if (!onShift) {
-            AmbulanceDriverShift autoShift = new AmbulanceDriverShift();
-            autoShift.setDriverId(driverId);
-            autoShift.setShiftDate(bDate);
-            autoShift.setStartTime(bTime);
-            LocalTime endTime = bTime.plusHours(TRIP_DURATION_HOURS);
-            if (endTime.isBefore(bTime)) {
-                endTime = LocalTime.of(23, 59, 59);
-            }
-            autoShift.setEndTime(endTime);
-            autoShift.setStatus("Scheduled");
-            shiftRepository.save(autoShift);
+            throw new IllegalStateException("DRIVER_NOT_ON_SHIFT");
         }
 
         // 4. Overlap checks for vehicle and driver
@@ -225,9 +236,47 @@ public class AmbulanceService {
             }
         }
 
+        String previousStatus = booking.getStatus();
         booking.setVehicleId(vehicleId);
         booking.setDriverId(driverId);
         booking.setStatus("Assigned");
+        
+        logger.info(String.format("AUDIT: Booking %d assigned. State: %s -> %s. Driver: %d, Vehicle: %d. Timestamp: %s",
+                booking.getId(), previousStatus, booking.getStatus(), driverId, vehicleId, LocalDateTime.now()));
+
+        return bookingRepository.save(booking);
+    }
+
+    public AmbulanceBooking updateBookingStatus(Long id, String targetStatus) {
+        AmbulanceBooking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Booking not found with id: " + id));
+
+        String current = booking.getStatus();
+        if ("Completed".equalsIgnoreCase(current) || "Cancelled".equalsIgnoreCase(current)) {
+            throw new IllegalStateException("Cannot transition from a terminal state (" + current + ")");
+        }
+
+        if ("Cancelled".equalsIgnoreCase(targetStatus)) {
+            booking.setStatus("Cancelled");
+            logger.info(String.format("AUDIT: Booking %d cancelled. Timestamp: %s", booking.getId(), LocalDateTime.now()));
+            return bookingRepository.save(booking);
+        }
+
+        // Strict sequential status check
+        boolean isValid = false;
+        if ("Requested".equalsIgnoreCase(current) && "Assigned".equalsIgnoreCase(targetStatus)) isValid = true;
+        else if ("Assigned".equalsIgnoreCase(current) && "Dispatched".equalsIgnoreCase(targetStatus)) isValid = true;
+        else if ("Dispatched".equalsIgnoreCase(current) && "On the Way".equalsIgnoreCase(targetStatus)) isValid = true;
+        else if ("On the Way".equalsIgnoreCase(current) && "Arrived".equalsIgnoreCase(targetStatus)) isValid = true;
+        else if ("Arrived".equalsIgnoreCase(current) && "Completed".equalsIgnoreCase(targetStatus)) isValid = true;
+
+        if (!isValid) {
+            throw new IllegalStateException("Invalid status transition from " + current + " to " + targetStatus);
+        }
+
+        booking.setStatus(targetStatus);
+        logger.info(String.format("AUDIT: Booking %d status changed: %s -> %s. Timestamp: %s", 
+                booking.getId(), current, targetStatus, LocalDateTime.now()));
         return bookingRepository.save(booking);
     }
 }

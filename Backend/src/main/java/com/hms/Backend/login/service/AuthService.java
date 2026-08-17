@@ -23,6 +23,7 @@ public class AuthService {
     private final com.hms.Backend.login.repository.TrustedDeviceRepository trustedDeviceRepository;
     private final com.hms.Backend.login.service.MfaService mfaService;
     private final com.hms.Backend.admin.repository.PasswordPolicyRepository passwordPolicyRepository;
+    private final com.hms.Backend.login.repository.StaffSessionRepository staffSessionRepository;
 
     //Username checking (compatibility overload)
     public LoginResponse login(LoginRequest request) {
@@ -199,7 +200,16 @@ public class AuthService {
             log.error("Failed to log login success", e);
         }
 
-        String token = jwtUtil.generateToken(user.getUsername(), user.getRole());
+        String jti = java.util.UUID.randomUUID().toString();
+        String token = jwtUtil.generateToken(user.getUsername(), user.getRole(), jti);
+        
+        com.hms.Backend.login.model.StaffSession session = new com.hms.Backend.login.model.StaffSession();
+        session.setUserId(user.getId());
+        session.setJti(jti);
+        session.setCreatedAt(java.time.LocalDateTime.now());
+        session.setExpiresAt(java.time.LocalDateTime.now().plusHours(24)); // Align with JWT expiration
+        staffSessionRepository.save(session);
+        
         user.setActiveJwtToken(token);
         userRepository.save(user);
         return new LoginResponse(token, user.getRole(), user.getUsername(), user.getFullName());
@@ -270,7 +280,16 @@ public class AuthService {
             log.error("Failed to log MFA login success", e);
         }
 
-        String token = jwtUtil.generateToken(user.getUsername(), user.getRole());
+        String jti = java.util.UUID.randomUUID().toString();
+        String token = jwtUtil.generateToken(user.getUsername(), user.getRole(), jti);
+        
+        com.hms.Backend.login.model.StaffSession session = new com.hms.Backend.login.model.StaffSession();
+        session.setUserId(user.getId());
+        session.setJti(jti);
+        session.setCreatedAt(java.time.LocalDateTime.now());
+        session.setExpiresAt(java.time.LocalDateTime.now().plusHours(24)); // Align with JWT expiration
+        staffSessionRepository.save(session);
+
         user.setActiveJwtToken(token);
         userRepository.save(user);
 
