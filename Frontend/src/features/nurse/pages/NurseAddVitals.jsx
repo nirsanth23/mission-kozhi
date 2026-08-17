@@ -7,8 +7,10 @@ import {
   Paperclip, History, AlertCircle, Check
 } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseDutyBlock from "../components/NurseDutyBlock";
 import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import toast from "react-hot-toast";
+import { useNurseProfile } from "../context/NurseProfileContext";
 
 const defaultVitals = [
   { key: "temperature", label: "Temperature", icon: <Thermometer className="text-orange-500" />, unit: "°F" },
@@ -17,6 +19,7 @@ const defaultVitals = [
 ];
 
 export default function NurseAddVitals() {
+  const { nurseContext } = useNurseProfile();
   const { id } = useParams();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
@@ -206,6 +209,9 @@ export default function NurseAddVitals() {
       toast.error("Failed to save data. " + (error.response?.data?.message || ""));
     }
   }
+  if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { return <NurseLayout><div className="p-8 max-w-7xl mx-auto space-y-6"><NurseDutyBlock /></div></NurseLayout>; }
+
+
 
   return (
     <NurseLayout>

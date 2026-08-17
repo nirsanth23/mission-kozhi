@@ -10,14 +10,18 @@ import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseWardBeds from "./HeadNurseWardBeds";
 import NurseConfirmModal from "../component/common/NurseConfirmModal";
 
 export default function NurseBedWard() {
-  const { assignmentType } = useNurseProfile();
+  const {  assignmentType , nurseContext } = useNurseProfile();
 
   if (assignmentType === "HEAD_NURSE") {
+  
+
+
     return (
       <NurseLayout>
         <HeadNurseWardBeds />
@@ -31,7 +35,7 @@ export default function NurseBedWard() {
 function NurseBedWardInternal() {
   const navigate = useNavigate();
   const modal = useModal();
-  const { assignmentType, hasReliableContext, assignedWardCode } = useNurseProfile();
+  const { assignmentType, hasReliableContext, assignedWardCode, nurseContext } = useNurseProfile();
 
   const [beds, setBeds] = useState([]);
   const [inpatients, setInpatients] = useState([]);
@@ -119,6 +123,7 @@ function NurseBedWardInternal() {
   };
 
   useEffect(() => {
+    if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') return;
     fetchData();
   }, []);
 
@@ -377,16 +382,8 @@ function NurseBedWardInternal() {
         {/* Title */}
         <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-2">Ward & Beds Hub</h1>
 
-        {!assignedWardCode ? (
-          <div className="bg-white rounded-2xl p-16 text-center border-2 border-dashed border-gray-200 mt-10">
-            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
-              <AlertTriangle size={32} className="text-gray-300" />
-            </div>
-            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">No Active Duty Assigned</h3>
-            <p className="text-gray-400 mt-3 max-w-sm mx-auto text-xs leading-relaxed">
-              You are not assigned any work today. Please contact the Ward In-Charge if this is an error.
-            </p>
-          </div>
+        {(nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") ? (
+          <div className="mt-8"><NurseDutyBlock /></div>
         ) : (
           <>
 

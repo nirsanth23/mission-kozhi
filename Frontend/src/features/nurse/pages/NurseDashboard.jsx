@@ -1,21 +1,25 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
-  AlertTriangle, ChevronRight, CheckCheck,
-  HeartPulse, BedDouble, Users, Activity, ArrowRight, Clock, Info
+  Clock, Users, Activity, AlertTriangle, ChevronRight, CheckCheck, Info, BedDouble, ArrowRight
 } from "lucide-react";
 import {
   getNurseDashboardStats,
 } from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseDashboard from "./HeadNurseDashboard";
+import NurseDressingDashboard from "./NurseDressingDashboard";
+import NurseOTDashboard from "./NurseOTDashboard";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
-  const { assignmentType, profile } = useNurseProfile();
+  const { assignmentType, profile, nurseContext } = useNurseProfile();
 
   const isHeadNurse = assignmentType === 'HEAD_NURSE';
+  const isDressingNurse = assignmentType === 'DRESSING_NURSE';
+  const isOTNurse = profile?.nurseCategory === 'OT_NURSE' || profile?.nurseType === 'OT_NURSE' || profile?.role === 'OT_NURSE';
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -39,7 +43,7 @@ export default function NurseDashboard() {
   };
 
   useEffect(() => {
-    if (isHeadNurse) return;
+    if (isHeadNurse || isDressingNurse) return;
     
     const fetchDashboardData = async () => {
       try {
@@ -57,10 +61,18 @@ export default function NurseDashboard() {
     };
 
     fetchDashboardData();
-  }, [isHeadNurse, profile]);
+  }, [isHeadNurse, isDressingNurse, isOTNurse, profile]);
 
   if (isHeadNurse) {
     return <HeadNurseDashboard />;
+  }
+
+  if (isDressingNurse) {
+    return <NurseDressingDashboard />;
+  }
+
+  if (isOTNurse) {
+    return <NurseOTDashboard />;
   }
 
   const formatName = (name) => {
@@ -142,8 +154,12 @@ export default function NurseDashboard() {
           </div>
         </div>
 
-        {/* ================= STATISTICS CARDS ================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        {(nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") ? (
+          <div className="mt-8"><NurseDutyBlock /></div>
+        ) : (
+          <>
+            {/* ================= STATISTICS CARDS ================= */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           {/* Patients in Ward */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
@@ -214,9 +230,8 @@ export default function NurseDashboard() {
             </div>
           </div>
         </div>
-
-        {/* ================= MAIN CONTENT ROW 1 ================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* ================= MAIN CONTENT ROW 1 ================= */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
           {/* Patients in Assigned Ward/Unit */}
           <div className="lg:col-span-8 bg-white rounded-3xl p-6 border border-gray-200 shadow-sm flex flex-col gap-4">
@@ -388,6 +403,9 @@ export default function NurseDashboard() {
           </div>
 
         </div>
+
+          </>
+        )}
 
       </div>
     </NurseLayout>

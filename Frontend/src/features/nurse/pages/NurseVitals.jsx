@@ -3,9 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { Activity, Eye, Plus, ChevronDown, RefreshCw, History } from "lucide-react";
 import { getWardContextPatients, updatePatientVitalsStatus } from "../../../services/nurseService";
 import toast from "react-hot-toast";
+import { useNurseProfile } from "../context/NurseProfileContext";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseDutyBlock from "../components/NurseDutyBlock";
 
 export default function NurseVitals() {
+  const { nurseContext } = useNurseProfile();
   const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [openDropdownId, setOpenDropdownId] = useState(null);
@@ -17,7 +20,8 @@ export default function NurseVitals() {
     return session?.username || '';
   };
 
-  useEffect(() => { fetchVitals(); }, []);
+  useEffect(() => {
+    if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') return; fetchVitals(); }, []);
 
   const fetchVitals = async () => {
     setLoading(true);
@@ -86,6 +90,9 @@ export default function NurseVitals() {
     { label: "Critical", filter: "critical", value: rows.filter(r => r.status === "critical").length, color: "text-red-600", bg: "bg-red-50" },
     { label: "Recorded Today", filter: "recorded_today", value: recordedTodayCount, color: "text-blue-600", bg: "bg-blue-50" }
   ];
+  if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { return <NurseLayout><div className="p-8 max-w-7xl mx-auto space-y-6"><NurseDutyBlock /></div></NurseLayout>; }
+
+
 
   return (
     <NurseLayout>

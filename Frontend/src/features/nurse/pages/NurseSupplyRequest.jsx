@@ -44,8 +44,11 @@ const NurseSupplyRequest = () => {
   const [movements, setMovements] = useState([]);
   const [wardInventory, setWardInventory] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const isOTNurse = context?.nurseCategory === 'OT_NURSE';
 
   const [formData, setFormData] = useState({
     itemId: '',
@@ -316,25 +319,31 @@ const NurseSupplyRequest = () => {
     setSuccess('');
 
     if (!formData.itemId || !formData.quantity || !formData.reason) {
-      setError('Please fill in all required fields.');
+      toast.error('Please fill in all required fields.');
       return;
     }
     
-    if (Number(formData.quantity) <= 0) {
-      setError('Quantity must be greater than 0.');
+    const qty = Number(formData.quantity);
+    if (isNaN(qty) || qty <= 0 || !Number.isInteger(qty)) {
+      toast.error('Quantity must be a positive integer.');
       return;
     }
 
-    setLoading(true);
+    if (formData.priority !== 'ROUTINE' && formData.priority !== 'URGENT') {
+      toast.error('Invalid priority selected.');
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
       await createNurseSupplyRequest({
         itemId: Number(formData.itemId),
-        quantity: Number(formData.quantity),
+        quantity: qty,
         reason: formData.reason,
         priority: formData.priority
       });
 
-      setSuccess('Supply request submitted successfully!');
+      toast.success('Supply request submitted successfully!');
       setFormData({
         itemId: '',
         quantity: '',
@@ -348,9 +357,9 @@ const NurseSupplyRequest = () => {
       // Refresh requests and movements
       await fetchData();
     } catch (err) {
-      setError(err.response?.data?.message || err.response?.data || 'Failed to submit request.');
+      toast.error(err.response?.data?.message || err.response?.data || 'Failed to submit request.');
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -632,20 +641,21 @@ const NurseSupplyRequest = () => {
 
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Quantity <span className="text-red-500">*</span></label>
                 <input
                   type="number"
                   name="quantity"
                   min="1"
+                  step="1"
                   value={formData.quantity}
                   onChange={handleInputChange}
                   className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none ${
-                    formData.quantity !== '' && Number(formData.quantity) <= 0 ? 'border-red-500' : 'border-gray-300'
+                    formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) ? 'border-red-500' : 'border-gray-300'
                   }`}
                   required
                 />
-                {formData.quantity !== '' && Number(formData.quantity) <= 0 && (
-                  <p className="text-[10px] text-red-500 font-bold mt-1">Quantity must be greater than 0</p>
+                {formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) && (
+                  <p className="text-[10px] text-red-500 font-bold mt-1">Quantity must be a positive integer.</p>
                 )}
               </div>
 
@@ -659,7 +669,6 @@ const NurseSupplyRequest = () => {
                 >
                   <option value="ROUTINE">Routine</option>
                   <option value="URGENT">Urgent</option>
-                  <option value="EMERGENCY">Emergency</option>
                 </select>
               </div>
 
@@ -678,10 +687,10 @@ const NurseSupplyRequest = () => {
 
               <button
                 type="submit"
-                disabled={loading || items.length === 0}
+                disabled={isSubmitting || items.length === 0}
                 className="w-full bg-[#061E8A] hover:bg-[#04155f] text-white font-bold py-2.5 px-4 rounded-xl transition-all shadow-sm disabled:opacity-50"
               >
-                {loading ? 'Submitting...' : 'Submit Request'}
+                {isSubmitting ? 'Submitting...' : 'Submit Request'}
               </button>
             </form>
           </div>
@@ -794,7 +803,7 @@ const NurseSupplyRequest = () => {
             <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-500" />
-                Current Ward Inventory (Approved Stock)
+                {isOTNurse ? 'Current OT Inventory' : 'Current Ward Inventory'} (Approved Stock)
               </h2>
             </div>
 

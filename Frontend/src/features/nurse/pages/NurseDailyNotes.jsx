@@ -11,7 +11,7 @@ import { useNurseProfile } from "../context/NurseProfileContext";
 
 export default function NurseDailyNotes() {
   const navigate = useNavigate();
-  const { profile, assignedWardCode } = useNurseProfile();
+  const { profile, assignedWardCode, nurseContext } = useNurseProfile();
   const editorRef = useRef(null);
 
   const [category, setCategory] = useState("Shift Handover");
@@ -43,7 +43,7 @@ export default function NurseDailyNotes() {
   useEffect(() => {
     fetchNotes();
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    const refreshTimer = setInterval(() => fetchNotes(), 15000); // Auto-refresh every 15s quietly
+    const refreshTimer = setInterval(() => fetchNotes(), 15000);
 
     return () => {
       clearInterval(timer);
@@ -52,6 +52,8 @@ export default function NurseDailyNotes() {
   }, []);
 
   const fetchNotes = async () => {
+    if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") return;
+
     try {
       const res = await getDailyNotes();
       const mapped = res.data.map(n => {
@@ -81,6 +83,10 @@ export default function NurseDailyNotes() {
   };
 
   const handleSave = async () => {
+    if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") {
+      return toast.error("You must be on active duty to save ward logs.");
+    }
+
     const htmlContent = editorRef.current?.innerHTML || "";
     // Quick frontend check for meaningful content
     const textContent = htmlContent.replace(/<[^>]*>/g, "").trim().replace(/&nbsp;/g, "");

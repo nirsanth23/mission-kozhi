@@ -381,17 +381,8 @@ public class NurseSupplyRequestService {
 
     public NurseSupplyRequestDto createRequest(CreateSupplyRequestDto dto) {
         String nurseId = getCurrentUserId();
-        NurseContextDto context;
-        try {
-            context = contextService.getContextForNurse(nurseId);
-        } catch (Exception e) {
-            context = new NurseContextDto();
-            context.setNurseId(nurseId);
-            context.setNurseName(nurseId);
-            context.setRole("NURSE");
-            context.setNurseCategory("NURSE");
-            context.setAssignmentType("NURSE");
-        }
+        contextService.requireActiveDuty(nurseId);
+        NurseContextDto context = contextService.getContextForNurse(nurseId);
 
         String currentRole = firstPresent(context.getNurseCategory(), context.getAssignmentType(), context.getRole(), "NURSE");
         ensureSupplyRequestAllowed(context);

@@ -11,9 +11,10 @@ import {
 } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseDutyBlock from "../components/NurseDutyBlock";
 
 export default function HeadNurseDashboard() {
-  const { profile } = useNurseProfile();
+  const { profile, nurseContext } = useNurseProfile();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -159,7 +160,7 @@ export default function HeadNurseDashboard() {
           <div>
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">On Duty Staff</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
-              <span className="text-2xl font-black text-[#061E8A] leading-none">{loading ? "-" : stats?.todayAssignedNurses || 0}</span>
+              <span className="text-2xl font-black text-[#061E8A] leading-none">{loading || (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") ? "—" : (stats?.todayAssignedNurses || 0)}</span>
               <span className="text-xs font-bold text-slate-400">Nurses</span>
             </div>
           </div>
@@ -174,7 +175,7 @@ export default function HeadNurseDashboard() {
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Critical Cases</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
               <span className={`text-2xl font-black leading-none ${!loading && stats?.criticalCasesCount > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
-                {loading ? "-" : stats?.criticalCasesCount || 0}
+                {loading || (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") ? "—" : (stats?.criticalCasesCount || 0)}
               </span>
               <span className="text-xs font-bold text-slate-400">Patients</span>
             </div>
@@ -190,7 +191,7 @@ export default function HeadNurseDashboard() {
             <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Operational Issues</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
               <span className={`text-[28px] font-extrabold leading-none ${!loading && stats?.pendingOperationalIssuesCount > 0 ? 'text-amber-500' : 'text-gray-400'}`}>
-                {loading ? "-" : stats?.pendingOperationalIssuesCount || 0}
+                {loading || (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") ? "—" : (stats?.pendingOperationalIssuesCount || 0)}
               </span>
               <span className="text-[12px] font-bold text-gray-400">Warnings</span>
             </div>
@@ -202,7 +203,9 @@ export default function HeadNurseDashboard() {
       </div>
 
       {/* ================= INTERACTIVE DETAIL PANE ================= */}
-      {activeDetail && (
+      {nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE" ? (
+        <div className="mt-8"><NurseDutyBlock /></div>
+      ) : activeDetail && (
         <div className="bg-white rounded-[20px] border border-gray-200 shadow-[0_4px_20px_rgba(0,0,0,0.05)] overflow-hidden animate-in slide-in-from-top-4 duration-300">
           <div className="px-6 py-4 flex justify-between items-center bg-[#F8FAFC] border-b border-gray-200">
             <h3 className="font-extrabold text-[#061E8A] tracking-tight text-[15px] flex items-center gap-2">

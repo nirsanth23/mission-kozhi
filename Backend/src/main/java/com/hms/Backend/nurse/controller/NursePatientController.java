@@ -165,6 +165,11 @@ public class NursePatientController {
 
     @PostMapping("/daily-notes")
     public ResponseEntity<?> createDailyNote(@RequestBody NurseDailyNote note, Principal principal) {
+        // Enforce active duty
+        if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+            nurseContextService.requireActiveDuty(principal.getName());
+        }
+
         // Derive canonical context from authenticated principal
         if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
             try {
@@ -239,6 +244,10 @@ public class NursePatientController {
     public ResponseEntity<?> addVitals(@RequestBody NurseVitals vitals, Principal principal) {
         if (vitals == null || vitals.getPatientId() == null) {
             return ResponseEntity.badRequest().body(Map.of("message", "Invalid payload or missing patientId."));
+        }
+        
+        if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+            nurseContextService.requireActiveDuty(principal.getName());
         }
         
         // 1. Audit trail
@@ -346,7 +355,10 @@ public class NursePatientController {
     }
 
     @PostMapping("/notes")
-    public ResponseEntity<NurseDailyNote> addNote(@RequestBody NurseDailyNote note) {
+    public ResponseEntity<NurseDailyNote> addNote(@RequestBody NurseDailyNote note, Principal principal) {
+        if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+            nurseContextService.requireActiveDuty(principal.getName());
+        }
         if (note == null || note.getPatientId() == null) {
             return ResponseEntity.badRequest().build();
         }
@@ -522,15 +534,23 @@ public class NursePatientController {
             toSave = checklist;
         }
 
+        // Security Fix: Nurses are NO LONGER permitted to execute physical discharge.
+        // Force the value to false so it does not persist a misleading state.
+        toSave.setPhysicalDischarge(false);
+        toSave.setPhysicalDischargeBy(null);
+        toSave.setPhysicalDischargeAt(null);
+
         DischargeChecklist saved = dischargeChecklistRepository.save(toSave);
 
-        // If physical discharge is completed, trigger discharge in Inpatient database
-        if (Boolean.TRUE.equals(saved.getPhysicalDischarge())) {
-            Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(saved.getPatientId(), "DISCHARGED");
-            if (inpatientOpt.isPresent()) {
-                inpatientService.dischargeInpatient(inpatientOpt.get().getId());
-            }
-        }
+        // Security Fix: Nurses are NO LONGER permitted to execute physical discharge.
+        // Physical discharge must be handled by Receptionist/Admin via Doctor's order.
+        // The frontend checkbox only records the checklist status.
+        // if (Boolean.TRUE.equals(saved.getPhysicalDischarge())) {
+        //     Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(saved.getPatientId(), "DISCHARGED");
+        //     if (inpatientOpt.isPresent()) {
+        //         inpatientService.dischargeInpatient(inpatientOpt.get().getId());
+        //     }
+        // }
 
         return ResponseEntity.ok(saved);
     }
@@ -767,8 +787,13 @@ public class NursePatientController {
     public ResponseEntity<?> assignBedToPatient(
             @PathVariable String patientId,
             @RequestBody Map<String, String> payload,
-            @RequestHeader(value = "Authorization", required = false) String token) {
+            @RequestHeader(value = "Authorization", required = false) String token,
+            Principal principal) {
         try {
+            if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+                nurseContextService.requireActiveDuty(principal.getName());
+            }
+
             String bedNumber = payload.get("bed");
             if (bedNumber == null || bedNumber.trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Bed number is required"));
@@ -777,6 +802,8 @@ public class NursePatientController {
             return ResponseEntity.ok(Map.of("message", "Bed assigned successfully"));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (com.hms.Backend.nurse.exception.NurseDutyException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", e.getMessage()));
         }
@@ -786,8 +813,13 @@ public class NursePatientController {
     public ResponseEntity<?> moveBedWithinWard(
             @PathVariable String patientId,
             @RequestBody Map<String, String> payload,
-            @RequestHeader(value = "Authorization", required = false) String token) {
+            @RequestHeader(value = "Authorization", required = false) String token,
+            Principal principal) {
         try {
+            if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+                nurseContextService.requireActiveDuty(principal.getName());
+            }
+
             String toBed = payload.get("toBed");
             if (toBed == null || toBed.trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Destination bed is required"));
@@ -796,6 +828,8 @@ public class NursePatientController {
             return ResponseEntity.ok(Map.of("message", "Patient moved successfully"));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (com.hms.Backend.nurse.exception.NurseDutyException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", e.getMessage()));
         }

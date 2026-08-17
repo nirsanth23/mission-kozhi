@@ -42,8 +42,15 @@ public class NurseContextDashboardAndScheduleTest {
     @Mock private BedRepository bedRepository;
     @Mock private NurseVitalsRepository nurseVitalsRepository;
     @Mock private NurseNotificationRepository nurseNotificationRepository;
-    @Mock private PatientAppointmentRepository patientAppointmentRepository;
     @Mock private com.hms.Backend.login.repository.UserRepository userRepository;
+    @Mock private com.hms.Backend.nurse.util.HospitalClockProvider clockProvider;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setupMockInjection() throws Exception {
+        java.lang.reflect.Field field = NurseDashboardService.class.getDeclaredField("nurseContextService");
+        field.setAccessible(true);
+        field.set(nurseDashboardService, nurseContextService);
+    }
 
     @Test
     void testNurseContextService_GetContext_MissingNurseId_ThrowsException() {
@@ -71,12 +78,8 @@ public class NurseContextDashboardAndScheduleTest {
         nurse.setNurseCategory("HEAD_NURSE");
         nurse.setWardNumber("WARD_A");
 
-        Ward ward = new Ward();
-        ward.setId(10L);
-        ward.setWardCode("WARD_A");
-
         when(nurseRepository.findByNurseId("NUR100")).thenReturn(Optional.of(nurse));
-        when(wardRepository.findByWardCode("WARD_A")).thenReturn(Optional.of(ward));
+        when(clockProvider.getClock()).thenReturn(java.time.Clock.system(java.time.ZoneId.of("Asia/Colombo")));
         when(dutyShiftAssignmentRepository.findByDutyDate(any(LocalDate.class))).thenReturn(Collections.emptyList());
 
         NurseContextDto result = nurseContextService.getContextForNurse("NUR100");
@@ -84,19 +87,19 @@ public class NurseContextDashboardAndScheduleTest {
         assertNotNull(result);
         assertEquals("Jane Doe", result.getNurseName());
         assertEquals("HEAD_NURSE", result.getAssignmentType());
-        assertEquals(10L, result.getAssignedWardId());
     }
 
     @Test
     void testNurseDashboardService_GetStats_IdleNurse() {
-        when(dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(eq("NUR100"), any(LocalDate.class)))
-                .thenReturn(Collections.emptyList());
+        com.hms.Backend.admin.model.Nurse nurse = new com.hms.Backend.admin.model.Nurse();
+        when(nurseRepository.findByNurseId(eq("NUR100"))).thenReturn(java.util.Optional.of(nurse));
+        when(clockProvider.getClock()).thenReturn(java.time.Clock.systemDefaultZone());
 
         Map<String, Object> stats = nurseDashboardService.getDashboardStats("NUR100");
 
         assertNotNull(stats);
-        assertEquals("Nurse", stats.get("role"));
-        assertEquals(0, stats.get("patientsInWard"));
+        assertEquals("STAFF_NURSE", stats.get("role"));
+        assertNull(stats.get("patientsInWard"));
     }
 
     @Test

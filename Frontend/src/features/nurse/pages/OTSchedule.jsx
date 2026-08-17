@@ -63,11 +63,32 @@ export default function OTSchedule() {
     );
   }
 
+  // Deterministic Sorting based on actual Date & Time
+  const sortedSurgeries = [...surgeries].sort((a, b) => {
+    const parseDateTime = (s) => {
+      if (!s.surgery) return 0;
+      let dateStr = s.surgery.surgeryDate || new Date().toISOString().split('T')[0];
+      let timeStr = s.surgery.startTime || "00:00";
+      // Handle "HH:MM:SS" vs "HH:MM"
+      if (timeStr.length === 5) timeStr += ":00";
+      const dt = new Date(`${dateStr}T${timeStr}`);
+      return isNaN(dt.getTime()) ? 0 : dt.getTime();
+    };
+    return parseDateTime(a) - parseDateTime(b);
+  });
+
+  const scheduledCount = surgeries.filter(s => s.surgery?.status === "Scheduled").length;
+  const inProgressCount = surgeries.filter(s => s.surgery?.status === "In Progress").length;
+  const completedCount = surgeries.filter(s => s.surgery?.status === "Completed").length;
+  
+  // Extract assigned room from the first surgery if available
+  const assignedRoom = surgeries.length > 0 ? surgeries[0].surgery?.otRoom : "your assigned OT Room";
+
   return (
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-black text-[#061E8A] flex items-center gap-2">
               <Scissors size={24} />
@@ -76,7 +97,28 @@ export default function OTSchedule() {
             <p className="text-sm text-gray-500 font-medium mt-1">
               {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
+            <p className="text-xs font-bold text-[#061E8A] bg-[#061E8A]/10 inline-block px-2 py-1 rounded mt-2">
+              Today's surgical schedule for {assignedRoom}
+            </p>
           </div>
+          
+          {/* Summary Chips */}
+          {!error && surgeries.length > 0 && (
+            <div className="flex items-center gap-3">
+              <div className="bg-yellow-50 border border-yellow-200 px-4 py-2 rounded-xl text-center">
+                <p className="text-xs font-bold text-yellow-600 uppercase">Scheduled</p>
+                <p className="text-lg font-black text-yellow-700">{scheduledCount}</p>
+              </div>
+              <div className="bg-blue-50 border border-blue-200 px-4 py-2 rounded-xl text-center">
+                <p className="text-xs font-bold text-[#061E8A] uppercase">In Progress</p>
+                <p className="text-lg font-black text-[#061E8A]">{inProgressCount}</p>
+              </div>
+              <div className="bg-green-50 border border-green-200 px-4 py-2 rounded-xl text-center">
+                <p className="text-xs font-bold text-green-600 uppercase">Completed</p>
+                <p className="text-lg font-black text-green-700">{completedCount}</p>
+              </div>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -92,14 +134,14 @@ export default function OTSchedule() {
               <Calendar size={32} className="text-gray-400" />
             </div>
             <h3 className="text-lg font-bold text-gray-900 mb-2">No Surgeries Scheduled</h3>
-            <p className="text-gray-500 text-sm">No surgeries scheduled for your assigned Operation Theatre today.</p>
+            <p className="text-gray-500 text-sm">No surgeries scheduled for {assignedRoom} today.</p>
           </div>
         )}
 
         {!error && surgeries.length > 0 && (
           <div className="grid grid-cols-1 gap-4">
-            {surgeries.map((item, idx) => {
-              const { surgery, ward } = item;
+            {sortedSurgeries.map((item, idx) => {
+              const { surgery } = item;
               const isCompleted = surgery.status === "Completed";
               const isInProgress = surgery.status === "In Progress";
 
@@ -138,7 +180,6 @@ export default function OTSchedule() {
                       
                       <div className="flex items-center gap-4 mt-2 text-xs text-gray-500 font-medium">
                         <span className="flex items-center gap-1"><User size={12}/> Dr. {surgery.doctorName || "Unassigned"}</span>
-                        <span className="flex items-center gap-1"><Clock size={12}/> Ward: {ward}</span>
                       </div>
 
                       {isCompleted && surgery.actualStartTime && surgery.actualEndTime && (

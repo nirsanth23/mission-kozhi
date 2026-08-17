@@ -18,6 +18,9 @@ public class NurseSupplyRequestController {
     @Autowired
     private NurseSupplyRequestService supplyRequestService;
 
+    @Autowired
+    private com.hms.Backend.nurse.service.NurseContextService nurseContextService;
+
     @GetMapping("/items")
     public ResponseEntity<List<NurseSupplyItemDto>> getAvailableItems() {
         return ResponseEntity.ok(supplyRequestService.getAvailableItems());
@@ -46,7 +49,9 @@ public class NurseSupplyRequestController {
     public ResponseEntity<NurseSupplyRequestDto> approveRequest(
             @PathVariable Long id, 
             @RequestParam Integer approvedQty,
-            @RequestParam(defaultValue = "admin") String username) {
+            java.security.Principal principal) {
+        
+        String username = checkApprovalPermission(principal);
         return ResponseEntity.ok(supplyRequestService.approveRequest(id, approvedQty, username));
     }
 
@@ -54,8 +59,30 @@ public class NurseSupplyRequestController {
     public ResponseEntity<NurseSupplyRequestDto> rejectRequest(
             @PathVariable Long id, 
             @RequestParam String remarks,
-            @RequestParam(defaultValue = "admin") String username) {
+            java.security.Principal principal) {
+        
+        String username = checkApprovalPermission(principal);
         return ResponseEntity.ok(supplyRequestService.rejectRequest(id, remarks, username));
+    }
+
+    private String checkApprovalPermission(java.security.Principal principal) {
+        if (principal == null) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Unauthorized");
+        }
+        String username = principal.getName();
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        
+        boolean isAdmin = auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) {
+            nurseContextService.requireActiveDuty(username);
+            com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(username);
+            boolean isHeadNurse = "HEAD_NURSE".equalsIgnoreCase(context.getAssignmentType());
+            boolean isIncharge = Boolean.TRUE.equals(context.getIsIncharge());
+            if (!isHeadNurse && !isIncharge) {
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Only Head Nurse or Ward Incharge can process supply requests.");
+            }
+        }
+        return username;
     }
 
     @PostMapping("/direct-transfer")

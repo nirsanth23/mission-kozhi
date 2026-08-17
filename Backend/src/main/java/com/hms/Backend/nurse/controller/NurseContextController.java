@@ -73,6 +73,7 @@ public class NurseContextController {
     public ResponseEntity<List<NursePatientResponseDto>> getMyWardPatients(Principal principal) {
         try {
             String nurseId = getLoggedNurseId(principal);
+            nurseContextService.requireActiveDuty(nurseId);
             NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
             // If it's an outpatient or consultation nurse, they don't have ward inpatients, they have outpatients
             if ("OUTPATIENT_NURSE".equalsIgnoreCase(context.getAssignmentType()) || "CONSULTATION_NURSE".equalsIgnoreCase(context.getAssignmentType())) {
@@ -133,6 +134,7 @@ public class NurseContextController {
     public ResponseEntity<List<Bed>> getMyWardRooms(Principal principal) {
         try {
             String nurseId = getLoggedNurseId(principal);
+            nurseContextService.requireActiveDuty(nurseId);
             NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
             if (context.getAssignedWardCode() == null || context.getAssignedWardCode().isEmpty()) {
                 return ResponseEntity.ok(new ArrayList<>());
@@ -158,6 +160,7 @@ public class NurseContextController {
     public ResponseEntity<List<NurseVitals>> getMyWardVitals(Principal principal) {
         try {
             String nurseId = getLoggedNurseId(principal);
+            nurseContextService.requireActiveDuty(nurseId);
             NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
             if (context.getAssignedWardCode() == null || context.getAssignedWardCode().isEmpty()) {
                 return ResponseEntity.ok(new ArrayList<>());
@@ -183,6 +186,7 @@ public class NurseContextController {
     public ResponseEntity<List<NurseDailyNote>> getMyWardNotes(Principal principal) {
         try {
             String nurseId = getLoggedNurseId(principal);
+            nurseContextService.requireActiveDuty(nurseId);
             NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
             if (context.getAssignedWardCode() == null || context.getAssignedWardCode().isEmpty()) {
                 return ResponseEntity.ok(new ArrayList<>());

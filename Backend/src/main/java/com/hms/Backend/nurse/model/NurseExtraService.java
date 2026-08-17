@@ -34,6 +34,9 @@ public class NurseExtraService {
     @Column(length = 500)
     private String details;
 
+    @Column(name = "dressing_request_id")
+    private Long dressingRequestId;
+
     @Column(nullable = false)
     private Integer quantity = 1;
 

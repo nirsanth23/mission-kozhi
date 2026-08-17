@@ -38,6 +38,9 @@ public class NurseSurgeryService {
 
     @Autowired
     private UserRepository userRepository;
+    
+    @Autowired
+    private com.hms.Backend.nurse.util.HospitalClockProvider clockProvider;
 
     private List<String> getAssignedOTRooms(String nurseId) {
         Map<String, Object> schedule = nurseScheduleService.getTodaySchedule(nurseId);
@@ -74,7 +77,7 @@ public class NurseSurgeryService {
             return Collections.emptyList();
         }
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clockProvider.getClock());
         List<Map<String, Object>> result = new ArrayList<>();
         Set<Long> processedIds = new HashSet<>();
 
@@ -136,6 +139,13 @@ public class NurseSurgeryService {
         result.put("actualStartTime", surgery.getActualStartTime());
         result.put("actualEndTime", surgery.getActualEndTime());
         result.put("totalDuration", surgery.getTotalDuration());
+        result.put("scheduledStartTime", surgery.getStartTime());
+        result.put("patientName", surgery.getPatientName());
+        result.put("patientId", surgery.getPatientId());
+        result.put("procedureName", surgery.getProcedureName());
+        result.put("doctorName", surgery.getDoctorName());
+        result.put("otRoom", surgery.getOtRoom());
+        
         result.put("record", recordOpt.orElse(null));
         result.put("events", events);
 
@@ -145,7 +155,8 @@ public class NurseSurgeryService {
     public SurgeryNursingRecord saveRecord(Long surgeryId, String nurseId, SurgeryNursingRecord newRecord) {
         verifyAccess(surgeryId, nurseId);
         
-        Surgery surgery = surgeryRepository.findById(surgeryId).orElseThrow(() -> new RuntimeException("Surgery not found"));
+        Surgery surgery = surgeryRepository.findByIdWithPessimisticWrite(surgeryId)
+            .orElseThrow(() -> new RuntimeException("Surgery not found"));
         if (!"In Progress".equalsIgnoreCase(surgery.getStatus())) {
             throw new RuntimeException("Surgery is not In Progress. Record is read-only.");
         }
@@ -172,8 +183,8 @@ public class NurseSurgeryService {
              "Discrepancy".equalsIgnoreCase(recordToSave.getFinalInstrumentsStatus()) ||
              "Discrepancy".equalsIgnoreCase(recordToSave.getFinalSpongesStatus()) ||
              "Discrepancy".equalsIgnoreCase(recordToSave.getFinalNeedlesStatus())) && 
-             (newRecord.getCountDiscrepancyNote() == null || newRecord.getCountDiscrepancyNote().trim().isEmpty())) {
-             throw new RuntimeException("Count discrepancy note is mandatory if discrepancy is selected.");
+             (recordToSave.getCountDiscrepancyNote() == null || recordToSave.getCountDiscrepancyNote().trim().isEmpty())) {
+             throw new com.hms.Backend.nurse.exception.NurseValidationException("COUNT_DISCREPANCY_NOTE_REQUIRED", "A discrepancy note is required when any surgical count has a discrepancy.");
         }
         
         recordToSave.setCountDiscrepancyNote(newRecord.getCountDiscrepancyNote());
@@ -186,6 +197,13 @@ public class NurseSurgeryService {
         }
         recordToSave.setSpecimenDestination(newRecord.getSpecimenDestination());
         recordToSave.setSpecimenNote(newRecord.getSpecimenNote());
+
+        if (Boolean.FALSE.equals(recordToSave.getSpecimenCollected())) {
+            recordToSave.setSpecimenDescription(null);
+            recordToSave.setSpecimenLabelConfirmed(false);
+            recordToSave.setSpecimenDestination(null);
+            recordToSave.setSpecimenNote(null);
+        }
 
         recordToSave.setEquipmentDeviceName(newRecord.getEquipmentDeviceName());
         recordToSave.setEquipmentIdentifier(newRecord.getEquipmentIdentifier());
@@ -253,7 +271,8 @@ public class NurseSurgeryService {
     public SurgeryNursingEvent addEvent(Long surgeryId, String nurseId, SurgeryNursingEvent event) {
         verifyAccess(surgeryId, nurseId);
         
-        Surgery surgery = surgeryRepository.findById(surgeryId).orElseThrow(() -> new RuntimeException("Surgery not found"));
+        Surgery surgery = surgeryRepository.findByIdWithPessimisticWrite(surgeryId)
+            .orElseThrow(() -> new RuntimeException("Surgery not found"));
         if (!"In Progress".equalsIgnoreCase(surgery.getStatus())) {
             throw new RuntimeException("Surgery is not In Progress. Cannot add events.");
         }
@@ -287,16 +306,16 @@ public class NurseSurgeryService {
             List<String> assignedRooms = getAssignedOTRooms(nurseId);
             if (assignedRooms.isEmpty()) return result;
             
-            LocalDate today = LocalDate.now();
+            LocalDate today = LocalDate.now(clockProvider.getClock());
             for (String room : assignedRooms) {
                 List<Surgery> surgeries = surgeryRepository.findByOtRoom(room);
                 for (Surgery s : surgeries) {
                     if (!processedIds.contains(s.getId()) && "Completed".equalsIgnoreCase(s.getStatus())) {
                         LocalDate completedDate = null;
                         if (s.getActualEndTime() != null) {
-                            completedDate = s.getActualEndTime().toLocalDate();
+                            completedDate = s.getActualEndTime().atZone(clockProvider.getClock().getZone()).toLocalDate();
                         } else if (s.getUpdatedAt() != null) {
-                            completedDate = s.getUpdatedAt().toLocalDate();
+                            completedDate = s.getUpdatedAt().atZone(clockProvider.getClock().getZone()).toLocalDate();
                         } else if (s.getSurgeryDate() != null) {
                             completedDate = s.getSurgeryDate();
                         }
@@ -326,5 +345,152 @@ public class NurseSurgeryService {
         if (!assignedRooms.contains(surgery.getOtRoom())) {
             throw new RuntimeException("Access Denied: You are not assigned to this Operation Theatre today.");
         }
+    }
+
+    public Map<String, Object> getOTDashboardStats(String nurseId) {
+        // 1. Verify Role & Active Duty
+        com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+        if (!"OT_NURSE".equalsIgnoreCase(context.getNurseCategory())) {
+            throw new RuntimeException("Access Denied: You do not have the required OT Nurse role.");
+        }
+        nurseContextService.requireActiveDuty(nurseId);
+
+        // 2. Fetch assigned rooms securely
+        List<String> assignedRooms = getAssignedOTRooms(nurseId);
+        if (assignedRooms.isEmpty()) {
+            throw new RuntimeException("No active OT room assigned for your current shift.");
+        }
+
+        LocalDate today = LocalDate.now(clockProvider.getClock());
+        LocalDateTime now = LocalDateTime.now(clockProvider.getClock());
+
+        List<Surgery> todaySurgeries = new ArrayList<>();
+        Set<Long> processedIds = new HashSet<>();
+
+        // Fetch all relevant surgeries for today in assigned rooms
+        for (String room : assignedRooms) {
+            List<Surgery> roomSurgeries = surgeryRepository.findByOtRoom(room);
+            for (Surgery s : roomSurgeries) {
+                if (!processedIds.contains(s.getId())) {
+                    boolean isTodayScheduled = (s.getSurgeryDate() != null && s.getSurgeryDate().equals(today));
+                    boolean isInProgress = "In Progress".equalsIgnoreCase(s.getStatus());
+                    
+                    LocalDate completedDate = null;
+                    if ("Completed".equalsIgnoreCase(s.getStatus())) {
+                        if (s.getActualEndTime() != null) {
+                            completedDate = s.getActualEndTime().atZone(clockProvider.getClock().getZone()).toLocalDate();
+                        }
+                    }
+                    boolean isCompletedToday = (completedDate != null && completedDate.equals(today));
+
+                    if (isTodayScheduled || isInProgress || isCompletedToday) {
+                        todaySurgeries.add(s);
+                        processedIds.add(s.getId());
+                    }
+                }
+            }
+        }
+
+        // 3. Compute KPIs
+        int todayCasesCount = 0;
+        int inProgressCount = 0;
+        int completedTodayCount = 0;
+
+        List<Surgery> currentOperations = new ArrayList<>();
+        Surgery nextCase = null;
+
+        for (Surgery s : todaySurgeries) {
+            // KPI: Today's Cases
+            if (s.getSurgeryDate() != null && s.getSurgeryDate().equals(today)) {
+                todayCasesCount++;
+            }
+
+            // KPI: Completed Today
+            if ("Completed".equalsIgnoreCase(s.getStatus()) && s.getActualEndTime() != null) {
+                if (s.getActualEndTime().atZone(clockProvider.getClock().getZone()).toLocalDate().equals(today)) {
+                    completedTodayCount++;
+                }
+            }
+
+            // KPI: In Progress
+            if ("In Progress".equalsIgnoreCase(s.getStatus())) {
+                inProgressCount++;
+                currentOperations.add(s);
+            }
+
+            // KPI: Next Case logic (Scheduled and not started)
+            if ("Scheduled".equalsIgnoreCase(s.getStatus()) && s.getSurgeryDate() != null && s.getStartTime() != null) {
+                if (nextCase == null) {
+                    nextCase = s;
+                } else {
+                    // Compare datetimes
+                    try {
+                        java.time.LocalTime t1 = s.getStartTime();
+                        java.time.LocalTime t2 = nextCase.getStartTime();
+                        LocalDateTime dt1 = LocalDateTime.of(s.getSurgeryDate(), t1);
+                        LocalDateTime dt2 = LocalDateTime.of(nextCase.getSurgeryDate(), t2);
+                        if (dt1.isBefore(dt2)) {
+                            nextCase = s;
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+        }
+
+        // Sort schedule preview
+        List<Map<String, Object>> schedulePreview = new ArrayList<>();
+        todaySurgeries.sort((a, b) -> {
+            if (a.getStartTime() == null) return 1;
+            if (b.getStartTime() == null) return -1;
+            return a.getStartTime().compareTo(b.getStartTime());
+        });
+
+        for (int i = 0; i < Math.min(4, todaySurgeries.size()); i++) {
+            Surgery s = todaySurgeries.get(i);
+            Map<String, Object> map = new HashMap<>();
+            map.put("surgery", s);
+            map.put("ward", getPatientWard(s.getPatientId()));
+            schedulePreview.add(map);
+        }
+
+        // Resolve current operation securely (fail safe on conflict)
+        Map<String, Object> currentOperationMap = null;
+        if (inProgressCount > 1) {
+            // Data conflict state
+            Map<String, Object> conflictMap = new HashMap<>();
+            conflictMap.put("error", "CONFLICT");
+            conflictMap.put("message", "Multiple surgeries marked as In Progress. Please resolve schedule conflicts.");
+            currentOperationMap = conflictMap;
+        } else if (inProgressCount == 1) {
+            Surgery currentSurg = currentOperations.get(0);
+            Map<String, Object> map = new HashMap<>();
+            map.put("surgery", currentSurg);
+            map.put("ward", getPatientWard(currentSurg.getPatientId()));
+            currentOperationMap = map;
+        }
+
+        Map<String, Object> nextCaseMap = null;
+        if (nextCase != null) {
+            nextCaseMap = new HashMap<>();
+            nextCaseMap.put("surgery", nextCase);
+            nextCaseMap.put("ward", getPatientWard(nextCase.getPatientId()));
+        }
+
+        // Build Response
+        Map<String, Object> response = new HashMap<>();
+        response.put("todayCasesCount", todayCasesCount);
+        response.put("inProgressCount", inProgressCount);
+        response.put("completedTodayCount", completedTodayCount);
+        
+        response.put("currentOperation", currentOperationMap);
+        response.put("nextCase", nextCaseMap);
+        response.put("schedulePreview", schedulePreview);
+        
+        // Assigned Context Info for Header
+        response.put("nurseName", context.getNurseName());
+        response.put("assignedOtRoom", assignedRooms.get(0)); // taking the first primary matched room
+        response.put("shiftLabel", context.getShiftLabel());
+
+        return response;
     }
 }
