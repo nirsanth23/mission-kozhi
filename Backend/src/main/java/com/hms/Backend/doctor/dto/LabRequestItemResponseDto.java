@@ -7,12 +7,17 @@ import java.time.LocalDateTime;
 @Data
 public class LabRequestItemResponseDto {
     private Long id;
+    private String patientCode;
+    private String patientName;
     private String testId; // Using String to match testCode if needed, or keeping it for backward compat
     private String testName;
     private String testCode;
     private String status;
+    private Boolean emergency;
     private String assignedTo;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
     private String resultValue;
+    private LabResultDto result;
+    private String pdfUrl;
 }

@@ -41,4 +41,10 @@ public class DoctorLabRequestController {
     public ResponseEntity<List<DoctorLabTestDto>> getAvailableTests() {
         return ResponseEntity.ok(requestService.getAvailableTests());
     }
+
+    @GetMapping("/items/{itemId}")
+    // Retrieves a specific request item along with its results and PDF url
+    public ResponseEntity<com.hms.Backend.doctor.dto.LabRequestItemResponseDto> getRequestItemById(@PathVariable Long itemId) {
+        return ResponseEntity.ok(requestService.getRequestItemById(itemId));
+    }
 }
