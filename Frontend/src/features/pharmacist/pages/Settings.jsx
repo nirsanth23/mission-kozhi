@@ -47,10 +47,10 @@ export default function Settings() {
   } = usePharmacistPreferences();
 
   // Security & Privacy states
-  const [policyTimeout, setPolicyTimeout] = useState("30");
+  const [sessionTimeout, setSessionTimeout] = useState("30");
   const [trustedDevices, setTrustedDevices] = useState([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
-  const [twoFactor, setTwoFactor] = useState(true);
+  const [isMfaEnforced, setIsMfaEnforced] = useState(false);
 
   // Keep the profile form in sync with backend data so the user edits the latest values.
   useEffect(() => {
@@ -64,7 +64,13 @@ export default function Settings() {
     const loadPolicy = async () => {
       try {
         const policy = await getSecurityPolicy();
-        if (policy?.sessionTimeout) setPolicyTimeout(policy.sessionTimeout);
+        if (policy?.sessionTimeout) setSessionTimeout(policy.sessionTimeout);
+        
+        // Determine if MFA is enforced for Pharmacist
+        const enforcedRoles = policy?.mfaEnforcedRoles || "";
+        const globallyEnabled = policy?.mfaEnabledGlobally || false;
+        
+        setIsMfaEnforced(globallyEnabled || enforcedRoles.includes("PHARMACIST"));
       } catch (err) {
         console.error("Failed to load policy:", err);
       }
@@ -640,16 +646,20 @@ export default function Settings() {
                       </select>
                     </div>
 
-                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
-                      <div className="flex gap-4 items-center">
-                        <Shield className="text-[#061E8A]" size={22} />
-                        <div>
-                          <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
-                          <p className="text-[12px] text-gray-500">Add an extra layer of security to your account.</p>
+                      <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                        <div className="flex gap-4 items-center">
+                          <Shield className="text-[#061E8A]" size={22} />
+                          <div>
+                            <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
+                            <p className="text-[12px] text-gray-500">Security policy configured by administrators.</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`px-3 py-1 rounded-full text-xs font-bold ${isMfaEnforced ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
+                            {isMfaEnforced ? 'ENFORCED' : 'DISABLED'}
+                          </span>
                         </div>
                       </div>
-                      <input type="checkbox" checked={twoFactor} onChange={() => setTwoFactor(!twoFactor)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
-                    </div>
 
                     
 

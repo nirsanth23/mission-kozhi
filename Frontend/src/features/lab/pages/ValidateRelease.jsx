@@ -245,19 +245,19 @@ function ValidateRelease() {
 
     if (!targetItem) return null;
 
-    const signOffTime = resultDraft?.savedAt 
+    const signOffTime = resultDraft?.savedAt
       ? new Date(resultDraft.savedAt).toLocaleString('en-IN', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true
-        })
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      })
       : 'N/A';
 
-    const signatureImgSrc = resultDraft?.submittedBySignature 
-      ? `/api/lab/reports/file/${resultDraft.submittedBySignature}` 
+    const signatureImgSrc = resultDraft?.submittedBySignature
+      ? `/api/lab/reports/file/${resultDraft.submittedBySignature}`
       : null;
 
     // Helper: Parse panel results JSON
@@ -358,7 +358,7 @@ function ValidateRelease() {
               <div>
                 <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Collection Time</p>
                 <p className="text-sm font-bold text-gray-800">
-                  {targetItem.collectedAt ? new Date(targetItem.collectedAt).toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : 'N/A'}
+                  {targetItem.collectedAt ? new Date(targetItem.collectedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'N/A'}
                 </p>
               </div>
               <div className="h-px md:h-10 w-full md:w-px bg-gray-100" />
@@ -392,7 +392,7 @@ function ValidateRelease() {
                     <div>
                       {resultDraft.valueNumber && getFlagBadge(
                         parseFloat(resultDraft.valueNumber) > parseFloat(resultDraft.referenceRangeHigh) ? 'HIGH' :
-                        parseFloat(resultDraft.valueNumber) < parseFloat(resultDraft.referenceRangeLow) ? 'LOW' : 'NORMAL'
+                          parseFloat(resultDraft.valueNumber) < parseFloat(resultDraft.referenceRangeLow) ? 'LOW' : 'NORMAL'
                       )}
                     </div>
                   </div>
@@ -619,9 +619,9 @@ function ValidateRelease() {
 
                 <div className="border border-dashed border-gray-200 rounded-xl bg-gray-50/50 p-4 h-24 flex flex-col items-center justify-center relative overflow-hidden">
                   {signatureUrl ? (
-                    <img 
-                      src={signatureUrl} 
-                      alt="Technician Signature" 
+                    <img
+                      src={signatureUrl}
+                      alt="Technician Signature"
                       className="max-h-20 max-w-full object-contain"
                       onError={(e) => {
                         e.target.onerror = null;
@@ -630,7 +630,7 @@ function ValidateRelease() {
                       }}
                     />
                   ) : null}
-                  <span 
+                  <span
                     className="font-['Courier_New'] italic font-bold text-[#061E8A]/70 text-base text-center break-words px-2"
                     style={{ display: signatureUrl ? 'none' : 'block' }}
                   >
@@ -827,7 +827,7 @@ function ValidateRelease() {
                       {item.barcode || 'N/A'}
                     </span>
                     <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                      <Clock size={11} /> {item.submittedAt ? new Date(item.submittedAt).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) : 'Today'}
+                      <Clock size={11} /> {item.submittedAt ? new Date(item.submittedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'Today'}
                     </span>
                   </div>
 
@@ -891,9 +891,9 @@ function ValidateRelease() {
   };
 
   return (
-        <div className="flex-1 overflow-auto">
-          {itemId ? renderDetailView() : renderListView()}
-        </div>
+    <div className="flex-1 overflow-auto">
+      {itemId ? renderDetailView() : renderListView()}
+    </div>
   );
 }
 

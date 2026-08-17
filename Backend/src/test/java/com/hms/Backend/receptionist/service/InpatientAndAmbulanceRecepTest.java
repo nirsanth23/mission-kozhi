@@ -92,7 +92,8 @@ public class InpatientAndAmbulanceRecepTest {
 
     @Test
     void testDischargeInpatient_FreesBedAndGeneratesBilling() {
-        // Since inpatientBillingService is lazy, we manually resolve mocks on inpatientService
+        // Since inpatientBillingService is lazy, we manually resolve mocks on
+        // inpatientService
         InpatientService service = new InpatientService();
         java.lang.reflect.Field repoField = getField(InpatientService.class, "inpatientRepository");
         java.lang.reflect.Field bedField = getField(InpatientService.class, "bedRepository");

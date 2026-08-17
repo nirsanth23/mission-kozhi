@@ -48,10 +48,6 @@ public class MfaService {
     // Removed temporary memory storage for MFA codes in favor of database storage
 
     public void generateAndSendCode(User user) {
-        // Generate a 6-digit MFA code using SecureRandom
-        java.security.SecureRandom random = new java.security.SecureRandom();
-        String code = String.format("%06d", random.nextInt(1000000));
-
         // Fetch expiry minutes from PasswordPolicy
         int expiryMinutes = 10; // Default fallback
         try {
@@ -65,6 +61,23 @@ public class MfaService {
         } catch (Exception e) {
             System.err.println("Failed to fetch password policy, defaulting expiry to 10 minutes.");
         }
+
+        // Check rate limiting (60 seconds cooldown)
+        if (user.getMfaCodeExpiresAt() != null) {
+            LocalDateTime now = LocalDateTime.now();
+            if (user.getMfaCodeExpiresAt().isAfter(now)) {
+                long secondsUntilExpiry = java.time.Duration.between(now, user.getMfaCodeExpiresAt()).getSeconds();
+                long maxSeconds = expiryMinutes * 60L;
+                if (maxSeconds - secondsUntilExpiry < 60) {
+                    throw new RuntimeException("Please wait at least 60 seconds before requesting a new code.");
+                }
+            }
+        }
+
+        // Generate a 6-digit MFA code using SecureRandom
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        String code = String.format("%06d", random.nextInt(1000000));
+
 
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(expiryMinutes);
 
