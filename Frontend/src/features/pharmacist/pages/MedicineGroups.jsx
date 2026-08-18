@@ -17,6 +17,7 @@ import { useMedicineGroups } from "../context/MedicineGroupContext";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function MedicineGroups() {
   const { groups, deleteGroup } = useMedicineGroups();
@@ -62,6 +63,14 @@ export default function MedicineGroups() {
 
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8">
+
+      {/* BREADCRUMB HEADER NAV */}
+      <Breadcrumbs
+        items={[
+          { label: "Inventory", to: "/inventory" },
+          { label: "Medicine Groups" },
+        ]}
+      />
 
       {/* HEADER SECTION */}
       <div className="flex justify-between items-start mb-8">

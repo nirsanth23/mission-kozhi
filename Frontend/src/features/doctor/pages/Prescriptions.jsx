@@ -48,12 +48,16 @@ const Prescriptions = () => {
     let total = prescriptions.length;
     let pending = 0;
     let dispensed = 0;
+    let cancelled = 0;
     let highPriority = 0;
 
     prescriptions.forEach(p => {
-      if (p.status === 'SENT_TO_PHARMACY' || p.status === 'SENT') {
+      const statusUpper = (p.status || '').toUpperCase();
+      if (statusUpper.includes('CANCEL')) {
+        cancelled++;
+      } else if (statusUpper === 'SENT_TO_PHARMACY' || statusUpper === 'SENT') {
         pending++;
-      } else if (p.status === 'DISPENSED') {
+      } else if (statusUpper === 'DISPENSED') {
         dispensed++;
       }
 
@@ -62,7 +66,7 @@ const Prescriptions = () => {
       }
     });
 
-    return { total, pending, dispensed, highPriority };
+    return { total, pending, dispensed, cancelled, highPriority };
   }, [prescriptions]);
 
   // Filtered prescriptions list
@@ -81,9 +85,11 @@ const Prescriptions = () => {
         (p.priority && p.priority.toUpperCase() === priorityFilter);
 
       // 3. Status Filter
+      const statusUpper = (p.status || '').toUpperCase();
       const matchStatus = statusFilter === 'ALL' || 
-        (statusFilter === 'PENDING' && (p.status === 'SENT_TO_PHARMACY' || p.status === 'SENT')) ||
-        (statusFilter === 'DISPENSED' && p.status === 'DISPENSED');
+        (statusFilter === 'PENDING' && (statusUpper === 'SENT_TO_PHARMACY' || statusUpper === 'SENT')) ||
+        (statusFilter === 'DISPENSED' && statusUpper === 'DISPENSED') ||
+        (statusFilter === 'CANCELLED' && statusUpper.includes('CANCEL'));
 
       return matchQuery && matchPriority && matchStatus;
     });
@@ -103,13 +109,19 @@ const Prescriptions = () => {
 
   // Detailed view of items inside a prescription in a popup modal
   const handleViewDetails = (prescription) => {
+    const statusUpper = (prescription.status || '').toUpperCase();
+    const isCancelled = statusUpper.includes('CANCEL');
+    const isDispensed = statusUpper === 'DISPENSED';
+    const statusText = isCancelled ? 'Cancelled' : isDispensed ? 'Dispensed' : 'Sent to Pharmacy';
+    const statusColor = isCancelled ? '#DC2626' : isDispensed ? '#16A34A' : '#D97706';
+
     const itemsHtml = `
       <div style="text-align: left; max-height: 400px; overflow-y: auto;" class="scrollbar-thin">
         <div style="margin-bottom: 12px; font-size: 13.5px; color: #4A5568;">
           <p><strong>Patient ID:</strong> ${prescription.patientCode || 'N/A'}</p>
           <p><strong>Patient Name:</strong> ${prescription.patientName || 'N/A'}</p>
           <p><strong>Priority:</strong> <span class="font-bold">${prescription.priority}</span></p>
-          <p><strong>Status:</strong> <span class="font-bold">${prescription.status === 'SENT_TO_PHARMACY' ? 'Sent to Pharmacy' : prescription.status}</span></p>
+          <p><strong>Status:</strong> <span class="font-bold" style="color: ${statusColor};">${statusText}</span></p>
           ${prescription.notes ? `<p><strong>Notes:</strong> ${prescription.notes}</p>` : ''}
         </div>
         <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid #E2E8F0;">
@@ -193,64 +205,79 @@ const Prescriptions = () => {
       </div>
 
       {/* METRIC CARDS ROW */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {/* Total Prescriptions */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+        <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
               Total Issued
             </span>
-            <span className="text-[26px] font-black text-[#061E8A] leading-none">
+            <span className="text-[24px] font-black text-[#061E8A] leading-none">
               {String(stats.total).padStart(2, '0')}
             </span>
           </div>
-          <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
-            <Pill size={18} />
+          <div className="w-10 h-10 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
+            <Pill size={16} />
           </div>
         </div>
 
         {/* Pending Processing */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+        <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
               Sent to Pharmacy
             </span>
-            <span className="text-[26px] font-black text-amber-600 leading-none">
+            <span className="text-[24px] font-black text-amber-600 leading-none">
               {String(stats.pending).padStart(2, '0')}
             </span>
           </div>
-          <div className="w-11 h-11 bg-[#FFFBEB] text-amber-600 rounded-full flex items-center justify-center shrink-0 border border-amber-100">
-            <Clock size={18} />
+          <div className="w-10 h-10 bg-[#FFFBEB] text-amber-600 rounded-full flex items-center justify-center shrink-0 border border-amber-100">
+            <Clock size={16} />
           </div>
         </div>
 
         {/* Dispensed */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+        <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
               Dispensed
             </span>
-            <span className="text-[26px] font-black text-green-600 leading-none">
+            <span className="text-[24px] font-black text-green-600 leading-none">
               {String(stats.dispensed).padStart(2, '0')}
             </span>
           </div>
-          <div className="w-11 h-11 bg-[#F0FDF4] text-green-600 rounded-full flex items-center justify-center shrink-0 border border-green-100">
-            <CheckCircle2 size={18} />
+          <div className="w-10 h-10 bg-[#F0FDF4] text-green-600 rounded-full flex items-center justify-center shrink-0 border border-green-100">
+            <CheckCircle2 size={16} />
+          </div>
+        </div>
+
+        {/* Cancelled */}
+        <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
+              Cancelled
+            </span>
+            <span className="text-[24px] font-black text-red-600 leading-none">
+              {String(stats.cancelled).padStart(2, '0')}
+            </span>
+          </div>
+          <div className="w-10 h-10 bg-[#FEF2F2] text-red-600 rounded-full flex items-center justify-center shrink-0 border border-red-100">
+            <AlertTriangle size={16} />
           </div>
         </div>
 
         {/* High Priority */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+        <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
               High Priority
             </span>
-            <span className="text-[26px] font-black text-red-600 leading-none">
+            <span className="text-[24px] font-black text-red-600 leading-none">
               {String(stats.highPriority).padStart(2, '0')}
             </span>
           </div>
-          <div className="w-11 h-11 bg-[#FEF2F2] text-red-600 rounded-full flex items-center justify-center shrink-0 border border-red-100">
-            <AlertTriangle size={18} />
+          <div className="w-10 h-10 bg-[#FEF2F2] text-red-600 rounded-full flex items-center justify-center shrink-0 border border-red-100">
+            <AlertTriangle size={16} />
           </div>
         </div>
       </div>
@@ -302,6 +329,7 @@ const Prescriptions = () => {
                 <option value="ALL">All Statuses</option>
                 <option value="PENDING">Sent to Pharmacy</option>
                 <option value="DISPENSED">Dispensed</option>
+                <option value="CANCELLED">Cancelled</option>
               </select>
               <ChevronDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>
@@ -352,9 +380,22 @@ const Prescriptions = () => {
                 </tr>
               ) : (
                 filteredPrescriptions.map((p) => {
-                  const isDispensed = p.status === 'DISPENSED';
+                  const statusUpper = (p.status || '').toUpperCase();
+                  const isCancelled = statusUpper.includes('CANCEL');
+                  const isDispensed = statusUpper === 'DISPENSED';
                   const isUrgent = p.priority === 'URGENT';
                   const isCritical = p.priority === 'CRITICAL' || p.priority === 'EMERGENCY';
+
+                  let statusLabel = 'Sent to Pharmacy';
+                  let statusStyles = 'bg-amber-50 text-amber-700 border border-amber-100';
+
+                  if (isCancelled) {
+                    statusLabel = 'Cancelled';
+                    statusStyles = 'bg-red-50 text-red-700 border border-red-200';
+                  } else if (isDispensed) {
+                    statusLabel = 'Dispensed';
+                    statusStyles = 'bg-green-50 text-green-700 border border-green-200';
+                  }
 
                   return (
                     <tr 
@@ -388,12 +429,8 @@ const Prescriptions = () => {
 
                       {/* Status */}
                       <td className="py-4 px-6 text-center w-[12%]">
-                        <span className={`px-2 py-0.5 text-[10px] font-extrabold rounded-md inline-block uppercase w-28 tracking-wider ${
-                          isDispensed 
-                            ? 'bg-green-50 text-green-700 border border-green-200' 
-                            : 'bg-amber-50 text-amber-700 border border-amber-100'
-                        }`}>
-                          {isDispensed ? 'Dispensed' : 'Sent to Pharmacy'}
+                        <span className={`px-2 py-0.5 text-[10px] font-extrabold rounded-md inline-block uppercase w-28 tracking-wider ${statusStyles}`}>
+                          {statusLabel}
                         </span>
                       </td>
 

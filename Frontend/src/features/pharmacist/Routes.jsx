@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, Navigate } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Prescriptions from "./pages/Prescriptions.jsx";
@@ -7,6 +7,7 @@ import Inventory from "./pages/Inventory.jsx";
 import MedicineDetails from "./pages/MedicineDetails.jsx";
 import AddNewMedicine from "./pages/AddNewMedicine.jsx";
 import EditMedicine from "./pages/EditMedicine.jsx";
+import MedicineGroups from "./pages/MedicineGroups.jsx";
 import MedicineGroupDetails from "./pages/MedicineGroupDetails.jsx";
 import AddNewGroup from "./pages/AddNewGroup.jsx";
 import ReportDetails from "./pages/ReportDetails.jsx";
@@ -41,10 +42,12 @@ export default function PharmacistRoutes() {
             <Route path="/prescriptions" element={<Prescriptions />} />
             <Route path="/prescription/:pid" element={<PrescriptionDetails />} />
             <Route path="/inventory" element={<Inventory />} />
+            <Route path="/medicines" element={<Navigate to="/inventory?tab=medicines" replace />} />
             <Route path="/medicines/:medicineId" element={<MedicineDetails />} />
             <Route path="/medicines/new" element={<AddNewMedicine />} />
             <Route path="/inventory/suppliers/new" element={<AddNewSupplier />} />
             <Route path="/medicines/:medicineId/edit" element={<EditMedicine />} />
+            <Route path="/medicine-groups" element={<MedicineGroups />} />
             <Route path="/medicine-groups/:groupName" element={<MedicineGroupDetails />} />
             <Route path="/medicine-groups/new" element={<AddNewGroup />} />
             <Route path="/report-details" element={<ReportDetails />} />
