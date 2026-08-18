@@ -203,12 +203,52 @@ const Dashboard = () => {
   }, [doctor, currentDuty]);
 
   const upcomingAppointments = getTodaysRemainingAppointments(appointments);
+
+  const ongoingAppt = useMemo(() => {
+    return getTodaysAppointments(appointments).find(a => String(a.status).toLowerCase() === 'ongoing');
+  }, [appointments]);
+
   const nextAppt = upcomingAppointments[0];
 
   const nextPatient = useMemo(() => {
     if (!nextAppt) return null;
     return patients.find(p => p.patientCode === nextAppt.patientCode);
   }, [nextAppt, patients]);
+
+  const currentlyTreating = useMemo(() => {
+    if (ongoingAppt) {
+      const patient = patients.find(p => p.patientCode === ongoingAppt.patientCode);
+      return {
+        name: ongoingAppt.name,
+        id: `#${ongoingAppt.patientCode || 'PX-0000'}`,
+        room: patient?.bedNumber || 'Consultation Room',
+        avatar: `https://randomuser.me/api/portraits/${patient?.sex === 'Female' ? 'women' : 'men'}/${String(patient?.id || 44).replace(/\D/g, '') % 90}.jpg`
+      };
+    }
+    return null;
+  }, [ongoingAppt, patients]);
+
+  const getInitials = (name) => {
+    if (!name) return '??';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
+  const nextPatients = useMemo(() => {
+    let upcoming = upcomingAppointments;
+    if (ongoingAppt) {
+      upcoming = upcoming.filter(a => a.id !== ongoingAppt.id);
+    }
+    if (upcoming.length > 0) {
+      return upcoming.map((appt) => ({
+        name: appt.name,
+        time: `Est. ${appt.time}`,
+        initials: getInitials(appt.name)
+      }));
+    }
+    return [];
+  }, [upcomingAppointments, ongoingAppt]);
 
   // Load last visit date for the next queue patient
   useEffect(() => {
@@ -232,12 +272,7 @@ const Dashboard = () => {
     fetchLastVisit();
   }, [nextAppt?.patientCode]);
 
-  const getInitials = (name) => {
-    if (!name) return '??';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  };
+
 
   // ─── Calculations based on API data (NO Mock Fallbacks) ───
   const patientsSeenCount = useMemo(() => {
@@ -328,28 +363,7 @@ const Dashboard = () => {
     return [];
   }, [appointments]);
 
-  const currentlyTreating = useMemo(() => {
-    if (nextAppt) {
-      return {
-        name: nextAppt.name,
-        id: `#${nextAppt.patientCode || 'PX-9921'}`,
-        room: nextPatient?.bedNumber || 'Room 302',
-        avatar: `https://randomuser.me/api/portraits/${nextPatient?.sex === 'Female' ? 'women' : 'men'}/${String(nextPatient?.id || 44).replace(/\D/g, '') % 90}.jpg`
-      };
-    }
-    return null;
-  }, [nextAppt, nextPatient]);
 
-  const nextPatients = useMemo(() => {
-    if (upcomingAppointments.length > 1) {
-      return upcomingAppointments.slice(1, 3).map((appt) => ({
-        name: appt.name,
-        time: `Est. ${appt.time}`,
-        initials: getInitials(appt.name)
-      }));
-    }
-    return [];
-  }, [upcomingAppointments]);
 
   // ─── Button Handlers ───
   const handleGenerateReport = () => {
@@ -628,7 +642,10 @@ const Dashboard = () => {
                 </span>
                 
                 {currentlyTreating ? (
-                  <div className="bg-[#EAF6FF]/65 border border-[#EAF6FF] rounded-xl p-4 flex items-center gap-3.5 shadow-sm">
+                  <div 
+                    onClick={() => currentlyTreating.patientCode && navigate(`/doctor/patients/${currentlyTreating.patientCode}`)}
+                    className="bg-[#EAF6FF]/65 border border-[#EAF6FF] rounded-xl p-4 flex items-center gap-3.5 shadow-sm cursor-pointer hover:bg-[#EAF6FF] transition-colors"
+                  >
                     <div className="w-11 h-11 rounded-full bg-blue-50/50 flex items-center justify-center border-2 border-white shadow-sm shrink-0">
                       <User className="text-[#061E8A] w-6 h-6" />
                     </div>
@@ -659,6 +676,7 @@ const Dashboard = () => {
                     {nextPatients.map((patient, i) => (
                       <div
                         key={i}
+                        onClick={() => patient.patientCode && navigate(`/doctor/patients/${patient.patientCode}`)}
                         className="border border-gray-200/80 bg-white rounded-xl p-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors shadow-2xs cursor-pointer"
                       >
                         <div className="flex items-center gap-3">
