@@ -270,9 +270,6 @@ export default function DutySchedule() {
     
     return staffList.filter(staff => {
       if (typeof staff !== "object" || staff === null) return true;
-      if (selectedStaff === "Lab Technicians") {
-        return staff.assignment === currentSectionTitle;
-      }
       if (selectedStaff === "Nurses") {
         const cat = staff.nurseCategory || staff.nurseType || "";
         if (mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse") {
@@ -308,10 +305,7 @@ export default function DutySchedule() {
   }, [assignMultipleModal, staffByType, selectedStaff, sections, mainCategory]);
 
   const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
-  const availableStaffTypes = useMemo(() => 
-    Object.keys(staffByType).filter(type => type === "Nurses" || type === "Lab Technicians"), 
-    [staffByType]
-  );
+  const availableStaffTypes = useMemo(() => ["Nurses"], []);
   const skipNextAutoSaveRef = useRef(true);
 
   const isNurseDoctorOPD = useMemo(() => 
@@ -491,9 +485,9 @@ export default function DutySchedule() {
                 <div className="px-4 py-4 flex items-start justify-between gap-2 bg-slate-50/30">
                   <div>
                     <p className="text-[15px] font-semibold text-slate-700">{shift.label}</p>
-                    {!(isLabTech || isNurseWithFixedShifts) && <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>}
+                    {!isNurseWithFixedShifts && <p className="text-[12px] font-medium text-slate-400 mt-0.5">{shift.time}</p>}
                   </div>
-                  {editingSectionIndex === sectionIndex && !(isLabTech || isNurseWithFixedShifts) && (
+                  {editingSectionIndex === sectionIndex && !isNurseWithFixedShifts && (
                     <div className="mt-1 flex shrink-0 items-center gap-2">
                       <button
                         type="button"
@@ -590,7 +584,7 @@ export default function DutySchedule() {
           ))
       )}
 
-      {!isNurseDoctorOPD && !isDoctor && !isLabTech && !isNurseWithFixedShifts && editingSectionIndex === sectionIndex && (
+      {!isNurseDoctorOPD && !isDoctor && !isNurseWithFixedShifts && editingSectionIndex === sectionIndex && (
         <button
           type="button"
           onClick={() => {
@@ -668,12 +662,12 @@ export default function DutySchedule() {
         }
 
         setStaffByType(nextStaffByType);
-        const nextStaffTypes = Object.keys(nextStaffByType).filter(type => type === "Nurses" || type === "Lab Technicians");
+        const nextStaffTypes = Object.keys(nextStaffByType).filter(type => type === "Nurses");
         if (nextStaffTypes.length === 0) {
-          setSelectedStaff("");
+          setSelectedStaff("Nurses");
           return;
         }
-        setSelectedStaff((prev) => (nextStaffTypes.includes(prev) ? prev : nextStaffTypes[0]));
+        setSelectedStaff("Nurses");
       } catch {
         if (isActive) {
           setStaffByType({});
@@ -825,8 +819,7 @@ export default function DutySchedule() {
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.sections)) {
-            const isFixedShiftType = selectedStaff === "Lab Technicians" ||
-              (selectedStaff === "Nurses" && !(mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")));
+            const isFixedShiftType = selectedStaff === "Nurses" && !(mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation"));
             const DEFAULT_SHIFTS = [
               { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
               { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
@@ -860,8 +853,7 @@ export default function DutySchedule() {
           if (seededRes.ok) {
             const seededData = await seededRes.json();
             if (Array.isArray(seededData.sections)) {
-              const isFixedShiftType = selectedStaff === "Lab Technicians" ||
-                (selectedStaff === "Nurses" && !(mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")));
+              const isFixedShiftType = selectedStaff === "Nurses" && !(mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation"));
               const DEFAULT_SHIFTS = [
                 { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
                 { label: "Night Shift", time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
@@ -1030,26 +1022,22 @@ export default function DutySchedule() {
   }, [visibleDays, selectedStaff, mainCategory]);
 
   const sectionEntityLabelByStaff = {
-    "Lab Technicians": "Lab",
     "Doctors": "Ward",
   };
   const sectionNameLabelByStaff = {
-    "Lab Technicians": "Lab Name",
     "Doctors": "Ward Name",
   };
   const sectionDefaultNameByStaff = {
-    "Lab Technicians": "New Lab",
     "Doctors": "New Ward",
   };
 
   const isNurseServiceOPD = false;
   const isNurseIPD = selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)");
   const isBlankNurseCategory = selectedStaff === "Nurses" && (mainCategory === "OT_NURSE" || mainCategory === "ICU_NURSE" || mainCategory === "DRESSING_NURSE" || mainCategory === "OUTPATIENT_NURSE" || mainCategory === "Outpatient Nurse");
-  const isLabTech = selectedStaff === "Lab Technicians";
   const isDoctor = selectedStaff === "Doctors";
   // Head Nurse, Staff Nurse, OT/ICU/Dressing Nurse — fixed Day+Night shifts (excludes Outpatient Nurse)
   const isNurseWithFixedShifts = selectedStaff === "Nurses" && !isNurseDoctorOPD;
-  const isDirectShiftView = isLabTech || isNurseIPD || isNurseDoctorOPD || isDoctor || isHeadNurse || isBlankNurseCategory;
+  const isDirectShiftView = isNurseIPD || isNurseDoctorOPD || isDoctor || isHeadNurse || isBlankNurseCategory;
 
   const dynamicSectionEntityLabel = isNurseDoctorOPD ? "Doctor" : (isBlankNurseCategory ? "Section" : (sectionEntityLabelByStaff[selectedStaff] || "Ward"));
   const dynamicSectionNameLabel = isNurseDoctorOPD ? "Doctor Name" : (isBlankNurseCategory ? "Section Name" : (sectionNameLabelByStaff[selectedStaff] || "Ward Name"));
@@ -1334,7 +1322,7 @@ export default function DutySchedule() {
 
     const timeRange = `${formatTimeTo12Hour(newShiftFrom)} - ${formatTimeTo12Hour(newShiftTo)}`;
 
-    if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses" || selectedStaff === "Doctors") {
+    if (selectedStaff === "Nurses" || selectedStaff === "Doctors") {
       try {
         const encodedStaff = encodeURIComponent(selectedStaff);
         const encodedSection = encodeURIComponent(sections[sectionIndex].title);
@@ -1394,11 +1382,11 @@ export default function DutySchedule() {
 
     const wardNumber = newWardNumber.trim() || String(detectedNextWardNumber);
     const wardName = newWardName.trim() || sectionDefaultNameByStaff[selectedStaff] || "Draft Ward";
-    const fullTitle = (selectedStaff === "Lab Technicians" || selectedStaff === "Doctors" || selectedStaff === "Nurses" || dynamicSectionEntityLabel === "Section" || mainCategory === "Inpatient (IPD)")
+    const fullTitle = (selectedStaff === "Doctors" || selectedStaff === "Nurses" || dynamicSectionEntityLabel === "Section" || mainCategory === "Inpatient (IPD)")
       ? wardName 
       : `${wardName} (${dynamicSectionEntityLabel} ${wardNumber})`;
 
-    if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses" || selectedStaff === "Doctors") {
+    if (selectedStaff === "Nurses" || selectedStaff === "Doctors") {
       try {
         const encodedStaff = encodeURIComponent(selectedStaff);
         const res = await fetch(`${DUTY_SCHEDULE_API_BASE_URL}/${encodedStaff}/sections?${getCategoryParams().substring(1)}`, {
@@ -1407,7 +1395,7 @@ export default function DutySchedule() {
           body: JSON.stringify({ title: fullTitle, badge: "Draft Mode", dotColor: "bg-amber-400" })
         });
         if (res.ok) {
-          const isFixedShiftType = selectedStaff === "Lab Technicians" || (selectedStaff === "Nurses" && !isNurseDoctorOPD);
+          const isFixedShiftType = selectedStaff === "Nurses" && !isNurseDoctorOPD;
           const defaultShifts = isFixedShiftType
             ? [
                 { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
@@ -1420,7 +1408,7 @@ export default function DutySchedule() {
         console.error("Error adding section across weeks", error);
       }
     } else {
-      const isFixedShiftTypeLocal = selectedStaff === "Lab Technicians" || (selectedStaff === "Nurses" && !isNurseDoctorOPD);
+      const isFixedShiftTypeLocal = selectedStaff === "Nurses" && !isNurseDoctorOPD;
       const defaultShiftsLocal = isFixedShiftTypeLocal
         ? [
             { label: "Day Shift",   time: "", staffByDay: Array.from({ length: 7 }, () => []), activeDays: "1,2,3,4,5,6,0" },
@@ -1459,7 +1447,7 @@ export default function DutySchedule() {
     const oldShift = sections[sectionIndex].shifts[shiftIndex];
     const timeRange = `${formatTimeTo12Hour(editShiftFrom)} - ${formatTimeTo12Hour(editShiftTo)}`;
 
-    if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses" || selectedStaff === "Doctors") {
+    if (selectedStaff === "Nurses" || selectedStaff === "Doctors") {
       try {
         const encodedStaff = encodeURIComponent(selectedStaff);
         const encodedSection = encodeURIComponent(sections[sectionIndex].title);
@@ -1513,7 +1501,7 @@ export default function DutySchedule() {
       confirmText: "Yes, Delete",
       cancelText: "Keep It",
       onConfirm: async () => {
-        if (selectedStaff === "Lab Technicians" || selectedStaff === "Nurses" || selectedStaff === "Doctors") {
+        if (selectedStaff === "Nurses" || selectedStaff === "Doctors") {
           try {
             const encodedStaff = encodeURIComponent(selectedStaff);
             const encodedSection = encodeURIComponent(sections[sectionIndex].title);
@@ -1791,42 +1779,6 @@ export default function DutySchedule() {
                   )}
                 </div>
               )}
-
-              <div className="relative w-[200px]">
-                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">Support Staff</span>
-                <div
-                  onClick={() => {
-                    setOpenDropdown(!openDropdown);
-                    setOpenMainCategoryDropdown(false);
-                    setShowOpdSubMenu(false);
-                  }}
-                  className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer"
-                >
-                  <Check size={14} className="flex-shrink-0" />
-                  <span className="truncate">
-                    {selectedStaff || "Select"}
-                  </span>
-                </div>
-
-                {openDropdown && (
-                  <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg">
-                    {availableStaffTypes.map((staff) => (
-                      <div
-                        key={staff}
-                        onClick={() => handleStaffChange(staff)}
-                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer whitespace-nowrap ${selectedStaff === staff ? 'bg-blue-50 text-blue-600 font-semibold' : ''}`}
-                      >
-                        {selectedStaff === staff ? (
-                          <Check size={14} />
-                        ) : (
-                          <span className="w-[14px]" />
-                        )}
-                        {staff}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
 
           </div>
@@ -1907,7 +1859,7 @@ export default function DutySchedule() {
               <div className="mt-7 flex items-center gap-2">
                 {filteredSections.length > 0 && (
                   <>
-                    {(selectedStaff === "Lab Technicians" || selectedStaff === "Nurses") && (
+                    {selectedStaff === "Nurses" && (
                       <button
                         type="button"
                         onClick={() => handleNotifyUnitWeek(filteredSections[0].title)}
@@ -1989,7 +1941,7 @@ export default function DutySchedule() {
                         </span>
                       </div>
                       <div className="flex gap-2">
-                        {(selectedStaff === "Lab Technicians" || selectedStaff === "Nurses") && (
+                        {selectedStaff === "Nurses" && (
                           <button
                             type="button"
                             onClick={() => handleNotifyUnitWeek(section.title)}
@@ -2279,7 +2231,7 @@ export default function DutySchedule() {
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
                   />
                 </div>
-                {mainCategory !== "Inpatient (IPD)" && !isLabTech && !isDoctor && selectedStaff !== "Nurses" && (
+                {mainCategory !== "Inpatient (IPD)" && !isDoctor && selectedStaff !== "Nurses" && (
                    <div>
                     <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">{`${dynamicSectionEntityLabel} Number`}</label>
                     <input
