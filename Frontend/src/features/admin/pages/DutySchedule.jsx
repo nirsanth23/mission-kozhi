@@ -249,7 +249,7 @@ export default function DutySchedule() {
   const [newRoomNameInput, setNewRoomNameInput] = useState("");
   const [_saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved' | 'error'
   const [assignMultipleModal, setAssignMultipleModal] = useState(null); // { sectionIndex, dayIndex }
-  const [selectedShiftForAssign, setSelectedShiftForAssign] = useState("ALL");
+  const [selectedShiftForAssign, setSelectedShiftForAssign] = useState("");
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
   const [overrides, setOverrides] = useState({});
   const [oppositeCategorySections, setOppositeCategorySections] = useState([]);
@@ -388,6 +388,12 @@ export default function DutySchedule() {
                       return;
                     }
                     setAssignMultipleModal({ sectionIndex, dayIndex });
+                    const availableShifts = sections[sectionIndex]?.shifts || [];
+                    if (availableShifts.length > 0) {
+                      setSelectedShiftForAssign(availableShifts[0].label);
+                    } else {
+                      setSelectedShiftForAssign("");
+                    }
                     // Pre-calculate filtered staff to set initial selection
                     const filtered = getFilteredStaffForSection(sectionIndex);
                     if (filtered.length > 0) {
@@ -440,19 +446,28 @@ export default function DutySchedule() {
                         {shift.time}
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        {((shift.staffByDay || [])[dayIndex] || []).map((staff, staffIndex) => (
-                          <div key={staffIndex} className={`flex items-center ${editingSectionIndex === sectionIndex ? 'justify-between' : 'justify-center'} text-[13px] font-semibold text-slate-700 bg-white/80 px-2 py-1 rounded-lg border border-slate-200/60 group/assign shadow-sm`}>
-                            <span>{staff}</span>
-                            {editingSectionIndex === sectionIndex && (
-                              <button 
-                                onClick={() => handleRemoveStaff(sectionIndex, shift.originalIndex, dayIndex, staffIndex)}
-                                className="text-slate-500 hover:text-red-600 transition-colors cursor-pointer"
-                              >
-                                <X size={12} />
-                              </button>
-                            )}
-                          </div>
-                        ))}
+                        {Array.from(new Set(((shift.staffByDay || [])[dayIndex] || []))).map((staff, staffIndex) => {
+                          const { name: sName, id: sId } = getStaffDisplay(staff);
+                          return (
+                            <div key={`${staff}-${staffIndex}`} className={`flex items-center ${editingSectionIndex === sectionIndex ? 'justify-between' : 'justify-center'} text-[13px] font-semibold text-slate-700 bg-white/80 px-2 py-1 rounded-lg border border-slate-200/60 group/assign shadow-sm`}>
+                              <div className="flex flex-col items-center justify-center leading-tight">
+                                <span className="text-[12px] font-semibold text-slate-800">{sName}</span>
+                                {sId && sId !== sName && (
+                                  <span className="text-[10px] text-blue-600 font-medium">({sId})</span>
+                                )}
+                              </div>
+                              {editingSectionIndex === sectionIndex && (
+                                <button 
+                                  onClick={() => handleRemoveStaff(sectionIndex, shift.originalIndex, dayIndex, staffIndex)}
+                                  className="text-slate-500 hover:text-red-600 transition-colors cursor-pointer ml-2"
+                                  aria-label={`Remove ${sName}`}
+                                >
+                                  <X size={12} />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                         {editingSectionIndex === sectionIndex && isNurseDoctorOPD && (
                           <button 
                             onClick={() => handleOpenAddModal(sectionIndex, dayIndex, shift.label, shift.originalIndex)}
@@ -535,25 +550,31 @@ export default function DutySchedule() {
                       null
                     ) : Array.isArray(staffList) && staffList.length > 0 ? (
                     <div className="flex flex-col items-center gap-1">
-                      {staffList.map((staff, staffIndex) => (
-                        <div key={`${staff}-${staffIndex}`} className="inline-flex items-center gap-1">
-                          <span className="inline-flex rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600 border border-blue-100">
-                            {staff}
-                          </span>
-                          {editingSectionIndex === sectionIndex && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleRemoveStaff(sectionIndex, shift.originalIndex, dayIndex, staffIndex)
-                              }
-                              className="text-slate-400 cursor-pointer hover:text-red-500 transition-colors"
-                              aria-label={`Remove ${staff}`}
-                            >
-                              <X size={14} />
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                      {Array.from(new Set(staffList)).map((staff, staffIndex) => {
+                        const { name: sName, id: sId } = getStaffDisplay(staff);
+                        return (
+                          <div key={`${staff}-${staffIndex}`} className="inline-flex items-center gap-1">
+                            <span className="inline-flex flex-col items-center justify-center rounded-md bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-600 border border-blue-100 leading-tight" title={`ID: ${sId || sName}`}>
+                              <span className="font-semibold text-blue-700">{sName}</span>
+                              {sId && sId !== sName && (
+                                <span className="text-[9px] text-blue-500 font-medium">({sId})</span>
+                              )}
+                            </span>
+                            {editingSectionIndex === sectionIndex && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleRemoveStaff(sectionIndex, shift.originalIndex, dayIndex, staffIndex)
+                                }
+                                className="text-slate-400 cursor-pointer hover:text-red-500 transition-colors"
+                                aria-label={`Remove ${sName}`}
+                              >
+                                <X size={14} />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                       {editingSectionIndex === sectionIndex && isNurseDoctorOPD && (
                         <button
                           type="button"
@@ -1141,6 +1162,43 @@ export default function DutySchedule() {
     return false;
   };
 
+  const getStaffDisplay = (staffInput) => {
+    let sId = "";
+    let sName = "";
+
+    if (typeof staffInput === "object" && staffInput !== null) {
+      sId = staffInput.id || staffInput.nurseId || staffInput.staffId || "";
+      sName = staffInput.name || staffInput.fullName || sId;
+    } else if (typeof staffInput === "string") {
+      const trimmed = staffInput.trim();
+      const match = trimmed.match(/^(.*?)\s*\((HMS-[A-Z]+-[^)]+)\)$/i);
+      if (match) {
+        sName = match[1].trim();
+        sId = match[2].trim();
+      } else {
+        sId = trimmed;
+      }
+    }
+
+    const allStaff = Object.values(staffByType || {}).flat();
+    const found = allStaff.find(s => {
+      if (typeof s !== "object" || !s) return false;
+      const id = (s.id || s.nurseId || s.staffId || "").trim().toUpperCase();
+      const name = (s.name || s.fullName || "").trim().toUpperCase();
+      return (sId && id === sId.toUpperCase()) || (sName && name === sName.toUpperCase());
+    });
+
+    if (found) {
+      sName = found.name || found.fullName || sName || sId;
+      sId = found.id || found.nurseId || found.staffId || sId;
+    }
+
+    return {
+      name: sName || sId,
+      id: sId
+    };
+  };
+
   const parseTimeToMinutes = (timeStr) => {
     if (!timeStr) return null;
     const clean = timeStr.trim();
@@ -1282,6 +1340,14 @@ export default function DutySchedule() {
     
     if (shiftIndex !== -1 && sections[sectionIndex]?.shifts[shiftIndex]) {
       const staffIdUpper = newStaffId.trim().toUpperCase();
+      const currentStaffList = sections[sectionIndex]?.shifts[shiftIndex]?.staffByDay?.[dayIndex] || [];
+      if (currentStaffList.some(s => isSameNurse(s, staffIdUpper))) {
+        setAddStaffModal(null);
+        setNewStaffId("");
+        setSelectedShift("");
+        return;
+      }
+
       const shiftTime = sections[sectionIndex].shifts[shiftIndex].time || "";
       const currentShiftLabel = selectedShift || sections[sectionIndex].shifts[shiftIndex].label || "";
       
@@ -1297,9 +1363,12 @@ export default function DutySchedule() {
   const applyStaffSave = (sectionIndex, shiftIndex, dayIndex, staffIdUpper) => {
     setSections((prev) => {
       const updated = JSON.parse(JSON.stringify(prev));
-      const currentStaff = updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex];
+      const currentStaff = updated[sectionIndex]?.shifts?.[shiftIndex]?.staffByDay?.[dayIndex];
       
       if (Array.isArray(currentStaff)) {
+        if (currentStaff.some(s => isSameNurse(s, staffIdUpper))) {
+          return prev;
+        }
         updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = [
           ...currentStaff,
           staffIdUpper,
@@ -1564,19 +1633,18 @@ export default function DutySchedule() {
   
     const handleAssignMultiple = async (staffId) => {
       if (!assignMultipleModal || !staffId) return;
+      if (!selectedShiftForAssign) {
+        toast.error("Please select a shift to assign");
+        return;
+      }
       const { sectionIndex, dayIndex } = assignMultipleModal;
       const tidiedStaffId = staffId.trim().toUpperCase();
-      const shiftTime = selectedShiftForAssign !== "ALL" 
-        ? sections[sectionIndex]?.shifts?.find(s => s.label === selectedShiftForAssign)?.time || ""
-        : "";
+      const shiftTime = sections[sectionIndex]?.shifts?.find(s => s.label === selectedShiftForAssign)?.time || "";
       
       const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, tidiedStaffId, selectedShiftForAssign, shiftTime);
       if (isBlocked) {
         return;
       }
-      
-      const currentDays = getWeekDays(weekOffset);
-      const targetDate = toDateKey(currentDays[dayIndex].fullDate);
       
       applyAssignMultiple(sectionIndex, dayIndex, tidiedStaffId);
     };
@@ -1594,7 +1662,7 @@ export default function DutySchedule() {
             
           if (!isActive) return;
 
-          if (selectedShiftForAssign === "ALL" || shift.label === selectedShiftForAssign) {
+          if (shift.label === selectedShiftForAssign) {
             if (!Array.isArray(shift.staffByDay)) {
               shift.staffByDay = Array.from({ length: 7 }, () => []);
             }
@@ -2001,14 +2069,32 @@ export default function DutySchedule() {
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all"
                   >
                     <option value="">Select Member...</option>
-                    {(addStaffModal ? getFilteredStaffForSection(addStaffModal.sectionIndex) : (staffByType[selectedStaff] || [])).map((staff) => {
-                      const sId = typeof staff === "object" ? staff.id : staff;
-                      return (
-                        <option key={sId} value={sId}>
-                          {sId}
-                        </option>
-                      );
-                    })}
+                    {(() => {
+                      const availableStaff = addStaffModal ? getFilteredStaffForSection(addStaffModal.sectionIndex) : (staffByType[selectedStaff] || []);
+                      const { sectionIndex, dayIndex, shiftIndex: modalShiftIndex } = addStaffModal || {};
+                      let shiftIndex = modalShiftIndex;
+                      if (shiftIndex === undefined || shiftIndex === -1) {
+                        shiftIndex = sections[sectionIndex]?.shifts?.findIndex(
+                          (shift) => shift.label === selectedShift
+                        );
+                      }
+                      const currentAssigned = (sectionIndex !== undefined && shiftIndex !== undefined && shiftIndex !== -1 && sections[sectionIndex]?.shifts?.[shiftIndex]?.staffByDay?.[dayIndex]) || [];
+                      
+                      return availableStaff
+                        .filter(staff => {
+                          const sId = typeof staff === "object" ? staff.id : staff;
+                          return !currentAssigned.some(assigned => isSameNurse(assigned, sId));
+                        })
+                        .map((staff) => {
+                          const sId = typeof staff === "object" ? staff.id : staff;
+                          const sName = typeof staff === "object" ? (staff.name || staff.fullName || sId) : sId;
+                          return (
+                            <option key={sId} value={sId}>
+                              {sName && sName !== sId ? `${sName} (${sId})` : sId}
+                            </option>
+                          );
+                        });
+                    })()}
                   </select>
                 </div>
                 {!isNurseDoctorOPD && (
@@ -2278,27 +2364,29 @@ export default function DutySchedule() {
                     <option value="">Select Member...</option>
                     {filteredStaffForAssign.map((staff) => {
                       const sId = typeof staff === "object" ? staff.id : staff;
-                      return <option key={sId} value={sId}>{sId}</option>;
+                      const sName = typeof staff === "object" ? (staff.name || staff.fullName || sId) : sId;
+                      return (
+                        <option key={sId} value={sId}>
+                          {sName && sName !== sId ? `${sName} (${sId})` : sId}
+                        </option>
+                      );
                     })}
                   </select>
                 </div>
                 
                 {selectedStaff !== "Doctors" && (
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Assign To</label>
+                    <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Assign To Shift</label>
                     <select
                       value={selectedShiftForAssign}
                       onChange={(e) => setSelectedShiftForAssign(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#061E8A] transition-all"
                     >
-                      <option value="ALL">All Available Shifts</option>
+                      <option value="">Select Shift...</option>
                       {(sections[assignMultipleModal.sectionIndex]?.shifts || []).map((s) => (
                         <option key={s.label} value={s.label}>{s.label}</option>
                       ))}
                     </select>
-                    <p className="mt-1.5 text-[10px] text-slate-400 font-medium px-1">
-                      * This will only assign to shifts active on this day.
-                    </p>
                   </div>
                 )}
               </div>

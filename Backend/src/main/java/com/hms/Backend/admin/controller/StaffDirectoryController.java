@@ -58,6 +58,7 @@ public class StaffDirectoryController {
                 .map(n -> {
                     Map<String, String> m = new LinkedHashMap<>();
                     m.put("id", n.getNurseId());
+                    m.put("name", n.getName());
                     String dept = n.getDepartmentName();
                     m.put("assignment", (dept != null && !dept.isBlank()) ? dept : (n.getWardNumber() != null ? "Ward " + n.getWardNumber() : null));
                     m.put("nurseType", n.getNurseType());
@@ -74,6 +75,7 @@ public class StaffDirectoryController {
                 .map(lt -> {
                     Map<String, String> m = new LinkedHashMap<>();
                     m.put("id", lt.getLabTechId());
+                    m.put("name", lt.getName());
                     m.put("assignment", lt.getAssignedLab());
                     return m;
                 })
@@ -87,6 +89,7 @@ public class StaffDirectoryController {
                 .map(d -> {
                     Map<String, String> m = new LinkedHashMap<>();
                     m.put("id", d.getDoctorId());
+                    m.put("name", d.getName());
                     m.put("assignment", d.getSpecialization());
                     return m;
                 })
@@ -100,6 +103,7 @@ public class StaffDirectoryController {
                 .map(r -> {
                     Map<String, String> m = new LinkedHashMap<>();
                     m.put("id", r.getReceptionistId());
+                    m.put("name", r.getName());
                     m.put("assignment", "Reception");
                     return m;
                 })

@@ -17,6 +17,7 @@ public interface PatientAppointmentRepository extends JpaRepository<PatientAppoi
     List<PatientAppointment> findByDoctorNameAndAppointmentDate(String doctorName, String appointmentDate);
     List<PatientAppointment> findByDoctorNameInAndAppointmentDate(java.util.Collection<String> doctorNames, String appointmentDate);
     List<PatientAppointment> findByPatientId(String patientId);
+    List<PatientAppointment> findByAppointmentDate(String appointmentDate);
     long countByPatientId(String patientId);
     long countByDoctorNameAndAppointmentDateAndAppointmentTime(String doctorName, String appointmentDate, String appointmentTime);
     long countByDoctorNameAndAppointmentDate(String doctorName, String appointmentDate);
