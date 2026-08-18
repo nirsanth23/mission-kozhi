@@ -601,7 +601,7 @@ const PatientDetails = () => {
                   let surgeryAction = { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' };
                   if (activeSurgery) {
                     if (activeSurgery.status === 'Scheduled') {
-                      surgeryAction = { label: 'Start Surgery', icon: PlayCircle || Activity, action: () => handleSurgeryAction('start'), color: 'text-amber-600' };
+                      surgeryAction = { label: 'Start Surgery', icon: PlayCircle || Activity, action: () => handleSurgeryAction('start'), color: 'text-amber-600', disabled: !patient?.isInpatient };
                     } else if (activeSurgery.status === 'In Progress') {
                       surgeryAction = { label: `End Surgery (${surgeryDurationStr})`, icon: StopCircle || CheckCircle, action: () => handleSurgeryAction('end'), color: 'text-red-600' };
                     }
@@ -624,6 +624,7 @@ const PatientDetails = () => {
                 <button
                   key={action.label}
                   type="button"
+                  disabled={action.disabled}
                   onClick={() => {
                     if (action.action) {
                       action.action();
@@ -643,11 +644,11 @@ const PatientDetails = () => {
                       });
                     }
                   }}
-                  className="flex items-center justify-between w-full px-4 py-3 bg-gray-50 hover:bg-gray-100 rounded-xl transition-all group border-0 outline-none text-left cursor-pointer"
+                  className={`flex items-center justify-between w-full p-3.5 bg-gray-50 rounded-xl transition-all text-left border border-gray-100 group ${action.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100 cursor-pointer'}`}
                 >
                   <div className="flex items-center gap-3">
-                    <action.icon size={16} className={action.color} />
-                    <span className="text-[13px] font-bold text-gray-700">{action.label}</span>
+                    <action.icon size={18} className={action.color} />
+                    <span className={`text-[13px] font-bold ${action.disabled ? 'text-gray-400' : 'text-gray-700'}`}>{action.label}</span>
                   </div>
                   <ChevronRight size={14} className="text-gray-400 group-hover:text-gray-600 transition-colors" />
                 </button>

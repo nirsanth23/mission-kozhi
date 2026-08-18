@@ -120,8 +120,7 @@ export default function DoctorDutyFee() {
   const [wardAssignments, setWardAssignments] = useState({});
   const [wardAddModal, setWardAddModal] = useState(null); // { wardId, shift, dayIndex }
   const [wardDoctorSearch, setWardDoctorSearch] = useState("");
-  const [removeDoctorTarget, setRemoveDoctorTarget] = useState(null);
-  const [conflictDoctorTarget, setConflictDoctorTarget] = useState(null);
+
 
   const fetchRooms = async () => {
     setIsRoomsLoading(true);
@@ -1790,6 +1789,9 @@ function WardDutyView({
     const d = String(start.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   };
+
+  const [removeDoctorTarget, setRemoveDoctorTarget] = useState(null);
+  const [conflictDoctorTarget, setConflictDoctorTarget] = useState(null);
 
   const checkPastSlot = (dateStr) => {
     if (typeof isPastSlot === "function") {

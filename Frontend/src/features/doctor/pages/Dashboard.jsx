@@ -203,12 +203,52 @@ const Dashboard = () => {
   }, [doctor, currentDuty]);
 
   const upcomingAppointments = getTodaysRemainingAppointments(appointments);
+
+  const ongoingAppt = useMemo(() => {
+    return getTodaysAppointments(appointments).find(a => String(a.status).toLowerCase() === 'ongoing');
+  }, [appointments]);
+
   const nextAppt = upcomingAppointments[0];
 
   const nextPatient = useMemo(() => {
     if (!nextAppt) return null;
     return patients.find(p => p.patientCode === nextAppt.patientCode);
   }, [nextAppt, patients]);
+
+  const currentlyTreating = useMemo(() => {
+    if (ongoingAppt) {
+      const patient = patients.find(p => p.patientCode === ongoingAppt.patientCode);
+      return {
+        name: ongoingAppt.name,
+        id: `#${ongoingAppt.patientCode || 'PX-0000'}`,
+        room: patient?.bedNumber || 'Consultation Room',
+        avatar: `https://randomuser.me/api/portraits/${patient?.sex === 'Female' ? 'women' : 'men'}/${String(patient?.id || 44).replace(/\D/g, '') % 90}.jpg`
+      };
+    }
+    return null;
+  }, [ongoingAppt, patients]);
+
+  const getInitials = (name) => {
+    if (!name) return '??';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
+  const nextPatients = useMemo(() => {
+    let upcoming = upcomingAppointments;
+    if (ongoingAppt) {
+      upcoming = upcoming.filter(a => a.id !== ongoingAppt.id);
+    }
+    if (upcoming.length > 0) {
+      return upcoming.map((appt) => ({
+        name: appt.name,
+        time: `Est. ${appt.time}`,
+        initials: getInitials(appt.name)
+      }));
+    }
+    return [];
+  }, [upcomingAppointments, ongoingAppt]);
 
   // Load last visit date for the next queue patient
   useEffect(() => {
@@ -232,12 +272,7 @@ const Dashboard = () => {
     fetchLastVisit();
   }, [nextAppt?.patientCode]);
 
-  const getInitials = (name) => {
-    if (!name) return '??';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  };
+
 
   // ─── Calculations based on API data (NO Mock Fallbacks) ───
   const patientsSeenCount = useMemo(() => {
@@ -328,28 +363,7 @@ const Dashboard = () => {
     return [];
   }, [appointments]);
 
-  const currentlyTreating = useMemo(() => {
-    if (nextAppt) {
-      return {
-        name: nextAppt.name,
-        id: `#${nextAppt.patientCode || 'PX-9921'}`,
-        room: nextPatient?.bedNumber || 'Room 302',
-        avatar: `https://randomuser.me/api/portraits/${nextPatient?.sex === 'Female' ? 'women' : 'men'}/${String(nextPatient?.id || 44).replace(/\D/g, '') % 90}.jpg`
-      };
-    }
-    return null;
-  }, [nextAppt, nextPatient]);
 
-  const nextPatients = useMemo(() => {
-    if (upcomingAppointments.length > 1) {
-      return upcomingAppointments.slice(1, 3).map((appt) => ({
-        name: appt.name,
-        time: `Est. ${appt.time}`,
-        initials: getInitials(appt.name)
-      }));
-    }
-    return [];
-  }, [upcomingAppointments]);
 
   // ─── Button Handlers ───
   const handleGenerateReport = () => {
@@ -548,59 +562,7 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Patient Flow Analytics Card */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Patient Flow Analytics</h2>
-              
-              <select className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5 text-[12px] font-bold text-gray-600 outline-none cursor-pointer">
-                <option>Last 7 Days</option>
-                <option>Last 30 Days</option>
-              </select>
-            </div>
 
-            {/* Custom Legend */}
-            <div className="flex items-center gap-4 text-[12px] font-semibold text-gray-500 mb-6">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#061E8A]" />
-                <span>Admissions</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#15803D]" />
-                <span>Discharges</span>
-              </div>
-            </div>
-
-            {/* Interactive Bar Chart */}
-            <div className="h-44 flex items-end justify-between px-6 pt-2">
-              {admissionsByDay.map((d, idx) => {
-                const maxVal = Math.max(
-                  ...admissionsByDay.map(x => Math.max(x.admissions, x.discharges)),
-                  1
-                );
-                const admHeight = Math.max((d.admissions / maxVal) * 110, 8);
-                const disHeight = Math.max((d.discharges / maxVal) * 110, 8);
-
-                return (
-                  <div key={idx} className="flex flex-col items-center gap-2 w-1/12">
-                    <div className="flex items-end gap-1.5 h-32 justify-center">
-                      <div 
-                        className="w-4 bg-[#061E8A] hover:bg-[#0A2BA8] rounded-t-xs transition-all duration-300 shadow-xs cursor-pointer"
-                        style={{ height: `${admHeight}px` }}
-                        title={`${d.admissions} Admissions`}
-                      />
-                      <div 
-                        className="w-4 bg-[#15803D] hover:bg-[#1E9E4F] rounded-t-xs transition-all duration-300 shadow-xs cursor-pointer"
-                        style={{ height: `${disHeight}px` }}
-                        title={`${d.discharges} Discharges`}
-                      />
-                    </div>
-                    <div className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider mt-1">{d.day}</div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
         {/* ================= RIGHT COLUMN ================= */}
@@ -628,7 +590,10 @@ const Dashboard = () => {
                 </span>
                 
                 {currentlyTreating ? (
-                  <div className="bg-[#EAF6FF]/65 border border-[#EAF6FF] rounded-xl p-4 flex items-center gap-3.5 shadow-sm">
+                  <div 
+                    onClick={() => currentlyTreating.patientCode && navigate(`/doctor/patients/${currentlyTreating.patientCode}`)}
+                    className="bg-[#EAF6FF]/65 border border-[#EAF6FF] rounded-xl p-4 flex items-center gap-3.5 shadow-sm cursor-pointer hover:bg-[#EAF6FF] transition-colors"
+                  >
                     <div className="w-11 h-11 rounded-full bg-blue-50/50 flex items-center justify-center border-2 border-white shadow-sm shrink-0">
                       <User className="text-[#061E8A] w-6 h-6" />
                     </div>
@@ -659,6 +624,7 @@ const Dashboard = () => {
                     {nextPatients.map((patient, i) => (
                       <div
                         key={i}
+                        onClick={() => patient.patientCode && navigate(`/doctor/patients/${patient.patientCode}`)}
                         className="border border-gray-200/80 bg-white rounded-xl p-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors shadow-2xs cursor-pointer"
                       >
                         <div className="flex items-center gap-3">
@@ -695,48 +661,7 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Clinical Insights Card */}
-          <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-gray-900 border-b border-gray-100 pb-3">
-              <Sparkles className="text-[#061E8A]" size={18} />
-              <h4 className="text-[15px] font-bold tracking-tight text-[#061E8A]">Clinical Insights</h4>
-            </div>
 
-            <div className="flex flex-col gap-4">
-              {/* Insight 1 */}
-              <div>
-                <h5 className="font-bold text-[12.5px] text-gray-800">Predictive Alert</h5>
-                <p className="text-[12px] text-gray-500 leading-relaxed mt-0.5">
-                  Based on current flow, wait times may increase by <span className="text-red-500 font-extrabold">15%</span> in the next 2 hours. Consider re-routing non-urgent triage to Wing B.
-                </p>
-              </div>
-
-              {/* Insight 2 */}
-              <div>
-                <h5 className="font-bold text-[12.5px] text-gray-800">Protocol Optimization</h5>
-                <p className="text-[12px] text-gray-500 leading-relaxed mt-0.5">
-                  Telemedicine consultations are finishing 4 minutes faster than scheduled. Slot density could be increased.
-                </p>
-              </div>
-
-              {/* Insight 3 */}
-              <div>
-                <h5 className="font-bold text-[12.5px] text-gray-800">Patient Satisfaction</h5>
-                <p className="text-[12px] text-gray-500 leading-relaxed mt-0.5">
-                  92% of your post-op patients reported high clarity on discharge instructions this week.
-                </p>
-              </div>
-            </div>
-
-            <div className="border-t border-gray-100 pt-3 mt-1">
-              <button
-                onClick={() => navigate('/doctor/patients')}
-                className="text-[12px] font-bold text-[#061E8A] hover:underline flex items-center gap-1 transition-colors outline-none cursor-pointer"
-              >
-                View Full Analysis <ArrowRight size={14} />
-              </button>
-            </div>
-          </div>
         </div>
 
       </div>
