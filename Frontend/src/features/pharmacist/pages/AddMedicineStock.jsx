@@ -88,42 +88,11 @@ export default function AddMedicineStock() {
             };
 
             const savedRequestsStr = localStorage.getItem("hms_pending_requests");
-            let requestsList = savedRequestsStr ? JSON.parse(savedRequestsStr) : null;
-            if (!requestsList || !Array.isArray(requestsList)) {
-                requestsList = [
-                    newRequest,
-                    {
-                        id: "PR-9023",
-                        priority: "EMERGENCY",
-                        department: "Cardiology Unit",
-                        requester: "Dr. Anis",
-                        requestedOn: "Oct 24, 08:30 AM",
-                        vendor: "MedTech Global",
-                        value: 12450.00,
-                        items: [
-                            { name: "Cardiac Monitor XL-500", qty: 2, unit: "Units", price: 4000.00 },
-                            { name: "Lead Wire Set (10-pack)", qty: 5, unit: "Packs", price: 690.00 },
-                            { name: "ECG Thermal Paper Roll", qty: 20, unit: "Units", price: 50.00 }
-                        ]
-                    },
-                    {
-                        id: "PR-9024",
-                        priority: "ROUTINE",
-                        department: "General Logistics",
-                        requester: "Sam Chen",
-                        requestedOn: "Oct 24, 09:15 AM",
-                        vendor: "Apex Consumables",
-                        value: 840.50,
-                        items: [
-                            { name: "Surgical Gloves (Box of 100)", qty: 10, unit: "Boxes", price: 45.00 },
-                            { name: "Disposable Syringes (10ml)", qty: 50, unit: "Units", price: 2.00 },
-                            { name: "N95 Face Masks", qty: 200, unit: "Units", price: 1.45 }
-                        ]
-                    }
-                ];
-            } else {
-                requestsList = [newRequest, ...requestsList];
+            let requestsList = savedRequestsStr ? JSON.parse(savedRequestsStr) : [];
+            if (!Array.isArray(requestsList)) {
+                requestsList = [];
             }
+            requestsList = [newRequest, ...requestsList.filter(r => r.id !== "PR-9023" && r.id !== "PR-9024")];
 
             localStorage.setItem("hms_pending_requests", JSON.stringify(requestsList));
             notifyRequestsUpdated();

@@ -97,9 +97,9 @@ export default function PendingRequests() {
       }
 
       const mergedRaw = [...mappedDbRequests, ...localRequests];
-      const merged = mergedRaw.map((req, idx) => ({
+      const merged = mergedRaw.map((req) => ({
         ...req,
-        id: idx + 1
+        id: req.id || req.dbId || `REQ-${Math.floor(1000 + Math.random() * 9000)}`
       }));
       setRequests(merged);
       if (merged.length > 0) {
@@ -316,20 +316,22 @@ export default function PendingRequests() {
     const next = requests.filter((r) => r.id !== request.id);
     updateRequestsState(next);
 
-    // Only send pharmacy notification if this request was from the pharmacy
-    const isPharmacyRequest = request.department === "Pharmacy" || (!request.isDbRequest && request.department !== "Nurse" && !request.wardUnit && !request.isNurseSupply);
+    // Only send pharmacy notification if this request was strictly from the pharmacy portal
+    const isPharmacyRequest = !request.isDbRequest && request.department === "Pharmacy";
     if (isPharmacyRequest) {
       try {
         const savedApproved = localStorage.getItem("hms_approved_notifications");
         const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+        const confirmedMedName = request.medicineName || (adminMed ? adminMed.name : "") || (request.items && request.items[0]?.name) || "Medicine";
         const newNotif = {
           id: `approved-${request.id || Date.now()}`,
           type: "approved-stock",
           department: "Pharmacy",
           severity: "success",
           title: "Stock Request Approved by Admin",
-          message: `Admin approved request #${request.id} for ${adminMed.name} (${requestedQty} units). Stocks dispatched to inventory.`,
-          medicineId: request.medicineId || adminMed.id,
+          message: `Admin approved request #${request.id} for ${confirmedMedName} (${requestedQty} units). Stocks dispatched to inventory.`,
+          medicineId: request.medicineId || (adminMed ? adminMed.id : undefined),
+          medicineName: confirmedMedName,
           route: request.medicineId ? `/medicines/${request.medicineId}` : "/inventory",
           firstSeenAt: Date.now()
         };
