@@ -490,6 +490,7 @@ public class AdminDutyScheduleService {
                     shift.setRoomName(roomName != null ? roomName : "");
                     shift.setStartTime(startTime);
                     shift.setEndTime(endTime);
+                    enforceCanonicalShiftTimes(week, shift);
                     unit.getShifts().add(shift);
                 }
             }
@@ -700,6 +701,7 @@ public class AdminDutyScheduleService {
                     shift.setShiftLabel("Shift (" + timeKey + ")");
                     shift.setStartTime(startTime);
                     shift.setEndTime(endTime);
+                    enforceCanonicalShiftTimes(week, shift);
                     unit.getShifts().add(shift);
                     existingShifts.put(timeKey, shift);
                 }
@@ -718,6 +720,25 @@ public class AdminDutyScheduleService {
         
         week.getUnits().clear();
         week.getUnits().addAll(updatedUnits);
+    }
+
+    @Transactional
+    public void syncAllDoctorConsultationDutyWeeks() {
+        try {
+            List<AdminDutyScheduleWeek> docWeeks = weekRepository.findAll().stream()
+                .filter(w -> "Nurses".equalsIgnoreCase(w.getStaffType()) && (
+                    "CONSULTATION_NURSE".equalsIgnoreCase(w.getMainCategory()) ||
+                    ("Outpatient (OPD)".equalsIgnoreCase(w.getMainCategory()) && "Doctor Consultation".equalsIgnoreCase(w.getOpdType()))
+                ))
+                .collect(Collectors.toList());
+            
+            for (AdminDutyScheduleWeek week : docWeeks) {
+                syncDoctorConsultation(week);
+                weekRepository.save(week);
+            }
+        } catch (Exception e) {
+            // log error
+        }
     }
 
     private void setupEmptyWarningUnit(AdminDutyScheduleWeek week) {
@@ -760,6 +781,7 @@ public class AdminDutyScheduleService {
                 targetShift.setRoomName(sourceShift.getRoomName());
                 targetShift.setStartTime(sourceShift.getStartTime());
                 targetShift.setEndTime(sourceShift.getEndTime());
+                enforceCanonicalShiftTimes(target, targetShift);
                 targetShift.setDisplayOrder(sourceShift.getDisplayOrder());
                 targetShift.setActiveDays(sourceShift.getActiveDays());
                 
@@ -809,6 +831,7 @@ public class AdminDutyScheduleService {
                     shift.setRoomName(shiftNode.path("roomName").asText(""));
                     shift.setStartTime(startTime);
                     shift.setEndTime(endTime);
+                    enforceCanonicalShiftTimes(week, shift);
                     shift.setDisplayOrder(j);
                     shift.setActiveDays(shiftNode.path("activeDays").asText(""));
                     
@@ -821,11 +844,19 @@ public class AdminDutyScheduleService {
                                 // weekStartDate is Sunday, so k=0 -> Sunday = weekStart + 0
                                 LocalDate dutyDate = week.getWeekStartDate().plusDays(k);
                                 for (JsonNode staffNode : dayStaffNode) {
-                                    AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
-                                    assignment.setShift(shift);
-                                    assignment.setDutyDate(dutyDate);
-                                    assignment.setStaffId(staffNode.asText());
-                                    shift.getAssignments().add(assignment);
+                                    String sid = staffNode.asText();
+                                    if (sid == null || sid.trim().isEmpty()) continue;
+                                    sid = sid.trim().toUpperCase();
+                                    String finalSid = sid;
+                                    boolean alreadyExists = shift.getAssignments().stream()
+                                            .anyMatch(a -> dutyDate.equals(a.getDutyDate()) && finalSid.equalsIgnoreCase(a.getStaffId()));
+                                    if (!alreadyExists) {
+                                        AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
+                                        assignment.setShift(shift);
+                                        assignment.setDutyDate(dutyDate);
+                                        assignment.setStaffId(sid);
+                                        shift.getAssignments().add(assignment);
+                                    }
                                 }
                             }
                         }
@@ -867,7 +898,13 @@ public class AdminDutyScheduleService {
                     // weekStartDate is Sunday, so dayIndex = dutyDate - weekStartDate
                     long dayIndex = ChronoUnit.DAYS.between(week.getWeekStartDate(), assignment.getDutyDate());
                     if (dayIndex >= 0 && dayIndex < 7) {
-                        staffByDay.get((int) dayIndex).add(assignment.getStaffId());
+                        String sid = assignment.getStaffId();
+                        if (sid != null && !sid.trim().isEmpty()) {
+                            List<String> list = staffByDay.get((int) dayIndex);
+                            if (!list.contains(sid)) {
+                                list.add(sid);
+                            }
+                        }
                     }
                 }
                 shiftMap.put("staffByDay", staffByDay);
@@ -959,6 +996,7 @@ public class AdminDutyScheduleService {
                 dayShift.setShiftLabel("Day Shift");
                 dayShift.setStartTime("12:00 AM");
                 dayShift.setEndTime("12:00 PM");
+                enforceCanonicalShiftTimes(week, dayShift);
                 dayShift.setActiveDays("1,2,3,4,5,6,0");
 
                 AdminDutyScheduleShift nightShift = new AdminDutyScheduleShift();
@@ -966,6 +1004,7 @@ public class AdminDutyScheduleService {
                 nightShift.setShiftLabel("Night Shift");
                 nightShift.setStartTime("12:00 PM");
                 nightShift.setEndTime("12:00 AM");
+                enforceCanonicalShiftTimes(week, nightShift);
                 nightShift.setActiveDays("1,2,3,4,5,6,0");
 
                 unit.getShifts().add(dayShift);
@@ -1026,6 +1065,7 @@ public class AdminDutyScheduleService {
                 dayShift.setShiftLabel("Day Shift");
                 dayShift.setStartTime("12:00 AM");
                 dayShift.setEndTime("12:00 PM");
+                enforceCanonicalShiftTimes(week, dayShift);
                 dayShift.setActiveDays("1,2,3,4,5,6,0");
 
                 AdminDutyScheduleShift nightShift = new AdminDutyScheduleShift();
@@ -1033,6 +1073,7 @@ public class AdminDutyScheduleService {
                 nightShift.setShiftLabel("Night Shift");
                 nightShift.setStartTime("12:00 PM");
                 nightShift.setEndTime("12:00 AM");
+                enforceCanonicalShiftTimes(week, nightShift);
                 nightShift.setActiveDays("1,2,3,4,5,6,0");
 
                 unit.getShifts().add(dayShift);
@@ -1108,6 +1149,7 @@ public class AdminDutyScheduleService {
                 dayShift.setShiftLabel("Day Shift");
                 dayShift.setStartTime("12:00 AM");
                 dayShift.setEndTime("12:00 PM");
+                enforceCanonicalShiftTimes(week, dayShift);
                 dayShift.setActiveDays("1,2,3,4,5,6,0");
 
                 AdminDutyScheduleShift nightShift = new AdminDutyScheduleShift();
@@ -1115,6 +1157,7 @@ public class AdminDutyScheduleService {
                 nightShift.setShiftLabel("Night Shift");
                 nightShift.setStartTime("12:00 PM");
                 nightShift.setEndTime("12:00 AM");
+                enforceCanonicalShiftTimes(week, nightShift);
                 nightShift.setActiveDays("1,2,3,4,5,6,0");
 
                 unit.getShifts().add(dayShift);
@@ -1216,8 +1259,8 @@ public class AdminDutyScheduleService {
             String currentMonth = LocalDate.now().getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
             return Arrays.asList(
                 section("Schedule for the month : " + currentMonth, Arrays.asList(
-                    shift("Morning Shift", "06:00 AM - 06:00 PM"),
-                    shift("Night Shift", "06:00 PM - 06:00 AM")
+                    shift("Morning Shift", "12:00 AM - 12:00 PM"),
+                    shift("Night Shift", "12:00 PM - 12:00 AM")
                 ))
             );
         }
@@ -1426,6 +1469,29 @@ public class AdminDutyScheduleService {
             return e2.isAfter(s1) || s2.isBefore(e1);
         } else {
             return e1.isAfter(s2) || s1.isBefore(e2);
+        }
+    }
+
+    /**
+     * Enforces canonical start and end times for standard non-consultation Nurse Day/Night shifts.
+     */
+    private void enforceCanonicalShiftTimes(AdminDutyScheduleWeek week, AdminDutyScheduleShift shift) {
+        if (week == null || shift == null || shift.getShiftLabel() == null) return;
+        
+        if (!"Nurses".equalsIgnoreCase(week.getStaffType())) return;
+        
+        boolean isConsultationNurse = "CONSULTATION_NURSE".equalsIgnoreCase(week.getMainCategory()) || 
+            ("Outpatient (OPD)".equalsIgnoreCase(week.getMainCategory()) && "Doctor Consultation".equalsIgnoreCase(week.getOpdType()));
+            
+        if (isConsultationNurse) return;
+        
+        String label = shift.getShiftLabel().trim();
+        if (label.equalsIgnoreCase("Day Shift") || label.equalsIgnoreCase("Morning Shift")) {
+            shift.setStartTime("12:00 AM");
+            shift.setEndTime("12:00 PM");
+        } else if (label.equalsIgnoreCase("Night Shift")) {
+            shift.setStartTime("12:00 PM");
+            shift.setEndTime("12:00 AM");
         }
     }
 }

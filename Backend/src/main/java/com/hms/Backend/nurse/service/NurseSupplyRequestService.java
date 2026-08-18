@@ -431,17 +431,8 @@ public class NurseSupplyRequestService {
 
     public NurseSupplyRequestDto createRequest(CreateSupplyRequestDto dto) {
         String nurseId = getCurrentUserId();
-        NurseContextDto context;
-        try {
-            context = contextService.getContextForNurse(nurseId);
-        } catch (Exception e) {
-            context = new NurseContextDto();
-            context.setNurseId(nurseId);
-            context.setNurseName(nurseId);
-            context.setRole("NURSE");
-            context.setNurseCategory("NURSE");
-            context.setAssignmentType("NURSE");
-        }
+        contextService.requireActiveDuty(nurseId);
+        NurseContextDto context = contextService.getContextForNurse(nurseId);
 
         String currentRole = firstPresent(context.getNurseCategory(), context.getAssignmentType(), context.getRole(), "NURSE");
         ensureSupplyRequestAllowed(context);
@@ -686,6 +677,26 @@ public class NurseSupplyRequestService {
         request.setPharmacistRemarks(remarks);
         request.setProcessedBy(username);
         request.setProcessedAt(LocalDateTime.now(HOSPITAL_ZONE));
+        return mapToDto(requestRepository.save(request));
+    }
+
+    public NurseSupplyRequestDto cancelRequest(Long id) {
+        NurseSupplyRequest request = requestRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Request not found"));
+                
+        String nurseId = getCurrentUserId();
+        if (!nurseId.equals(request.getRequesterNurseId())) {
+            throw new RuntimeException("Unauthorized: You can only cancel your own requests.");
+        }
+        
+        if (!"PENDING".equalsIgnoreCase(request.getStatus())) {
+            throw new RuntimeException("Only PENDING requests can be cancelled.");
+        }
+        
+        request.setStatus("CANCELLED");
+        request.setProcessedBy(nurseId);
+        request.setProcessedAt(LocalDateTime.now(HOSPITAL_ZONE));
+        
         return mapToDto(requestRepository.save(request));
     }
 

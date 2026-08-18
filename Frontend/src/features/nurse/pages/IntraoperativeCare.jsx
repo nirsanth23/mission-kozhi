@@ -3,10 +3,13 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Scissors, Clock, User, HeartPulse, Save, Plus, CheckCircle, AlertTriangle } from "lucide-react";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
+import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
+import { useNurseProfile } from "../context/NurseProfileContext";
 import toast from "react-hot-toast";
 
 export default function IntraoperativeCare() {
   const location = useLocation();
+  const { nurseContext, dutyContextStatus, refreshContext } = useNurseProfile();
   const navigate = useNavigate();
   const queryParams = new URLSearchParams(location.search);
   const initialSurgeryId = queryParams.get("surgeryId");
@@ -14,6 +17,7 @@ export default function IntraoperativeCare() {
   const [surgeryId, setSurgeryId] = useState(initialSurgeryId);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [snapshot, setSnapshot] = useState(null);
   const [record, setRecord] = useState({
@@ -43,6 +47,7 @@ export default function IntraoperativeCare() {
   const [newEvent, setNewEvent] = useState({ eventType: "Nursing Note", note: "" });
 
   const [liveDuration, setLiveDuration] = useState("00:00:00");
+  const [showSafetyCheckModal, setShowSafetyCheckModal] = useState(false);
 
   useEffect(() => {
     if (!surgeryId) {
@@ -78,7 +83,13 @@ export default function IntraoperativeCare() {
         status: res.data.status,
         actualStartTime: res.data.actualStartTime,
         actualEndTime: res.data.actualEndTime,
-        totalDuration: res.data.totalDuration
+        totalDuration: res.data.totalDuration,
+        scheduledStartTime: res.data.scheduledStartTime,
+        patientName: res.data.patientName,
+        patientId: res.data.patientId,
+        procedureName: res.data.procedureName,
+        doctorName: res.data.doctorName,
+        otRoom: res.data.otRoom
       });
       if (res.data.record) {
         setRecord(res.data.record);
@@ -117,8 +128,17 @@ export default function IntraoperativeCare() {
 
   const handleSaveRecord = async () => {
     try {
+      if (dutyContextStatus !== "ACTIVE") {
+        toast.error("You are off-duty. Cannot save record.");
+        return;
+      }
       if (snapshot.status === "Completed") {
         toast.error("Surgery is completed. Record is read-only.");
+        return;
+      }
+
+      if (!record.safetyCheckConfirmed) {
+        setShowSafetyCheckModal(true);
         return;
       }
       
@@ -131,12 +151,24 @@ export default function IntraoperativeCare() {
         toast.error("Count discrepancy note is mandatory when a discrepancy is selected.");
         return;
       }
+      
+      if ((record.equipmentIdentifier || record.equipmentNote) && !record.equipmentDeviceName) {
+         toast("Warning: Equipment ID or Note provided without a Device Name.", { icon: "⚠️" });
+      }
 
+      setIsSaving(true);
       await nurseService.post(`/surgeries/${surgeryId}/record`, record);
       toast.success("Nursing record saved successfully.");
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       fetchRecord();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to save record.");
+      if (err.response?.status === 403) {
+         refreshContext();
+      } else {
+         toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to save record.");
+      }
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -174,16 +206,28 @@ export default function IntraoperativeCare() {
 
   const handleAddEvent = async () => {
     try {
+      if (dutyContextStatus !== "ACTIVE") {
+        toast.error("You are off-duty. Cannot add events.");
+        return;
+      }
       if (!newEvent.note.trim()) {
         toast.error("Event note cannot be empty.");
         return;
       }
+      setIsSaving(true);
       await nurseService.post(`/surgeries/${surgeryId}/events`, newEvent);
       toast.success("Event added.");
       setNewEvent({ eventType: "Nursing Note", note: "" });
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       fetchRecord();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to add event.");
+      if (err.response?.status === 403) {
+         refreshContext();
+      } else {
+         toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to add event.");
+      }
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -223,11 +267,15 @@ export default function IntraoperativeCare() {
           <div>
             <h1 className="text-2xl font-black text-[#061E8A] flex items-center gap-2">
               <HeartPulse size={24} />
-              Intraoperative Care
+              Intraoperative Care {snapshot?.patientName ? `- ${snapshot.patientName} (${snapshot.patientId})` : ''}
             </h1>
             <p className="text-sm text-gray-500 font-medium mt-1">
               Surgery Status: <span className={`font-bold ${isReadOnly ? 'text-green-600' : 'text-blue-600'}`}>{snapshot?.status}</span>
+              {snapshot?.scheduledStartTime && ` • Scheduled: ${snapshot.scheduledStartTime}`}
               {snapshot?.actualStartTime && ` • Started: ${new Date(snapshot.actualStartTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}`}
+              {snapshot?.procedureName && ` • ${snapshot.procedureName}`}
+              {snapshot?.otRoom && ` • Room: ${snapshot.otRoom}`}
+              {snapshot?.doctorName && ` • Surgeon: ${snapshot.doctorName}`}
             </p>
           </div>
           <div className="text-right">
@@ -249,8 +297,18 @@ export default function IntraoperativeCare() {
                 </div>
              </div>
              <button onClick={handleCloseRecord} className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-xl font-bold shadow-md transition whitespace-nowrap">
-                Close Record & Return to Standby
+                Return to OT Monitor
              </button>
+          </div>
+        )}
+
+        {dutyContextStatus !== "ACTIVE" && (
+          <div className="bg-yellow-50 border border-yellow-200 p-6 rounded-2xl flex items-center gap-4 shadow-sm mb-2">
+             <AlertTriangle size={28} className="text-yellow-600" />
+             <div>
+               <h3 className="text-yellow-800 font-bold text-lg">Duty Ended</h3>
+               <p className="text-sm text-yellow-700 mt-0.5">You are currently off-duty. You can view the record, but changes cannot be saved.</p>
+             </div>
           </div>
         )}
 
@@ -387,8 +445,8 @@ export default function IntraoperativeCare() {
 
             {!isReadOnly && (
               <div className="flex justify-end">
-                <button onClick={handleSaveRecord} className="bg-[#061E8A] text-white px-6 py-3 rounded-xl font-bold shadow hover:bg-[#041B83] active:scale-95 transition flex items-center gap-2">
-                   <Save size={18} /> Save Record
+                <button disabled={isSaving || dutyContextStatus !== "ACTIVE"} onClick={handleSaveRecord} className="bg-[#061E8A] disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold shadow hover:bg-[#041B83] active:scale-95 transition flex items-center gap-2">
+                   <Save size={18} /> {isSaving ? "Saving..." : "Save Record"}
                 </button>
               </div>
             )}
@@ -446,9 +504,9 @@ export default function IntraoperativeCare() {
                      <option>Count Issue</option>
                      <option>Other</option>
                    </select>
-                   <textarea value={newEvent.note} onChange={e => setNewEvent({...newEvent, note: e.target.value})} placeholder="Event note..." className="w-full rounded-xl border border-gray-200 p-2 text-sm" rows="2" />
-                   <button onClick={handleAddEvent} className="w-full bg-blue-50 text-[#061E8A] border border-blue-200 px-4 py-2 rounded-xl font-bold shadow-sm hover:bg-blue-100 transition flex justify-center items-center gap-2">
-                     <Plus size={16} /> Add Event
+                   <textarea value={newEvent.note} onChange={e => setNewEvent({...newEvent, note: e.target.value})} placeholder="Add event details..." className="w-full rounded-xl border border-gray-200 p-2 text-sm" rows="2"></textarea>
+                   <button disabled={isSaving || dutyContextStatus !== "ACTIVE"} onClick={handleAddEvent} className="w-full bg-blue-50 text-[#061E8A] disabled:opacity-50 hover:bg-blue-100 font-bold py-2 rounded-xl border border-blue-200 transition flex items-center justify-center gap-2">
+                     <Plus size={16} /> {isSaving ? "Adding..." : "Add Event"}
                    </button>
                 </div>
               )}
@@ -526,6 +584,37 @@ export default function IntraoperativeCare() {
            </div>
         </div>
       )}
+
+      {/* Safety Check Warning Modal */}
+      <AdminConfirmModal
+        open={showSafetyCheckModal}
+        title="Safety Check Not Confirmed"
+        message="The WHO Surgical Safety Checklist has not been confirmed. It is strongly recommended to confirm it before saving the intraoperative record. Do you want to proceed anyway?"
+        confirmText="Proceed Without Confirming"
+        cancelText="Go Back"
+        iconType="warning"
+        confirmColor="bg-amber-600 hover:bg-amber-700 focus:ring-amber-500/20"
+        onConfirm={() => {
+          setShowSafetyCheckModal(false);
+          // Bypass the safety check block and save directly
+          setIsSaving(true);
+          nurseService.post(`/surgeries/${surgeryId}/record`, record)
+            .then(() => {
+              toast.success("Nursing record saved successfully.");
+              window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
+              fetchRecord();
+            })
+            .catch((err) => {
+              if (err.response?.status === 403) {
+                refreshContext();
+              } else {
+                toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to save record.");
+              }
+            })
+            .finally(() => setIsSaving(false));
+        }}
+        onCancel={() => setShowSafetyCheckModal(false)}
+      />
 
     </NurseLayout>
   );

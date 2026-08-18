@@ -26,6 +26,14 @@ public class SurgeryService {
     private final BedRepository bedRepository;
     private final DoctorRepository doctorRepository;
 
+    @Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.hms.Backend.doctor.repository.InpatientHistoryRepository historyRepository;
+
+    @Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.hms.Backend.receptionist.service.InpatientBillingService inpatientBillingService;
+
     @Autowired
     public SurgeryService(SurgeryRepository surgeryRepository, BedRepository bedRepository, DoctorRepository doctorRepository) {
         this.surgeryRepository = surgeryRepository;
@@ -102,7 +110,30 @@ public class SurgeryService {
         return surgeryRepository.findById(id).map(surgery -> {
             surgery.setStatus("In Progress");
             surgery.setActualStartTime(LocalDateTime.now());
-            return surgeryRepository.save(surgery);
+            Surgery saved = surgeryRepository.save(surgery);
+
+            if (historyRepository != null && surgery.getPatientId() != null) {
+                try {
+                    com.hms.Backend.doctor.model.InpatientHistory history = new com.hms.Backend.doctor.model.InpatientHistory();
+                    history.setPatientId(surgery.getPatientId());
+                    history.setPatientName(surgery.getPatientName());
+                    history.setActionType("SURGERY_STARTED");
+                    history.setDescription("Surgery started in " + (surgery.getOtRoom() != null ? surgery.getOtRoom() : "Operation Theater") + " - " + surgery.getProcedureName());
+                    history.setAdmitDoctorId(surgery.getDoctorId());
+                    history.setAdmitDoctorName(surgery.getDoctorName());
+                    historyRepository.save(history);
+                } catch (Exception e) {
+                    System.err.println("Error saving surgery start history: " + e.getMessage());
+                }
+            }
+
+            if (inpatientBillingService != null && surgery.getPatientId() != null) {
+                try {
+                    inpatientBillingService.syncNurseServicesToBilling(surgery.getPatientId());
+                } catch (Exception ignored) {}
+            }
+
+            return saved;
         }).orElseThrow(() -> new RuntimeException("Surgery not found with id " + id));
     }
 
@@ -119,11 +150,34 @@ public class SurgeryService {
                 if (hours > 0) {
                     formattedDuration = String.format("%02d:%02d:%02d", hours, minutes, seconds);
                 } else {
-                    formattedDuration = String.format("%02d:%02d", minutes, seconds);
+                    formattedDuration = String.format("%02d:%02d:%02d", 0, minutes, seconds);
                 }
                 surgery.setTotalDuration(formattedDuration);
             }
-            return surgeryRepository.save(surgery);
+            Surgery saved = surgeryRepository.save(surgery);
+
+            if (historyRepository != null && surgery.getPatientId() != null) {
+                try {
+                    com.hms.Backend.doctor.model.InpatientHistory history = new com.hms.Backend.doctor.model.InpatientHistory();
+                    history.setPatientId(surgery.getPatientId());
+                    history.setPatientName(surgery.getPatientName());
+                    history.setActionType("SURGERY_COMPLETED");
+                    history.setDescription("Surgery completed in " + (surgery.getOtRoom() != null ? surgery.getOtRoom() : "Operation Theater") + " - " + surgery.getProcedureName());
+                    history.setAdmitDoctorId(surgery.getDoctorId());
+                    history.setAdmitDoctorName(surgery.getDoctorName());
+                    historyRepository.save(history);
+                } catch (Exception e) {
+                    System.err.println("Error saving surgery end history: " + e.getMessage());
+                }
+            }
+
+            if (inpatientBillingService != null && surgery.getPatientId() != null) {
+                try {
+                    inpatientBillingService.syncNurseServicesToBilling(surgery.getPatientId());
+                } catch (Exception ignored) {}
+            }
+
+            return saved;
         }).orElseThrow(() -> new RuntimeException("Surgery not found with id " + id));
     }
 

@@ -134,6 +134,7 @@ export const getSupplyRequests = () => nurseService.get(`/inventory/supply-reque
 export const getNurseSupplyItems = () => nurseService.get('/supply-requests/items');
 export const createNurseSupplyRequest = (data) => nurseService.post('/supply-requests', data);
 export const getMyNurseSupplyRequests = () => nurseService.get('/supply-requests/my');
+export const cancelNurseSupplyRequest = (id) => nurseService.put(`/supply-requests/${id}/cancel`);
 export const getNurseStockMovements = () => nurseService.get('/supply-requests/stock-movements');
 // Physicians / Staff
 export const getOnCallPhysicians = () => nurseService.get(`/physicians/on-call`);
@@ -154,7 +155,7 @@ export const getHeadNurseDashboard = (date) => nurseService.get(`/head-nurse/das
 export const getHeadNurseStaff = () => nurseService.get(`/head-nurse/dashboard/staff`);
 export const getHeadNurseOnDuty = (date) => nurseService.get(`/head-nurse/dashboard/on-duty${date ? `?date=${date}` : ''}`);
 export const getHeadNurseUnassigned = (date) => nurseService.get(`/head-nurse/dashboard/unassigned${date ? `?date=${date}` : ''}`);
-export const getHeadNurseWardsWithoutIncharge = (date) => nurseService.get(`/head-nurse/dashboard/wards-without-incharge${date ? `?date=${date}` : ''}`);
+
 export const getHeadNurseMyShift = () => nurseService.get(`/head-nurse/my-shift`);
 export const getWardInchargeShifts = (wardCode, date) => nurseService.get(`/head-nurse/ward-incharge/shifts?wardCode=${wardCode}&date=${date}`);
 export const getWardInchargeCandidates = (wardCode, date, shiftId) => nurseService.get(`/head-nurse/ward-incharge/candidates?wardCode=${wardCode}&date=${date}&shiftId=${shiftId}`);
@@ -164,4 +165,9 @@ export default nurseService;
 
 // Assign Bed
 export const assignPatientBed = (patientId, payload) => nurseService.put(`/patients/${patientId}/assign-bed`, payload);
+
+
+export const getNurseDressingDashboardStats = () => nurseService.get('/dressing-requests/dashboard-stats');
+
+export const getNurseOTDashboardStats = () => nurseService.get('/surgeries/dashboard-stats');
 

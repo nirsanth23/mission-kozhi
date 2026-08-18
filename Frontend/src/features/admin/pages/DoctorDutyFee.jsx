@@ -28,7 +28,19 @@ const EMPTY_FEES = {
   emergency: "Rs 0.00",
 };
 
-export default function DutySchedule() {
+const parse12HourTo24Hour = (time12h) => {
+  if (!time12h) return "";
+  const m = String(time12h).match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return String(time12h);
+  let h = parseInt(m[1], 10);
+  const min = m[2];
+  const ampm = m[3] ? m[3].toUpperCase() : "";
+  if (ampm === "PM" && h < 12) h += 12;
+  if (ampm === "AM" && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${min}`;
+};
+
+export default function DoctorDutyFee() {
   const [doctorGroups, setDoctorGroups] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState(EMPTY_DOCTOR);
   const [isDoctorDropdownOpen, setIsDoctorDropdownOpen] = useState(false);
@@ -269,6 +281,16 @@ export default function DutySchedule() {
       next.setDate(prev.getDate() + 7);
       return next;
     });
+  };
+
+  const goToCurrentWeek = () => {
+    const today = new Date();
+    const day = today.getDay();
+    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(today);
+    monday.setDate(diff);
+    monday.setHours(0, 0, 0, 0);
+    setCurrentWeekStart(monday);
   };
 
   const getDateStringForDayIndex = useCallback((index) => {
@@ -715,20 +737,32 @@ export default function DutySchedule() {
     return () => clearTimeout(timer);
   }, [schedule, currentRoom, isConfigLoading, savedFees, upsertDoctorConfig]);
 
-  const handleRemoveSlot = (dayIndex, slotIndex) => {
-    setSchedule((prev) =>
-      prev.map((item, index) => {
-        if (index !== dayIndex) return item;
+  const handleRemoveSlot = async (dayIndex, slotIndex) => {
+    const nextSchedule = (schedule || []).map((item, index) => {
+      if (index !== dayIndex) return item;
 
-        const updatedSlots = item.slots.filter((_, i) => i !== slotIndex);
-        return {
-          ...item,
-          slots: updatedSlots,
-          offDuty: updatedSlots.length === 0,
-          active: updatedSlots.length > 0 ? item.active : false,
-        };
-      })
-    );
+      const updatedSlots = (item.slots || []).filter((_, i) => i !== slotIndex);
+      return {
+        ...item,
+        slots: updatedSlots,
+        offDuty: updatedSlots.length === 0,
+        active: updatedSlots.length > 0 ? item.active : false,
+      };
+    });
+
+    setSchedule(nextSchedule);
+
+    const normalizedFees = {
+      consultation: normalizeCurrencyValue(
+        draftFees.consultation,
+        savedFees.consultation
+      ),
+      followUp: normalizeCurrencyValue(draftFees.followUp, savedFees.followUp),
+      emergency: normalizeCurrencyValue(draftFees.emergency, savedFees.emergency),
+    };
+
+    await upsertDoctorConfig(normalizedFees, nextSchedule);
+    toast.success("Time slot removed successfully");
   };
 
   const isPastSlot = (dateInput, timeStr = null) => {
@@ -911,10 +945,22 @@ export default function DutySchedule() {
     if (!addSlotModal || !newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo)
       return;
 
+    if (newSlotFrom < "06:00" || newSlotTo > "22:00") {
+      toast.error("Time range must be between 06:00 AM (06:00) and 10:00 PM (22:00)");
+      return;
+    }
+
     const { dayIndex, slotIndex } = addSlotModal;
     const fromStr = formatTimeTo12Hour(newSlotFrom);
     const toStr = formatTimeTo12Hour(newSlotTo);
     const mSlots = parseInt(newSlotMaxSlots, 10) || 10;
+
+    const currentDaySlots = schedule[dayIndex]?.slots || [];
+    const isDuplicate = currentDaySlots.some((s, idx) => idx !== slotIndex && s.from === fromStr && s.to === toStr);
+    if (isDuplicate) {
+      toast.error("This time range slot already exists for this day!");
+      return;
+    }
 
     const newSlot = {
       from: fromStr,
@@ -984,88 +1030,104 @@ export default function DutySchedule() {
                 : "Manage doctor consultation fees, weekly duty schedules, and room assignments."}
             </p>
           </div>
-          {/* CATEGORY Dropdown (Consultation, Ward, OPD, ICU, Operation Theater) */}
-          <div className="flex items-end gap-3 mt-1 mr-6">
-            {/* Week Date Picker (Left of Current Time for Ward, OPD, ICU, OT) */}
-            {activeView !== "consultation" && (
-              <div className="flex items-center justify-between w-[210px] rounded-xl border border-gray-200 px-3 py-2 bg-white shadow-sm h-[42px] shrink-0">
+          <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
+            <Clock size={18} className="text-[#061E8A]" />
+            <div>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Current Time</p>
+              <p className="text-sm font-bold text-gray-800">{currentTime.toLocaleTimeString()} <span className="text-gray-500 text-xs font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation and Actions Row */}
+      <div className="px-6 mb-5">
+        <div className="flex items-center justify-between">
+          {/* Navigation Group (Left) */}
+          {activeView !== "consultation" ? (
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={goToPreviousWeek}
-                  className="text-[#425a75] hover:text-[#061E8A] transition-colors cursor-pointer"
-                  title="Previous Week"
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
+                  aria-label="Previous week"
                 >
-                  <ChevronLeft size={16} className="stroke-[2px]" />
+                  <ChevronLeft size={16} />
                 </button>
-                <span className="text-[13px] font-semibold text-[#425a75] tracking-wide">
+                <div className="text-sm font-semibold text-slate-500 min-w-[180px] text-center">
                   {getWeekRangeStr(currentWeekStart)}
-                </span>
+                </div>
                 <button
                   type="button"
                   onClick={goToNextWeek}
-                  className="text-[#425a75] hover:text-[#061E8A] transition-colors cursor-pointer"
-                  title="Next Week"
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
+                  aria-label="Next week"
                 >
-                  <ChevronRight size={16} className="stroke-[2px]" />
+                  <ChevronRight size={16} />
                 </button>
               </div>
-            )}
-
-            {/* Current Time Widget */}
-            <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3 h-[42px]">
-              <Clock size={18} className="text-[#061E8A]" />
-              <div>
-                <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-0.5">Current Time</p>
-                <p className="text-xs font-bold text-gray-800 leading-none">{currentTime.toLocaleTimeString()} <span className="text-gray-500 text-[11px] font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
-              </div>
+              <button
+                type="button"
+                onClick={goToCurrentWeek}
+                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Today
+              </button>
             </div>
-            <div className="relative w-[200px] shrink-0" ref={categoryDropdownRef}>
-            <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">CATEGORY</span>
-            <div
-              onClick={() => setOpenCategoryDropdown(!openCategoryDropdown)}
-              className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer shadow-xs hover:bg-[#dbe4f0] transition-colors"
-            >
-              <Check size={14} className="flex-shrink-0 text-slate-600" />
-              <span className="truncate font-medium text-slate-700 text-sm">
-                {[
-                  { id: "consultation", label: "Consultation" },
-                  { id: "ward", label: "Ward" },
-                  { id: "opd", label: "OPD" },
-                  { id: "icu", label: "ICU" },
-                  { id: "ot", label: "Operation Theater" },
-                ].find((c) => c.id === activeView)?.label || "Consultation"}
-              </span>
-            </div>
+          ) : (
+            <div />
+          )}
 
-            {openCategoryDropdown && (
-              <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg overflow-hidden">
-                {[
-                  { id: "consultation", label: "Consultation" },
-                  { id: "ward", label: "Ward" },
-                  { id: "opd", label: "OPD" },
-                  { id: "icu", label: "ICU" },
-                  { id: "ot", label: "Operation Theater" },
-                ].map((cat) => {
-                  const isSelected = activeView === cat.id;
-                  return (
-                    <div
-                      key={cat.id}
-                      onClick={() => {
-                        setActiveView(cat.id);
-                        setOpenCategoryDropdown(false);
-                      }}
-                      className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer text-sm ${
-                        isSelected ? "bg-blue-50 text-blue-600 font-semibold" : "text-slate-700"
-                      }`}
-                    >
-                      {isSelected ? <Check size={14} /> : <span className="w-[14px]" />}
-                      {cat.label}
-                    </div>
-                  );
-                })}
+          {/* Actions Group: Category (Right) */}
+          <div className="flex items-end gap-3 -mt-8">
+            <div className="relative w-[200px]" ref={categoryDropdownRef}>
+              <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 ml-1">CATEGORY</span>
+              <div
+                onClick={() => setOpenCategoryDropdown(!openCategoryDropdown)}
+                className="flex items-center gap-2 border border-gray-300 rounded-md bg-[#E6EDF5] px-3 py-2 cursor-pointer shadow-xs hover:bg-[#dbe4f0] transition-colors"
+              >
+                <Check size={14} className="flex-shrink-0 text-slate-600" />
+                <span className="truncate font-medium text-slate-700 text-sm">
+                  {[
+                    { id: "consultation", label: "Consultation" },
+                    { id: "ward", label: "Ward" },
+                    { id: "opd", label: "OPD" },
+                    { id: "icu", label: "ICU" },
+                    { id: "ot", label: "Operation Theater" },
+                  ].find((c) => c.id === activeView)?.label || "Consultation"}
+                </span>
               </div>
-            )}
-          </div>
+
+              {openCategoryDropdown && (
+                <div className="absolute z-30 w-full mt-1 bg-[#E6EDF5] border border-gray-300 rounded-md shadow-lg overflow-hidden">
+                  {[
+                    { id: "consultation", label: "Consultation" },
+                    { id: "ward", label: "Ward" },
+                    { id: "opd", label: "OPD" },
+                    { id: "icu", label: "ICU" },
+                    { id: "ot", label: "Operation Theater" },
+                  ].map((cat) => {
+                    const isSelected = activeView === cat.id;
+                    return (
+                      <div
+                        key={cat.id}
+                        onClick={() => {
+                          setActiveView(cat.id);
+                          setOpenCategoryDropdown(false);
+                        }}
+                        className={`flex items-center gap-2 px-3 py-2 hover:bg-gray-200 cursor-pointer text-sm ${
+                          isSelected ? "bg-blue-50 text-blue-600 font-semibold" : "text-slate-700"
+                        }`}
+                      >
+                        {isSelected ? <Check size={14} /> : <span className="w-[14px]" />}
+                        {cat.label}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1106,13 +1168,13 @@ export default function DutySchedule() {
 
                 {isDoctorDropdownOpen && (
                   <div className="absolute top-full left-0 z-30 mt-2 w-[360px] max-h-[380px] overflow-y-auto rounded-2xl border border-[#d5dde8] bg-white p-4 shadow-xl">
-                    {doctorGroups.map((group) => (
+                    {(doctorGroups || []).map((group) => (
                       <div key={group.title} className="mb-5 last:mb-0">
                         <h4 className="mb-2 text-[20px] font-semibold italic text-[#1f2937] underline decoration-1 underline-offset-4">
                           {group.title}
                         </h4>
                         <div className="space-y-2">
-                          {group.doctors.map((doctor) => (
+                          {(group.doctors || []).map((doctor) => (
                             <button
                               key={`${group.title}-${doctor.id}`}
                               type="button"
@@ -1337,7 +1399,7 @@ export default function DutySchedule() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2.5">
-                      {item.slots.map((slot, slotIndex) => {
+                      {((item && item.slots) || []).map((slot, slotIndex) => {
                         const dateStr = getDateStringForDayIndex(dayIndex);
                         const key = `${dateStr}_${slot.from}_${slot.to}`;
                         const isSlotOff = overrides[key] !== undefined ? overrides[key] : (slot.active === false);
@@ -1440,6 +1502,8 @@ export default function DutySchedule() {
               </label>
               <input
                 type="time"
+                min="06:00"
+                max="22:00"
                 value={newSlotFrom}
                 onChange={(e) => setNewSlotFrom(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1452,6 +1516,8 @@ export default function DutySchedule() {
               </label>
               <input
                 type="time"
+                min="06:00"
+                max="22:00"
                 value={newSlotTo}
                 onChange={(e) => setNewSlotTo(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1472,6 +1538,10 @@ export default function DutySchedule() {
               />
             </div>
 
+            <div className="mb-5 px-3 py-2 bg-blue-50/60 border border-blue-100/80 rounded-lg text-[11px] text-slate-600 font-medium flex items-center gap-1.5">
+              <span className="font-bold text-[#061E8A]">Note:</span> Time range must be between 06:00 AM and 10:00 PM (06:00 - 22:00).
+            </div>
+
             <div className="flex gap-3 justify-end">
               <button
                 type="button"
@@ -1487,7 +1557,7 @@ export default function DutySchedule() {
               <button
                 type="button"
                 onClick={handleSaveAddedSlot}
-                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo}
+                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo || newSlotFrom < "06:00" || newSlotTo > "22:00"}
                 className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 {addSlotModal.slotIndex !== undefined ? "Save Slot" : "Add Slot"}
@@ -1672,6 +1742,18 @@ export default function DutySchedule() {
           showPastWarning={showPastWarning}
         />
       )}
+
+      <AdminConfirmModal
+        open={!!deleteSlotTarget}
+        title="Delete Time Slot"
+        message="Are you sure you want to delete this duty time slot?"
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616]"
+        iconType="danger"
+        onConfirm={executeRemoveSlot}
+        onCancel={() => setDeleteSlotTarget(null)}
+      />
     </div>
   );
 }
@@ -1694,6 +1776,8 @@ function WardDutyView({
   goToPreviousWeek, goToNextWeek,
   getDateStringForDayIndex, isPastSlot, showPastWarning,
 }) {
+  const [removeDoctorTarget, setRemoveDoctorTarget] = useState(null);
+
   const getDayDateStr = (dayIndex) => {
     if (typeof getDateStringForDayIndex === "function") {
       return getDateStringForDayIndex(dayIndex);
@@ -2052,12 +2136,38 @@ function WardDutyView({
                         >
                           <div className="flex flex-col items-center gap-1">
                             {doctors.map((doc, docIdx) => {
-                              const dId = typeof doc === "string" ? doc : (doc.doctorId || doc.doctor_id || "HMS-DOC-001");
-                              const dName = typeof doc === "string" ? doc : (doc.doctorName || doc.doctor_name || dId);
+                              let dId = "";
+                              let dName = "";
+
+                              if (typeof doc === "object" && doc !== null) {
+                                dId = doc.doctorId || doc.doctor_id || "";
+                                dName = doc.doctorName || doc.doctor_name || doc.name || dId;
+                              } else if (typeof doc === "string") {
+                                const match = doc.match(/^(.*?)\s*\((HMS-DOC-[^)]+)\)$/i);
+                                if (match) {
+                                  dName = match[1].trim();
+                                  dId = match[2].trim();
+                                } else {
+                                  dName = doc.trim();
+                                  dId = "";
+                                }
+                              }
+
+                              if (!dId) {
+                                const found = (generalDoctors || []).find(g => getDocName(g) === dName || getDocId(g) === dName);
+                                if (found) {
+                                  dName = getDocName(found);
+                                  dId = getDocId(found);
+                                }
+                              }
+
                               return (
-                                <div key={`${dId}-${docIdx}`} className="inline-flex items-center gap-1">
-                                  <span className="inline-flex rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600 border border-blue-100" title={`ID: ${dId}`}>
-                                    {dName} ({dId})
+                                <div key={`${dId || dName}-${docIdx}`} className="inline-flex items-center gap-1">
+                                  <span className="inline-flex flex-col items-center justify-center rounded-md bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-600 border border-blue-100 leading-tight" title={`ID: ${dId || dName}`}>
+                                    <span className="font-semibold text-blue-700">{dName}</span>
+                                    {dId && (
+                                      <span className="text-[9px] text-blue-500 font-medium">({dId})</span>
+                                    )}
                                   </span>
                                   {isEditing && (
                                     <button
@@ -2297,7 +2407,6 @@ function WardAssignDoctorModal({
               >
                 <option value="Day Shift">Day Shift</option>
                 <option value="Night Shift">Night Shift</option>
-                <option value="ALL">Both Shifts (Day &amp; Night)</option>
               </select>
             </div>
           </div>
@@ -2331,22 +2440,14 @@ function WardAssignDoctorModal({
               <p>
                 Doctor <strong>{conflictDoctorTarget.doctorRecord?.doctorName} ({conflictDoctorTarget.doctorRecord?.doctorId})</strong> is currently assigned to <strong>{conflictDoctorTarget.conflictingRoomName}</strong> for the <strong>{conflictDoctorTarget.conflictingShift}</strong> on this date.
               </p>
-              <p className="font-semibold text-slate-700">
-                Would you still like to proceed with this assignment?
-              </p>
             </div>
           ) : ""
         }
-        confirmText="Yes, Assign anyway"
-        cancelText="Cancel"
+        confirmText="OK"
+        hideCancel={true}
         confirmColor="bg-[#061E8A] hover:bg-[#04155f]"
         iconType="warning"
-        onConfirm={() => {
-          if (conflictDoctorTarget?.executeAssign) {
-            conflictDoctorTarget.executeAssign();
-          }
-          setConflictDoctorTarget(null);
-        }}
+        onConfirm={() => setConflictDoctorTarget(null)}
         onCancel={() => setConflictDoctorTarget(null)}
       />
     </>

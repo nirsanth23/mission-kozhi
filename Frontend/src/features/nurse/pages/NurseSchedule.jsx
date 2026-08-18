@@ -31,6 +31,9 @@ export default function NurseSchedule() {
 }
 
 function NurseScheduleInternal() {
+  const { profile, assignmentType } = useNurseProfile();
+  const isOTNurse = profile?.nurseCategory === 'OT_NURSE';
+
   const [activeTab, setActiveTab] = useState("today");
   const [loading, setLoading] = useState(true);
   const [schedule, setSchedule] = useState({ hasAssignment: false, inpatient: [], outpatient: [] });
@@ -82,21 +85,34 @@ function NurseScheduleInternal() {
     }
   };
 
-  const renderAssignmentCard = (assignment) => (
+  const renderAssignmentCard = (assignment) => {
+    const isOPD = assignment.assignmentCategory === 'OPD';
+    let displayUnit = assignment.wardUnit;
+    
+    // Rewrite "Ward X" to "OT Room X" for OT nurses, unless it's OPD
+    if (isOTNurse && !isOPD && displayUnit && displayUnit.toLowerCase().includes('ward')) {
+      displayUnit = displayUnit.replace(/Ward/i, 'OT Room');
+    } else if (assignmentType === 'CONSULTATION_NURSE' && displayUnit && displayUnit.toLowerCase().includes('ward')) {
+      displayUnit = displayUnit.replace(/Ward/i, 'Consultation Room');
+    } else if (assignmentType === 'OUTPATIENT_NURSE' && displayUnit && displayUnit.toLowerCase().includes('ward')) {
+      displayUnit = displayUnit.replace(/Ward/i, 'OPD Unit');
+    }
+
+    return (
     <div key={`${assignment.id || assignment.roomNumber}-${assignment.assignmentDate}`} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center justify-between group hover:shadow-md transition-all">
       <div className="flex items-center gap-5">
         <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-white ${
-          assignment.assignmentCategory === 'OPD' ? 'bg-purple-500' : 'bg-[#061E8A]'
+          isOPD ? 'bg-purple-500' : 'bg-[#061E8A]'
         }`}>
-          {assignment.assignmentCategory === 'OPD' ? <Calendar size={22} /> : <MapPin size={22} />}
+          {isOPD ? <Calendar size={22} /> : (isOTNurse ? <Scissors size={22} /> : <MapPin size={22} />)}
         </div>
         <div>
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-gray-800 text-sm">
-              {assignment.wardUnit} {assignment.roomNumber ? `— Room ${assignment.roomNumber}` : ''}
+              {displayUnit} {assignment.roomNumber ? `— Room ${assignment.roomNumber}` : ''}
             </h3>
             <span className={`px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
-              assignment.assignmentCategory === 'OPD' ? 'bg-purple-100 text-purple-700' : 'bg-[#E8EDFF] text-[#061E8A]'
+              isOPD ? 'bg-purple-100 text-purple-700' : 'bg-[#E8EDFF] text-[#061E8A]'
             }`}>
               {assignment.assignmentCategory}
             </span>
@@ -121,6 +137,7 @@ function NurseScheduleInternal() {
       </div>
     </div>
   );
+  };
 
   const tabs = [
     { key: "past", icon: <History size={16} />, label: "Past History" },
@@ -173,7 +190,7 @@ function NurseScheduleInternal() {
                       <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
                         <CheckCircle2 className="text-[#061E8A]" size={20} /> Current Assignments
                       </h2>
-                      <p className="text-[10px] text-gray-400 font-bold ml-7 uppercase tracking-wider">Real-time status from Ward Administrator</p>
+                      <p className="text-[10px] text-gray-400 font-bold ml-7 uppercase tracking-wider">Real-time status from Administrator</p>
                     </div>
                     <LiveClock />
                   </div>

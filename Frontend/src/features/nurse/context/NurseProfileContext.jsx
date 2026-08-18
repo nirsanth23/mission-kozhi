@@ -30,6 +30,7 @@ export const NurseProfileProvider = ({ children }) => {
   const [contextLoading, setContextLoading] = useState(true);
   const [contextError, setContextError] = useState(null);
   const [hasReliableContext, setHasReliableContext] = useState(false);
+  const lastFetchTimeRef = React.useRef(0);
 
   // Load profile from backend and fall back to session data so the UI remains useful offline.
   useEffect(() => {
@@ -82,6 +83,7 @@ export const NurseProfileProvider = ({ children }) => {
           setPermissions(res.data.permissions || []);
           setFeatures(res.data.features || []);
           setHasReliableContext(true);
+          lastFetchTimeRef.current = Date.now();
         }
       } catch (error) {
         console.warn('Failed to fetch backend nurse context. Using fallback mode.', error);
@@ -94,7 +96,67 @@ export const NurseProfileProvider = ({ children }) => {
 
     fetchProfile();
     fetchContext();
+
+    // Event listeners for window focus and visibility change
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchTimeRef.current > 5000) {
+        fetchContext();
+      }
+    };
+
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    return () => {
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
   }, []);
+
+  // Handle duty timers
+  useEffect(() => {
+    let timerId = null;
+
+    if (nurseContext) {
+      const now = new Date().getTime();
+      let targetTime = null;
+
+      if (nurseContext.dutyContextStatus === 'ACTIVE' && nurseContext.activeShiftEnd) {
+        targetTime = new Date(nurseContext.activeShiftEnd).getTime();
+      } else if (nurseContext.dutyContextStatus === 'NO_ACTIVE_DUTY' && nurseContext.nextShiftStart) {
+        targetTime = new Date(nurseContext.nextShiftStart).getTime();
+      }
+
+      if (targetTime && targetTime > now) {
+        // Refresh 1 second after the boundary
+        const delay = (targetTime - now) + 1000;
+        // Cap the delay to maximum safe 32-bit integer for setTimeout to avoid overflow.
+        // If the true delay is longer, it will just re-fetch at max timeout and recalculate the remainder.
+        const safeDelay = Math.min(delay, 2147483647);
+        timerId = setTimeout(() => {
+            const fetchContext = async () => {
+              try {
+                const { getNurseContext } = await import('../../../services/nurseService');
+                const res = await getNurseContext();
+                if (res.data) {
+                  setNurseContext(res.data);
+                  setAssignmentType(res.data.assignmentType || 'GENERAL_NURSE');
+                  setPermissions(res.data.permissions || []);
+                  setFeatures(res.data.features || []);
+                  setHasReliableContext(true);
+                  lastFetchTimeRef.current = Date.now();
+                }
+              } catch (error) {}
+            };
+            fetchContext();
+          }, safeDelay);
+      }
+    }
+
+    return () => {
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [nurseContext]);
 
   // Allow local profile updates so UI can reflect edits before persisting externally.
   const updateProfile = (newProfile) => {
@@ -130,7 +192,11 @@ export const NurseProfileProvider = ({ children }) => {
       shiftLabel: nurseContext?.shiftLabel,
       shiftStart: nurseContext?.shiftStart,
       shiftEnd: nurseContext?.shiftEnd,
-      shiftDate: nurseContext?.shiftDate
+      shiftDate: nurseContext?.shiftDate,
+      dutyContextStatus: nurseContext?.dutyContextStatus,
+      activeShiftStart: nurseContext?.activeShiftStart,
+      activeShiftEnd: nurseContext?.activeShiftEnd,
+      nextShiftStart: nurseContext?.nextShiftStart
     }}>
       {children}
     </NurseProfileContext.Provider>

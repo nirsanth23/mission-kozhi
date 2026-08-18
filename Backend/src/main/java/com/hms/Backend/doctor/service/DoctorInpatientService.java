@@ -32,6 +32,9 @@ public class DoctorInpatientService {
     @Autowired
     private DoctorRepository doctorRepository;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.BedRepository bedRepository;
+
     private Doctor resolveCurrentDoctor() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.isAuthenticated()
@@ -159,8 +162,10 @@ public class DoctorInpatientService {
             inpatient.setDoctorId(currentDoc.getDoctorId());
             inpatient.setDoctorName(currentDoc.getName());
         }
-        if (inpatient.getAdmissionDate() == null || inpatient.getAdmissionDate().isEmpty()) {
+        if (inpatient.getAdmissionDate() == null || inpatient.getAdmissionDate().trim().isEmpty()) {
             inpatient.setAdmissionDate(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+        } else if (inpatient.getAdmissionDate().trim().length() <= 10) {
+            inpatient.setAdmissionDate(inpatient.getAdmissionDate().trim() + " " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
         }
         if (inpatient.getStatus() == null || inpatient.getStatus().isEmpty()) {
             inpatient.setStatus("In Ward");
@@ -196,6 +201,27 @@ public class DoctorInpatientService {
             System.err.println("Error creating billing on admit: " + e.getMessage());
         }
 
+        // Update Bed status in beds table if a bed was assigned
+        if (savedAdmission.getBed() != null && !savedAdmission.getBed().isBlank()) {
+            try {
+                int bNum = Integer.parseInt(savedAdmission.getBed().replaceAll("[^0-9]", ""));
+                java.util.Optional<com.hms.Backend.admin.model.Bed> bedOpt = (savedAdmission.getWard() != null)
+                    ? bedRepository.findByWardUnitAndBedNumber(savedAdmission.getWard(), bNum)
+                    : bedRepository.findByBedNumber(bNum);
+                if (bedOpt.isPresent()) {
+                    com.hms.Backend.admin.model.Bed b = bedOpt.get();
+                    b.setStatus("Occupied");
+                    b.setPatientId(savedAdmission.getPatientId());
+                    b.setPatientName(resolvedPatientName);
+                    b.setDoctorId(savedAdmission.getDoctorId());
+                    b.setDoctorName(savedAdmission.getDoctorName());
+                    bedRepository.save(b);
+                }
+            } catch (Exception e) {
+                System.err.println("Error setting bed to Occupied on admit: " + e.getMessage());
+            }
+        }
+
         return savedAdmission;
     }
 
@@ -226,6 +252,27 @@ public class DoctorInpatientService {
             
             dischargedPatientRepository.save(discharged);
             
+            // Free the bed in beds table
+            if (existingAdmission.getBed() != null && !existingAdmission.getBed().isBlank()) {
+                try {
+                    int bNum = Integer.parseInt(existingAdmission.getBed().replaceAll("[^0-9]", ""));
+                    java.util.Optional<com.hms.Backend.admin.model.Bed> bedOpt = (existingAdmission.getWard() != null)
+                        ? bedRepository.findByWardUnitAndBedNumber(existingAdmission.getWard(), bNum)
+                        : bedRepository.findByBedNumber(bNum);
+                    if (bedOpt.isPresent()) {
+                        com.hms.Backend.admin.model.Bed b = bedOpt.get();
+                        b.setStatus("Available");
+                        b.setPatientId(null);
+                        b.setPatientName(null);
+                        b.setDoctorId(null);
+                        b.setDoctorName(null);
+                        bedRepository.save(b);
+                    }
+                } catch (Exception e) {
+                    System.err.println("Error freeing bed on discharge: " + e.getMessage());
+                }
+            }
+
             // 2. Delete from active inpatients table
             repository.delete(existingAdmission);
             

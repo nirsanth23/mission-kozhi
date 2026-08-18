@@ -83,4 +83,47 @@ class MedicineServiceValidationTests {
         assertEquals("Stock batch does not belong to this medicine", exception.getReason());
         verify(medicineStockRepository, never()).save(any(MedicineStock.class));
     }
+
+    @Test
+    void testCreateMedicineContractPriceExceedsSellingPriceThrowsBadRequest() {
+        MedicineDto payload = new MedicineDto();
+        payload.setName("Amoxicillin");
+        payload.setPrice(new java.math.BigDecimal("10.00"));
+        payload.setContractPrice(new java.math.BigDecimal("15.00"));
+
+        when(medicineRepository.findByNameIgnoreCase("Amoxicillin"))
+                .thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            medicineService.createMedicine(payload);
+        });
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Contract price cannot exceed the selling price.", exception.getReason());
+        verify(medicineRepository, never()).save(any(Medicine.class));
+    }
+
+    @Test
+    void testUpdateMedicineContractPriceExceedsSellingPriceThrowsBadRequest() {
+        Long medicineId = 10L;
+        Medicine existingMed = new Medicine();
+        existingMed.setId(medicineId);
+        existingMed.setName("Amoxicillin");
+        existingMed.setPrice(new java.math.BigDecimal("20.00"));
+        existingMed.setContractPrice(new java.math.BigDecimal("15.00"));
+
+        MedicineDto updatePayload = new MedicineDto();
+        updatePayload.setPrice(new java.math.BigDecimal("20.00"));
+        updatePayload.setContractPrice(new java.math.BigDecimal("25.00"));
+
+        when(medicineRepository.findById(medicineId)).thenReturn(Optional.of(existingMed));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> {
+            medicineService.updateMedicine(medicineId, updatePayload);
+        });
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Contract price cannot exceed the selling price.", exception.getReason());
+        verify(medicineRepository, never()).save(any(Medicine.class));
+    }
 }

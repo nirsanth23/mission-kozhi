@@ -14,6 +14,9 @@ public class NurseVitals {
 
     @Column(name = "patient_id")
     private String patientId;
+    
+    @Column(name = "nurse_id")
+    private String nurseId;
 
     @Column(length = 50)
     private String status;

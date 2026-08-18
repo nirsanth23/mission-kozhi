@@ -1,15 +1,25 @@
 import React, { useState, useEffect } from "react";
-import { Scissors, AlertCircle, Clock, Calendar, CheckCircle, ChevronRight, User, History } from "lucide-react";
+import { Scissors, AlertCircle, Clock, Calendar, CheckCircle, ChevronRight, User, History, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import toast from "react-hot-toast";
+import { useNurseProfile } from "../context/NurseProfileContext";
+import HeadNurseSurgeryHistory from "./HeadNurseSurgeryHistory";
 
 export default function SurgeryHistory() {
   const navigate = useNavigate();
+  const { assignmentType } = useNurseProfile();
   const [surgeries, setSurgeries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  const [searchPatient, setSearchPatient] = useState("");
+  const [searchSurgeon, setSearchSurgeon] = useState("");
+
+  if (assignmentType === "HEAD_NURSE") {
+    return <HeadNurseSurgeryHistory />;
+  }
 
   useEffect(() => {
     fetchSurgeries();
@@ -42,21 +52,58 @@ export default function SurgeryHistory() {
     );
   }
 
+  const filteredSurgeries = surgeries.filter(item => {
+    const pName = (item.surgery?.patientName || "").toLowerCase();
+    const pId = (item.surgery?.patientId || "").toLowerCase();
+    const docName = (item.surgery?.doctorName || "").toLowerCase();
+    
+    const matchesPatient = searchPatient === "" || pName.includes(searchPatient.toLowerCase()) || pId.includes(searchPatient.toLowerCase());
+    const matchesSurgeon = searchSurgeon === "" || docName.includes(searchSurgeon.toLowerCase());
+    
+    return matchesPatient && matchesSurgeon;
+  });
+
   return (
     <NurseLayout>
       <div className="flex flex-col gap-6 px-2 py-4 max-w-7xl mx-auto font-[Poppins]">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-black text-[#061E8A] flex items-center gap-2">
               <History size={24} />
-              Completed Surgery History
+              Completed Surgeries
             </h1>
             <p className="text-sm text-gray-500 font-medium mt-1">
-              Historical log of completed operations and nursing records.
+              Completed surgeries for your assigned OT Room today
             </p>
           </div>
         </div>
+        
+        {/* Filters */}
+        {!error && surgeries.length > 0 && (
+          <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+              <input 
+                type="text" 
+                placeholder="Search by Patient Name or ID..." 
+                className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A] transition-all"
+                value={searchPatient}
+                onChange={(e) => setSearchPatient(e.target.value)}
+              />
+            </div>
+            <div className="relative flex-1">
+              <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+              <input 
+                type="text" 
+                placeholder="Search by Surgeon Name..." 
+                className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A] transition-all"
+                value={searchSurgeon}
+                onChange={(e) => setSearchSurgeon(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200 flex items-center gap-3">
@@ -71,11 +118,18 @@ export default function SurgeryHistory() {
               <History size={32} className="text-gray-400" />
             </div>
             <h3 className="text-lg font-bold text-gray-900 mb-2">No Completed Surgeries Found</h3>
-            <p className="text-gray-500 text-sm">There are no completed surgeries available in your scope.</p>
+            <p className="text-gray-500 text-sm">There are no completed surgeries available in your scope for today.</p>
           </div>
         )}
 
-        {!error && surgeries.length > 0 && (
+        {!error && surgeries.length > 0 && filteredSurgeries.length === 0 && (
+          <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center shadow-sm">
+            <h3 className="text-lg font-bold text-gray-900 mb-2">No Matches Found</h3>
+            <p className="text-gray-500 text-sm">Try adjusting your search filters.</p>
+          </div>
+        )}
+
+        {!error && filteredSurgeries.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
              <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm text-gray-600">
@@ -91,7 +145,7 @@ export default function SurgeryHistory() {
                       </tr>
                    </thead>
                    <tbody className="divide-y divide-gray-100">
-                      {surgeries.map((item, idx) => {
+                      {filteredSurgeries.map((item, idx) => {
                          const { surgery, ward } = item;
                          
                          const formatDateTime = (dt) => {

@@ -19,8 +19,22 @@ public class NurseSurgeryController {
     @Autowired
     private NurseSurgeryService nurseSurgeryService;
 
+    @Autowired
+    private com.hms.Backend.nurse.service.NurseContextService nurseContextService;
+
     private String getLoggedInNurseId() {
         return SecurityContextHolder.getContext().getAuthentication().getName();
+    }
+
+    @GetMapping("/dashboard-stats")
+    public ResponseEntity<Map<String, Object>> getOTDashboardStats() {
+        try {
+            String nurseId = getLoggedInNurseId();
+            Map<String, Object> stats = nurseSurgeryService.getOTDashboardStats(nurseId);
+            return ResponseEntity.ok(stats);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        }
     }
 
     @GetMapping("/today")
@@ -59,8 +73,11 @@ public class NurseSurgeryController {
     public ResponseEntity<?> saveRecord(@PathVariable Long surgeryId, @RequestBody SurgeryNursingRecord newRecord) {
         try {
             String nurseId = getLoggedInNurseId();
+            nurseContextService.requireActiveDuty(nurseId);
             SurgeryNursingRecord saved = nurseSurgeryService.saveRecord(surgeryId, nurseId, newRecord);
             return ResponseEntity.ok(saved);
+        } catch (com.hms.Backend.nurse.exception.NurseDutyException | com.hms.Backend.nurse.exception.NurseValidationException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
         }
@@ -70,10 +87,21 @@ public class NurseSurgeryController {
     public ResponseEntity<?> addEvent(@PathVariable Long surgeryId, @RequestBody SurgeryNursingEvent event) {
         try {
             String nurseId = getLoggedInNurseId();
+            nurseContextService.requireActiveDuty(nurseId);
             SurgeryNursingEvent saved = nurseSurgeryService.addEvent(surgeryId, nurseId, event);
             return ResponseEntity.ok(saved);
+        } catch (com.hms.Backend.nurse.exception.NurseDutyException | com.hms.Backend.nurse.exception.NurseValidationException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
         }
+    }
+
+    @ExceptionHandler(com.hms.Backend.nurse.exception.NurseValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleValidationException(com.hms.Backend.nurse.exception.NurseValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                "code", ex.getCode(),
+                "message", ex.getMessage()
+        ));
     }
 }

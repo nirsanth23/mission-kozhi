@@ -388,21 +388,6 @@ export default function AdminSidebar() {
 
 
 
-          {/* Kitchen and Dietary */}
-          <NavLink
-            to="/admin/kitchen"
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                isActive
-                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
-                  : "hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <Utensils size={16} />
-            <span>Kitchen and Dietary</span>
-          </NavLink>
-
           {/* Linen & Laundry service */}
           <NavLink
             to="/admin/laundry"

@@ -46,7 +46,7 @@ public class SupplierController {
     }
 
     @DeleteMapping("/{id}")
-    public void deleteSupplier(@PathVariable Long id) {
-        supplierService.deleteSupplier(id);
+    public void deleteSupplier(@PathVariable Long id, @org.springframework.web.bind.annotation.RequestParam(value = "reason", required = false) String reason) {
+        supplierService.deleteSupplier(id, reason);
     }
 }

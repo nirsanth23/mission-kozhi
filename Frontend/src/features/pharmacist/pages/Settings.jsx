@@ -6,6 +6,7 @@ import { updatePharmacistProfile } from '../api/pharmacistSettingsApi';
 import usePharmacistPreferences from '../hooks/usePharmacistPreferences.js';
 import usePharmacistProfile from '../hooks/usePharmacistProfile.js';
 import { getPharmacistSession, PHARMACIST_PROFILE_SYNC_EVENT } from '../utils/profileUtils.js';
+import Breadcrumbs from '../components/Breadcrumbs.jsx';
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -22,7 +23,7 @@ export default function Settings() {
   const [emailAddress, setEmailAddress] = useState("");
   const [licenseNo, setLicenseNo] = useState("");
   const [profilePicture, setProfilePicture] = useState("");
-  
+
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
@@ -60,7 +61,7 @@ export default function Settings() {
     setLicenseNo(profile.licenseNumber || "");
     setProfilePicture(profile.profilePicture || "");
     setLoadingProfile(false); // assuming profile hook is done
-    
+
     const loadPolicy = async () => {
       try {
         const policy = await getSecurityPolicy();
@@ -230,13 +231,15 @@ export default function Settings() {
   return (
     <div className="flex flex-col gap-6 h-full px-8 py-6 bg-[#F8F9FB] font-['Poppins',sans-serif] overflow-auto animate-in fade-in duration-500 text-left">
       <div className="max-w-6xl mx-auto w-full flex flex-col gap-6">
-        
+
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
-          <span className="hover:text-[#061E8A] cursor-pointer transition-colors" onClick={() => navigate('/pharmacist')}>Dashboard</span>
-          <span>›</span>
-          <span className="text-gray-600 font-semibold">Settings</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Dashboard", to: "/pharmacist" },
+            { label: "Settings" },
+          ]}
+          className="mb-0"
+        />
 
         {/* Title */}
         <div className="flex items-center justify-between">
@@ -252,7 +255,7 @@ export default function Settings() {
         </div>
 
         <div className="flex gap-8 min-h-0">
-          
+
           {/* Sidebar navigation tabs */}
           <div className="w-[220px] flex flex-col gap-2 shrink-0">
             {tabs.map((tab) => {
@@ -261,11 +264,10 @@ export default function Settings() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all cursor-pointer border-none ${
-                    activeTab === tab.id 
-                      ? 'bg-[#061E8A] text-white shadow-md' 
+                  className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all cursor-pointer border-none ${activeTab === tab.id
+                      ? 'bg-[#061E8A] text-white shadow-md'
                       : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
-                  }`}
+                    }`}
                 >
                   <Icon size={18} />
                   {tab.name}
@@ -410,11 +412,10 @@ export default function Settings() {
                     {/* ── SAVE / EDIT BUTTONS ──────────────────────────────────────── */}
                     <div className="px-8 pb-8 text-left">
                       {saveMessage && (
-                        <div className={`mb-3 py-3 px-4 rounded-xl text-[13px] font-medium flex items-center gap-2 ${
-                          saveMessage.includes('successfully')
+                        <div className={`mb-3 py-3 px-4 rounded-xl text-[13px] font-medium flex items-center gap-2 ${saveMessage.includes('successfully')
                             ? 'bg-green-50 text-green-700 border border-green-100'
                             : 'bg-red-50 text-red-700 border border-red-100'
-                        }`}>
+                          }`}>
                           {saveMessage.includes('successfully') ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
                           {saveMessage}
                         </div>
@@ -564,15 +565,15 @@ export default function Settings() {
                           <p className="text-[12px] text-gray-500">Get alerts when stock is low or medicine has expired.</p>
                         </div>
                       </div>
-                      <input 
-                        type="checkbox" 
-                        checked={preferences.notifStockAlerts || false} 
+                      <input
+                        type="checkbox"
+                        checked={preferences.notifStockAlerts || false}
                         onChange={() => {
                           const next = !preferences.notifStockAlerts;
                           setPreferences((prev) => ({ ...prev, notifStockAlerts: next }));
                           savePreferenceValues({ notifStockAlerts: next });
                         }}
-                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" 
+                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5"
                       />
                     </div>
 
@@ -584,15 +585,15 @@ export default function Settings() {
                           <p className="text-[12px] text-gray-500">Notify when new prescriptions arrive in the queue.</p>
                         </div>
                       </div>
-                      <input 
-                        type="checkbox" 
-                        checked={preferences.notifPrescriptionQueue || false} 
+                      <input
+                        type="checkbox"
+                        checked={preferences.notifPrescriptionQueue || false}
                         onChange={() => {
                           const next = !preferences.notifPrescriptionQueue;
                           setPreferences((prev) => ({ ...prev, notifPrescriptionQueue: next }));
                           savePreferenceValues({ notifPrescriptionQueue: next });
-                        }} 
-                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" 
+                        }}
+                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5"
                       />
                     </div>
 
@@ -604,15 +605,15 @@ export default function Settings() {
                           <p className="text-[12px] text-gray-500">Play sounds for urgent pharmacist alerts.</p>
                         </div>
                       </div>
-                      <input 
-                        type="checkbox" 
-                        checked={preferences.notifSound || false} 
+                      <input
+                        type="checkbox"
+                        checked={preferences.notifSound || false}
                         onChange={() => {
                           const next = !preferences.notifSound;
                           setPreferences((prev) => ({ ...prev, notifSound: next }));
                           savePreferenceValues({ notifSound: next });
-                        }} 
-                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" 
+                        }}
+                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5"
                       />
                     </div>
                   </div>
@@ -635,68 +636,60 @@ export default function Settings() {
                     <div className="flex flex-col gap-3">
                       <label className="text-[14px] font-bold text-gray-700">Automatic Session Timeout</label>
                       <p className="text-[13px] text-gray-500 leading-relaxed">To protect sensitive patient data, your session will automatically end after a period of inactivity.</p>
-                      <select
-                        value={sessionTimeout}
-                        onChange={(e) => setSessionTimeout(e.target.value)}
-                        className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 text-[14px] outline-none max-w-xs focus:ring-2 focus:ring-blue-100 transition-all font-medium border-none"
-                      >
-                        <option value="15">15 Minutes</option>
-                        <option value="30">30 Minutes</option>
-                        <option value="60">60 Minutes</option>
-                      </select>
+                      <div className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 max-w-sm transition-all flex items-center">
+                        <span className="text-[14px] font-bold text-gray-700">{policyTimeout} Minutes</span>
+                        <span className="text-[12px] text-gray-500 ml-2">— set by your administrator</span>
+                      </div>
                     </div>
 
-                      <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
-                        <div className="flex gap-4 items-center">
-                          <Shield className="text-[#061E8A]" size={22} />
-                          <div>
-                            <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
-                            <p className="text-[12px] text-gray-500">Security policy configured by administrators.</p>
-                          </div>
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl text-left">
+                      <div className="flex gap-4 items-center">
+                        <Shield className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
+                          <p className="text-[12px] text-gray-550 mt-1 font-semibold">
+                            {profile?.mfaEnabled 
+                              ? "Two-Step Verification: Enabled — required by your organization" 
+                              : "Two-Step Verification: Disabled — contact your administrator"}
+                          </p>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`px-3 py-1 rounded-full text-xs font-bold ${isMfaEnforced ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
-                            {isMfaEnforced ? 'ENFORCED' : 'DISABLED'}
-                          </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-4 border border-gray-100 rounded-2xl p-5 bg-white text-left shadow-sm mt-8">
+                      <div className="flex items-center gap-3">
+                        <Smartphone className="text-[#061E8A]" size={22} />
+                        <div>
+                          <p className="text-[14px] font-bold text-gray-800">Remembered / Trusted Devices</p>
+                          <p className="text-[12px] text-gray-550">Devices that skip the MFA prompt when logging in.</p>
                         </div>
                       </div>
 
-                    
-
-                    <div className="flex flex-col gap-4 border border-gray-100 rounded-2xl p-5 bg-white text-left shadow-sm mt-8">
-                          <div className="flex items-center gap-3">
-                            <Smartphone className="text-[#061E8A]" size={22} />
-                            <div>
-                              <p className="text-[14px] font-bold text-gray-800">Remembered / Trusted Devices</p>
-                              <p className="text-[12px] text-gray-550">Devices that skip the MFA prompt when logging in.</p>
+                      {loadingDevices ? (
+                        <p className="text-sm text-gray-500 animate-pulse">Loading trusted devices...</p>
+                      ) : trustedDevices.length === 0 ? (
+                        <p className="text-xs text-gray-450 italic">No trusted devices registered.</p>
+                      ) : (
+                        <div className="flex flex-col gap-3 mt-2">
+                          {trustedDevices.map((device) => (
+                            <div key={device.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                              <div className="flex flex-col gap-0.5">
+                                <p className="text-[13px] font-bold text-gray-800">{device.deviceLabel || 'Unknown Device'}</p>
+                                <p className="text-[11px] text-gray-500">
+                                  IP: {device.lastUsedIp || 'N/A'} • Expires: {device.expiresAt ? new Date(device.expiresAt).toLocaleDateString() : 'N/A'}
+                                </p>
+                              </div>
+                              <button
+                                onClick={() => handleRevokeDevice(device.id)}
+                                className="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border-none cursor-pointer"
+                              >
+                                Remove
+                              </button>
                             </div>
-                          </div>
-
-                          {loadingDevices ? (
-                            <p className="text-sm text-gray-500 animate-pulse">Loading trusted devices...</p>
-                          ) : trustedDevices.length === 0 ? (
-                            <p className="text-xs text-gray-450 italic">No trusted devices registered.</p>
-                          ) : (
-                            <div className="flex flex-col gap-3 mt-2">
-                              {trustedDevices.map((device) => (
-                                <div key={device.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
-                                  <div className="flex flex-col gap-0.5">
-                                    <p className="text-[13px] font-bold text-gray-800">{device.deviceLabel || 'Unknown Device'}</p>
-                                    <p className="text-[11px] text-gray-500">
-                                      IP: {device.lastUsedIp || 'N/A'} • Expires: {device.expiresAt ? new Date(device.expiresAt).toLocaleDateString() : 'N/A'}
-                                    </p>
-                                  </div>
-                                  <button
-                                    onClick={() => handleRevokeDevice(device.id)}
-                                    className="bg-red-50 hover:bg-red-100 text-red-600 font-bold px-3 py-1.5 rounded-lg text-xs transition-colors border-none cursor-pointer"
-                                  >
-                                    Remove
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                          ))}
                         </div>
+                      )}
+                    </div>
 
                     <div className="p-5 bg-blue-50/50 rounded-2xl flex gap-4 items-start border border-blue-100">
                       <History className="text-[#355B85] mt-1 shrink-0" size={20} />

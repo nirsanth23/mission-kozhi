@@ -171,6 +171,11 @@ export default function AddNewMedicine() {
       return;
     }
 
+    if (Number(contractPriceResult.value) > Number(priceResult.value)) {
+      setError("Contract price cannot exceed the selling price.");
+      return;
+    }
+
     const today = new Date().toISOString().split("T")[0];
 
     if (form.manufactureDate && form.manufactureDate > today) {

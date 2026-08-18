@@ -5,7 +5,9 @@ import { getServices, getMyServiceCharges, createServiceCharge, createBatchServi
 import { updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
-import Swal from 'sweetalert2';
+import NurseDutyBlock from "../components/NurseDutyBlock";
+import toast from 'react-hot-toast';
+import AdminConfirmModal from '../../admin/components/AdminConfirmModal';
 
 export default function NurseServiceCharges() {
   const location = useLocation();
@@ -14,7 +16,7 @@ export default function NurseServiceCharges() {
   const initialPatientId = query.get("patientId") || "";
   const dressingRequestId = query.get("dressingRequestId") || null;
 
-  const { profile, assignmentType } = useNurseProfile();
+  const {  profile, assignmentType , nurseContext } = useNurseProfile();
   const role = assignmentType?.toUpperCase() || 'STAFF_NURSE';
 
   // Determine allowed tabs based on role
@@ -35,6 +37,7 @@ export default function NurseServiceCharges() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState('');
+  const [confirmCartModal, setConfirmCartModal] = useState(false);
 
   // Sync active tab when role loads
   useEffect(() => {
@@ -148,6 +151,7 @@ export default function NurseServiceCharges() {
 
   const handleSubmitCart = async () => {
     if (cart.length === 0) return;
+    setConfirmCartModal(false);
     setSubmitting(true);
     setError(null);
     setSuccess('');
@@ -162,13 +166,8 @@ export default function NurseServiceCharges() {
 
       await createBatchServiceCharges(payload);
       
-      Swal.fire({
-        icon: 'success',
-        title: 'Charges Submitted',
-        text: 'All service charges have been submitted and sent to Receptionist Billing.',
-        timer: 2000,
-        showConfirmButton: false
-      });
+      toast.success('All service charges have been submitted and sent to Receptionist Billing.');
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
 
       setSuccess('All service charges successfully recorded.');
       setCart([]);
@@ -176,28 +175,7 @@ export default function NurseServiceCharges() {
     } catch (err) {
       console.error(err);
       setError('Failed to submit service charges.');
-      Swal.fire('Error', 'Failed to submit service charges', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCompleteDressing = async () => {
-    try {
-      setSubmitting(true);
-      await updateDressingRequestStatus(dressingRequestId, 'Completed');
-      Swal.fire({
-        icon: 'success',
-        title: 'Dressing Completed',
-        text: 'The dressing request has been successfully completed.',
-        timer: 1500,
-        showConfirmButton: false
-      });
-      setTimeout(() => {
-        navigate('/nurse/dressing-requests');
-      }, 1500);
-    } catch (error) {
-      Swal.fire('Error', 'Failed to complete dressing request', 'error');
+      toast.error('Failed to submit service charges');
     } finally {
       setSubmitting(false);
     }
@@ -221,16 +199,6 @@ export default function NurseServiceCharges() {
             </p>
           </div>
 
-          {dressingRequestId && (
-            <button
-              onClick={handleCompleteDressing}
-              disabled={submitting}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-2.5 px-5 rounded-xl flex items-center gap-2 transition-all shadow-sm disabled:opacity-50"
-            >
-              <CheckCircle2 size={18} />
-              Complete Dressing Request
-            </button>
-          )}
         </div>
 
         {/* ================= NOTIFICATIONS ================= */}
@@ -524,7 +492,7 @@ export default function NurseServiceCharges() {
 
                     <div className="flex justify-end mt-4">
                       <button
-                        onClick={handleSubmitCart}
+                        onClick={() => setConfirmCartModal(true)}
                         disabled={submitting}
                         className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 px-7 rounded-xl flex items-center gap-2 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       >
@@ -666,6 +634,19 @@ export default function NurseServiceCharges() {
           </>
         )}
       </div>
+
+      {/* Cart submit confirmation modal */}
+      <AdminConfirmModal
+        open={confirmCartModal}
+        title="Post Service Charges?"
+        message={`You are about to post ${cart.length} service charge${cart.length !== 1 ? 's' : ''} totalling $${cart.reduce((s, i) => s + i.total, 0).toFixed(2)} to the patient billing system. This action cannot be undone.`}
+        confirmText="Post Charges"
+        cancelText="Review Cart"
+        iconType="question"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20"
+        onConfirm={handleSubmitCart}
+        onCancel={() => setConfirmCartModal(false)}
+      />
     </NurseLayout>
   );
 }

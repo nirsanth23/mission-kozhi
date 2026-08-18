@@ -24,7 +24,6 @@ public class AdminBillingController {
     }
 
     @GetMapping("/dashboard")
-    @Auditable(action = "VIEW", module = "Billing")
     public ResponseEntity<AdminBillingDashboardDto> getDashboardStats() {
         return ResponseEntity.ok(billingService.getDashboardStats());
     }

@@ -1870,16 +1870,16 @@ export default function PatientRegistration() {
             </div>
 
             {/* Registered Patients Table */}
-            <div className="overflow-y-auto flex-1 my-4 border border-slate-200 rounded-xl">
+            <div className="overflow-y-auto flex-1 my-3 border border-slate-200 rounded-xl max-h-[520px]">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-50 z-10">
-                  <tr>
-                    <th className="py-3 px-4">Patient ID</th>
-                    <th className="py-3 px-4">Patient Name</th>
-                    <th className="py-3 px-4">Contact Number</th>
-                    <th className="py-3 px-4">Email Address</th>
-                    <th className="py-3 px-4">Registered Date</th>
-                    <th className="py-3 px-4 text-center">Action</th>
+                  <tr className="h-[40px]">
+                    <th className="py-2.5 px-4">Patient ID</th>
+                    <th className="py-2.5 px-4">Patient Name</th>
+                    <th className="py-2.5 px-4">Contact Number</th>
+                    <th className="py-2.5 px-4">Email Address</th>
+                    <th className="py-2.5 px-4">Registered Date</th>
+                    <th className="py-2.5 px-4 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
@@ -1898,13 +1898,13 @@ export default function PatientRegistration() {
                       const regDate = patient.createdAt ? new Date(patient.createdAt).toISOString().split("T")[0] : (patient.registeredDate || new Date().toISOString().split("T")[0]);
 
                       return (
-                        <tr key={patient.id || patient.patientId || idx} className="hover:bg-blue-50/30 transition-colors">
-                          <td className="py-3 px-4 font-bold text-[#061E8A]">{pId}</td>
-                          <td className="py-3 px-4 font-semibold text-slate-900">{pName}</td>
-                          <td className="py-3 px-4 font-medium text-slate-700">{contact}</td>
-                          <td className="py-3 px-4 font-medium text-slate-600 truncate max-w-[180px]">{email}</td>
-                          <td className="py-3 px-4 font-medium text-slate-600">{regDate}</td>
-                          <td className="py-3 px-4 text-center">
+                        <tr key={patient.id || patient.patientId || idx} className="hover:bg-blue-50/30 transition-colors h-[48px]">
+                          <td className="py-2 px-4 font-bold text-[#061E8A]">{pId}</td>
+                          <td className="py-2 px-4 font-semibold text-slate-900">{pName}</td>
+                          <td className="py-2 px-4 font-medium text-slate-700">{contact}</td>
+                          <td className="py-2 px-4 font-medium text-slate-600 truncate max-w-[180px]">{email}</td>
+                          <td className="py-2 px-4 font-medium text-slate-600">{regDate}</td>
+                          <td className="py-2 px-4 text-center">
                             <div className="flex items-center justify-center gap-1.5 relative">
                               {/* 1. Eye Icon: View Full Registration Details */}
                               <button

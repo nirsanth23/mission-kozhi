@@ -55,6 +55,9 @@ public class NursePatientController {
     private NurseNotificationRepository nurseNotificationRepository;
 
     @Autowired
+    private com.hms.Backend.nurse.service.NurseContextService nurseContextService;
+
+    @Autowired
     private NurseTransferRepository nurseTransferRepository;
 
     @Autowired
@@ -161,8 +164,43 @@ public class NursePatientController {
     }
 
     @PostMapping("/daily-notes")
-    public ResponseEntity<NurseDailyNote> createDailyNote(@RequestBody NurseDailyNote note) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(nurseDailyNoteRepository.save(note));
+    public ResponseEntity<?> createDailyNote(@RequestBody NurseDailyNote note, Principal principal) {
+        // Enforce active duty
+        if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+            nurseContextService.requireActiveDuty(principal.getName());
+        }
+
+        // Derive canonical context from authenticated principal
+        if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+            try {
+                com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(principal.getName());
+                note.setNurseId(context.getNurseId());
+                note.setNurseName(context.getNurseName());
+                note.setWardBed(context.getAssignedWardCode());
+            } catch (Exception e) {
+                // If context resolution fails, we still set the nurseId to the principal name
+                note.setNurseId(principal.getName());
+            }
+        }
+        
+        // Enforce backend timestamp
+        note.setCreatedAt(java.time.LocalDateTime.now());
+        
+        // Sanitize rich text HTML content
+        String sanitizedContent = com.hms.Backend.util.HtmlSanitizerUtil.sanitize(note.getNoteContent());
+        
+        // Reject if sanitized content is completely empty (e.g. only malicious scripts were submitted)
+        String strippedText = sanitizedContent != null ? sanitizedContent.replaceAll("<[^>]*>", "").replace("&nbsp;", "") : "";
+        // Remove all whitespaces, tabs, newlines, and zero-width invisible characters
+        strippedText = strippedText.replaceAll("[\\s\\u200B\\u200C\\u200D\\uFEFF]+", "");
+        
+        if (strippedText.isEmpty()) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.BAD_REQUEST).body("Invalid or empty note content after sanitization.");
+        }
+        
+        note.setNoteContent(sanitizedContent);
+
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(nurseDailyNoteRepository.save(note));
     }
 
     // ======= NOTIFICATIONS ENDPOINT (all notifications, no nurseId filter) =======
@@ -203,11 +241,70 @@ public class NursePatientController {
     }
 
     @PostMapping("/vitals")
-    public ResponseEntity<NurseVitals> addVitals(@RequestBody NurseVitals vitals) {
+    public ResponseEntity<?> addVitals(@RequestBody NurseVitals vitals, Principal principal) {
         if (vitals == null || vitals.getPatientId() == null) {
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid payload or missing patientId."));
         }
         
+        if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+            nurseContextService.requireActiveDuty(principal.getName());
+        }
+        
+        // 1. Audit trail
+        if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+            vitals.setNurseId(principal.getName());
+        }
+
+        // 2. Validation (Optional fields but if provided, must be in range)
+        if (vitals.getTemperature() != null && !vitals.getTemperature().trim().isEmpty()) {
+            try {
+                float temp = Float.parseFloat(vitals.getTemperature());
+                if (temp < 90 || temp > 110) return ResponseEntity.badRequest().body(Map.of("message", "Temperature must be between 90 and 110 °F."));
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Invalid temperature value."));
+            }
+        }
+        
+        if (vitals.getHeartRate() != null && !vitals.getHeartRate().trim().isEmpty()) {
+            try {
+                int hr = Integer.parseInt(vitals.getHeartRate());
+                if (hr < 30 || hr > 220) return ResponseEntity.badRequest().body(Map.of("message", "Pulse rate must be between 30 and 220 bpm."));
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Invalid pulse rate."));
+            }
+        }
+
+        if (vitals.getGlucose() != null && !vitals.getGlucose().trim().isEmpty()) {
+            try {
+                float glucose = Float.parseFloat(vitals.getGlucose());
+                if (glucose < 40 || glucose > 600) return ResponseEntity.badRequest().body(Map.of("message", "Blood glucose must be between 40 and 600 mg/dL."));
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Invalid glucose value."));
+            }
+        }
+
+        if (vitals.getSpo2() != null && !vitals.getSpo2().trim().isEmpty()) {
+            try {
+                float spo2 = Float.parseFloat(vitals.getSpo2());
+                if (spo2 < 50 || spo2 > 100) return ResponseEntity.badRequest().body(Map.of("message", "SPO2 must be between 50 and 100 %."));
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Invalid SPO2 value."));
+            }
+        }
+
+        if (vitals.getBloodPressure() != null && !vitals.getBloodPressure().trim().isEmpty()) {
+            String bp = vitals.getBloodPressure().trim();
+            if (!bp.matches("^\\d{2,3}/\\d{2,3}$")) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Blood pressure must be in SYS/DIA format (e.g., 120/80)."));
+            }
+            String[] parts = bp.split("/");
+            int sys = Integer.parseInt(parts[0]);
+            int dia = Integer.parseInt(parts[1]);
+            if (sys < 70 || sys > 250 || dia < 40 || dia > 150) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Invalid blood pressure range."));
+            }
+        }
+
         NurseVitals savedVitals = nurseVitalsRepository.save(vitals);
         
         // Sync status to the global DoctorInpatient record
@@ -258,7 +355,10 @@ public class NursePatientController {
     }
 
     @PostMapping("/notes")
-    public ResponseEntity<NurseDailyNote> addNote(@RequestBody NurseDailyNote note) {
+    public ResponseEntity<NurseDailyNote> addNote(@RequestBody NurseDailyNote note, Principal principal) {
+        if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+            nurseContextService.requireActiveDuty(principal.getName());
+        }
         if (note == null || note.getPatientId() == null) {
             return ResponseEntity.badRequest().build();
         }
@@ -434,15 +534,23 @@ public class NursePatientController {
             toSave = checklist;
         }
 
+        // Security Fix: Nurses are NO LONGER permitted to execute physical discharge.
+        // Force the value to false so it does not persist a misleading state.
+        toSave.setPhysicalDischarge(false);
+        toSave.setPhysicalDischargeBy(null);
+        toSave.setPhysicalDischargeAt(null);
+
         DischargeChecklist saved = dischargeChecklistRepository.save(toSave);
 
-        // If physical discharge is completed, trigger discharge in Inpatient database
-        if (Boolean.TRUE.equals(saved.getPhysicalDischarge())) {
-            Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(saved.getPatientId(), "DISCHARGED");
-            if (inpatientOpt.isPresent()) {
-                inpatientService.dischargeInpatient(inpatientOpt.get().getId());
-            }
-        }
+        // Security Fix: Nurses are NO LONGER permitted to execute physical discharge.
+        // Physical discharge must be handled by Receptionist/Admin via Doctor's order.
+        // The frontend checkbox only records the checklist status.
+        // if (Boolean.TRUE.equals(saved.getPhysicalDischarge())) {
+        //     Optional<Inpatient> inpatientOpt = inpatientRepository.findFirstByPatientIdAndStatusNotOrderByCreatedAtDesc(saved.getPatientId(), "DISCHARGED");
+        //     if (inpatientOpt.isPresent()) {
+        //         inpatientService.dischargeInpatient(inpatientOpt.get().getId());
+        //     }
+        // }
 
         return ResponseEntity.ok(saved);
     }
@@ -676,16 +784,52 @@ public class NursePatientController {
 
    
     @PutMapping("/patients/{patientId}/assign-bed")
-    public ResponseEntity<?> assignBedToPatient(@PathVariable String patientId, @RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> assignBedToPatient(
+            @PathVariable String patientId,
+            @RequestBody Map<String, String> payload,
+            @RequestHeader(value = "Authorization", required = false) String token,
+            Principal principal) {
         try {
+            if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+                nurseContextService.requireActiveDuty(principal.getName());
+            }
+
             String bedNumber = payload.get("bed");
             if (bedNumber == null || bedNumber.trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Bed number is required"));
             }
-            nursePatientService.assignBedToPatient(patientId, bedNumber);
+            nursePatientService.assignBedToPatient(patientId, bedNumber, token);
             return ResponseEntity.ok(Map.of("message", "Bed assigned successfully"));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (com.hms.Backend.nurse.exception.NurseDutyException e) {
+            throw e;
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/patients/{patientId}/move-bed")
+    public ResponseEntity<?> moveBedWithinWard(
+            @PathVariable String patientId,
+            @RequestBody Map<String, String> payload,
+            @RequestHeader(value = "Authorization", required = false) String token,
+            Principal principal) {
+        try {
+            if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
+                nurseContextService.requireActiveDuty(principal.getName());
+            }
+
+            String toBed = payload.get("toBed");
+            if (toBed == null || toBed.trim().isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Destination bed is required"));
+            }
+            nursePatientService.moveBedWithinWard(patientId, toBed, token);
+            return ResponseEntity.ok(Map.of("message", "Patient moved successfully"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (com.hms.Backend.nurse.exception.NurseDutyException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", e.getMessage()));
         }

@@ -1,5 +1,6 @@
 package com.hms.Backend.pharmacist.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -156,6 +157,14 @@ public class MedicineService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Medicine with this name already exists. Please add a new stock batch instead."
+            );
+        }
+
+        if (payload.getPrice() != null && payload.getContractPrice() != null
+                && payload.getContractPrice().compareTo(payload.getPrice()) > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Contract price cannot exceed the selling price."
             );
         }
 
@@ -370,6 +379,16 @@ public class MedicineService {
     public MedicineDto updateMedicine(Long id, MedicineDto payload) {
         Medicine existing = medicineRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medicine not found"));
+
+        BigDecimal targetPrice = payload.getPrice() != null ? payload.getPrice() : existing.getPrice();
+        BigDecimal targetContractPrice = payload.getContractPrice() != null ? payload.getContractPrice() : existing.getContractPrice();
+        if (targetPrice != null && targetContractPrice != null && targetContractPrice.compareTo(targetPrice) > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Contract price cannot exceed the selling price."
+            );
+        }
+
         existing.setSku((payload.getSku() == null || payload.getSku().trim().isEmpty()) ? existing.getSku() : payload.getSku().trim());
         existing.setName(payload.getName());
         existing.setGroup(payload.getGroup());

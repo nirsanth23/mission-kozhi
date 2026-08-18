@@ -76,7 +76,7 @@ const DEFAULT_CONFIG = {
 };
 
 // ── Info card ─────────────────────────────────────────────────────────────────
-function InfoCard({ icon, label, value, mono = false, editableKey = null, isEditing = false, editForm = {}, setEditForm = null, readOnly = false }) {
+function InfoCard({ icon, label, value, mono = false, editableKey = null, isEditing = false, editForm = {}, setEditForm = null, readOnly = false, maxLength }) {
   const isEditable = isEditing && editableKey && !readOnly;
 
   const handleChange = (e) => {
@@ -101,6 +101,7 @@ function InfoCard({ icon, label, value, mono = false, editableKey = null, isEdit
             className="w-full text-[13.5px] font-semibold text-gray-800 bg-white border border-gray-250 rounded px-2.5 py-1 focus:outline-none focus:border-[#0A1B44] transition-colors"
             value={editForm[editableKey] || ""}
             onChange={handleChange}
+            maxLength={maxLength}
           />
         ) : (
           <div className="flex items-center justify-between group">
@@ -417,8 +418,100 @@ const UserProfile = () => {
         setSavingEdit(false);
         try {
           await sendOtp(editForm.email);
-          setEmailOtpModal({ open: true, email: editForm.email, otp: "", profilePicUrl });
-          return;
+          let resendTimer = 60;
+          let expiryTimer = 300;
+          let swalTimerInterval;
+
+          const formatTime = (seconds) => {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+          };
+
+          window.handleSwalResendOtp = async () => {
+            if (resendTimer > 0) return;
+            try {
+              const btn = document.getElementById('swal-resend-btn');
+              if (btn) btn.innerText = 'Sending...';
+              await sendOtp(editForm.email);
+              resendTimer = 60;
+              expiryTimer = 300;
+            } catch (err) {
+              console.error("Failed to resend OTP", err);
+            }
+          };
+
+          const updateTimers = () => {
+             const resendBtn = document.getElementById('swal-resend-btn');
+             const expiryText = document.getElementById('swal-expiry-text');
+             if (resendBtn && resendTimer > 0) {
+                 resendBtn.innerText = `Resend in ${resendTimer}s`;
+                 resendBtn.disabled = true;
+                 resendBtn.style.cursor = 'not-allowed';
+             } else if (resendBtn) {
+                 resendBtn.innerText = 'Resend OTP';
+                 resendBtn.disabled = false;
+                 resendBtn.style.cursor = 'pointer';
+             }
+             if (expiryText) {
+                 expiryText.innerText = expiryTimer > 0 ? `Expires in ${formatTime(expiryTimer)}` : 'OTP Expired';
+             }
+          };
+
+          const { isConfirmed } = await Swal.fire({
+            title: 'Verify New Email',
+            html: `We sent a 6-digit verification code to <b>${editForm.email}</b>.<br/>Please enter it below to authorize this change.<br/>
+                   <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-top: 15px;">
+                      <span id="swal-expiry-text" style="color: #ef4444; font-weight: bold;">Expires in 05:00</span>
+                      <button id="swal-resend-btn" onclick="window.handleSwalResendOtp()" type="button" disabled style="padding: 4px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; cursor: not-allowed; font-weight: 600; color: #0A1B44;">Resend in 60s</button>
+                   </div>`,
+            input: 'text',
+            inputAttributes: {
+              maxlength: 6,
+              autocapitalize: 'off',
+              autocorrect: 'off',
+              placeholder: '123456'
+            },
+            didOpen: () => {
+                updateTimers();
+                swalTimerInterval = setInterval(() => {
+                   if (resendTimer > 0) resendTimer--;
+                   if (expiryTimer > 0) expiryTimer--;
+                   updateTimers();
+                }, 1000);
+            },
+            willClose: () => {
+                clearInterval(swalTimerInterval);
+                delete window.handleSwalResendOtp;
+            },
+            showCancelButton: true,
+            confirmButtonText: 'Verify & Save',
+            showLoaderOnConfirm: true,
+            confirmButtonColor: '#0A1B44',
+            preConfirm: async (otpInput) => {
+              if (!otpInput) {
+                Swal.showValidationMessage('Please enter the OTP');
+                return false;
+              }
+              if (expiryTimer === 0) {
+                Swal.showValidationMessage('OTP has expired. Please resend.');
+                return false;
+              }
+              try {
+                await verifyOtp(editForm.email, otpInput);
+                return true;
+              } catch (error) {
+                Swal.showValidationMessage(error.response?.data?.error || 'Invalid OTP');
+                return false;
+              }
+            },
+            allowOutsideClick: () => !Swal.isLoading()
+          });
+
+          if (!isConfirmed) {
+            return; // Admin cancelled the OTP prompt
+          }
+          setSavingEdit(true); // Resume saving state
         } catch (error) {
           toast.error(error.response?.data?.error || 'Failed to send OTP to the new email address.');
           return;
@@ -615,7 +708,7 @@ const UserProfile = () => {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <InfoCard icon={<Mail size={14} />} label="Email Address" value={user?.email} editableKey="email" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
-                    <InfoCard icon={<Phone size={14} />} label="Phone Number" value={user?.phoneCode ? `${user.phoneCode} ${user.phone}` : user?.phone} editableKey="phone" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} />
+                    <InfoCard icon={<Phone size={14} />} label="Phone Number" value={user?.phoneCode ? `${user.phoneCode} ${user.phone}` : user?.phone} editableKey="phone" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} maxLength={10} />
                     <InfoCard icon={<Calendar size={14} />} label="Date of Birth" value={user?.dob ? formatDate(user.dob) : "—"} editableKey="dob" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                     <InfoCard icon={<CreditCard size={14} />} label="NIC Number" value={user?.nic} mono editableKey="nic" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                     <div className="sm:col-span-2">

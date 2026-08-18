@@ -3,19 +3,24 @@ import { useNavigate } from 'react-router-dom';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import { getOutpatientDressingRequests, updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import NurseLayout from '../component/layout/NurseLayout';
+import NurseDutyBlock from "../components/NurseDutyBlock";
 import { ClipboardList, Clock, CheckCircle, ChevronRight, User, Stethoscope, FileText, Activity, DollarSign } from 'lucide-react';
-import Swal from 'sweetalert2';
+import toast from 'react-hot-toast';
+import AdminConfirmModal from '../../admin/components/AdminConfirmModal';
 
 export default function NurseOutpatientDressing() {
   const navigate = useNavigate();
-  const { profile, assignedWardCode } = useNurseProfile();
+  const {  profile, assignedWardCode , nurseContext } = useNurseProfile();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, requestId: null });
+  const [confirmCompleteModal, setConfirmCompleteModal] = useState({ isOpen: false, request: null });
 
   // Fallback to "Dressing-109" if undefined for testing, but typically assignedWard or assignedWardCode
   const roomName = assignedWardCode || "Dressing/Wound Care unit";
 
   useEffect(() => {
+    if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') return;
     fetchRequests();
   }, [roomName]);
 
@@ -33,20 +38,19 @@ export default function NurseOutpatientDressing() {
     }
   };
 
+  const dispatchNotification = () => window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
+
   const handleAccept = async (id) => {
     try {
       await updateDressingRequestStatus(id, 'Accepted');
       // Update local state
       setRequests(requests.map(req => req.id === id ? { ...req, status: 'Accepted' } : req));
-      Swal.fire({
-        icon: 'success',
-        title: 'Request Accepted',
-        text: 'You can now view the full details and proceed with the dressing.',
-        timer: 2000,
-        showConfirmButton: false
-      });
+      toast.success('Request Accepted');
+      dispatchNotification();
+      setConfirmModal({ isOpen: false, requestId: null });
     } catch (error) {
-      Swal.fire('Error', 'Failed to accept request', 'error');
+      toast.error(error.response?.data?.message || 'Failed to accept request');
+      setConfirmModal({ isOpen: false, requestId: null });
     }
   };
 
@@ -55,15 +59,12 @@ export default function NurseOutpatientDressing() {
       await updateDressingRequestStatus(request.id, 'Completed');
       // Update local state to remove from accepted list
       setRequests(requests.filter(req => req.id !== request.id));
-      Swal.fire({
-        icon: 'success',
-        title: 'Dressing Completed',
-        text: 'The dressing request has been successfully completed.',
-        timer: 1500,
-        showConfirmButton: false
-      });
+      toast.success('Dressing Completed');
+      dispatchNotification();
+      setConfirmCompleteModal({ isOpen: false, request: null });
     } catch (error) {
-      Swal.fire('Error', 'Failed to complete request', 'error');
+      toast.error('Failed to complete request');
+      setConfirmCompleteModal({ isOpen: false, request: null });
     }
   };
 
@@ -73,6 +74,9 @@ export default function NurseOutpatientDressing() {
 
   const pendingRequests = requests.filter(r => r.status === 'Pending');
   const acceptedRequests = requests.filter(r => r.status === 'Accepted');
+  if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { return <NurseLayout><div className="p-8 max-w-7xl mx-auto space-y-6"><NurseDutyBlock /></div></NurseLayout>; }
+
+
 
   return (
     <NurseLayout>
@@ -158,13 +162,20 @@ export default function NurseOutpatientDressing() {
                         )}
                       </div>
 
-                        <div className="flex justify-end">
+                        <div className="flex justify-end gap-3 mt-4">
                           <button 
                             onClick={() => handleAddCharges(req)}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-bold flex items-center gap-2 transition-colors shadow-sm"
+                            className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors shadow-sm"
                           >
                             <DollarSign size={18} />
                             Add Charges
+                          </button>
+                          <button 
+                            onClick={() => setConfirmCompleteModal({ isOpen: true, request: req })}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors shadow-sm"
+                          >
+                            <CheckCircle size={18} />
+                            Complete
                           </button>
                         </div>
                     </div>
@@ -215,7 +226,7 @@ export default function NurseOutpatientDressing() {
                       </div>
 
                       <button 
-                        onClick={() => handleAccept(req.id)}
+                        onClick={() => setConfirmModal({ isOpen: true, requestId: req.id })}
                         className="w-full bg-[#061E8A] hover:bg-[#041566] text-white py-2.5 rounded-lg font-bold transition-colors"
                       >
                         Accept Request
@@ -229,6 +240,28 @@ export default function NurseOutpatientDressing() {
           </div>
         )}
       </div>
+
+      <AdminConfirmModal
+        open={confirmModal.isOpen}
+        onCancel={() => setConfirmModal({ isOpen: false, requestId: null })}
+        onConfirm={() => handleAccept(confirmModal.requestId)}
+        title="Accept Dressing Request"
+        message="Are you sure you want to accept this request? You will be responsible for completing it."
+        confirmText="Accept"
+        iconType="question"
+        confirmColor="bg-[#061E8A] hover:bg-[#041566] focus:ring-blue-500/20"
+      />
+
+      <AdminConfirmModal
+        open={confirmCompleteModal.isOpen}
+        onCancel={() => setConfirmCompleteModal({ isOpen: false, request: null })}
+        onConfirm={() => handleComplete(confirmCompleteModal.request)}
+        title="Complete Dressing Request"
+        message="Are you sure you want to mark this dressing request as complete? The patient will be removed from the active queue."
+        confirmText="Complete"
+        iconType="success"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20"
+      />
     </NurseLayout>
   );
 }

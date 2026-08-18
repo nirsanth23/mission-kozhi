@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMedicineGroups } from "../context/MedicineGroupContext";
 import { FolderPlus, Save, X, Info, ArrowLeft } from "lucide-react";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function AddNewGroup() {
   const navigate = useNavigate();
@@ -48,13 +49,14 @@ export default function AddNewGroup() {
         {/* Navigation Breadcrumbs & Header */}
         <div className="mb-8 flex items-center justify-between">
           <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
-              <Link to="/inventory" className="hover:text-[#061E8A] transition-colors">Inventory</Link>
-              <span>/</span>
-              <Link to="/medicine-groups" className="hover:text-[#061E8A] transition-colors">Medicine Groups</Link>
-              <span>/</span>
-              <span className="text-slate-600">Add New Group</span>
-            </div>
+            <Breadcrumbs
+              items={[
+                { label: "Inventory", to: "/inventory" },
+                { label: "Medicine Groups", to: "/medicine-groups" },
+                { label: "Add New Group" },
+              ]}
+              className="mb-0"
+            />
             <h1 className="text-2xl font-extrabold text-slate-900 flex items-center gap-3">
               <button
                 type="button"

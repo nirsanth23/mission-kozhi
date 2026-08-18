@@ -36,6 +36,20 @@ public class DatabaseSchemaRepairRunner implements CommandLineRunner {
             
             log.info("Checking and adding day column to doctor_duty_ward table...");
             jdbcTemplate.execute("ALTER TABLE doctor_duty_ward ADD COLUMN IF NOT EXISTS day VARCHAR(50)");
+
+            // Restore any surgery status back to Scheduled if mistakenly marked Admitted
+            jdbcTemplate.execute("UPDATE surgeries SET status = 'Scheduled' WHERE LOWER(status) = 'admitted'");
+
+            // Auto-cancel past scheduled appointments
+            String todayStr = java.time.LocalDate.now().toString();
+            jdbcTemplate.execute("UPDATE appointments SET status = 'Cancelled' WHERE LOWER(status) = 'scheduled' AND appointment_date < '" + todayStr + "'");
+            
+            // Fix nurse shift times in admin_duty_schedule_shift: Morning Shift -> 12:00 AM - 12:00 PM, Night Shift -> 12:00 PM - 12:00 AM
+            jdbcTemplate.execute("UPDATE admin_duty_schedule_shift SET start_time = '12:00 AM', end_time = '12:00 PM' WHERE (shift_label = 'Morning Shift' OR shift_label = 'Day Shift') AND (start_time = '06:00 AM' OR start_time = '6:00 AM')");
+            jdbcTemplate.execute("UPDATE admin_duty_schedule_shift SET start_time = '12:00 PM', end_time = '12:00 AM' WHERE shift_label = 'Night Shift' AND (start_time = '06:00 PM' OR start_time = '6:00 PM')");
+
+            // Clean up any test records
+            jdbcTemplate.execute("DELETE FROM receptionist_inpatient_admission WHERE patient_id IN ('PX-99280', 'PX-99281', 'PX-99282', 'PX-99283', 'PX-99284', 'PX-99285', 'PX-99286', 'PX-99287', 'PX-99288', 'PX-99289')");
             
         } catch (Exception e) {
             log.warn("Database repair alert: " + e.getMessage());
