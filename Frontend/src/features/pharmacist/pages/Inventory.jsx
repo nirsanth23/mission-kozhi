@@ -1538,7 +1538,7 @@ function SuppliersTab() {
       <ConfirmDeleteModal
         open={!!deleteTarget}
         title={deleteTarget ? `Delete ${deleteTarget.name}` : "Delete Supplier"}
-        message={deleteTarget ? `Remove “${deleteTarget.name}” from suppliers? This action cannot be undone.` : undefined}
+        message={deleteTarget ? `Remove “${deleteTarget.name}” from active suppliers? The record will be archived while preserving historical inventory data.` : undefined}
         onConfirm={handleDeleteConfirmed}
         onCancel={() => setDeleteTarget(null)}
       />

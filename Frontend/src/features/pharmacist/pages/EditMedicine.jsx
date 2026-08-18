@@ -130,6 +130,13 @@ export default function EditMedicine() {
       }
     }
 
+    const priceVal = Number(form.price ?? 0);
+    const contractPriceVal = form.contractPrice === "" || form.contractPrice === null || form.contractPrice === undefined ? null : Number(form.contractPrice);
+    if (contractPriceVal !== null && !isNaN(contractPriceVal) && !isNaN(priceVal) && contractPriceVal > priceVal) {
+      setError("Contract price cannot exceed the selling price.");
+      return;
+    }
+
     setIsSaving(true);
 
     try {
