@@ -35,6 +35,7 @@ public class DoctorDutyFeeService {
     private final DoctorRepository doctorRepository;
     private final ConsultationRoomRepository consultationRoomRepository;
     private final AppointmentManagementRepository appointmentManagementRepository;
+    private final AdminDutyScheduleService adminDutyScheduleService;
     private static final Logger log = LoggerFactory.getLogger(DoctorDutyFeeService.class);
 
     private static final List<String> DAY_ORDER = Arrays.asList(
@@ -45,12 +46,14 @@ public class DoctorDutyFeeService {
                                 DoctorDutyConsultationRepository dutyRepository,
                                 DoctorRepository doctorRepository,
                                 ConsultationRoomRepository consultationRoomRepository,
-                                AppointmentManagementRepository appointmentManagementRepository) {
+                                AppointmentManagementRepository appointmentManagementRepository,
+                                @org.springframework.context.annotation.Lazy AdminDutyScheduleService adminDutyScheduleService) {
         this.feeRepository = feeRepository;
         this.dutyRepository = dutyRepository;
         this.doctorRepository = doctorRepository;
         this.consultationRoomRepository = consultationRoomRepository;
         this.appointmentManagementRepository = appointmentManagementRepository;
+        this.adminDutyScheduleService = adminDutyScheduleService;
     }
 
     public Map<String, List<Map<String, Object>>> getDoctorGroups() {
@@ -224,6 +227,10 @@ public class DoctorDutyFeeService {
         }
 
         syncConsultationRoomDoctor(normName, roomNumber, savedFee.getDoctorId());
+
+        if (adminDutyScheduleService != null) {
+            adminDutyScheduleService.syncAllDoctorConsultationDutyWeeks();
+        }
 
         Map<String, Object> resp = buildConfigResponse(savedFee, updatedDuties);
         doctorRepository.findByNameIgnoreCase(normName).ifPresent(d -> resp.put("doctorEntityId", d.getId()));
