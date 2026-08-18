@@ -32,6 +32,7 @@ function ValidateRelease() {
   const [validatorNotes, setValidatorNotes] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [signatureUrl, setSignatureUrl] = useState(null);
+  const [reportFileUrl, setReportFileUrl] = useState(null);
 
   // Verification Checklist state
   const [checklist, setChecklist] = useState({
@@ -111,6 +112,37 @@ function ValidateRelease() {
       loadSignature();
     } else {
       setSignatureUrl(null);
+    }
+
+    return () => {
+      active = false;
+      if (localUrl) {
+        URL.revokeObjectURL(localUrl);
+      }
+    };
+  }, [resultDraft]);
+
+  // Load report file securely using authorization headers
+  useEffect(() => {
+    let active = true;
+    let localUrl = null;
+
+    if (resultDraft && resultDraft.fileUrl) {
+      const loadReport = async () => {
+        try {
+          const fileName = resultDraft.fileUrl.replace('/uploads/lab/', '');
+          const blob = await downloadFile(`/api/lab/reports/file/${fileName}`);
+          if (active) {
+            localUrl = URL.createObjectURL(blob);
+            setReportFileUrl(localUrl);
+          }
+        } catch (err) {
+          console.error("Failed to load report file blob", err);
+        }
+      };
+      loadReport();
+    } else {
+      setReportFileUrl(null);
     }
 
     return () => {
@@ -514,14 +546,34 @@ function ValidateRelease() {
                     {resultDraft.fileUrl && (
                       <div className="pt-2 border-t border-gray-200/50">
                         <span className="text-[10px] text-gray-400 font-bold uppercase block mb-1">Attached PDF/Image Report</span>
-                        <a
-                          href={`/api/lab/reports/file/${resultDraft.fileUrl.replace('/uploads/lab/', '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 text-xs font-bold text-[#061E8A] hover:underline"
-                        >
-                          <Eye size={14} /> View Attached Report File
-                        </a>
+                        {reportFileUrl ? (
+                          resultDraft.fileUrl.toLowerCase().endsWith('.pdf') ? (
+                            <iframe 
+                              src={reportFileUrl} 
+                              className="w-full h-96 mt-2 rounded-lg border border-gray-200"
+                              title="Report PDF"
+                            />
+                          ) : (
+                            <img 
+                              src={reportFileUrl} 
+                              alt="Report attachment" 
+                              className="w-full max-w-2xl max-h-[600px] object-contain rounded-lg border border-gray-200"
+                            />
+                          )
+                        ) : (
+                          <div className="w-full h-32 flex items-center justify-center bg-gray-50 rounded-lg border border-gray-200 border-dashed animate-pulse text-gray-400 text-xs font-medium">
+                            Loading secure attachment...
+                          </div>
+                        )}
+                        {reportFileUrl && (
+                          <a
+                            href={reportFileUrl}
+                            download={resultDraft.fileUrl.replace('/uploads/lab/', '')}
+                            className="inline-flex items-center gap-2 mt-3 text-xs font-bold text-[#061E8A] hover:underline"
+                          >
+                            <Eye size={14} /> Download Attached Report File
+                          </a>
+                        )}
                       </div>
                     )}
                   </div>

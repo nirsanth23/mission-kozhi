@@ -205,21 +205,36 @@ public class LabPortalController {
     // Download or view a generated lab report pdf (also serves signatures via /reports/file/signatures/...)
     @GetMapping("/reports/file/**")
     public ResponseEntity<Resource> getReportFile(HttpServletRequest request) {
-        String path = request.getRequestURI().split("/reports/file/")[1];
+        String rawPath = request.getRequestURI().split("/reports/file/")[1];
+        String path;
+        try {
+            path = java.net.URLDecoder.decode(rawPath, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            path = rawPath;
+        }
         try {
             // Handle signatures path vs lab-reports path
             Path filePath;
             if (path.startsWith("signatures/")) {
                 filePath = Paths.get(baseUploadDir).resolve(path);
             } else {
-                filePath = Paths.get(baseUploadDir).resolve("lab-reports").resolve(path);
+                // Files are stored in uploads/lab/ directory
+                filePath = Paths.get(baseUploadDir).resolve("lab").resolve(path);
             }
             Resource resource = new UrlResource(filePath.toUri());
 
             if (resource.exists() && resource.isReadable()) {
-                String contentType = path.endsWith(".pdf")
-                        ? MediaType.APPLICATION_PDF_VALUE
-                        : MediaType.IMAGE_PNG_VALUE;
+                String lowerPath = path.toLowerCase();
+                String contentType;
+                if (lowerPath.endsWith(".pdf")) {
+                    contentType = MediaType.APPLICATION_PDF_VALUE;
+                } else if (lowerPath.endsWith(".jpg") || lowerPath.endsWith(".jpeg")) {
+                    contentType = MediaType.IMAGE_JPEG_VALUE;
+                } else if (lowerPath.endsWith(".png")) {
+                    contentType = MediaType.IMAGE_PNG_VALUE;
+                } else {
+                    contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
+                }
                 return ResponseEntity.ok()
                         .contentType(MediaType.parseMediaType(contentType))
                         .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")

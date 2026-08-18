@@ -20,7 +20,8 @@ public class LabNotificationController {
     @GetMapping
     public ResponseEntity<List<LabTechnicianNotification>> getNotifications(Authentication authentication) {
         String labTechId = authentication.getName();
-        List<LabTechnicianNotification> notifications = notificationRepository.findByLabTechIdOrderByCreatedAtDesc(labTechId);
+        List<LabTechnicianNotification> notifications = notificationRepository
+                .findByLabTechIdOrderByCreatedAtDesc(labTechId);
         return ResponseEntity.ok(notifications);
     }
 

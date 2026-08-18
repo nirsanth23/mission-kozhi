@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { ArrowLeft, Save, X, Info, Droplet, Beaker, ClipboardList, Thermometer, Calendar, UserPlus, Plus } from "lucide-react";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { createBloodUnit, getBloodUnitById, updateBloodUnit, getAllDonors, getAllBloodUnits, registerDonor } from "../../../services/adminService";
+import Swal from 'sweetalert2';
 
 export default function AddBloodUnit() {
   const navigate = useNavigate();
@@ -261,7 +262,7 @@ export default function AddBloodUnit() {
       setErrors((prev) => ({ ...prev, donorId: null, donorName: null }));
 
       setShowRegisterDonorModal(false);
-      HospitalAlert.fire({
+      Swal.fire({
         icon: 'success',
         title: 'Donor Registered',
         text: `Donor ${createdDonor.name} (${createdDonor.donorId}) registered & selected!`,
