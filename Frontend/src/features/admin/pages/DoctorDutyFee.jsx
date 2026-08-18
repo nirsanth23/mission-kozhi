@@ -728,20 +728,32 @@ export default function DoctorDutyFee() {
     return () => clearTimeout(timer);
   }, [schedule, currentRoom, isConfigLoading, savedFees, upsertDoctorConfig]);
 
-  const handleRemoveSlot = (dayIndex, slotIndex) => {
-    setSchedule((prev) =>
-      prev.map((item, index) => {
-        if (index !== dayIndex) return item;
+  const handleRemoveSlot = async (dayIndex, slotIndex) => {
+    const nextSchedule = (schedule || []).map((item, index) => {
+      if (index !== dayIndex) return item;
 
-        const updatedSlots = item.slots.filter((_, i) => i !== slotIndex);
-        return {
-          ...item,
-          slots: updatedSlots,
-          offDuty: updatedSlots.length === 0,
-          active: updatedSlots.length > 0 ? item.active : false,
-        };
-      })
-    );
+      const updatedSlots = (item.slots || []).filter((_, i) => i !== slotIndex);
+      return {
+        ...item,
+        slots: updatedSlots,
+        offDuty: updatedSlots.length === 0,
+        active: updatedSlots.length > 0 ? item.active : false,
+      };
+    });
+
+    setSchedule(nextSchedule);
+
+    const normalizedFees = {
+      consultation: normalizeCurrencyValue(
+        draftFees.consultation,
+        savedFees.consultation
+      ),
+      followUp: normalizeCurrencyValue(draftFees.followUp, savedFees.followUp),
+      emergency: normalizeCurrencyValue(draftFees.emergency, savedFees.emergency),
+    };
+
+    await upsertDoctorConfig(normalizedFees, nextSchedule);
+    toast.success("Time slot removed successfully");
   };
 
   const isPastSlot = (dateInput, timeStr = null) => {
@@ -923,6 +935,11 @@ export default function DoctorDutyFee() {
   const handleSaveAddedSlot = async () => {
     if (!addSlotModal || !newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo)
       return;
+
+    if (newSlotFrom < "06:00" || newSlotTo > "22:00") {
+      toast.error("Time range must be between 06:00 AM (06:00) and 10:00 PM (22:00)");
+      return;
+    }
 
     const { dayIndex, slotIndex } = addSlotModal;
     const fromStr = formatTimeTo12Hour(newSlotFrom);
@@ -1453,6 +1470,8 @@ export default function DoctorDutyFee() {
               </label>
               <input
                 type="time"
+                min="06:00"
+                max="22:00"
                 value={newSlotFrom}
                 onChange={(e) => setNewSlotFrom(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1465,6 +1484,8 @@ export default function DoctorDutyFee() {
               </label>
               <input
                 type="time"
+                min="06:00"
+                max="22:00"
                 value={newSlotTo}
                 onChange={(e) => setNewSlotTo(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1485,6 +1506,10 @@ export default function DoctorDutyFee() {
               />
             </div>
 
+            <div className="mb-5 px-3 py-2 bg-blue-50/60 border border-blue-100/80 rounded-lg text-[11px] text-slate-600 font-medium flex items-center gap-1.5">
+              <span className="font-bold text-[#061E8A]">Note:</span> Time range must be between 06:00 AM and 10:00 PM (06:00 - 22:00).
+            </div>
+
             <div className="flex gap-3 justify-end">
               <button
                 type="button"
@@ -1500,7 +1525,7 @@ export default function DoctorDutyFee() {
               <button
                 type="button"
                 onClick={handleSaveAddedSlot}
-                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo}
+                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo || newSlotFrom < "06:00" || newSlotTo > "22:00"}
                 className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 {addSlotModal.slotIndex !== undefined ? "Save Slot" : "Add Slot"}
@@ -1685,6 +1710,18 @@ export default function DoctorDutyFee() {
           showPastWarning={showPastWarning}
         />
       )}
+
+      <AdminConfirmModal
+        open={!!deleteSlotTarget}
+        title="Delete Time Slot"
+        message="Are you sure you want to delete this duty time slot?"
+        confirmText="Yes, Delete"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616]"
+        iconType="danger"
+        onConfirm={executeRemoveSlot}
+        onCancel={() => setDeleteSlotTarget(null)}
+      />
     </div>
   );
 }

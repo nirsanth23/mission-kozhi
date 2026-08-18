@@ -1153,7 +1153,12 @@ export default function PatientCheckIn() {
               Please ensure the payment is collected via the selected method before completing the check-in process. You can print the invoice below.
             </p>
 
-            <button className="ci-print-btn" disabled={!found} onClick={handlePrintInvoice} style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+            <button
+              className="ci-print-btn"
+              disabled={!found || (found?.paymentStatus || "").toLowerCase() !== "paid"}
+              onClick={handlePrintInvoice}
+              style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+            >
               <FileDown size={16} /> Print Invoice
             </button>
           </div>

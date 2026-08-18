@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -26,34 +27,122 @@ public class AppointmentManagementService {
     @Autowired
     private DoctorDutyConsultationRepository dutyConsultationRepository;
 
+    private String format12To24(String timeStr) {
+        if (timeStr == null || timeStr.isBlank()) return "";
+        timeStr = timeStr.trim();
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?i)^(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$").matcher(timeStr);
+        if (!matcher.matches()) {
+            return timeStr;
+        }
+        int h = Integer.parseInt(matcher.group(1));
+        String min = matcher.group(2);
+        String ampm = matcher.group(3);
+        if (ampm != null) {
+            if ("PM".equalsIgnoreCase(ampm) && h < 12) h += 12;
+            if ("AM".equalsIgnoreCase(ampm) && h == 12) h = 0;
+        }
+        return String.format("%02d:%02d", h, Integer.parseInt(min));
+    }
+
     public void syncPastAppointments() {
         String todayStr = LocalDate.now().toString();
         try {
             List<PatientAppointment> all = appointmentManagementRepository.findAll();
+            List<DoctorDutyConsultation> allDuties = dutyConsultationRepository != null ? dutyConsultationRepository.findAll() : List.of();
+            List<PatientAppointment> toSave = new ArrayList<>();
+
             for (PatientAppointment a : all) {
+                // Cancel past scheduled appointments
                 if ("Scheduled".equalsIgnoreCase(a.getStatus())) {
                     String d = a.getAppointmentDate();
                     if (d != null && !d.trim().isEmpty() && d.trim().compareTo(todayStr) < 0) {
                         a.setStatus("Cancelled");
-                        appointmentManagementRepository.save(a);
+                        toSave.add(a);
+                        continue;
                     }
                 }
+
+                // Sync upcoming appointments with current doctor duty times
+                if (a.getAppointmentDate() != null && a.getDoctorName() != null) {
+                    try {
+                        LocalDate date = LocalDate.parse(a.getAppointmentDate());
+                        if (!date.isBefore(LocalDate.now())) {
+                            String apptDay = date.getDayOfWeek().name();
+                            String cleanDoc = a.getDoctorName().replaceAll("(?i)^Dr\\.\\s*", "").trim();
+
+                            for (DoctorDutyConsultation duty : allDuties) {
+                                if (duty.getIsOff() != null && duty.getIsOff()) continue;
+                                if (duty.getDayOfWeek() == null || !duty.getDayOfWeek().equalsIgnoreCase(apptDay)) continue;
+
+                                String dutyDoc = (duty.getDoctorName() != null ? duty.getDoctorName() : "").replaceAll("(?i)^Dr\\.\\s*", "").trim();
+                                if (dutyDoc.equalsIgnoreCase(cleanDoc) && duty.getStartTime() != null && !duty.getStartTime().isBlank()) {
+                                    String new24 = format12To24(duty.getStartTime());
+                                    if (!new24.isBlank() && !new24.equals(a.getAppointmentTime())) {
+                                        a.setAppointmentTime(new24);
+                                        a.setUpdatedAt(LocalDateTime.now());
+                                        toSave.add(a);
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+
+            if (!toSave.isEmpty()) {
+                appointmentManagementRepository.saveAll(toSave);
             }
         } catch (Exception e) {}
+    }
+
+    private boolean isDoctorDutyActiveOnDate(String doctorName, String appointmentDate, List<DoctorDutyConsultation> allDuties) {
+        if (doctorName == null || appointmentDate == null || allDuties == null || allDuties.isEmpty()) {
+            return true;
+        }
+        try {
+            LocalDate date = LocalDate.parse(appointmentDate);
+            String apptDay = date.getDayOfWeek().name();
+            String cleanDoc = doctorName.replaceAll("(?i)^Dr\\.\\s*", "").trim();
+
+            for (DoctorDutyConsultation duty : allDuties) {
+                if (duty.getDayOfWeek() == null || !duty.getDayOfWeek().equalsIgnoreCase(apptDay)) continue;
+                String dutyDoc = (duty.getDoctorName() != null ? duty.getDoctorName() : "").replaceAll("(?i)^Dr\\.\\s*", "").trim();
+                if (dutyDoc.equalsIgnoreCase(cleanDoc)) {
+                    if (Boolean.TRUE.equals(duty.getIsOff())) {
+                        return false;
+                    }
+                    if (duty.getStartTime() == null || duty.getStartTime().isBlank()) {
+                        return false;
+                    }
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        return true;
     }
 
     public AppointmentManagementDashboardDto getDashboard(String date, String dept) {
         syncPastAppointments();
         String targetDate = (date != null && !date.isEmpty()) ? date : LocalDate.now().toString();
 
-        List<PatientAppointment> dayAppointments;
+        List<PatientAppointment> rawDayAppointments;
         if (dept != null && !dept.isEmpty() && !"All Departments".equalsIgnoreCase(dept)) {
-            dayAppointments = appointmentManagementRepository.findByDateAndDepartment(targetDate, dept);
+            rawDayAppointments = appointmentManagementRepository.findByDateAndDepartment(targetDate, dept);
         } else {
-            dayAppointments = appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(targetDate);
+            rawDayAppointments = appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(targetDate);
         }
 
-        List<PatientAppointment> allAppointments = appointmentManagementRepository.findAllByOrderByAppointmentDateDescAppointmentTimeAsc();
+        List<PatientAppointment> rawAllAppointments = appointmentManagementRepository.findAllByOrderByAppointmentDateDescAppointmentTimeAsc();
+        List<DoctorDutyConsultation> allDuties = dutyConsultationRepository != null ? dutyConsultationRepository.findAll() : List.of();
+
+        List<PatientAppointment> dayAppointments = rawDayAppointments.stream()
+                .filter(a -> isDoctorDutyActiveOnDate(a.getDoctorName(), a.getAppointmentDate(), allDuties))
+                .collect(Collectors.toList());
+
+        List<PatientAppointment> allAppointments = rawAllAppointments.stream()
+                .filter(a -> isDoctorDutyActiveOnDate(a.getDoctorName(), a.getAppointmentDate(), allDuties))
+                .collect(Collectors.toList());
 
         List<Doctor> allDoctors = doctorRepository.findAll();
         Set<String> activeDoctorNames = dayAppointments.stream()
@@ -169,13 +258,19 @@ public class AppointmentManagementService {
 
     public List<PatientAppointment> getFilteredAppointments(String date, String status) {
         syncPastAppointments();
+        List<PatientAppointment> list;
         if (date != null && !date.isEmpty() && status != null && !status.isEmpty()) {
-            return appointmentManagementRepository.findByAppointmentDateAndStatus(date, status);
+            list = appointmentManagementRepository.findByAppointmentDateAndStatus(date, status);
         } else if (date != null && !date.isEmpty()) {
-            return appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(date);
+            list = appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(date);
         } else if (status != null && !status.isEmpty()) {
-            return appointmentManagementRepository.findByStatus(status);
+            list = appointmentManagementRepository.findByStatus(status);
+        } else {
+            list = appointmentManagementRepository.findAllByOrderByAppointmentDateDescAppointmentTimeAsc();
         }
-        return appointmentManagementRepository.findAllByOrderByAppointmentDateDescAppointmentTimeAsc();
+        List<DoctorDutyConsultation> allDuties = dutyConsultationRepository != null ? dutyConsultationRepository.findAll() : List.of();
+        return list.stream()
+                .filter(a -> isDoctorDutyActiveOnDate(a.getDoctorName(), a.getAppointmentDate(), allDuties))
+                .collect(Collectors.toList());
     }
 }
