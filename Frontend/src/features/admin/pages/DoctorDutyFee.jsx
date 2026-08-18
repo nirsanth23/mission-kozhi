@@ -1776,8 +1776,6 @@ function WardDutyView({
   goToPreviousWeek, goToNextWeek,
   getDateStringForDayIndex, isPastSlot, showPastWarning,
 }) {
-  const [removeDoctorTarget, setRemoveDoctorTarget] = useState(null);
-
   const getDayDateStr = (dayIndex) => {
     if (typeof getDateStringForDayIndex === "function") {
       return getDateStringForDayIndex(dayIndex);
