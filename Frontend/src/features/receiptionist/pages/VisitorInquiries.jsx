@@ -153,6 +153,10 @@ export default function VisitorInquiries() {
   };
 
   const handleChange = (field, value) => {
+    let cleanVal = value;
+    if (field === "visitorFullName") {
+      cleanVal = cleanVal.replace(/[0-9]/g, "");
+    }
     if (field === "scheduledTime" && value) {
       const selectedDate = new Date(value);
       const now = new Date();
@@ -172,7 +176,7 @@ export default function VisitorInquiries() {
         return;
       }
     }
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => ({ ...prev, [field]: cleanVal }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
   };
 

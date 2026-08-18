@@ -3,10 +3,13 @@ import {
   Calendar, Plus, RefreshCw, Search, ChevronDown, MoreVertical,
   User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight,
   Activity, ChevronLeft, ChevronRight, Wifi, WifiOff, ListFilter, TrendingUp,
-  X, Loader2, UserPlus, Bed, DoorOpen, CheckCircle2, ArrowLeft
+  X, Loader2, UserPlus, Bed, DoorOpen, CheckCircle2, ArrowLeft, FileDown
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getAuthHeaders } from "../services/receptionistService";
+import { jsPDF } from "jspdf";
+import "jspdf-autotable";
+import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "sweetalert2";
 
 const STATUS_STYLES = {
@@ -531,6 +534,96 @@ export default function AppointmentManagement() {
     } finally {
       setIsSavingOpd(false);
     }
+  };
+
+  const handlePrintOpdInvoice = (data) => {
+    const pName = data?.patientName || "Patient";
+    const pId = data?.patientId || "HMS-PAT-001";
+    const apptNo = data?.appointmentNo || "1";
+    const purpose = data?.purpose || "General OPD Checkup";
+    const totalAmt = parseFloat(data?.totalAmount) || 2000.00;
+    const pMethod = data?.paymentMethod || "Cash";
+    const pStatus = data?.paymentStatus || "Paid";
+    const todayStr = new Date().toISOString().split("T")[0];
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    // Header
+    if (hospitalLogo) {
+      try { doc.addImage(hospitalLogo, 'PNG', 14, 15, 30, 30); } catch(e){}
+    }
+    doc.setFontSize(22);
+    doc.setTextColor(30, 58, 138);
+    doc.text("Healing Nest Care", 50, 25);
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text("123 Health Avenue, Medical District", 50, 32);
+    doc.text("Phone: +1 234 567 8900 | Email: contact@healingnest.com", 50, 38);
+
+    // Invoice Title
+    doc.setFontSize(16);
+    doc.setTextColor(15, 23, 42);
+    doc.text("PAYMENT INVOICE", pageWidth - 14, 25, { align: 'right' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${todayStr}`, pageWidth - 14, 32, { align: 'right' });
+
+    // Large Appointment Number
+    doc.setFontSize(18);
+    doc.setTextColor(30, 58, 138);
+    doc.text(`OPD No: #${apptNo}`, pageWidth - 14, 42, { align: 'right' });
+
+    doc.line(14, 50, pageWidth - 14, 50);
+
+    // Patient Details
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Billed To:", 14, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Patient Name: ${pName}`, 14, 66);
+    doc.text(`Patient ID: ${pId}`, 14, 72);
+
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Appointment Details:", pageWidth / 2, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Department: OPD (Outpatient Department)`, pageWidth / 2, 66);
+    doc.text(`Purpose of Visit: ${purpose}`, pageWidth / 2, 72);
+    doc.text(`Time: ${timeStr}`, pageWidth / 2, 78);
+
+    // Payment Details Table
+    const consultationFee = (totalAmt * 0.75).toFixed(2);
+    const serviceFee = (totalAmt * 0.25).toFixed(2);
+
+    doc.autoTable({
+      startY: 90,
+      head: [['Description', 'Amount (LKR)']],
+      body: [
+        ['OPD Consultation Fee', consultationFee],
+        ['Hospital Facility & Service Fee', serviceFee],
+      ],
+      foot: [['Total Amount', totalAmt.toFixed(2)]],
+      theme: 'grid',
+      headStyles: { fillColor: [30, 58, 138] },
+      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
+    });
+
+    // Footer details
+    const finalY = doc.lastAutoTable.finalY + 20;
+    doc.setFontSize(10);
+    doc.text(`Payment Method: ${pMethod}`, 14, finalY);
+    doc.text(`Payment Status: ${pStatus.toUpperCase()}`, 14, finalY + 6);
+
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Thank you for choosing Healing Nest Care.", pageWidth / 2, 280, { align: 'center' });
+
+    doc.save(`OPD_Invoice_${pName.replace(/\s+/g, '_')}_#${apptNo}.pdf`);
   };
 
   const fetchDashboard = async () => {
@@ -1639,7 +1732,7 @@ export default function AppointmentManagement() {
                   <input
                     type="text"
                     readOnly
-                    value={opdForm.appointmentNo ? `#${opdForm.appointmentNo}` : "#1"}
+                    value={opdForm.appointmentNo || "1"}
                     className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed"
                   />
                 </div>
@@ -1653,7 +1746,6 @@ export default function AppointmentManagement() {
                     type="text"
                     value={opdForm.purpose}
                     onChange={(e) => setOpdForm(prev => ({ ...prev, purpose: e.target.value }))}
-                    placeholder="Enter purpose of visit (e.g. General OPD Checkup, Fever)"
                     className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
@@ -1706,10 +1798,12 @@ export default function AppointmentManagement() {
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 mt-6">
                 <button
                   type="button"
-                  onClick={() => setOpdCreateModalOpen(false)}
-                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors cursor-pointer"
+                  onClick={() => handlePrintOpdInvoice(opdForm)}
+                  disabled={opdForm.paymentStatus !== "Paid"}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[#061E8A] bg-[#EFF6FF] text-[#061E8A] hover:bg-[#DBEAFE] font-bold text-sm transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  Cancel
+                  <FileDown size={16} />
+                  <span>Print Invoice</span>
                 </button>
                 <button
                   type="submit"
@@ -1722,7 +1816,7 @@ export default function AppointmentManagement() {
                       <span>Loading...</span>
                     </>
                   ) : (
-                    <span>Save OPD Appointment</span>
+                    <span>Save</span>
                   )}
                 </button>
               </div>
