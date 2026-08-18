@@ -1,21 +1,27 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
-  AlertTriangle, ChevronRight, CheckCheck,
-  HeartPulse, BedDouble, Users, Activity, ArrowRight, Clock, Info
+  Clock, Users, Activity, AlertTriangle, ChevronRight, CheckCheck, Info, BedDouble, ArrowRight
 } from "lucide-react";
 import {
   getNurseDashboardStats,
 } from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseDashboard from "./HeadNurseDashboard";
+import NurseDressingDashboard from "./NurseDressingDashboard";
+import NurseOTDashboard from "./NurseOTDashboard";
+import NurseOutpatientDashboard from "./NurseOutpatientDashboard";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
-  const { assignmentType, profile } = useNurseProfile();
+  const { assignmentType, profile, nurseContext } = useNurseProfile();
 
   const isHeadNurse = assignmentType === 'HEAD_NURSE';
+  const isDressingNurse = assignmentType === 'DRESSING_NURSE';
+  const isOTNurse = profile?.nurseCategory === 'OT_NURSE' || profile?.nurseType === 'OT_NURSE' || profile?.role === 'OT_NURSE';
+  const isOutpatientNurse = assignmentType === 'OUTPATIENT_NURSE' || assignmentType === 'CONSULTATION_NURSE';
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -39,7 +45,7 @@ export default function NurseDashboard() {
   };
 
   useEffect(() => {
-    if (isHeadNurse) return;
+    if (isHeadNurse || isDressingNurse) return;
     
     const fetchDashboardData = async () => {
       try {
@@ -57,10 +63,22 @@ export default function NurseDashboard() {
     };
 
     fetchDashboardData();
-  }, [isHeadNurse, profile]);
+  }, [isHeadNurse, isDressingNurse, isOTNurse, profile]);
 
   if (isHeadNurse) {
     return <HeadNurseDashboard />;
+  }
+
+  if (isDressingNurse) {
+    return <NurseDressingDashboard />;
+  }
+
+  if (isOTNurse) {
+    return <NurseOTDashboard />;
+  }
+
+  if (isOutpatientNurse) {
+    return <NurseOutpatientDashboard />;
   }
 
   const formatName = (name) => {
@@ -142,8 +160,12 @@ export default function NurseDashboard() {
           </div>
         </div>
 
-        {/* ================= STATISTICS CARDS ================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        {(nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") ? (
+          <div className="mt-8"><NurseDutyBlock /></div>
+        ) : (
+          <>
+            {/* ================= STATISTICS CARDS ================= */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           {/* Patients in Ward */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
             <div>
@@ -214,9 +236,8 @@ export default function NurseDashboard() {
             </div>
           </div>
         </div>
-
-        {/* ================= MAIN CONTENT ROW 1 ================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* ================= MAIN CONTENT ROW 1 ================= */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
           {/* Patients in Assigned Ward/Unit */}
           <div className="lg:col-span-8 bg-white rounded-3xl p-6 border border-gray-200 shadow-sm flex flex-col gap-4">
@@ -267,10 +288,11 @@ export default function NurseDashboard() {
                         <td className="py-3 text-[13px] font-semibold text-gray-900">{p.patientName}</td>
                         <td className="py-3">
                           <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide uppercase ${
-                            p.status === 'Critical' ? 'bg-rose-100 text-rose-700' : 
-                            p.status === 'Stable' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'
+                            (!p.lastVitals || p.lastVitals === 'N/A' || p.lastVitals === "No records") ? 'bg-gray-200 text-gray-700' :
+                            p.status?.toLowerCase() === 'critical' ? 'bg-rose-100 text-rose-700' : 
+                            p.status?.toLowerCase() === 'stable' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'
                           }`}>
-                            {p.status}
+                            {(!p.lastVitals || p.lastVitals === 'N/A' || p.lastVitals === "No records") ? "Not Assessed" : (p.status || "Status Not Set")}
                           </span>
                         </td>
                         <td className="py-3 text-[12px] font-medium text-gray-500">{p.lastVitals}</td>
@@ -387,6 +409,9 @@ export default function NurseDashboard() {
           </div>
 
         </div>
+
+          </>
+        )}
 
       </div>
     </NurseLayout>

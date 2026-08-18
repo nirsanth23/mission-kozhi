@@ -9,6 +9,8 @@ import com.hms.Backend.nurse.service.NurseContextService;
 import com.hms.Backend.nurse.dto.NurseContextDto;
 import com.hms.Backend.nurse.service.NurseExtraServiceService;
 import com.hms.Backend.nurse.service.NursePatientService;
+import com.hms.Backend.doctor.model.DressingRequest;
+import com.hms.Backend.doctor.repository.DressingRequestRepository;
 import com.hms.Backend.receptionist.model.NurseServicePayment;
 import com.hms.Backend.receptionist.model.NurseServicePaymentItem;
 import com.hms.Backend.receptionist.service.NurseServicePaymentService;
@@ -45,6 +47,9 @@ public class NurseServiceChargeController {
 
     @Autowired
     private NurseServicePaymentService nurseServicePaymentService;
+
+    @Autowired
+    private DressingRequestRepository dressingRequestRepository;
 
     @GetMapping("/services")
     public ResponseEntity<List<AdminServiceNursePricing>> getServices(@RequestParam(required = false) String patientType) {
@@ -105,6 +110,7 @@ public class NurseServiceChargeController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Unauthorized");
         }
         String username = auth.getName();
+        nurseContextService.requireActiveDuty(username);
 
         NurseContextDto context = nurseContextService.getContextForNurse(username);
 
@@ -120,6 +126,34 @@ public class NurseServiceChargeController {
 
         if (!patientAllowed) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Patient is not within your allowed scope.");
+        }
+        
+        if (request.getDressingRequestId() != null) {
+            DressingRequest dressingRequest = dressingRequestRepository.findById(request.getDressingRequestId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dressing request not found."));
+            
+            if (!"Accepted".equalsIgnoreCase(dressingRequest.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dressing request is not in Accepted state.");
+            }
+            if (!dressingRequest.getPatientId().equals(request.getPatientId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Patient ID mismatch for the dressing request.");
+            }
+            boolean roomMatch = false;
+            if (context.getAssignedWardId() != null && dressingRequest.getDressingRoomId() != null) {
+                roomMatch = context.getAssignedWardId().equals(dressingRequest.getDressingRoomId());
+            } else if (context.getAssignedWardCode() != null) {
+                String roomName = dressingRequest.getDressingRoomName();
+                String roomNum = dressingRequest.getDressingRoomNumber() != null ? String.valueOf(dressingRequest.getDressingRoomNumber()) : null;
+                if (context.getAssignedWardCode().equalsIgnoreCase(roomName) ||
+                    context.getAssignedWardCode().equalsIgnoreCase("Room " + roomNum) ||
+                    context.getAssignedWardCode().equalsIgnoreCase("Dressing Room " + roomNum) ||
+                    context.getAssignedWardCode().equalsIgnoreCase(roomNum)) {
+                    roomMatch = true;
+                }
+            }
+            if (!roomMatch) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Room mismatch for the dressing request.");
+            }
         }
 
         // Get patient name for saving
@@ -162,6 +196,7 @@ public class NurseServiceChargeController {
         charge.setQuantity(request.getQuantity());
         charge.setUnitPrice(pricing.getCharge());
         charge.setStatus("PENDING_BILLING");
+        charge.setDressingRequestId(request.getDressingRequestId());
 
         NurseExtraService savedCharge = nurseExtraServiceService.saveService(charge);
 
@@ -209,6 +244,7 @@ public class NurseServiceChargeController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Unauthorized");
         }
         String username = auth.getName();
+        nurseContextService.requireActiveDuty(username);
         NurseContextDto context = nurseContextService.getContextForNurse(username);
 
         if ("HEAD_NURSE".equalsIgnoreCase(context.getAssignmentType())) {
@@ -232,6 +268,35 @@ public class NurseServiceChargeController {
             || "DRESSING_NURSE".equalsIgnoreCase(context.getAssignmentType()) 
             || "OUTPATIENT_NURSE".equalsIgnoreCase(context.getAssignmentType()) 
             || "OUTPATIENT_ASSISTANT_NURSE".equalsIgnoreCase(context.getAssignmentType());
+
+        Long batchDressingRequestId = requests.get(0).getDressingRequestId();
+        if (batchDressingRequestId != null) {
+            DressingRequest dressingRequest = dressingRequestRepository.findById(batchDressingRequestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dressing request not found."));
+            
+            if (!"Accepted".equalsIgnoreCase(dressingRequest.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dressing request is not in Accepted state.");
+            }
+            if (!dressingRequest.getPatientId().equals(patientId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Patient ID mismatch for the dressing request.");
+            }
+            boolean roomMatch = false;
+            if (context.getAssignedWardId() != null && dressingRequest.getDressingRoomId() != null) {
+                roomMatch = context.getAssignedWardId().equals(dressingRequest.getDressingRoomId());
+            } else if (context.getAssignedWardCode() != null) {
+                String roomName = dressingRequest.getDressingRoomName();
+                String roomNum = dressingRequest.getDressingRoomNumber() != null ? String.valueOf(dressingRequest.getDressingRoomNumber()) : null;
+                if (context.getAssignedWardCode().equalsIgnoreCase(roomName) ||
+                    context.getAssignedWardCode().equalsIgnoreCase("Room " + roomNum) ||
+                    context.getAssignedWardCode().equalsIgnoreCase("Dressing Room " + roomNum) ||
+                    context.getAssignedWardCode().equalsIgnoreCase(roomNum)) {
+                    roomMatch = true;
+                }
+            }
+            if (!roomMatch) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Room mismatch for the dressing request.");
+            }
+        }
 
         List<NurseServicePaymentItem> paymentItems = new ArrayList<>();
         double totalAmount = 0.0;
@@ -259,6 +324,7 @@ public class NurseServiceChargeController {
             charge.setQuantity(request.getQuantity());
             charge.setUnitPrice(pricing.getCharge());
             charge.setStatus("PENDING_BILLING");
+            charge.setDressingRequestId(request.getDressingRequestId());
 
             NurseExtraService saved = nurseExtraServiceService.saveService(charge);
             savedCharges.add(saved);

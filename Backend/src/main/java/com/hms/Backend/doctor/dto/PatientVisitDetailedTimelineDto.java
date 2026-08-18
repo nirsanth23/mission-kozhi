@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import com.hms.Backend.doctor.dto.ClinicalNoteAttachmentDto;
 
 @Data
 public class PatientVisitDetailedTimelineDto implements Comparable<PatientVisitDetailedTimelineDto> {
@@ -62,6 +63,15 @@ public class PatientVisitDetailedTimelineDto implements Comparable<PatientVisitD
     private String previousBed;
     private String admitDoctorName;
     private String dischargeDoctorName;
+
+    // Medical Notes details (when eventType = "medical note")
+    private String medicalNoteText;
+    private String medicalNoteDoctorName;
+    private List<ClinicalNoteAttachmentDto> medicalNoteAttachments;
+
+    // Allergy details (when eventType = "allergy")
+    private String allergyDetails;
+    private String allergyDoctorName;
 
     @Override
     public int compareTo(PatientVisitDetailedTimelineDto o) {

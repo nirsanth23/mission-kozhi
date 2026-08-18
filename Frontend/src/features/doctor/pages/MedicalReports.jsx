@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   FileText, 
@@ -15,188 +15,97 @@ import {
   MoreVertical
 } from 'lucide-react';
 import Swal from '../utils/DoctorSwal';
+import { generatePagination } from '../../../utils/pagination';
 import cellAnomalyImage from '../../../assets/cell_anomaly.png';
 import facilityLoadBgImage from '../../../assets/facility_load_bg.png';
-
-// ─── Complete Mock Data Registry for 12 Requests (3 Pages of 4 Items) ───
-const ALL_TEST_REQUESTS = [
-  // Page 1
-  {
-    id: 'PAT-9921',
-    name: 'Robert Henderson',
-    image: 'https://randomuser.me/api/portraits/men/32.jpg',
-    testName: 'Full Blood Count',
-    dept: 'Hematology',
-    ref: 'HMS-21',
-    date: 'Oct 24, 2023',
-    time: '09:42 AM',
-    status: 'Urgent',
-    statusClass: 'bg-[#FFF1F1] text-[#EF4444] border-[#FECACA]',
-    action: 'Review'
-  },
-  {
-    id: 'PAT-8812',
-    name: 'Elena Rodriguez',
-    image: 'https://randomuser.me/api/portraits/women/44.jpg',
-    testName: 'MRI Lumbar Spine',
-    dept: 'Radiology',
-    ref: 'RAD-X1',
-    date: 'Oct 24, 2023',
-    time: '10:15 AM',
-    status: 'Processing',
-    statusClass: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#DBEAFE]',
-    action: 'Review'
-  },
-  {
-    id: 'PAT-7651',
-    name: 'Thomas Muller',
-    image: 'https://randomuser.me/api/portraits/men/62.jpg',
-    testName: 'Lipid Panel',
-    dept: 'Biochemistry',
-    ref: 'LFT-05',
-    date: 'Oct 23, 2023',
-    time: '04:30 PM',
-    status: 'Pending',
-    statusClass: 'bg-gray-50 text-gray-550 border-gray-250/50',
-    action: 'Review'
-  },
-  {
-    id: 'PAT-4432',
-    name: 'Sarah Williams',
-    initials: 'SW',
-    avatarBg: 'bg-[#EAF6FF] text-[#061E8A]',
-    testName: 'Chest X-Ray (PA/Lateral)',
-    dept: 'Radiology',
-    ref: 'RAD-X9',
-    date: 'Oct 23, 2023',
-    time: '02:12 PM',
-    status: 'Completed',
-    statusClass: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
-    hasDot: true,
-    action: 'Review'
-  },
-  // Page 2
-  {
-    id: 'PAT-3321',
-    name: 'Johnathan Davis',
-    image: 'https://randomuser.me/api/portraits/men/65.jpg',
-    testName: 'Lipid Panel Screen',
-    dept: 'Biochemistry',
-    ref: 'LFT-05',
-    date: 'Oct 22, 2023',
-    time: '11:30 AM',
-    status: 'Urgent',
-    statusClass: 'bg-[#FFF1F1] text-[#EF4444] border-[#FECACA]',
-    action: 'Review'
-  },
-  {
-    id: 'PAT-2144',
-    name: 'Emily Martinez',
-    image: 'https://randomuser.me/api/portraits/women/22.jpg',
-    testName: 'CT Chest Scan',
-    dept: 'Radiology',
-    ref: 'RAD-X5',
-    date: 'Oct 22, 2023',
-    time: '10:15 AM',
-    status: 'Processing',
-    statusClass: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#DBEAFE]',
-    action: 'Review'
-  },
-  {
-    id: 'PAT-1109',
-    name: 'Robert Brown',
-    image: 'https://randomuser.me/api/portraits/men/25.jpg',
-    testName: 'Thyroid Panel (TSH)',
-    dept: 'Metabolic',
-    ref: 'BLC-02',
-    date: 'Oct 22, 2023',
-    time: '08:30 AM',
-    status: 'Completed',
-    statusClass: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
-    hasDot: true,
-    action: 'Review'
-  },
-  {
-    id: 'PAT-4081',
-    name: 'Priya Sharma',
-    image: 'https://randomuser.me/api/portraits/women/28.jpg',
-    testName: 'Renal Function Test',
-    dept: 'Biochemistry',
-    ref: 'LFT-09',
-    date: 'Oct 21, 2023',
-    time: '05:00 PM',
-    status: 'Completed',
-    statusClass: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
-    hasDot: true,
-    action: 'Review'
-  },
-  // Page 3
-  {
-    id: 'PAT-5002',
-    name: 'Ramesh Patel',
-    image: 'https://randomuser.me/api/portraits/men/82.jpg',
-    testName: 'Blood Culture & Sens.',
-    dept: 'Microbiology',
-    ref: 'MC-11',
-    date: 'Oct 21, 2023',
-    time: '03:45 PM',
-    status: 'Pending',
-    statusClass: 'bg-gray-50 text-gray-550 border-gray-250/50',
-    action: 'Review'
-  },
-  {
-    id: 'PAT-7781',
-    name: 'Anna Volkov',
-    image: 'https://randomuser.me/api/portraits/women/35.jpg',
-    testName: 'Urinalysis Routine',
-    dept: 'Hematology',
-    ref: 'HMS-04',
-    date: 'Oct 21, 2023',
-    time: '11:00 AM',
-    status: 'Pending',
-    statusClass: 'bg-gray-50 text-gray-550 border-gray-250/50',
-    action: 'Review'
-  },
-  {
-    id: 'PAT-8890',
-    name: 'Samuel Nelson',
-    image: 'https://randomuser.me/api/portraits/men/84.jpg',
-    testName: 'Coagulation Profile',
-    dept: 'Hematology',
-    ref: 'HMS-18',
-    date: 'Oct 20, 2023',
-    time: '02:15 PM',
-    status: 'Completed',
-    statusClass: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
-    hasDot: true,
-    action: 'Review'
-  },
-  {
-    id: 'PAT-6543',
-    name: 'Sarah Rodriguez',
-    image: 'https://randomuser.me/api/portraits/women/86.jpg',
-    testName: 'Abdominal Ultrasound',
-    dept: 'Radiology',
-    ref: 'RAD-X9',
-    date: 'Oct 20, 2023',
-    time: '10:00 AM',
-    status: 'Completed',
-    statusClass: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
-    hasDot: true,
-    action: 'Review'
-  }
-];
 
 const MedicalReports = () => {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 4;
-  const mockTotalReports = 142;
-  const mockItemsPerPage = 10;
-  const totalPages = 15;
+  const [activeTab, setActiveTab] = useState('All');
+  const itemsPerPage = 5;
 
-  const pageIndex = (currentPage - 1) % 3;
-  const recentRequests = ALL_TEST_REQUESTS.slice(pageIndex * itemsPerPage, (pageIndex + 1) * itemsPerPage);
+  const [labItems, setLabItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchLabRequests = async () => {
+      try {
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+        const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+        const response = await fetch('/api/doctor/lab-requests', { headers });
+        if (response.ok) {
+          const data = await response.json();
+          // Transform items for the table
+          const items = [];
+          data.forEach(req => {
+            if (req.items && req.items.length > 0) {
+              req.items.forEach(item => {
+                let initials = '??';
+                const pName = req.patientName || 'Unknown Patient';
+                const parts = pName.split(' ');
+                if (parts.length > 1) {
+                  initials = (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+                } else if (parts[0].length > 1) {
+                  initials = parts[0].substring(0, 2).toUpperCase();
+                }
+                items.push({
+                  id: item.id,
+                  name: pName,
+                  initials: initials,
+                  testName: item.testName || 'Lab Test',
+                  dept: 'Laboratory',
+                  ref: item.internalTestCode || 'HMS-00',
+                  date: new Date(item.startedAt || req.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                  time: new Date(item.startedAt || req.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+                  status: item.status,
+                  emergency: item.emergency,
+                  startedAt: item.startedAt || req.createdAt,
+                  completedAt: item.completedAt,
+                  rawDate: new Date(item.startedAt || req.createdAt).getTime()
+                });
+              });
+            }
+          });
+          items.sort((a, b) => b.rawDate - a.rawDate);
+          setLabItems(items);
+        }
+      } catch (err) {
+        console.error('Failed to fetch lab requests', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchLabRequests();
+  }, []);
+
+  const filteredReports = labItems.filter(item => {
+    if (activeTab === 'All') return true;
+    if (activeTab === 'Emergency') return item.emergency === true;
+    if (!item.status) return false;
+    return item.status.toLowerCase() === activeTab.toLowerCase();
+  });
+
+  const totalReports = filteredReports.length;
+  const recentRequests = filteredReports.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const totalPages = Math.ceil(totalReports / itemsPerPage) || 1;
+
+  const urgentReviewsCount = labItems.filter(item => item.emergency === true).length;
+  const pendingRequestsCount = labItems.filter(item => item.status && item.status.toLowerCase() !== 'completed').length;
+  
+  let avgProcessTime = '0d:0h:0m';
+  const completedItems = labItems.filter(item => item.status && item.status.toLowerCase() === 'completed' && item.completedAt && item.startedAt);
+  if (completedItems.length > 0) {
+    const totalMs = completedItems.reduce((acc, curr) => {
+      return acc + (new Date(curr.completedAt).getTime() - new Date(curr.startedAt).getTime());
+    }, 0);
+    const avgMs = totalMs / completedItems.length;
+    const days = Math.floor(avgMs / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((avgMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const minutes = Math.floor((avgMs % (1000 * 60 * 60)) / (1000 * 60));
+    avgProcessTime = `${days}d:${hours}h:${minutes}m`;
+  }
+
 
   const handlePrevPage = () => {
     if (currentPage > 1) setCurrentPage(currentPage - 1);
@@ -206,15 +115,6 @@ const MedicalReports = () => {
     if (currentPage < totalPages) setCurrentPage(currentPage + 1);
   };
 
-  const getPageNumbers = () => {
-    if (currentPage <= 3) {
-      return [1, 2, 3, '...', 15];
-    } else if (currentPage >= 13) {
-      return [1, '...', 13, 14, 15];
-    } else {
-      return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', 15];
-    }
-  };
 
   const handleExportData = () => {
     Swal.fire({
@@ -280,33 +180,35 @@ const MedicalReports = () => {
   };
 
   const renderStatusBadge = (status) => {
-    const s = status.toLowerCase();
+    const s = status ? status.toLowerCase() : "pending";
+    const displayStatus = status || 'Pending';
+    
     if (s === 'urgent') {
       return (
         <span className="bg-red-50 text-red-600 border border-red-100 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
           <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-          Urgent
+          {displayStatus}
         </span>
       );
-    } else if (s === 'processing') {
+    } else if (s === 'processing' || s.includes('process')) {
       return (
         <span className="bg-blue-50 text-blue-600 border border-blue-150 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-          Processing
+          {displayStatus}
         </span>
       );
-    } else if (s === 'completed') {
+    } else if (s === 'completed' || s.includes('complete')) {
       return (
         <span className="bg-green-50 text-green-600 border border-green-150 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
           <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-          Completed
+          {displayStatus}
         </span>
       );
     } else {
       return (
-        <span className="bg-gray-50 text-gray-500 border border-gray-200 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
+        <span className="bg-gray-50 text-gray-600 border border-gray-200 text-[10px] font-black px-2.5 py-1 rounded-full tracking-wide inline-flex items-center gap-1.5 uppercase">
           <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-          Pending
+          {displayStatus}
         </span>
       );
     }
@@ -322,33 +224,24 @@ const MedicalReports = () => {
             Medical Reports
           </h1>
           <p className="text-gray-400 mt-1 text-[13.5px] font-semibold">
-            Diagnostic results and AI-powered pathology screening
+            Diagnosis and lab test results
           </p>
         </div>
       </div>
 
-      {/* ================= METRICS ROW ================= */}
+            {/* ================= METRICS ROW ================= */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         
-        {/* Total Pending Reports */}
+        {/* Total Requests */}
         <div className="bg-white rounded-2xl p-5 border border-gray-200 flex flex-col justify-between h-[125px] hover:shadow-sm transition-all duration-300 relative overflow-hidden">
           <div className="flex justify-between items-start">
-            <span className="text-[13.5px] font-bold text-[#4B5563]">Total Pending Reports</span>
+            <span className="text-[13.5px] font-bold text-[#4B5563]">Total Requests</span>
             <div className="text-[#061E8A]">
               <FileText size={18} />
             </div>
           </div>
           <div className="flex items-center gap-2.5 mt-2">
-            <span className="text-[28px] font-extrabold text-[#111827] leading-none">142</span>
-            <span className="text-[11.5px] font-bold text-red-500 flex items-center gap-1">
-              <svg className="w-6 h-3 text-red-400" viewBox="0 0 24 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M2 10C5 10 7 2 10 2C13 2 15 8 18 8C21 8 22 4 23 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-              ~+12%
-            </span>
-          </div>
-          <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-gray-100">
-            <div className="bg-[#061E8A] h-full animate-none" style={{ width: '60%' }} />
+            <span className="text-[28px] font-extrabold text-[#111827] leading-none">{labItems.length}</span>
           </div>
         </div>
 
@@ -361,61 +254,38 @@ const MedicalReports = () => {
             </div>
           </div>
           <div className="flex items-center gap-2.5 mt-1">
-            <span className="text-[28px] font-extrabold text-red-600 leading-none">18</span>
+            <span className="text-[28px] font-extrabold text-red-600 leading-none">{urgentReviewsCount}</span>
             <span className="text-[9.5px] font-black text-white bg-red-650 px-2 py-0.5 rounded-sm uppercase tracking-wide">
               High Priority
             </span>
           </div>
-          <span className="text-[11px] text-red-700 font-semibold leading-tight mt-1.5">
-            Requires immediate attention within 2 hours.
-          </span>
         </div>
 
-        {/* Success Rate */}
+        {/* Pending Requests */}
         <div className="bg-white rounded-2xl p-5 border border-gray-200 flex flex-col justify-between h-[125px] hover:shadow-sm transition-all duration-300">
           <div className="flex justify-between items-start">
-            <span className="text-[13.5px] font-bold text-[#4B5563]">Success Rate %</span>
-            <div className="text-blue-500">
-              <CheckCircle2 size={18} />
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 mt-2">
-            <span className="text-[28px] font-extrabold text-[#111827] leading-none">99.4%</span>
-            <span className="text-[11px] font-bold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-              <Check size={11} className="stroke-[3]" />
-              Stable
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 mt-2 h-2.5">
-            <div className="flex-1 bg-blue-100 h-full rounded-sm" />
-            <div className="flex-1 bg-blue-200 h-full rounded-sm" />
-            <div className="flex-1 bg-blue-300 h-full rounded-sm" />
-            <div className="flex-1 bg-blue-400 h-full rounded-sm" />
-            <div className="flex-1 bg-[#061E8A] h-full rounded-sm" />
-          </div>
-        </div>
-
-        {/* Processing Speed */}
-        <div className="bg-white rounded-2xl p-5 border border-gray-200 flex flex-col justify-between h-[125px] hover:shadow-sm transition-all duration-300">
-          <div className="flex justify-between items-start">
-            <span className="text-[13.5px] font-bold text-[#4B5563]">Processing Speed</span>
+            <span className="text-[13.5px] font-bold text-[#4B5563]">Pending Requests</span>
             <div className="text-blue-500">
               <Clock size={18} />
             </div>
           </div>
-          <div className="flex items-baseline gap-1 mt-2">
-            <span className="text-[28px] font-extrabold text-[#111827] leading-none">1.2s</span>
-            <span className="text-[12px] text-gray-500 font-semibold ml-1">/ report</span>
-          </div>
-          <div className="flex items-end justify-center gap-1.5 h-6 mt-1 self-center w-full">
-            <div className="w-[5px] bg-[#061E8A] rounded-t-sm" style={{ height: '30%' }} />
-            <div className="w-[5px] bg-[#061E8A] rounded-t-sm" style={{ height: '60%' }} />
-            <div className="w-[5px] bg-[#061E8A] rounded-t-sm" style={{ height: '80%' }} />
-            <div className="w-[5px] bg-[#061E8A] rounded-t-sm" style={{ height: '50%' }} />
-            <div className="w-[5px] bg-[#061E8A] rounded-t-sm" style={{ height: '70%' }} />
+          <div className="flex items-center gap-2.5 mt-2">
+            <span className="text-[28px] font-extrabold text-[#111827] leading-none">{pendingRequestsCount}</span>
           </div>
         </div>
 
+        {/* Avg Process Time */}
+        <div className="bg-white rounded-2xl p-5 border border-gray-200 flex flex-col justify-between h-[125px] hover:shadow-sm transition-all duration-300">
+          <div className="flex justify-between items-start">
+            <span className="text-[13.5px] font-bold text-[#4B5563]">Avg Process Time</span>
+            <div className="text-green-500">
+              <CheckCircle2 size={18} />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-1 mt-2">
+            <span className="text-[24px] font-extrabold text-[#111827] leading-none">{avgProcessTime}</span>
+          </div>
+        </div>
       </div>
 
       {/* ================= MIDDLE SECTION: RECENT TEST REQUESTS TABLE (FULL WIDTH) ================= */}
@@ -423,11 +293,35 @@ const MedicalReports = () => {
         
         <div className="bg-white rounded-[1.25rem] border border-gray-200 shadow-sm overflow-hidden flex flex-col">
           
-          {/* Header bar */}
+                    {/* Header bar */}
           <div className="p-5 px-6 flex justify-between items-center border-b border-gray-150 bg-white">
             <h3 className="text-[16px] font-extrabold text-gray-950 tracking-tight">
               Recent Test Requests
             </h3>
+            
+            <div className="flex items-center gap-1 bg-gray-50 border border-gray-150 rounded-xl p-1 shrink-0">
+              {['All', 'Emergency', 'Completed'].map((tab) => {
+                const isActive = activeTab === tab;
+                let count = 0;
+                if (tab === 'All') count = labItems.length;
+                else if (tab === 'Emergency') count = labItems.filter(item => item.emergency === true).length;
+                else if (tab === 'Completed') count = labItems.filter(item => item.status && (item.status.toLowerCase() === 'completed' || item.status.toLowerCase().includes('complete'))).length;
+                
+                return (
+                  <button
+                    key={tab}
+                    onClick={() => { setActiveTab(tab); setCurrentPage(1); }}
+                    className={`px-4 py-2 rounded-lg font-bold text-[12px] transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-white text-gray-900 border border-gray-150 shadow-xs'
+                        : 'text-gray-400 hover:text-gray-600 border border-transparent'
+                    }`}
+                  >
+                    {tab} ({count})
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Table layout */}
@@ -442,82 +336,90 @@ const MedicalReports = () => {
                   <th className="py-4 px-6 font-semibold text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
-                {recentRequests.map((req) => (
-                  <tr 
-                    key={req.id} 
-                    onClick={() => navigate(`/doctor/reports/${req.id}`)}
-                    className="text-[13px] text-gray-600 hover:bg-gray-55/50 transition-colors cursor-pointer"
-                  >
-                    
-                    {/* Patient Identity */}
-                    <td className="py-4 px-6 whitespace-nowrap">
-                      <div className="flex items-center gap-3">
-                        {req.image ? (
-                          <img src={req.image} alt={req.name} className="w-9 h-9 rounded-full object-cover shrink-0 border border-gray-100" />
-                        ) : (
-                          <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12.5px] shrink-0 ${req.avatarBg || 'bg-gray-100 text-gray-600'}`}>
-                            {req.initials}
+                            <tbody className="divide-y divide-gray-100">
+                {recentRequests.length > 0 ? (
+                  recentRequests.map((req) => (
+                    <tr 
+                      key={req.id} 
+                      onClick={() => navigate(`/doctor/reports/${req.id}`)}
+                      className="text-[13px] text-gray-600 hover:bg-gray-55/50 transition-colors cursor-pointer"
+                    >
+                      
+                      {/* Patient Identity */}
+                      <td className="py-4 px-6 whitespace-nowrap">
+                        <div className="flex items-center gap-3">
+                          {req.image ? (
+                            <img src={req.image} alt={req.name} className="w-9 h-9 rounded-full object-cover shrink-0 border border-gray-100" />
+                          ) : (
+                            <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-[12.5px] shrink-0 ${req.avatarBg || 'bg-gray-100 text-gray-600'}`}>
+                              {req.initials}
+                            </div>
+                          )}
+                          <div>
+                            <div className="font-extrabold text-gray-900 text-[13.5px] leading-tight">{req.name}</div>
+                            <div className="text-[11px] text-gray-400 font-medium mt-0.5">ID: #{req.id}</div>
                           </div>
-                        )}
-                        <div>
-                          <div className="font-extrabold text-gray-900 text-[13.5px] leading-tight">{req.name}</div>
-                          <div className="text-[11px] text-gray-400 font-medium mt-0.5">ID: #{req.id}</div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* Test Specs */}
-                    <td className="py-4 px-6 whitespace-nowrap">
-                      <div className="font-bold text-gray-900 text-[13.5px] leading-tight">{req.testName}</div>
-                      <div className="text-[11px] text-[#061E8A] font-bold mt-0.5">{req.dept}</div>
-                    </td>
+                      {/* Test Specs */}
+                      <td className="py-4 px-6 whitespace-nowrap">
+                        <div className="font-bold text-gray-900 text-[13.5px] leading-tight">{req.testName}</div>
+                        <div className="text-[11px] text-[#061E8A] font-bold mt-0.5">{req.dept}</div>
+                      </td>
 
-                    {/* Request Date/Time */}
-                    <td className="py-4 px-6 whitespace-nowrap">
-                      <div className="font-bold text-gray-900 text-[13px] leading-tight">{req.date}</div>
-                      <div className="text-[11px] text-gray-400 font-medium mt-0.5">{req.time}</div>
-                    </td>
+                      {/* Request Date/Time */}
+                      <td className="py-4 px-6 whitespace-nowrap">
+                        <div className="font-bold text-gray-900 text-[13px] leading-tight">{req.date}</div>
+                        <div className="text-[11px] text-gray-400 font-medium mt-0.5">{req.time}</div>
+                      </td>
 
-                    {/* Status */}
-                    <td className="py-4 px-6 text-center whitespace-nowrap">
-                      {renderStatusBadge(req.status)}
-                    </td>
+                      {/* Status */}
+                      <td className="py-4 px-6 text-center whitespace-nowrap">
+                        {renderStatusBadge(req.status)}
+                      </td>
 
-                    {/* Actions */}
-                    <td className="py-4 px-6 text-center whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2 justify-center">
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/doctor/reports/${req.id}`);
-                          }}
-                          className="bg-[#EFF6FF] text-[#061E8A] hover:bg-blue-100 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-xs outline-none cursor-pointer border border-[#DBEAFE]/50"
-                        >
-                          Review
-                        </button>
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/doctor/reports/${req.id}`);
-                          }}
-                          className="text-gray-400 hover:text-gray-700 outline-none cursor-pointer p-1 rounded hover:bg-gray-100"
-                        >
-                          <MoreVertical size={16} />
-                        </button>
-                      </div>
-                    </td>
+                      {/* Actions */}
+                      <td className="py-4 px-6 text-center whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2 justify-center">
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/doctor/reports/${req.id}`);
+                            }}
+                            className="bg-[#EFF6FF] text-[#061E8A] hover:bg-blue-100 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-xs outline-none cursor-pointer border border-[#DBEAFE]/50"
+                          >
+                            Review
+                          </button>
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/doctor/reports/${req.id}`);
+                            }}
+                            className="text-gray-400 hover:text-gray-700 outline-none cursor-pointer p-1 rounded hover:bg-gray-100"
+                          >
+                            <MoreVertical size={16} />
+                          </button>
+                        </div>
+                      </td>
 
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="5" className="text-center py-12 text-gray-400 italic font-medium">
+                      No test requests match the selected filter.
+                    </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
 
-          {/* Pagination Footer */}
+                    {/* Pagination Footer */}
           <div className="p-4 px-6 border-t border-gray-150 bg-[#FCFCFD] flex items-center justify-between">
             <div className="text-[12.5px] text-gray-400 font-bold">
-              Showing {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, mockTotalReports)} of {mockTotalReports} results
+              Showing {totalReports > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} - {Math.min(currentPage * itemsPerPage, totalReports)} of {totalReports} results
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -529,7 +431,7 @@ const MedicalReports = () => {
                 <ChevronLeft size={16} />
               </button>
 
-              {getPageNumbers().map((page, idx) => {
+              {generatePagination(currentPage, totalPages).map((page, idx) => {
                 if (page === '...') {
                   return (
                     <span key={`dots-${idx}`} className="w-7 h-7 flex items-center justify-center text-gray-400 text-[12px] font-bold">
@@ -539,7 +441,7 @@ const MedicalReports = () => {
                 }
                 return (
                   <button
-                    key={page}
+                    key={`page-${page}`}
                     onClick={() => setCurrentPage(page)}
                     className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-colors outline-none cursor-pointer
                       ${currentPage === page 

@@ -14,7 +14,8 @@ export default function DoctorConfirmModal({
   reasonPlaceholder = "-- Select Reason --",
   reasons = [], // Array of { value, label }
   onConfirm,
-  onCancel
+  onCancel,
+  width = "400px"
 }) {
   const [reason, setReason] = useState("");
   const [customReason, setCustomReason] = useState("");
@@ -88,7 +89,8 @@ export default function DoctorConfirmModal({
       onClick={hideCancel ? handleSubmit : onCancel}
     >
       <div
-        className="bg-white rounded-3xl shadow-2xl flex flex-col items-center justify-center w-[400px] py-10 px-8 transform transition-all animate-in fade-in zoom-in duration-200 relative"
+        className="bg-white rounded-3xl shadow-2xl flex flex-col items-center justify-center py-10 px-8 transform transition-all animate-in fade-in zoom-in duration-200 relative mt-[-10vh]"
+        style={{ width: width, maxWidth: '95vw' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -110,9 +112,10 @@ export default function DoctorConfirmModal({
         <h2 className="text-gray-900 text-[20px] font-extrabold tracking-tight mb-2 text-center w-full truncate px-2" title={title}>
           {title}
         </h2>
-        <p className="text-gray-400 text-[13.5px] mb-8 text-center leading-relaxed font-semibold px-2">
-          {message}
-        </p>
+        <div 
+          className="text-gray-400 text-[13.5px] mb-8 text-center leading-relaxed font-semibold px-2 w-full"
+          dangerouslySetInnerHTML={{ __html: message }}
+        />
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="mt-5 w-full space-y-4 text-left">

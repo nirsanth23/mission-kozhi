@@ -37,6 +37,12 @@ public class AdminDashboardService {
     private InpatientRepository inpatientRepository;
 
     @Autowired
+    private com.hms.Backend.doctor.repository.DoctorInpatientRepository doctorInpatientRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.repository.PatientRegistrationRepository patientRegistrationRepository;
+
+    @Autowired
     private DoctorLabRequestItemRepository labRequestItemRepository;
 
     @Autowired
@@ -60,21 +66,342 @@ public class AdminDashboardService {
     @Autowired
     private LabInventoryAlertRepository labInventoryAlertRepository;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.AuditLogRepository auditLogRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.ReceptionistRepository receptionistRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.LabTechnicianRepository labTechnicianRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.PharmacistRepository pharmacistRepository;
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getStaffAvailabilitySummary() {
+        Map<String, Object> response = new HashMap<>();
+        
+        long totalAvail = 0, totalUnavail = 0;
+        List<Map<String, Object>> byRole = new ArrayList<>();
+        
+        // Doctors
+        long docAvail = 0, docUnavail = 0;
+        for (Doctor d : doctorRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(d.getStatus())) docAvail++; else docUnavail++;
+        }
+        totalAvail += docAvail; totalUnavail += docUnavail;
+        byRole.add(Map.of("role", "Doctors", "available", docAvail, "unavailable", docUnavail, "total", docAvail + docUnavail));
+        
+        // Nurses
+        long nurAvail = 0, nurUnavail = 0;
+        for (com.hms.Backend.admin.model.Nurse n : nurseRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(n.getStatus())) nurAvail++; else nurUnavail++;
+        }
+        totalAvail += nurAvail; totalUnavail += nurUnavail;
+        byRole.add(Map.of("role", "Nurses", "available", nurAvail, "unavailable", nurUnavail, "total", nurAvail + nurUnavail));
+        
+        // Receptionists
+        long recAvail = 0, recUnavail = 0;
+        for (com.hms.Backend.admin.model.Receptionist r : receptionistRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(r.getStatus())) recAvail++; else recUnavail++;
+        }
+        totalAvail += recAvail; totalUnavail += recUnavail;
+        byRole.add(Map.of("role", "Receptionists", "available", recAvail, "unavailable", recUnavail, "total", recAvail + recUnavail));
+        
+        // Lab Technicians
+        long labAvail = 0, labUnavail = 0;
+        for (com.hms.Backend.admin.model.LabTechnician l : labTechnicianRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(l.getStatus())) labAvail++; else labUnavail++;
+        }
+        totalAvail += labAvail; totalUnavail += labUnavail;
+        byRole.add(Map.of("role", "Lab Technicians", "available", labAvail, "unavailable", labUnavail, "total", labAvail + labUnavail));
+        
+        // Pharmacists
+        long phaAvail = 0, phaUnavail = 0;
+        for (com.hms.Backend.admin.model.Pharmacist p : pharmacistRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(p.getStatus())) phaAvail++; else phaUnavail++;
+        }
+        totalAvail += phaAvail; totalUnavail += phaUnavail;
+        byRole.add(Map.of("role", "Pharmacists", "available", phaAvail, "unavailable", phaUnavail, "total", phaAvail + phaUnavail));
+        
+        response.put("total", Map.of("available", totalAvail, "unavailable", totalUnavail, "total", totalAvail + totalUnavail));
+        response.put("byRole", byRole);
+        return response;
+    }
+
+    @Autowired
+    private com.hms.Backend.admin.repository.AdminTransactionRepository adminTransactionRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.repository.ConsultationBillingRepository consultationBillingRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.repository.InpatientBillingRepository inpatientBillingRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.repository.LabBillingRepository labBillingRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.repository.LabTestPaymentRepository labTestPaymentRepository;
+
+    @Autowired
+    private com.hms.Backend.receptionist.repository.NurseServicePaymentRepository nurseServicePaymentRepository;
+
+    @Autowired
+    private com.hms.Backend.pharmacist.repository.PrescriptionRepository prescriptionRepository;
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getAdmissionsTrend(int days) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDate startDate = today.minusDays(days - 1);
+        
+        Map<java.time.LocalDate, Integer> counts = new HashMap<>();
+        for (int i = 0; i < days; i++) {
+            counts.put(startDate.plusDays(i), 0);
+        }
+
+        // 1. Receptionist Inpatient Admissions
+        if (inpatientRepository != null) {
+            for (Inpatient ip : inpatientRepository.findAll()) {
+                java.time.LocalDate date = parseDateSafely(ip.getAdmissionDate());
+                if (date == null && ip.getCreatedAt() != null) {
+                    date = ip.getCreatedAt().toLocalDate();
+                }
+                if (date != null && !date.isBefore(startDate) && !date.isAfter(today)) {
+                    counts.put(date, counts.getOrDefault(date, 0) + 1);
+                }
+            }
+        }
+
+        // 2. Doctor Inpatient Admissions
+        if (doctorInpatientRepository != null) {
+            for (com.hms.Backend.doctor.model.DoctorInpatient dip : doctorInpatientRepository.findAll()) {
+                java.time.LocalDate date = parseDateSafely(dip.getAdmissionDate());
+                if (date != null && !date.isBefore(startDate) && !date.isAfter(today)) {
+                    counts.put(date, counts.getOrDefault(date, 0) + 1);
+                }
+            }
+        }
+
+        // 3. Patient Registrations (Outpatient registrations)
+        if (patientRegistrationRepository != null) {
+            for (com.hms.Backend.receptionist.model.PatientRegistration pr : patientRegistrationRepository.findAll()) {
+                java.time.LocalDate date = parseDateSafely(pr.getCreatedAt() != null ? pr.getCreatedAt().toString() : null);
+                if (date != null && !date.isBefore(startDate) && !date.isAfter(today)) {
+                    counts.put(date, counts.getOrDefault(date, 0) + 1);
+                }
+            }
+        }
+
+        List<Map<String, Object>> trend = new ArrayList<>();
+        for (int i = 0; i < days; i++) {
+            java.time.LocalDate date = startDate.plusDays(i);
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("date", date.toString());
+            entry.put("count", counts.get(date));
+            trend.add(entry);
+        }
+        return trend;
+    }
+
+    private java.time.LocalDate parseDateSafely(String str) {
+        if (str == null || str.trim().isEmpty()) return null;
+        String adm = str.trim();
+        try {
+            if (adm.contains("T")) {
+                return java.time.LocalDate.parse(adm.split("T")[0]);
+            } else if (adm.contains("-") && adm.length() >= 10) {
+                return java.time.LocalDate.parse(adm.substring(0, 10));
+            } else if (adm.contains("/")) {
+                String[] parts = adm.split("/");
+                if (parts[0].length() == 4) {
+                    return java.time.LocalDate.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+                } else if (parts.length >= 3 && parts[2].length() == 4) {
+                    return java.time.LocalDate.of(Integer.parseInt(parts[2]), Integer.parseInt(parts[1]), Integer.parseInt(parts[0]));
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, java.math.BigDecimal> getRevenueByMethod() {
+        java.math.BigDecimal cash = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal card = java.math.BigDecimal.ZERO;
+        
+        // 1. Consultation Billing (Receptionist) - ONLY PAID
+        if (consultationBillingRepository != null) {
+            for (com.hms.Backend.receptionist.model.ConsultationBilling cb : consultationBillingRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(cb.getStatus()) || (!"-".equals(cb.getMethod()) && cb.getMethod() != null && !cb.getMethod().trim().isEmpty() && !"pending".equalsIgnoreCase(cb.getStatus()));
+                if (isPaid && cb.getAmount() != null && cb.getAmount() > 0) {
+                    java.math.BigDecimal amt = java.math.BigDecimal.valueOf(cb.getAmount());
+                    String method = cb.getMethod() != null ? cb.getMethod().trim().toLowerCase() : "";
+                    if (method.contains("cash")) {
+                        cash = cash.add(amt);
+                    } else if (!method.equals("-") && !method.isEmpty()) {
+                        card = card.add(amt);
+                    }
+                }
+            }
+        }
+
+        // 2. Inpatient Billing (Receptionist) - ONLY PAID
+        if (inpatientBillingRepository != null) {
+            for (com.hms.Backend.receptionist.model.InpatientBilling ib : inpatientBillingRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(ib.getStatus()) || (ib.getPaidDate() != null && !ib.getPaidDate().trim().isEmpty());
+                if (isPaid && ib.getTotalAmount() != null && ib.getTotalAmount().compareTo(java.math.BigDecimal.ZERO) > 0) {
+                    String method = ib.getPaymentMethod() != null ? ib.getPaymentMethod().trim().toLowerCase() : "";
+                    if (method.contains("cash")) {
+                        cash = cash.add(ib.getTotalAmount());
+                    } else if (!method.equals("-") && !method.isEmpty()) {
+                        card = card.add(ib.getTotalAmount());
+                    }
+                }
+            }
+        }
+
+        // 3. Lab Billing (Receptionist) - ONLY PAID
+        if (labBillingRepository != null) {
+            for (com.hms.Backend.receptionist.model.LabBilling lb : labBillingRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(lb.getStatus()) || (!"-".equals(lb.getMethod()) && lb.getMethod() != null && !lb.getMethod().trim().isEmpty() && !"pending".equalsIgnoreCase(lb.getStatus()));
+                if (isPaid && lb.getAmount() != null && lb.getAmount() > 0) {
+                    java.math.BigDecimal amt = java.math.BigDecimal.valueOf(lb.getAmount());
+                    String method = lb.getMethod() != null ? lb.getMethod().trim().toLowerCase() : "";
+                    if (method.contains("cash")) {
+                        cash = cash.add(amt);
+                    } else if (!method.equals("-") && !method.isEmpty()) {
+                        card = card.add(amt);
+                    }
+                }
+            }
+        }
+
+        // 4. Lab Test Payment (Receptionist) - ONLY PAID
+        if (labTestPaymentRepository != null) {
+            for (com.hms.Backend.receptionist.model.LabTestPayment ltp : labTestPaymentRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(ltp.getStatus()) || (!"-".equals(ltp.getMethod()) && ltp.getMethod() != null && !ltp.getMethod().trim().isEmpty() && !"pending".equalsIgnoreCase(ltp.getStatus()));
+                if (isPaid && ltp.getAmount() != null && ltp.getAmount() > 0) {
+                    java.math.BigDecimal amt = java.math.BigDecimal.valueOf(ltp.getAmount());
+                    String method = ltp.getMethod() != null ? ltp.getMethod().trim().toLowerCase() : "";
+                    if (method.contains("cash")) {
+                        cash = cash.add(amt);
+                    } else if (!method.equals("-") && !method.isEmpty()) {
+                        card = card.add(amt);
+                    }
+                }
+            }
+        }
+
+        // 5. Nurse Service Payment (Receptionist) - ONLY PAID
+        if (nurseServicePaymentRepository != null) {
+            for (com.hms.Backend.receptionist.model.NurseServicePayment nsp : nurseServicePaymentRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(nsp.getStatus()) || (!"-".equals(nsp.getMethod()) && nsp.getMethod() != null && !nsp.getMethod().trim().isEmpty() && !"pending".equalsIgnoreCase(nsp.getStatus()));
+                if (isPaid && nsp.getAmount() != null && nsp.getAmount() > 0) {
+                    java.math.BigDecimal amt = java.math.BigDecimal.valueOf(nsp.getAmount());
+                    String method = nsp.getMethod() != null ? nsp.getMethod().trim().toLowerCase() : "";
+                    if (method.contains("cash")) {
+                        cash = cash.add(amt);
+                    } else if (!method.equals("-") && !method.isEmpty()) {
+                        card = card.add(amt);
+                    }
+                }
+            }
+        }
+
+        // 6. Pharmacy Billings (Pharmacist) - ONLY DISPENSED/COMPLETED/PAID
+        if (prescriptionRepository != null) {
+            for (com.hms.Backend.pharmacist.model.Prescription p : prescriptionRepository.findAll()) {
+                String st = p.getStatus() != null ? p.getStatus().toUpperCase() : "";
+                boolean isPaid = st.equals("DISPENSED") || st.equals("FINISHED") || st.equals("COMPLETED") || st.equals("PAID");
+                if (isPaid && p.getBilledAmount() != null && p.getBilledAmount().compareTo(java.math.BigDecimal.ZERO) > 0 && (p.getDeleted() == null || !p.getDeleted())) {
+                    cash = cash.add(p.getBilledAmount());
+                }
+            }
+        }
+        
+        Map<String, java.math.BigDecimal> result = new HashMap<>();
+        result.put("cash", cash);
+        result.put("card", card);
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getBloodStockByGroup() {
+        String[] groups = {"A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"};
+        Map<String, Integer> counts = new HashMap<>();
+        for (String g : groups) {
+            counts.put(g, 0);
+        }
+
+        for (BloodUnit unit : bloodUnitRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(unit.getStatus()) && unit.getBloodGroup() != null) {
+                String group = unit.getBloodGroup().toUpperCase().trim();
+                if (counts.containsKey(group)) {
+                    counts.put(group, counts.get(group) + 1);
+                }
+            }
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (String g : groups) {
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("group", g);
+            entry.put("count", counts.get(g));
+            result.add(entry);
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.hms.Backend.admin.model.AuditLog> getRecentActivity(int limit) {
+        int actualLimit = Math.min(limit, 20);
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+            0, actualLimit, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "timestamp")
+        );
+        return auditLogRepository.findAll(pageable).getContent();
+    }
+
     @Transactional(readOnly = true)
     public AdminDashboardSummaryDto getDashboardSummary() {
         // A1. Total Admissions (Current month, fallback to total ever)
-        long totalAdmissions;
+        long totalAdmissions = 0;
         try {
-            List<Inpatient> allInpatients = inpatientRepository.findAll();
             long currentMonthAdmissions = 0;
-            for (Inpatient ip : allInpatients) {
-                if (isCurrentMonth(ip.getAdmissionDate())) {
-                    currentMonthAdmissions++;
+            long totalEver = 0;
+            if (inpatientRepository != null) {
+                List<Inpatient> allInpatients = inpatientRepository.findAll();
+                totalEver += allInpatients.size();
+                for (Inpatient ip : allInpatients) {
+                    if (isCurrentMonth(ip.getAdmissionDate()) || (ip.getCreatedAt() != null && isCurrentMonth(ip.getCreatedAt().toString()))) {
+                        currentMonthAdmissions++;
+                    }
                 }
             }
-            totalAdmissions = currentMonthAdmissions;
+            if (doctorInpatientRepository != null) {
+                List<com.hms.Backend.doctor.model.DoctorInpatient> allDips = doctorInpatientRepository.findAll();
+                totalEver += allDips.size();
+                for (com.hms.Backend.doctor.model.DoctorInpatient dip : allDips) {
+                    if (isCurrentMonth(dip.getAdmissionDate())) {
+                        currentMonthAdmissions++;
+                    }
+                }
+            }
+            if (patientRegistrationRepository != null) {
+                List<com.hms.Backend.receptionist.model.PatientRegistration> allRegs = patientRegistrationRepository.findAll();
+                totalEver += allRegs.size();
+                for (com.hms.Backend.receptionist.model.PatientRegistration reg : allRegs) {
+                    if (reg.getCreatedAt() != null && isCurrentMonth(reg.getCreatedAt().toString())) {
+                        currentMonthAdmissions++;
+                    }
+                }
+            }
+            totalAdmissions = currentMonthAdmissions > 0 ? currentMonthAdmissions : totalEver;
         } catch (Exception e) {
-            totalAdmissions = inpatientRepository.count();
+            totalAdmissions = (inpatientRepository != null ? inpatientRepository.count() : 0);
         }
 
         // A4. Pending Lab Reports split
@@ -279,38 +606,43 @@ public class AdminDashboardService {
         return activeAlerts;
     }
 
-    private boolean isCurrentMonth(String dateStr) {
+    boolean isCurrentMonth(String dateStr) {
         if (dateStr == null || dateStr.trim().isEmpty()) {
             return false;
         }
         String clean = dateStr.trim();
-        // Regex or contains check for "2026-07"
-        if (clean.contains("2026-07") || clean.contains("2026/07") || clean.contains("07-2026") || clean.contains("07/2026")) {
+        
+        java.time.YearMonth currentYM = java.time.YearMonth.now();
+        int currentYear = currentYM.getYear();
+        int currentMonth = currentYM.getMonthValue();
+        
+        String yearStr = String.valueOf(currentYear);
+        String monthStr = String.format("%02d", currentMonth);
+        
+        // Regex or contains check for dynamic current year/month
+        if (clean.contains(yearStr + "-" + monthStr) || clean.contains(yearStr + "/" + monthStr) || 
+            clean.contains(monthStr + "-" + yearStr) || clean.contains(monthStr + "/" + yearStr)) {
             return true;
         }
         try {
             java.time.LocalDate date = java.time.LocalDate.parse(clean);
-            return date.getYear() == 2026 && date.getMonthValue() == 7;
-        } catch (Exception e1) {
-            try {
-                java.time.LocalDateTime dateTime = java.time.LocalDateTime.parse(clean);
-                return dateTime.getYear() == 2026 && dateTime.getMonthValue() == 7;
-            } catch (Exception e2) {
-                try {
-                    java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
-                    java.time.LocalDate date = java.time.LocalDate.parse(clean, dtf);
-                    return date.getYear() == 2026 && date.getMonthValue() == 7;
-                } catch (Exception e3) {
-                    try {
-                        java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy");
-                        java.time.LocalDate date = java.time.LocalDate.parse(clean, dtf);
-                        return date.getYear() == 2026 && date.getMonthValue() == 7;
-                    } catch (Exception e4) {
-                        throw new IllegalArgumentException("Unable to parse date: " + dateStr);
-                    }
-                }
-            }
-        }
+            return date.getYear() == currentYear && date.getMonthValue() == currentMonth;
+        } catch (Exception ignored) {}
+        try {
+            java.time.LocalDateTime dateTime = java.time.LocalDateTime.parse(clean);
+            return dateTime.getYear() == currentYear && dateTime.getMonthValue() == currentMonth;
+        } catch (Exception ignored) {}
+        try {
+            java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            java.time.LocalDate date = java.time.LocalDate.parse(clean, dtf);
+            return date.getYear() == currentYear && date.getMonthValue() == currentMonth;
+        } catch (Exception ignored) {}
+        try {
+            java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy");
+            java.time.LocalDate date = java.time.LocalDate.parse(clean, dtf);
+            return date.getYear() == currentYear && date.getMonthValue() == currentMonth;
+        } catch (Exception ignored) {}
+        return false;
     }
 
     private boolean matchesDepartment(String value, String deptName) {

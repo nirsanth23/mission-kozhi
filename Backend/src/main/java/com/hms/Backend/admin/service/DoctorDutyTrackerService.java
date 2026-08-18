@@ -266,7 +266,7 @@ public class DoctorDutyTrackerService {
     private boolean isTimeBetween(LocalTime currentTime, String startTimeStr, String endTimeStr) {
         if (startTimeStr == null || endTimeStr == null || startTimeStr.isEmpty() || endTimeStr.isEmpty()) return true;
         try {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("h:mm a");
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH);
             
             // Clean strings (e.g. "08:00 AM" -> "8:00 AM")
             String cleanStart = startTimeStr.trim();
@@ -295,7 +295,8 @@ public class DoctorDutyTrackerService {
                     return !currentTime.isBefore(start) || !currentTime.isAfter(end);
                 }
             } catch (Exception ex) {
-                return true;
+                System.out.println("Time parse error fallback: " + ex.getMessage());
+                return false;
             }
         }
     }

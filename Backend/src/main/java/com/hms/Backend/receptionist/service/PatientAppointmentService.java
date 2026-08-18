@@ -87,16 +87,68 @@ public class PatientAppointmentService {
         return appointmentRepository.save(appointment);
     }
 
+    @org.springframework.transaction.annotation.Transactional
+    public void syncPastAppointments() {
+        String todayStr = java.time.LocalDate.now().toString();
+        List<PatientAppointment> all = appointmentRepository.findAll();
+        for (PatientAppointment a : all) {
+            if ("Scheduled".equalsIgnoreCase(a.getStatus())) {
+                String d = a.getAppointmentDate();
+                if (d != null && !d.trim().isEmpty() && d.trim().compareTo(todayStr) < 0) {
+                    a.setStatus("Cancelled");
+                    appointmentRepository.save(a);
+                }
+            }
+        }
+    }
+
+    private boolean isDoctorDutyActiveOnDate(String doctorName, String appointmentDate, List<DoctorDutyConsultation> allDuties) {
+        if (doctorName == null || appointmentDate == null || allDuties == null || allDuties.isEmpty()) {
+            return true;
+        }
+        try {
+            java.time.LocalDate date = java.time.LocalDate.parse(appointmentDate);
+            String apptDay = date.getDayOfWeek().name();
+            String cleanDoc = doctorName.replaceAll("(?i)^Dr\\.\\s*", "").trim();
+
+            for (DoctorDutyConsultation duty : allDuties) {
+                if (duty.getDayOfWeek() == null || !duty.getDayOfWeek().equalsIgnoreCase(apptDay)) continue;
+                String dutyDoc = (duty.getDoctorName() != null ? duty.getDoctorName() : "").replaceAll("(?i)^Dr\\.\\s*", "").trim();
+                if (dutyDoc.equalsIgnoreCase(cleanDoc)) {
+                    if (Boolean.TRUE.equals(duty.getIsOff())) {
+                        return false;
+                    }
+                    if (duty.getStartTime() == null || duty.getStartTime().isBlank()) {
+                        return false;
+                    }
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        return true;
+    }
+
     public Optional<PatientAppointment> getAppointmentById(String id) {
+        syncPastAppointments();
         return appointmentRepository.findById(id);
     }
 
     public List<PatientAppointment> getAllAppointments() {
-        return appointmentRepository.findAll();
+        syncPastAppointments();
+        List<PatientAppointment> all = appointmentRepository.findAll();
+        List<DoctorDutyConsultation> duties = docDutyConsultationRepository != null ? docDutyConsultationRepository.findAll() : List.of();
+        return all.stream()
+                .filter(a -> isDoctorDutyActiveOnDate(a.getDoctorName(), a.getAppointmentDate(), duties))
+                .collect(java.util.stream.Collectors.toList());
     }
 
     public List<PatientAppointment> getAppointmentsByDoctorName(String doctorName) {
-        return appointmentRepository.findByDoctorName(doctorName);
+        syncPastAppointments();
+        List<PatientAppointment> list = appointmentRepository.findByDoctorName(doctorName);
+        List<DoctorDutyConsultation> duties = docDutyConsultationRepository != null ? docDutyConsultationRepository.findAll() : List.of();
+        return list.stream()
+                .filter(a -> isDoctorDutyActiveOnDate(a.getDoctorName(), a.getAppointmentDate(), duties))
+                .collect(java.util.stream.Collectors.toList());
     }
 
     public PatientAppointment updateArrivedStatus(String id, Boolean arrived) {

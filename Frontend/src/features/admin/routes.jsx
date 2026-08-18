@@ -3,7 +3,6 @@ import { Route, Navigate } from "react-router-dom";
 
 import AdminLayout from "./components/AdminLayout";
 import AdminDashboard from "./pages/AdminDashboard";
-import KitchenDietary from "./pages/KitchenDietary";
 import DoctorList from "./pages/DoctorList";
 import AdminWard from "./pages/AdminWard";
 import AdminReportsList from "./pages/AdminReportsList";
@@ -141,7 +140,6 @@ export default function AdminRoutes() {
       <Route path="assets" element={<Assets />} />
       <Route path="disposal-dispatch" element={<DisposalDispatchManagement />} />
 
-      <Route path="kitchen" element={<KitchenDietary />} />
       <Route path="laundry" element={<LinenLaundry />} />
       <Route path="laundry/add" element={<AddInventoryStock fixedCategory="Laundry" hideBatchAndExpiry={true} />} />
       <Route path="waste" element={<WasteManagement />} />

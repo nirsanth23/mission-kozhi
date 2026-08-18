@@ -44,6 +44,14 @@ public interface DoctorInpatientRepository extends JpaRepository<DoctorInpatient
     """)
     java.util.List<DoctorInpatient> findActiveByPatientId(@org.springframework.data.repository.query.Param("patientId") String patientId);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("""
+        SELECT i FROM DoctorInpatient i
+        WHERE i.patientId = :patientId
+        AND LOWER(i.status) NOT IN ('discharged', 'cancelled', 'completed', 'transferred_out')
+    """)
+    java.util.List<DoctorInpatient> findWithLockByPatientIdAndStatusActive(@org.springframework.data.repository.query.Param("patientId") String patientId);
+
     default DoctorInpatient findByPatientId(String patientId) {
         java.util.List<DoctorInpatient> results = findActiveByPatientId(patientId);
         return results.isEmpty() ? null : results.get(0);

@@ -4,20 +4,24 @@ import {
   BedDouble, CheckCircle2, LogOut, AlertTriangle,
   ZoomIn, ZoomOut, UserPlus, ArrowRightLeft, Wrench,
   Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
-  HeartPulse, Stethoscope, FileText
+  HeartPulse, Stethoscope, FileText, User
 } from "lucide-react";
 import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients, assignPatientBed } from "../../../services/nurseService";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
+import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseWardBeds from "./HeadNurseWardBeds";
-import NurseConfirmModal from "../component/common/NurseConfirmModal";
+import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
 
 export default function NurseBedWard() {
-  const { assignmentType } = useNurseProfile();
+  const {  assignmentType , nurseContext } = useNurseProfile();
 
   if (assignmentType === "HEAD_NURSE") {
+  
+
+
     return (
       <NurseLayout>
         <HeadNurseWardBeds />
@@ -31,7 +35,7 @@ export default function NurseBedWard() {
 function NurseBedWardInternal() {
   const navigate = useNavigate();
   const modal = useModal();
-  const { assignmentType, hasReliableContext, assignedWardCode } = useNurseProfile();
+  const { assignmentType, hasReliableContext, assignedWardCode, nurseContext } = useNurseProfile();
 
   const [beds, setBeds] = useState([]);
   const [inpatients, setInpatients] = useState([]);
@@ -42,6 +46,7 @@ function NurseBedWardInternal() {
   // Actions and Transfer State
   const [showContextMenu, setShowContextMenu] = useState(null);
   const [showTransferModal, setShowTransferModal] = useState(false);
+  const [selectedPatientForDetails, setSelectedPatientForDetails] = useState(null);
   const [selectedTransferBed, setSelectedTransferBed] = useState(null);
   const [toWard, setToWard] = useState("");
   const [toBed, setToBed] = useState("");
@@ -67,6 +72,7 @@ function NurseBedWardInternal() {
       try {
         await assignPatientBed(selectedUnassignedPatient, { bed: assigningBed.bedNumber.toString() });
         toast.success("Bed assigned successfully");
+        dispatchNotification();
         setAssigningBed(null);
         setSelectedUnassignedPatient("");
         fetchData();
@@ -77,6 +83,8 @@ function NurseBedWardInternal() {
         setAssignBedLoading(false);
       }
     };
+
+  const dispatchNotification = () => window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
 
   const getSession = () => {
     return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -118,6 +126,7 @@ function NurseBedWardInternal() {
   };
 
   useEffect(() => {
+    if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') return;
     fetchData();
   }, []);
 
@@ -193,6 +202,7 @@ function NurseBedWardInternal() {
   const staffAssignments = useMemo(() => {
     return inpatients.map(p => {
       return {
+        patientId: p.patientId,
         bed: p.bed || "Unassigned",
         patient: p.patientName,
         nurse: p.assignedNurse || "Primary Nurse",
@@ -242,6 +252,7 @@ function NurseBedWardInternal() {
   };
 
   const contextMenuItems = [
+    { icon: User, label: "Patient Details", action: "details" },
     { icon: ArrowRightLeft, label: "Bed Transfer", action: "transfer" },
     { icon: ClipboardCheck, label: "Mark for Discharge", action: "discharge" },
     { icon: FileEdit, label: "Update Case Details", action: "update" },
@@ -253,7 +264,10 @@ function NurseBedWardInternal() {
 
   const handleContextAction = async (action, bed) => {
     setShowContextMenu(null);
-    if (action === "transfer") {
+    if (action === "details") {
+      const p = inpatients.find(inp => (inp.bed || '').toString() === bed.bedNumber.toString());
+      if (p) setSelectedPatientForDetails(p);
+    } else if (action === "transfer") {
       setSelectedTransferBed(bed);
       setToWard(bed.wardUnit);
       setShowTransferModal(true);
@@ -324,6 +338,7 @@ function NurseBedWardInternal() {
     try {
       await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
       toast.success("Admission cancelled successfully!");
+      dispatchNotification();
       fetchData();
     } catch (err) {
       console.error("Failed to cancel admission:", err);
@@ -334,6 +349,10 @@ function NurseBedWardInternal() {
   const handleSaveTransfer = async () => {
     if (!selectedTransferBed || !toWard || !toBed) {
       toast.error("Please select destination ward and bed details.");
+      return;
+    }
+    if (!transferReason.trim()) {
+      toast.error("Please provide a reason for the transfer.");
       return;
     }
     const session = getSession();
@@ -353,6 +372,7 @@ function NurseBedWardInternal() {
     try {
       await nurseService.post(`/transfers`, payload);
       toast.success("Patient transferred successfully!");
+      dispatchNotification();
       setShowTransferModal(false);
       fetchData();
       setSelectedTransferBed(null);
@@ -371,36 +391,12 @@ function NurseBedWardInternal() {
         {/* Title */}
         <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-2">Ward & Beds Hub</h1>
 
-        {!assignedWardCode ? (
-          <div className="bg-white rounded-2xl p-16 text-center border-2 border-dashed border-gray-200 mt-10">
-            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
-              <AlertTriangle size={32} className="text-gray-300" />
-            </div>
-            <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">No Active Duty Assigned</h3>
-            <p className="text-gray-400 mt-3 max-w-sm mx-auto text-xs leading-relaxed">
-              You are not assigned any work today. Please contact the Ward In-Charge if this is an error.
-            </p>
-          </div>
+        {(nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") ? (
+          <div className="mt-8"><NurseDutyBlock /></div>
         ) : (
           <>
 
-        {/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Top Navigation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */}
-        <div className="flex flex-wrap gap-3 mb-4 pb-3 border-b border-gray-100">
-          <Link to="/nurse/beds" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
-            <BedDouble size={16} /> Bed Management
-          </Link>
-          <Link to="/nurse/patient-transfer" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
-            <ArrowRightLeft size={16} /> Patient Transfer
-          </Link>
-          <Link to="/nurse/service-charges" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
-            <Stethoscope size={16} /> Inpatient Services
-          </Link>
-          <Link to="/nurse/discharge-management" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
-            <LogOut size={16} /> Discharge Management
-          </Link>
-        </div>
-
-        {/* Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Top Row: 4 Stat Cards Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */}
+        {/* Ã¢â€ â‚¬Ã¢â€ â‚¬Ã¢â€ â‚¬ Top Row: 4 Stat Cards Ã¢â€ â‚¬Ã¢â€ â‚¬Ã¢â€ â‚¬ */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
           {/* Total Occupancy */}
           <div
@@ -568,7 +564,6 @@ function NurseBedWardInternal() {
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="flex justify-between items-center px-5 py-4 border-b border-gray-100">
                   <h2 className="text-base font-black text-gray-900">Recent Transitions</h2>
-                  <button onClick={handleViewHistory} className="text-xs font-bold text-[#061E8A] hover:underline">View History</button>
                 </div>
 
                 <div className="px-5 py-4 space-y-4">
@@ -591,16 +586,6 @@ function NurseBedWardInternal() {
                     ))
                   )}
                 </div>
-
-                <div className="px-5 pb-4 flex flex-col gap-2">
-
-                  <button
-                    onClick={() => navigate("/nurse/patient-transfer")}
-                    className="w-full py-3 rounded-xl border border-gray-200 text-gray-750 text-xs font-bold hover:bg-gray-50 active:scale-95 transition flex items-center justify-center gap-2"
-                  >
-                    <ArrowRightLeft size={14} className="text-gray-500" /> Patient Transfer Desk
-                  </button>
-                </div>
               </div>
             </div>
           </div>
@@ -618,32 +603,31 @@ function NurseBedWardInternal() {
                   <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                     <th className="py-3 px-6">Bed No.</th>
                     <th className="py-3 px-6">Patient Name</th>
-                    <th className="py-3 px-6">Primary Nurse</th>
                     <th className="py-3 px-6">Attending Doctor</th>
-                    <th className="py-3 px-6">Last Rounds</th>
                     <th className="py-3 px-6">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {staffAssignments.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-8 text-xs text-gray-400 italic">No staff assignments configured</td>
+                      <td colSpan={5} className="text-center py-8 text-xs text-gray-400 italic">No staff assignments configured</td>
                     </tr>
                   ) : (
                     staffAssignments.map((row, i) => (
                       <tr key={i} className="hover:bg-gray-50/50">
                         <td className="py-4 px-6 text-sm font-bold text-gray-900">{row.bed}</td>
                         <td className="py-4 px-6 text-sm text-gray-700">{row.patient}</td>
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-2">
-                            <div className={`w-6 h-6 rounded-full ${row.nurseColor} flex items-center justify-center text-white text-[8px] font-bold`}>{row.nurseInitials}</div>
-                            <span className="text-sm text-gray-700">{row.nurse}</span>
-                          </div>
-                        </td>
                         <td className="py-4 px-6 text-sm text-gray-700">{row.doctor}</td>
-                        <td className="py-4 px-6 text-sm text-gray-500">{row.lastRounds}</td>
                         <td className="py-4 px-6">
-                          <button className="text-[#061E8A] hover:text-[#041B83]"><Eye size={16} /></button>
+                          <button 
+                            onClick={() => {
+                              const p = inpatients.find(inp => inp.patientId === row.patientId);
+                              if (p) setSelectedPatientForDetails(p);
+                            }}
+                            className="text-[#061E8A] hover:text-[#041B83] font-medium text-sm flex items-center gap-1"
+                          >
+                            <Eye size={16} /> View Details
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -848,7 +832,7 @@ function NurseBedWardInternal() {
           </div>
         </div>
       )}
-      <NurseConfirmModal
+      <AdminConfirmModal
         open={!!cancelAdmissionTarget}
         title="Cancel Bed Admission"
         message={`Are you sure you want to cancel the admission for ${cancelAdmissionTarget?.patient}? This will delete the admission record and set the bed status to Available.`}
@@ -867,6 +851,58 @@ function NurseBedWardInternal() {
         onConfirm={confirmCancelAdmissionAction}
         onCancel={() => setCancelAdmissionTarget(null)}
       />
+
+      {/* Patient Details Modal */}
+      {selectedPatientForDetails && (
+        <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="bg-[#061E8A] px-6 py-4 flex justify-between items-center">
+              <h3 className="text-white font-bold text-lg">Patient Details</h3>
+              <button onClick={() => setSelectedPatientForDetails(null)} className="text-white/80 hover:text-white">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Patient Name</label>
+                <p className="text-gray-900 font-medium">{selectedPatientForDetails.patientName || 'Not available'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Patient ID</label>
+                <p className="text-gray-900 font-medium">{selectedPatientForDetails.patientId || 'Not available'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Diagnosis / Reason</label>
+                <p className="text-gray-900 font-medium">{selectedPatientForDetails.diagnosis || selectedPatientForDetails.reasonForAdmission || 'Not available'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Admission Date</label>
+                <p className="text-gray-900 font-medium">{selectedPatientForDetails.admissionDate ? new Date(selectedPatientForDetails.admissionDate).toLocaleDateString() : 'Not available'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Current Bed</label>
+                <p className="text-gray-900 font-medium">{selectedPatientForDetails.bed || 'Unassigned'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Attending Doctor</label>
+                <p className="text-gray-900 font-medium">{selectedPatientForDetails.doctorName || 'Not available'}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Status</label>
+                <p className="text-gray-900 font-medium">{selectedPatientForDetails.status || 'Active'}</p>
+              </div>
+            </div>
+            <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end">
+              <button 
+                onClick={() => setSelectedPatientForDetails(null)}
+                className="px-6 py-2 bg-gray-200 text-gray-700 font-bold rounded-lg hover:bg-gray-300 transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </NurseLayout>
   );
 }

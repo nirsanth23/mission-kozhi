@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Patients from './pages/Patients';
 import PatientDetails from './pages/PatientDetails';
 import AddNotes from './pages/AddNotes';
+import MedicalNotes from './pages/MedicalNotes';
 import PatientNotesView from './pages/PatientNotesView';
 import Prescribe from './pages/Prescribe';
 import RequestTest from './pages/RequestTest';
@@ -77,6 +78,7 @@ function DoctorRoutes() {
         <Route path="patients/:id/consultation" element={<Navigate to="../" relative="path" replace />} />
         <Route path="patients/:id/admit" element={<AdmitToWard />} />
         <Route path="patients/:id/add-notes" element={<AddNotes />} />
+        <Route path="patients/:id/medical-notes" element={<MedicalNotes />} />
         <Route path="patients/:id/notes" element={<PatientNotesView />} />
         <Route path="patients/:id/visits/:visitId" element={<PatientNotesView />} />
         <Route path="patients/:id/prescribe" element={<Prescribe />} />

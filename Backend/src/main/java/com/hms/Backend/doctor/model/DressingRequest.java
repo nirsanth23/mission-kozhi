@@ -54,6 +54,18 @@ public class DressingRequest {
     @Column(name = "status", nullable = false, length = 50)
     private String status;
 
+    @Column(name = "accepted_by_id", length = 50)
+    private String acceptedById;
+
+    @Column(name = "accepted_at")
+    private LocalDateTime acceptedAt;
+
+    @Column(name = "completed_by_id", length = 50)
+    private String completedById;
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

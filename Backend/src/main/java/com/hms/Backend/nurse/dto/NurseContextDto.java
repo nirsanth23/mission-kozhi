@@ -35,6 +35,10 @@ public class NurseContextDto {
     private List<String> shiftAssignments;
     private List<String> permissions;
     private List<String> features;
+    private String dutyContextStatus;
+    private String activeShiftStart;
+    private String activeShiftEnd;
+    private String nextShiftStart;
 
     public String getNurseId() { return nurseId; }
     public void setNurseId(String nurseId) { this.nurseId = nurseId; }
@@ -72,6 +76,16 @@ public class NurseContextDto {
     public void setPermissions(List<String> permissions) { this.permissions = permissions; }
     public List<String> getFeatures() { return features; }
     public void setFeatures(List<String> features) { this.features = features; }
+
+    public String getDutyContextStatus() { return dutyContextStatus; }
+    public void setDutyContextStatus(String dutyContextStatus) { this.dutyContextStatus = dutyContextStatus; }
+    public String getActiveShiftStart() { return activeShiftStart; }
+    public void setActiveShiftStart(String activeShiftStart) { this.activeShiftStart = activeShiftStart; }
+    public String getActiveShiftEnd() { return activeShiftEnd; }
+    public void setActiveShiftEnd(String activeShiftEnd) { this.activeShiftEnd = activeShiftEnd; }
+    public String getNextShiftStart() { return nextShiftStart; }
+    public void setNextShiftStart(String nextShiftStart) { this.nextShiftStart = nextShiftStart; }
+
     public String getNurseCategory() { return nurseCategory; }
     public void setNurseCategory(String nurseCategory) { this.nurseCategory = nurseCategory; }
     public String getDepartmentType() { return departmentType; }

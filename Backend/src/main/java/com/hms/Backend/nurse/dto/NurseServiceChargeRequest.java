@@ -21,4 +21,6 @@ public class NurseServiceChargeRequest {
     private Integer quantity;
 
     private String notes;
+
+    private Long dressingRequestId;
 }

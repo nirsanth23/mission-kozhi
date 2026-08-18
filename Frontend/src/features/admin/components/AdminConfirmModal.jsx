@@ -163,7 +163,7 @@ export default function AdminConfirmModal({
           )}
 
           {/* Action Buttons */}
-          <div className="mt-6 flex items-center gap-3 w-full border-t border-slate-100 pt-4">
+          <div className={`mt-6 flex items-center gap-3 w-full border-t border-slate-100 pt-4 ${hideCancel ? "justify-center" : ""}`}>
             {!hideCancel && (
               <button
                 type="button"
@@ -175,7 +175,7 @@ export default function AdminConfirmModal({
             )}
             <button
               type="submit"
-              className={`flex-grow text-white py-2 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer ${confirmColor}`}
+              className={`${hideCancel ? "w-[130px] px-6" : "flex-grow"} text-white py-2 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer ${confirmColor}`}
             >
               {confirmText}
             </button>

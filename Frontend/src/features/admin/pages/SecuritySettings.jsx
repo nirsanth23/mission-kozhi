@@ -281,18 +281,44 @@ function SecuritySettings() {
                 <p className="text-[13px] text-slate-500 leading-relaxed">
                   To protect sensitive patient data, staff sessions will automatically end after a period of inactivity. This applies to all logged-in staff members.
                 </p>
-                <div className="mt-2">
-                  <select
-                    value={policy.sessionTimeoutMinutes || 30}
-                    onChange={(e) => setPolicy({ ...policy, sessionTimeoutMinutes: parseInt(e.target.value) })}
-                    className="h-11 w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
-                  >
-                    <option value="15">15 Minutes</option>
-                    <option value="30">30 Minutes</option>
-                    <option value="60">60 Minutes</option>
-                    <option value="120">2 Hours</option>
-                  </select>
+
+                <div className="flex items-center justify-between mt-2 mb-1 p-4 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div>
+                    <p className="text-[14px] font-bold text-slate-800">Enforce Session Timeout</p>
+                    <p className="text-[12px] text-slate-500 mt-1">Automatically log out inactive users</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      className="sr-only peer" 
+                      checked={policy.sessionTimeoutMinutes > 0} 
+                      onChange={(e) => setPolicy({...policy, sessionTimeoutMinutes: e.target.checked ? 30 : 0})} 
+                    />
+                    <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#061E8A]"></div>
+                  </label>
                 </div>
+
+                {policy.sessionTimeoutMinutes === 0 && (
+                  <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-lg text-[13px] text-rose-700 font-medium">
+                    <strong className="font-bold text-rose-800">Warning:</strong> Disabling session timeouts poses a security risk and is not recommended for standard user accounts.
+                  </div>
+                )}
+
+                {policy.sessionTimeoutMinutes > 0 && (
+                  <div className="mt-2">
+                    <label className="text-[13px] font-bold text-slate-700 block mb-2">Timeout Duration</label>
+                    <select
+                      value={policy.sessionTimeoutMinutes || 30}
+                      onChange={(e) => setPolicy({...policy, sessionTimeoutMinutes: parseInt(e.target.value)})}
+                      className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+                    >
+                      <option value="15">15 Minutes</option>
+                      <option value="30">30 Minutes</option>
+                      <option value="60">60 Minutes</option>
+                      <option value="120">2 Hours</option>
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -401,9 +427,12 @@ function SecuritySettings() {
                   <input
                     type="number"
                     min="1"
-                    max="60"
-                    value={policy.mfaCodeExpiryMinutes !== undefined ? policy.mfaCodeExpiryMinutes : 10}
-                    onChange={(e) => setPolicy({ ...policy, mfaCodeExpiryMinutes: Math.max(1, parseInt(e.target.value) || 1) })}
+                    max="5"
+                    value={policy.mfaCodeExpiryMinutes !== undefined ? policy.mfaCodeExpiryMinutes : 5}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value) || 1;
+                      setPolicy({...policy, mfaCodeExpiryMinutes: Math.min(5, Math.max(1, val))});
+                    }}
                     className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all"
                   />
                 </div>
@@ -416,9 +445,12 @@ function SecuritySettings() {
                   <input
                     type="number"
                     min="1"
-                    max="365"
+                    max="30"
                     value={policy.trustedDeviceDays !== undefined ? policy.trustedDeviceDays : 14}
-                    onChange={(e) => setPolicy({ ...policy, trustedDeviceDays: Math.max(1, parseInt(e.target.value) || 1) })}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value) || 1;
+                      setPolicy({...policy, trustedDeviceDays: Math.min(30, Math.max(1, val))});
+                    }}
                     className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all"
                   />
                 </div>

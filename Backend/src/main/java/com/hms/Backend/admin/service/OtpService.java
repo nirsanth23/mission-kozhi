@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
+import java.time.LocalDateTime;
 
 import org.springframework.beans.factory.annotation.Value;
 
@@ -22,15 +23,17 @@ public class OtpService {
   @Value("${spring.mail.username:noreply@healingnestcare.com}")
   private String fromEmail;
 
-  // Temporary memory storage for OTPs: map of Email -> OTP Code
-  private final Map<String, String> otpStorage = new ConcurrentHashMap<>();
+  // Temporary memory storage for OTPs: map of Email -> OTP Details
+  private final Map<String, OtpDetails> otpStorage = new ConcurrentHashMap<>();
+
+  public record OtpDetails(String otp, LocalDateTime expiryTime) {}
 
   public void generateAndSendOtp(String email) {
     // Generate a 6-digit OTP
     String otp = String.format("%06d", new Random().nextInt(999999));
 
-    // Save to our temporary memory storage
-    otpStorage.put(email, otp);
+    // Save to our temporary memory storage with a 5-minute expiry
+    otpStorage.put(email, new OtpDetails(otp, LocalDateTime.now().plusMinutes(5)));
 
     String htmlBody = """
         <!DOCTYPE html>
@@ -89,9 +92,13 @@ public class OtpService {
   }
   //Verify otp
   public boolean verifyOtp(String email, String otp) {
-    String savedOtp = otpStorage.get(email);
+    OtpDetails details = otpStorage.get(email);
 
-    if (savedOtp != null && savedOtp.equals(otp)) {
+    if (details != null && details.otp().equals(otp)) {
+      if (LocalDateTime.now().isAfter(details.expiryTime())) {
+        otpStorage.remove(email); // Clean up expired OTP
+        return false;
+      }
       // Once verified successfully, remove it so it can't be used again
       otpStorage.remove(email);
       return true;

@@ -19,11 +19,11 @@ public class AmbulanceRecepService {
         // Generate AMB1, AMB2...
         Long maxId = ambulanceRecepRepository.findMaxId();
         String nextBookingId = "AMB" + (maxId + 1);
-        
+
         booking.setBookingId(nextBookingId);
         booking.setStatus("Requested");
         booking.setBookingTime(LocalDateTime.now());
-        
+
         return ambulanceRecepRepository.save(booking);
     }
 
@@ -33,7 +33,7 @@ public class AmbulanceRecepService {
         bookings.sort((b1, b2) -> b2.getBookingTime().compareTo(b1.getBookingTime()));
         return bookings;
     }
-    
+
     public Optional<AmbulanceRecep> getBookingById(Long id) {
         return ambulanceRecepRepository.findById(id);
     }

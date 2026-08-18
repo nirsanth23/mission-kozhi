@@ -350,363 +350,363 @@ const LabTests = () => {
   };
 
   return (
-        <div className="flex-1 overflow-auto">
-          <div className="px-8 py-6">
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
-              <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
-              <span>›</span>
-              <span className="text-gray-600 font-semibold">Test Orders</span>
-            </div>
+    <div className="flex-1 overflow-auto">
+      <div className="px-8 py-6">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-3">
+          <Link to="/lab/dashboard" className="hover:text-[#061E8A] transition-colors">Dashboard</Link>
+          <span>›</span>
+          <span className="text-gray-600 font-semibold">Test Orders</span>
+        </div>
 
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
-                  <ClipboardList className="text-[#061E8A]" size={26} />
-                  Test Orders
-                </h1>
-                <p className="text-sm text-gray-400 font-medium mt-0.5">
-                  View and manage all incoming lab test requests
-                </p>
-              </div>
-            </div>
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#061E8A] tracking-tight flex items-center gap-2">
+              <ClipboardList className="text-[#061E8A]" size={26} />
+              Test Orders
+            </h1>
+            <p className="text-sm text-gray-400 font-medium mt-0.5">
+              View and manage all incoming lab test requests
+            </p>
+          </div>
+        </div>
 
-            {/* Main content grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Main content grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-              {/* Left Column: Filters + Test queue table */}
-              <div className="lg:col-span-8 xl:col-span-9 flex flex-col gap-6 min-w-0">
+          {/* Left Column: Filters + Test queue table */}
+          <div className="lg:col-span-8 xl:col-span-9 flex flex-col gap-6 min-w-0">
 
-                {/* Search and filter controls */}
-                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                    {/* Search */}
-                    <div>
-                      <label className="block text-[11px] font-black text-gray-400 uppercase tracking-wider mb-2">Search</label>
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                        <input
-                          type="text"
-                          placeholder="Search by Order ID, Patient or Test..."
-                          className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#061E8A] focus:border-transparent transition"
-                          value={searchQuery}
-                          onChange={(e) => {
-                            setSearchQuery(e.target.value);
-                            setCurrentPage(1);
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Status Filter */}
-                    <div>
-                      <label className="block text-[11px] font-black text-gray-400 uppercase tracking-wider mb-2">Status</label>
-                      <div className="relative">
-                        <select
-                          className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#061E8A] focus:border-transparent transition cursor-pointer appearance-none"
-                          value={statusFilter}
-                          onChange={(e) => {
-                            setStatusFilter(e.target.value);
-                            setCurrentPage(1);
-                          }}
-                        >
-                          <option value="ALL">All Statuses</option>
-                          <option value="SENT_TO_LAB">Available (Pending)</option>
-                          <option value="IN_PROGRESS">In Progress</option>
-                          <option value="SAMPLE_COLLECTED">Sample Collected</option>
-                          <option value="PROCESSING">Processing</option>
-                          <option value="COMPLETED">Completed</option>
-                        </select>
-                        <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
-                          <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Date and Export */}
-                  <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                      <label className="block text-[11px] font-black text-gray-400 uppercase tracking-wider mb-2">Date Range</label>
-                      <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl p-1 focus-within:ring-2 focus-within:ring-[#061E8A] focus-within:border-transparent transition">
-                        <input
-                          type="date"
-                          className="pl-3 pr-2 py-1.5 bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32"
-                          value={startDate}
-                          onChange={(e) => {
-                            setStartDate(e.target.value);
-                            setCurrentPage(1);
-                          }}
-                        />
-                        <span className="text-gray-400 font-bold text-sm">-</span>
-                        <input
-                          type="date"
-                          className="pl-2 pr-3 py-1.5 bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32"
-                          value={endDate}
-                          onChange={(e) => {
-                            setEndDate(e.target.value);
-                            setCurrentPage(1);
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={handleExport}
-                      className="flex items-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-[#061E8A] px-5 py-2.5 rounded-xl text-sm font-bold transition-colors h-11"
-                    >
-                      <svg className="w-4 h-4 text-[#061E8A]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                      Export
-                    </button>
+            {/* Search and filter controls */}
+            <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                {/* Search */}
+                <div>
+                  <label className="block text-[11px] font-black text-gray-400 uppercase tracking-wider mb-2">Search</label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    <input
+                      type="text"
+                      placeholder="Search by Order ID, Patient or Test..."
+                      className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#061E8A] focus:border-transparent transition"
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                    />
                   </div>
                 </div>
 
-                {/* Table Card */}
-                <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] flex-1 overflow-hidden flex flex-col">
+                {/* Status Filter */}
+                <div>
+                  <label className="block text-[11px] font-black text-gray-400 uppercase tracking-wider mb-2">Status</label>
+                  <div className="relative">
+                    <select
+                      className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#061E8A] focus:border-transparent transition cursor-pointer appearance-none"
+                      value={statusFilter}
+                      onChange={(e) => {
+                        setStatusFilter(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                    >
+                      <option value="ALL">All Statuses</option>
+                      <option value="SENT_TO_LAB">Available (Pending)</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="SAMPLE_COLLECTED">Sample Collected</option>
+                      <option value="PROCESSING">Processing</option>
+                      <option value="COMPLETED">Completed</option>
+                    </select>
+                    <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
+                      <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-                  {/* Scrollable container for table */}
-                  <div className="overflow-x-auto flex-1">
-                    <div className="min-w-[800px]">
+              {/* Date and Export */}
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <label className="block text-[11px] font-black text-gray-400 uppercase tracking-wider mb-2">Date Range</label>
+                  <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl p-1 focus-within:ring-2 focus-within:ring-[#061E8A] focus-within:border-transparent transition">
+                    <input
+                      type="date"
+                      className="pl-3 pr-2 py-1.5 bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32"
+                      value={startDate}
+                      onChange={(e) => {
+                        setStartDate(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                    />
+                    <span className="text-gray-400 font-bold text-sm">-</span>
+                    <input
+                      type="date"
+                      className="pl-2 pr-3 py-1.5 bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32"
+                      value={endDate}
+                      onChange={(e) => {
+                        setEndDate(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                    />
+                  </div>
+                </div>
 
-                      {/* Table column headers */}
-                      <div className="bg-[#061E8A] px-6 py-4 rounded-t-xl">
-                        <div className="grid grid-cols-[120px_1.5fr_1.2fr_140px_140px_140px] items-center text-sm font-semibold text-white text-center">
-                          <div>Patient ID</div>
-                          <div>Test Details</div>
-                          <div>Requesting Doctor</div>
-                          <div>Availability</div>
-                          <div>Status</div>
-                          <div>Action</div>
-                        </div>
+                <button
+                  onClick={handleExport}
+                  className="flex items-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-[#061E8A] px-5 py-2.5 rounded-xl text-sm font-bold transition-colors h-11"
+                >
+                  <svg className="w-4 h-4 text-[#061E8A]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                  Export
+                </button>
+              </div>
+            </div>
+
+            {/* Table Card */}
+            <div className="bg-white rounded-xl shadow-[0_8px_20px_rgba(0,0,0,0.08)] flex-1 overflow-hidden flex flex-col">
+
+              {/* Scrollable container for table */}
+              <div className="overflow-x-auto flex-1">
+                <div className="min-w-[800px]">
+
+                  {/* Table column headers */}
+                  <div className="bg-[#061E8A] px-6 py-4 rounded-t-xl">
+                    <div className="grid grid-cols-[120px_1.5fr_1.2fr_140px_140px_140px] items-center text-sm font-semibold text-white text-center">
+                      <div>Patient ID</div>
+                      <div>Test Details</div>
+                      <div>Requesting Doctor</div>
+                      <div>Availability</div>
+                      <div>Status</div>
+                      <div>Action</div>
+                    </div>
+                  </div>
+
+                  {/* Scrollable table rows */}
+                  <div className="py-2 max-h-[600px] overflow-y-auto">
+                    {loading ? (
+                      <div className="py-20 text-center text-gray-500 flex flex-col items-center gap-2">
+                        <Loader2 className="animate-spin text-[#061E8A]" />
+                        <p className="font-bold text-gray-400 uppercase tracking-widest text-xs">Syncing with Lab...</p>
                       </div>
-
-                      {/* Scrollable table rows */}
-                      <div className="py-2 max-h-[600px] overflow-y-auto">
-                        {loading ? (
-                          <div className="py-20 text-center text-gray-500 flex flex-col items-center gap-2">
-                            <Loader2 className="animate-spin text-[#061E8A]" />
-                            <p className="font-bold text-gray-400 uppercase tracking-widest text-xs">Syncing with Lab...</p>
+                    ) : visibleRows.length > 0 ? (
+                      visibleRows.map((test) => (
+                        <div
+                          key={test.itemId}
+                          className="grid grid-cols-[120px_1.5fr_1.2fr_140px_140px_140px] items-center px-6 py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
+                        >
+                          <div className="font-bold text-gray-900">{test.patientId}</div>
+                          <div className="px-4 flex flex-col items-center justify-center gap-0.5">
+                            <p className="font-bold text-gray-800 leading-tight">{test.testName}</p>
+                            <p className="text-[11px] text-gray-400 font-bold uppercase tracking-tighter">
+                              {test.testCode} | {test.sampleType || 'N/A'}
+                            </p>
+                            {test.priority === 'high' && (
+                              <span className="bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1 mt-0.5">
+                                <AlertTriangle size={9} strokeWidth={3} /> Emergency
+                              </span>
+                            )}
                           </div>
-                        ) : visibleRows.length > 0 ? (
-                          visibleRows.map((test) => (
-                            <div
-                              key={test.itemId}
-                              className="grid grid-cols-[120px_1.5fr_1.2fr_140px_140px_140px] items-center px-6 py-4 text-sm text-gray-700 border-b border-gray-100 last:border-b-0 text-center"
+                          <div className="font-medium text-gray-600">Dr. {test.doctorName}</div>
+
+                          <div>
+                            {test.available ? (
+                              <span className="text-emerald-600 font-bold text-xs px-2 py-1 bg-emerald-50 rounded uppercase tracking-widest">Available</span>
+                            ) : (
+                              <span className="text-blue-500 text-[11px] font-bold">
+                                Locked: {test.assignedToName?.split(' ')[0] || "Self"}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex justify-center">
+                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-tight ${getStatusStyle(test.status)}`}>
+                              {test.status.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+
+                          <div className="flex justify-center">
+                            {test.available ? (
+                              <button
+                                onClick={() => handleTakeTest(test.itemId)}
+                                disabled={processingId === test.itemId}
+                                className="bg-[#061E8A] text-white px-5 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-[#041357] transition shadow-lg shadow-blue-100/50 disabled:opacity-50"
+                              >
+                                {processingId === test.itemId ? <Loader2 size={14} className="animate-spin mx-auto" /> : "Take Test"}
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => navigate(`/lab/requests/${test.itemId}`)}
+                                className="text-gray-400 text-[11px] font-bold border border-gray-100 px-4 py-2 rounded-xl hover:bg-gray-50 transition flex items-center gap-1.5"
+                              >
+                                Manage <ArrowRight size={14} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="py-20 text-center text-gray-400">
+                        <Beaker className="mx-auto mb-4 opacity-20" size={48} />
+                        <p className="font-bold text-gray-300 uppercase tracking-widest text-xs">No tests found in your department's queue.</p>
+                      </div>
+                    )}
+                  </div>
+
+                </div>
+              </div>
+
+              {/* Pagination controls for test list */}
+              {totalPages > 1 && (
+                <div className="px-6 py-8 border-t border-gray-50 bg-white">
+                  <div className="flex flex-col items-center">
+                    <div className="flex items-center gap-2 mb-4">
+                      <button
+                        onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                        disabled={currentPage === 1}
+                        className={`px-4 py-2 text-sm font-bold rounded-xl transition-all flex items-center gap-2 ${currentPage === 1
+                          ? 'text-gray-300 cursor-not-allowed opacity-40'
+                          : 'text-gray-600 hover:bg-gray-50 border border-gray-200'
+                          }`}
+                      >
+                        ← Prev
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        {getPaginationGroup()[0] > 1 && (
+                          <>
+                            <button
+                              onClick={() => setCurrentPage(1)}
+                              className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold border border-gray-200 text-gray-600 hover:bg-gray-50"
                             >
-                              <div className="font-bold text-gray-900">{test.patientId}</div>
-                              <div className="px-4 flex flex-col items-center justify-center gap-0.5">
-                                <p className="font-bold text-gray-800 leading-tight">{test.testName}</p>
-                                <p className="text-[11px] text-gray-400 font-bold uppercase tracking-tighter">
-                                  {test.testCode} | {test.sampleType || 'N/A'}
-                                </p>
-                                {test.priority === 'high' && (
-                                  <span className="bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest flex items-center gap-1 mt-0.5">
-                                    <AlertTriangle size={9} strokeWidth={3} /> Emergency
-                                  </span>
-                                )}
-                              </div>
-                              <div className="font-medium text-gray-600">Dr. {test.doctorName}</div>
+                              1
+                            </button>
+                            {getPaginationGroup()[0] > 2 && <span className="text-gray-400">...</span>}
+                          </>
+                        )}
 
-                              <div>
-                                {test.available ? (
-                                  <span className="text-emerald-600 font-bold text-xs px-2 py-1 bg-emerald-50 rounded uppercase tracking-widest">Available</span>
-                                ) : (
-                                  <span className="text-blue-500 text-[11px] font-bold">
-                                    Locked: {test.assignedToName?.split(' ')[0] || "Self"}
-                                  </span>
-                                )}
-                              </div>
+                        {getPaginationGroup().map(page => (
+                          <button
+                            key={page}
+                            onClick={() => setCurrentPage(page)}
+                            className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-all ${currentPage === page
+                              ? 'bg-[#061E8A] text-white shadow-lg shadow-blue-100/50'
+                              : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
+                              }`}
+                          >
+                            {page}
+                          </button>
+                        ))}
 
-                              <div className="flex justify-center">
-                                <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-tight ${getStatusStyle(test.status)}`}>
-                                  {test.status.replace(/_/g, ' ')}
-                                </span>
-                              </div>
-
-                              <div className="flex justify-center">
-                                {test.available ? (
-                                  <button
-                                    onClick={() => handleTakeTest(test.itemId)}
-                                    disabled={processingId === test.itemId}
-                                    className="bg-[#061E8A] text-white px-5 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-[#041357] transition shadow-lg shadow-blue-100/50 disabled:opacity-50"
-                                  >
-                                    {processingId === test.itemId ? <Loader2 size={14} className="animate-spin mx-auto" /> : "Take Test"}
-                                  </button>
-                                ) : (
-                                  <button
-                                    onClick={() => navigate(`/lab/requests/${test.itemId}`)}
-                                    className="text-gray-400 text-[11px] font-bold border border-gray-100 px-4 py-2 rounded-xl hover:bg-gray-50 transition flex items-center gap-1.5"
-                                  >
-                                    Manage <ArrowRight size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="py-20 text-center text-gray-400">
-                            <Beaker className="mx-auto mb-4 opacity-20" size={48} />
-                            <p className="font-bold text-gray-300 uppercase tracking-widest text-xs">No tests found in your department's queue.</p>
-                          </div>
+                        {getPaginationGroup()[getPaginationGroup().length - 1] < totalPages && (
+                          <>
+                            {getPaginationGroup()[getPaginationGroup().length - 1] < totalPages - 1 && <span className="text-gray-400">...</span>}
+                            <button
+                              onClick={() => setCurrentPage(totalPages)}
+                              className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold border border-gray-200 text-gray-600 hover:bg-gray-50"
+                            >
+                              {totalPages}
+                            </button>
+                          </>
                         )}
                       </div>
 
+                      <button
+                        onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                        disabled={currentPage === totalPages}
+                        className={`px-4 py-2 text-sm font-bold rounded-xl transition-all flex items-center gap-2 ${currentPage === totalPages
+                          ? 'text-gray-300 cursor-not-allowed opacity-40'
+                          : 'text-gray-600 hover:bg-gray-50 border border-gray-200'
+                          }`}
+                      >
+                        Next →
+                      </button>
+                    </div>
+
+                    <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
+                      Showing {pageStart + 1} – {Math.min(pageStart + PAGE_SIZE, filteredTests.length)} of {filteredTests.length} tests
+                    </p>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          </div>
+
+          {/* Right Column: Analytics & Distributions */}
+          <div className="lg:col-span-4 xl:col-span-3 flex flex-col gap-6 min-w-0">
+
+            {/* Test Distribution by Service Card */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col h-[500px]">
+              <h3 className="text-[14px] font-black text-[#061E8A] mb-2">Test Distribution by Service</h3>
+              <p className="text-[10px] font-bold text-gray-400 uppercase mb-4">Top requested tests in queue</p>
+
+              {testDistributionData.length > 0 ? (
+                <>
+                  <div className="flex-1 min-h-[200px] w-full relative">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+                        <Pie
+                          data={testDistributionData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius="60%"
+                          outerRadius="80%"
+                          paddingAngle={5}
+                          dataKey="value"
+                          stroke="none"
+                        >
+                          {testDistributionData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(value, name, props) => [`${value} orders (${props.payload.percentage}%)`, name]}
+                          contentStyle={{
+                            borderRadius: '8px',
+                            border: '1px solid #e5e7eb',
+                            boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
+                            fontSize: '11px',
+                            padding: '6px 10px',
+                            maxWidth: '180px',
+                            whiteSpace: 'normal'
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    {/* Center text for Total Tests */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-3xl font-black text-gray-800">{filteredTests.length}</span>
+                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total</span>
                     </div>
                   </div>
 
-                  {/* Pagination controls for test list */}
-                  {totalPages > 1 && (
-                    <div className="px-6 py-8 border-t border-gray-50 bg-white">
-                      <div className="flex flex-col items-center">
-                        <div className="flex items-center gap-2 mb-4">
-                          <button
-                            onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                            disabled={currentPage === 1}
-                            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all flex items-center gap-2 ${currentPage === 1
-                              ? 'text-gray-300 cursor-not-allowed opacity-40'
-                              : 'text-gray-600 hover:bg-gray-50 border border-gray-200'
-                              }`}
-                          >
-                            ← Prev
-                          </button>
-
-                          <div className="flex items-center gap-2">
-                            {getPaginationGroup()[0] > 1 && (
-                              <>
-                                <button
-                                  onClick={() => setCurrentPage(1)}
-                                  className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold border border-gray-200 text-gray-600 hover:bg-gray-50"
-                                >
-                                  1
-                                </button>
-                                {getPaginationGroup()[0] > 2 && <span className="text-gray-400">...</span>}
-                              </>
-                            )}
-
-                            {getPaginationGroup().map(page => (
-                              <button
-                                key={page}
-                                onClick={() => setCurrentPage(page)}
-                                className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-all ${currentPage === page
-                                  ? 'bg-[#061E8A] text-white shadow-lg shadow-blue-100/50'
-                                  : 'border border-gray-200 text-gray-600 hover:bg-gray-50'
-                                  }`}
-                              >
-                                {page}
-                              </button>
-                            ))}
-
-                            {getPaginationGroup()[getPaginationGroup().length - 1] < totalPages && (
-                              <>
-                                {getPaginationGroup()[getPaginationGroup().length - 1] < totalPages - 1 && <span className="text-gray-400">...</span>}
-                                <button
-                                  onClick={() => setCurrentPage(totalPages)}
-                                  className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold border border-gray-200 text-gray-600 hover:bg-gray-50"
-                                >
-                                  {totalPages}
-                                </button>
-                              </>
-                            )}
-                          </div>
-
-                          <button
-                            onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                            disabled={currentPage === totalPages}
-                            className={`px-4 py-2 text-sm font-bold rounded-xl transition-all flex items-center gap-2 ${currentPage === totalPages
-                              ? 'text-gray-300 cursor-not-allowed opacity-40'
-                              : 'text-gray-600 hover:bg-gray-50 border border-gray-200'
-                              }`}
-                          >
-                            Next →
-                          </button>
-                        </div>
-
-                        <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
-                          Showing {pageStart + 1} – {Math.min(pageStart + PAGE_SIZE, filteredTests.length)} of {filteredTests.length} tests
-                        </p>
+                  <div className="mt-4 grid grid-cols-[auto_1fr_auto_auto] items-center gap-y-3 gap-x-2">
+                    {testDistributionData.map((testItem, idx) => (
+                      <div key={idx} className="contents">
+                        <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: testItem.color }} />
+                        <span className="text-[13px] font-medium text-gray-600 truncate pl-1" title={testItem.name}>
+                          {testItem.name}
+                        </span>
+                        <span className="text-[13px] font-black text-gray-800 text-right min-w-[20px]">
+                          {testItem.value}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#8ba3bb] w-10 text-right">
+                          ({testItem.percentage}%)
+                        </span>
                       </div>
-                    </div>
-                  )}
-
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center text-gray-400">
+                  <Beaker size={32} className="mb-2 opacity-20" />
+                  <p className="text-xs font-bold uppercase tracking-widest">No tests available</p>
                 </div>
-              </div>
-
-              {/* Right Column: Analytics & Distributions */}
-              <div className="lg:col-span-4 xl:col-span-3 flex flex-col gap-6 min-w-0">
-
-                {/* Test Distribution by Service Card */}
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col h-[500px]">
-                  <h3 className="text-[14px] font-black text-[#061E8A] mb-2">Test Distribution by Service</h3>
-                  <p className="text-[10px] font-bold text-gray-400 uppercase mb-4">Top requested tests in queue</p>
-
-                  {testDistributionData.length > 0 ? (
-                    <>
-                      <div className="flex-1 min-h-[200px] w-full relative">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
-                            <Pie
-                              data={testDistributionData}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius="60%"
-                              outerRadius="80%"
-                              paddingAngle={5}
-                              dataKey="value"
-                              stroke="none"
-                            >
-                              {testDistributionData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.color} />
-                              ))}
-                            </Pie>
-                            <Tooltip
-                              formatter={(value, name, props) => [`${value} orders (${props.payload.percentage}%)`, name]}
-                              contentStyle={{
-                                borderRadius: '8px',
-                                border: '1px solid #e5e7eb',
-                                boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                                fontSize: '11px',
-                                padding: '6px 10px',
-                                maxWidth: '180px',
-                                whiteSpace: 'normal'
-                              }}
-                            />
-                          </PieChart>
-                        </ResponsiveContainer>
-                        {/* Center text for Total Tests */}
-                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                          <span className="text-3xl font-black text-gray-800">{filteredTests.length}</span>
-                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total</span>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 grid grid-cols-[auto_1fr_auto_auto] items-center gap-y-3 gap-x-2">
-                        {testDistributionData.map((testItem, idx) => (
-                          <div key={idx} className="contents">
-                            <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: testItem.color }} />
-                            <span className="text-[13px] font-medium text-gray-600 truncate pl-1" title={testItem.name}>
-                              {testItem.name}
-                            </span>
-                            <span className="text-[13px] font-black text-gray-800 text-right min-w-[20px]">
-                              {testItem.value}
-                            </span>
-                            <span className="text-[11px] font-bold text-[#8ba3bb] w-10 text-right">
-                              ({testItem.percentage}%)
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex-1 flex flex-col items-center justify-center text-gray-400">
-                      <Beaker size={32} className="mb-2 opacity-20" />
-                      <p className="text-xs font-bold uppercase tracking-widest">No tests available</p>
-                    </div>
-                  )}
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
+      </div>
+    </div>
   );
 };
 

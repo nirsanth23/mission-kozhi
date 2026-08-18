@@ -48,10 +48,10 @@ export default function Settings() {
   } = usePharmacistPreferences();
 
   // Security & Privacy states
-  const [policyTimeout, setPolicyTimeout] = useState("30");
+  const [sessionTimeout, setSessionTimeout] = useState("30");
   const [trustedDevices, setTrustedDevices] = useState([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
-  const [twoFactor, setTwoFactor] = useState(true);
+  const [isMfaEnforced, setIsMfaEnforced] = useState(false);
 
   // Keep the profile form in sync with backend data so the user edits the latest values.
   useEffect(() => {
@@ -66,11 +66,11 @@ export default function Settings() {
       try {
         const policy = await getSecurityPolicy();
         if (policy?.sessionTimeout) setSessionTimeout(policy.sessionTimeout);
-
+        
         // Determine if MFA is enforced for Pharmacist
         const enforcedRoles = policy?.mfaEnforcedRoles || "";
         const globallyEnabled = policy?.mfaEnabledGlobally || false;
-
+        
         setIsMfaEnforced(globallyEnabled || enforcedRoles.includes("PHARMACIST"));
       } catch (err) {
         console.error("Failed to load policy:", err);
@@ -636,29 +636,23 @@ export default function Settings() {
                     <div className="flex flex-col gap-3">
                       <label className="text-[14px] font-bold text-gray-700">Automatic Session Timeout</label>
                       <p className="text-[13px] text-gray-500 leading-relaxed">To protect sensitive patient data, your session will automatically end after a period of inactivity.</p>
-                      <select
-                        value={sessionTimeout}
-                        onChange={(e) => setSessionTimeout(e.target.value)}
-                        className="h-11 bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 text-[14px] outline-none max-w-xs focus:ring-2 focus:ring-blue-100 transition-all font-medium border-none"
-                      >
-                        <option value="15">15 Minutes</option>
-                        <option value="30">30 Minutes</option>
-                        <option value="60">60 Minutes</option>
-                      </select>
+                      <div className="bg-[#F0F5F9] border border-gray-100 rounded-xl px-4 py-3.5 max-w-sm transition-all flex items-center">
+                        <span className="text-[14px] font-bold text-gray-700">{policyTimeout} Minutes</span>
+                        <span className="text-[12px] text-gray-500 ml-2">— set by your administrator</span>
+                      </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
+                    <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl text-left">
                       <div className="flex gap-4 items-center">
                         <Shield className="text-[#061E8A]" size={22} />
                         <div>
                           <p className="text-[14px] font-bold text-gray-800">Two-Step Verification</p>
-                          <p className="text-[12px] text-gray-500">Security policy configured by administrators.</p>
+                          <p className="text-[12px] text-gray-550 mt-1 font-semibold">
+                            {profile?.mfaEnabled 
+                              ? "Two-Step Verification: Enabled — required by your organization" 
+                              : "Two-Step Verification: Disabled — contact your administrator"}
+                          </p>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${isMfaEnforced ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
-                          {isMfaEnforced ? 'ENFORCED' : 'DISABLED'}
-                        </span>
                       </div>
                     </div>
 

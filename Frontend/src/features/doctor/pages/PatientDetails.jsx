@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock, User, Users, FlaskConical, Calendar, ClipboardList, CheckCircle, PlayCircle, StopCircle } from 'lucide-react';
+import { Eye, Plus, Microscope, Clipboard, AlertTriangle, Stethoscope, Bed, Pill, CheckCircle2, UserPlus, ArrowRight, Activity, ChevronRight, Clock, User, Users, FlaskConical, Calendar, ClipboardList, CheckCircle, PlayCircle, StopCircle , FileText } from 'lucide-react';
 import { getDoctorPatient, getDoctorPatients } from '../api/patientsApi';
 import { dischargePatient } from '../api/inpatientApi';
 import { getPatientTimeline, createConsultationVisit, saveVisitConsultation } from '../api/patientVisitsApi';
 import { getObservationsByPatient } from '../api/observationsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorsDirectory } from '../api/doctorReferralsApi';
+import { updateDoctorAppointment } from '../api/appointmentsApi';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import axios from 'axios';
 import Swal from '../utils/DoctorSwal';
@@ -129,33 +130,30 @@ const PatientDetails = () => {
 
   const handleCompleteSession = async () => {
     if (!ongoingConsultation) return;
-    const { value: diagnosis } = await Swal.fire({
-      title: 'Complete Active Session',
-      input: 'textarea',
-      inputLabel: 'Enter Final Diagnosis Notes',
-      inputPlaceholder: 'Type diagnosis notes here...',
+    
+    const result = await Swal.fire({
+      title: 'Complete Active Session?',
+      text: 'Are you sure you want to end this consultation session?',
+      icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#061E8A',
-      confirmButtonText: 'Complete Session',
-      inputValidator: (value) => {
-        if (!value) {
-          return 'You must enter a diagnosis or note to complete the session.';
-        }
-      }
+      confirmButtonText: 'Yes, complete it'
     });
 
-    if (diagnosis) {
+    if (result.isConfirmed) {
       try {
-        Swal.fire({
-          title: 'Saving consultation details...',
-          allowOutsideClick: false,
-          didOpen: () => Swal.showLoading()
-        });
-
         await saveVisitConsultation(ongoingConsultation.visitId, {
-          diagnosis,
+          diagnosis: 'Consultation completed',
           status: 'Completed'
         });
+
+        if (ongoingConsultation.appointmentId) {
+          try {
+            await updateDoctorAppointment(ongoingConsultation.appointmentId, { status: 'completed' });
+          } catch (appErr) {
+            console.error('Failed to update appointment status to completed:', appErr);
+          }
+        }
 
         localStorage.removeItem('ongoingConsultation');
         window.dispatchEvent(new Event('consultationStatusChanged'));
@@ -475,12 +473,6 @@ const PatientDetails = () => {
                   <div className="w-[84px] h-[84px] rounded-full overflow-hidden bg-gray-100 border border-gray-200 shadow-xs">
                     <User className="w-full h-full p-4 text-[#061E8A] bg-blue-50/50" />
                   </div>
-                  <span className={`mt-2.5 px-3 py-1 rounded-full text-[10.5px] font-black uppercase tracking-wider border text-center
-                    ${patient.isInpatient 
-                      ? 'bg-red-50 text-red-600 border-red-100' 
-                      : 'bg-blue-50 text-blue-600 border-blue-100'}`}>
-                    {patient.isInpatient ? '! Critical Care' : 'Standard Care'}
-                  </span>
                 </div>
                 
                 <div>
@@ -615,7 +607,8 @@ const PatientDetails = () => {
                     }
                   }
                   return [
-                    { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
+                      { label: 'Add Medical Notes', icon: FileText, path: `/doctor/patients/${id}/medical-notes`, color: 'text-[#8B5CF6]' },
+                      { label: 'Refer Specialist', icon: Users, path: `/doctor/patients/${id}/add-notes`, color: 'text-[#061E8A]' },
                     { label: 'Prescribe Medication', icon: Pill, path: `/doctor/patients/${id}/prescribe`, color: 'text-[#059669]' },
                     { label: 'Request Lab Test', icon: FlaskConical, path: `/doctor/patients/${id}/request-test`, color: 'text-[#D97706]' },
                     surgeryAction,
