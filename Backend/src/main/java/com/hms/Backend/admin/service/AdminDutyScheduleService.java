@@ -844,11 +844,19 @@ public class AdminDutyScheduleService {
                                 // weekStartDate is Sunday, so k=0 -> Sunday = weekStart + 0
                                 LocalDate dutyDate = week.getWeekStartDate().plusDays(k);
                                 for (JsonNode staffNode : dayStaffNode) {
-                                    AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
-                                    assignment.setShift(shift);
-                                    assignment.setDutyDate(dutyDate);
-                                    assignment.setStaffId(staffNode.asText());
-                                    shift.getAssignments().add(assignment);
+                                    String sid = staffNode.asText();
+                                    if (sid == null || sid.trim().isEmpty()) continue;
+                                    sid = sid.trim().toUpperCase();
+                                    String finalSid = sid;
+                                    boolean alreadyExists = shift.getAssignments().stream()
+                                            .anyMatch(a -> dutyDate.equals(a.getDutyDate()) && finalSid.equalsIgnoreCase(a.getStaffId()));
+                                    if (!alreadyExists) {
+                                        AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
+                                        assignment.setShift(shift);
+                                        assignment.setDutyDate(dutyDate);
+                                        assignment.setStaffId(sid);
+                                        shift.getAssignments().add(assignment);
+                                    }
                                 }
                             }
                         }
@@ -890,7 +898,13 @@ public class AdminDutyScheduleService {
                     // weekStartDate is Sunday, so dayIndex = dutyDate - weekStartDate
                     long dayIndex = ChronoUnit.DAYS.between(week.getWeekStartDate(), assignment.getDutyDate());
                     if (dayIndex >= 0 && dayIndex < 7) {
-                        staffByDay.get((int) dayIndex).add(assignment.getStaffId());
+                        String sid = assignment.getStaffId();
+                        if (sid != null && !sid.trim().isEmpty()) {
+                            List<String> list = staffByDay.get((int) dayIndex);
+                            if (!list.contains(sid)) {
+                                list.add(sid);
+                            }
+                        }
                     }
                 }
                 shiftMap.put("staffByDay", staffByDay);

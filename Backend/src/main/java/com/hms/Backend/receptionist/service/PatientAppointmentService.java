@@ -71,16 +71,65 @@ public class PatientAppointmentService {
         return "INV1";
     }
 
+    public boolean isDuplicateAppointment(String patientId, String patientName, String doctorName, String date, String excludeApptId) {
+        if (doctorName == null || date == null || ((patientId == null || patientId.isBlank()) && (patientName == null || patientName.isBlank()))) {
+            return false;
+        }
+        String cleanDoc = cleanDoctorName(doctorName);
+        List<PatientAppointment> existing = appointmentRepository.findByAppointmentDate(date);
+        for (PatientAppointment pa : existing) {
+            if (excludeApptId != null && excludeApptId.equals(pa.getAppointmentId())) continue;
+            if (pa.getStatus() != null) {
+                String st = pa.getStatus().trim();
+                if (st.equalsIgnoreCase("Cancelled") || st.equalsIgnoreCase("Canceled") || st.equalsIgnoreCase("Rescheduled")) {
+                    continue;
+                }
+            }
+            
+            String paDoc = cleanDoctorName(pa.getDoctorName());
+            if (!paDoc.equalsIgnoreCase(cleanDoc)) continue;
+            
+            boolean matchPatient = false;
+            if (patientId != null && !patientId.isBlank() && pa.getPatientId() != null && pa.getPatientId().equalsIgnoreCase(patientId.trim())) {
+                matchPatient = true;
+            } else if (patientName != null && !patientName.isBlank() && pa.getPatientName() != null && pa.getPatientName().trim().equalsIgnoreCase(patientName.trim())) {
+                matchPatient = true;
+            }
+            if (matchPatient) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public PatientAppointment saveAppointment(PatientAppointment appointment) {
         if (appointment.getAppointmentId() == null || appointment.getAppointmentId().isBlank()) {
             appointment.setAppointmentId(getNextAppointmentId());
         }
         if (appointment.getDoctorName() != null && appointment.getAppointmentDate() != null && appointment.getAppointmentTime() != null) {
+            if (isDuplicateAppointment(appointment.getPatientId(), appointment.getPatientName(), appointment.getDoctorName(), appointment.getAppointmentDate(), appointment.getAppointmentId())) {
+                throw new RuntimeException("Patient already has an active appointment with Dr. " + cleanDoctorName(appointment.getDoctorName()) + " on " + appointment.getAppointmentDate() + "!");
+            }
             int remaining = getRemainingSlots(appointment.getDoctorName(), appointment.getAppointmentDate(), appointment.getAppointmentTime());
             if (remaining <= 0) {
                 throw new RuntimeException("No slots available for this time!");
             }
-            Integer maxQueue = appointmentRepository.findMaxQueueNumber(appointment.getDoctorName(), appointment.getAppointmentDate(), appointment.getAppointmentTime());
+            String cleanDoc = cleanDoctorName(appointment.getDoctorName());
+            String normTime = normalizeTime(appointment.getAppointmentTime());
+            List<PatientAppointment> existing = appointmentRepository.findByAppointmentDate(appointment.getAppointmentDate());
+            int maxQueue = 0;
+            for (PatientAppointment pa : existing) {
+                if (pa.getAppointmentId() != null && pa.getAppointmentId().equals(appointment.getAppointmentId())) continue;
+                if ("Cancelled".equalsIgnoreCase(pa.getStatus()) || "Rescheduled".equalsIgnoreCase(pa.getStatus())) continue;
+                
+                String paDoc = cleanDoctorName(pa.getDoctorName());
+                String paTime = normalizeTime(pa.getAppointmentTime());
+                if (paDoc.equalsIgnoreCase(cleanDoc) && paTime.equals(normTime)) {
+                    if (pa.getQueueNumber() != null && pa.getQueueNumber() > maxQueue) {
+                        maxQueue = pa.getQueueNumber();
+                    }
+                }
+            }
             appointment.setQueueNumber(maxQueue + 1);
         }
         
@@ -258,6 +307,9 @@ public class PatientAppointmentService {
     public PatientAppointment updateStatus(String id, String status) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus(status);
+            if ("Cancelled".equalsIgnoreCase(status)) {
+                appointment.setQueueNumber(null);
+            }
             PatientAppointment savedAppt = appointmentRepository.save(appointment);
             
             if ("Confirmed".equals(status)) {
