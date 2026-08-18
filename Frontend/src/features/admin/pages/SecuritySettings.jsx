@@ -6,11 +6,11 @@ import { getLockedAccounts, unlockAccount } from '../../../services/adminService
 
 /* -- Inject Poppins -- */
 if (!document.getElementById("poppins-font")) {
-    const link = document.createElement("link");
-    link.id = "poppins-font";
-    link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap";
-    document.head.appendChild(link);
+  const link = document.createElement("link");
+  link.id = "poppins-font";
+  link.rel = "stylesheet";
+  link.href = "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap";
+  document.head.appendChild(link);
 }
 
 function SecuritySettings() {
@@ -114,7 +114,7 @@ function SecuritySettings() {
 
   return (
     <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full animate-in fade-in slide-in-from-bottom-2 duration-500 pb-12">
-      
+
       {/* Top Header Section */}
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
         <div>
@@ -131,25 +131,25 @@ function SecuritySettings() {
 
         <div className="flex items-center gap-4">
           <div className="flex bg-white p-1 rounded-xl shadow-sm border border-gray-100">
-            <button 
+            <button
               onClick={() => setActiveTab('password')}
               className={`px-5 py-2 text-[14px] font-semibold rounded-lg transition-all ${activeTab === 'password' ? 'bg-[#061E8A] text-white shadow-sm' : 'text-gray-500 hover:text-[#061E8A] hover:bg-slate-50'}`}
             >
               Password Requirements
             </button>
-            <button 
+            <button
               onClick={() => setActiveTab('session')}
               className={`px-5 py-2 text-[14px] font-semibold rounded-lg transition-all ${activeTab === 'session' ? 'bg-[#061E8A] text-white shadow-sm' : 'text-gray-500 hover:text-[#061E8A] hover:bg-slate-50'}`}
             >
               Session Security
             </button>
-            <button 
+            <button
               onClick={() => setActiveTab('mfa')}
               className={`px-5 py-2 text-[14px] font-semibold rounded-lg transition-all ${activeTab === 'mfa' ? 'bg-[#061E8A] text-white shadow-sm' : 'text-gray-500 hover:text-[#061E8A] hover:bg-slate-50'}`}
             >
               MFA Policy
             </button>
-            <button 
+            <button
               onClick={() => setActiveTab('locked')}
               className={`px-5 py-2 text-[14px] font-semibold rounded-lg transition-all ${activeTab === 'locked' ? 'bg-[#061E8A] text-white shadow-sm' : 'text-gray-500 hover:text-[#061E8A] hover:bg-slate-50'}`}
             >
@@ -175,7 +175,7 @@ function SecuritySettings() {
 
       {/* Tab Content */}
       <div className="w-full">
-        
+
         {/* PASSWORD REQUIREMENTS TAB */}
         {activeTab === 'password' && (
           <div className="rounded-3xl bg-white shadow-sm border border-slate-100 overflow-hidden">
@@ -207,12 +207,12 @@ function SecuritySettings() {
                   <p className="text-[13px] text-slate-500 mt-1">Passwords shorter than this will be rejected.</p>
                 </div>
                 <div className="flex items-center gap-4">
-                  <input 
-                    type="range" 
-                    min="6" 
-                    max="20" 
+                  <input
+                    type="range"
+                    min="6"
+                    max="20"
                     value={policy.minLength}
-                    onChange={(e) => setPolicy({...policy, minLength: parseInt(e.target.value)})}
+                    onChange={(e) => setPolicy({ ...policy, minLength: parseInt(e.target.value) })}
                     className="w-40 accent-[#061E8A]"
                   />
                   <span className="w-10 h-10 flex items-center justify-center bg-slate-50 border border-slate-100 rounded-xl text-[15px] font-bold text-slate-800">
@@ -223,29 +223,29 @@ function SecuritySettings() {
 
               {/* Logical Swiches */}
               <div className="grid md:grid-cols-2 gap-x-12 gap-y-10">
-                <PolicyToggle 
-                  label="Require Uppercase" 
+                <PolicyToggle
+                  label="Require Uppercase"
                   description="At least one character must be uppercase (A-Z)."
                   value={policy.requireUppercase}
-                  onChange={(val) => setPolicy({...policy, requireUppercase: val})}
+                  onChange={(val) => setPolicy({ ...policy, requireUppercase: val })}
                 />
-                <PolicyToggle 
-                  label="Require Lowercase" 
+                <PolicyToggle
+                  label="Require Lowercase"
                   description="At least one character must be lowercase (a-z)."
                   value={policy.requireLowercase}
-                  onChange={(val) => setPolicy({...policy, requireLowercase: val})}
+                  onChange={(val) => setPolicy({ ...policy, requireLowercase: val })}
                 />
-                <PolicyToggle 
-                  label="Require Numbers" 
+                <PolicyToggle
+                  label="Require Numbers"
                   description="Password must contain at least one digit (0-9)."
                   value={policy.requireNumbers}
-                  onChange={(val) => setPolicy({...policy, requireNumbers: val})}
+                  onChange={(val) => setPolicy({ ...policy, requireNumbers: val })}
                 />
-                <PolicyToggle 
-                  label="Require Special Characters" 
+                <PolicyToggle
+                  label="Require Special Characters"
                   description="Must contain at least one symbol (!@#$%^&*)."
                   value={policy.requireSpecialChars}
-                  onChange={(val) => setPolicy({...policy, requireSpecialChars: val})}
+                  onChange={(val) => setPolicy({ ...policy, requireSpecialChars: val })}
                 />
               </div>
             </div>
@@ -355,7 +355,7 @@ function SecuritySettings() {
                   <p className="text-[13px] text-slate-500 mt-1">Require multi-factor authentication organization-wide.</p>
                 </div>
                 <button
-                  onClick={() => setPolicy({...policy, mfaEnabledGlobally: !policy.mfaEnabledGlobally})}
+                  onClick={() => setPolicy({ ...policy, mfaEnabledGlobally: !policy.mfaEnabledGlobally })}
                   className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${policy.mfaEnabledGlobally ? 'bg-primary' : 'bg-slate-200'}`}
                 >
                   <span
@@ -409,8 +409,8 @@ function SecuritySettings() {
                 <div className="mt-1">
                   <select
                     value={policy.mfaMethod || 'EMAIL'}
-                    onChange={(e) => setPolicy({...policy, mfaMethod: e.target.value})}
-                    className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+                    onChange={(e) => setPolicy({ ...policy, mfaMethod: e.target.value })}
+                    className="h-11 w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
                   >
                     <option value="EMAIL">Email OTP</option>
                   </select>

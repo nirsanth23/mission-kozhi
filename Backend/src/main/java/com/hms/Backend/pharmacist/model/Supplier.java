@@ -26,4 +26,5 @@ public class Supplier {
     private String category;
     private String status;
     private String notes;
+    private Boolean deleted = false;
 }

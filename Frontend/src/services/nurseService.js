@@ -155,7 +155,7 @@ export const getHeadNurseDashboard = (date) => nurseService.get(`/head-nurse/das
 export const getHeadNurseStaff = () => nurseService.get(`/head-nurse/dashboard/staff`);
 export const getHeadNurseOnDuty = (date) => nurseService.get(`/head-nurse/dashboard/on-duty${date ? `?date=${date}` : ''}`);
 export const getHeadNurseUnassigned = (date) => nurseService.get(`/head-nurse/dashboard/unassigned${date ? `?date=${date}` : ''}`);
-export const getHeadNurseWardsWithoutIncharge = (date) => nurseService.get(`/head-nurse/dashboard/wards-without-incharge${date ? `?date=${date}` : ''}`);
+
 export const getHeadNurseMyShift = () => nurseService.get(`/head-nurse/my-shift`);
 export const getWardInchargeShifts = (wardCode, date) => nurseService.get(`/head-nurse/ward-incharge/shifts?wardCode=${wardCode}&date=${date}`);
 export const getWardInchargeCandidates = (wardCode, date, shiftId) => nurseService.get(`/head-nurse/ward-incharge/candidates?wardCode=${wardCode}&date=${date}&shiftId=${shiftId}`);

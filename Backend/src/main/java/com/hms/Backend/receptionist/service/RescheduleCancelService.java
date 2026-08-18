@@ -54,6 +54,7 @@ public class RescheduleCancelService {
                 appt.setQueueNumber(maxQueue + 1);
             } else if ("CANCEL".equalsIgnoreCase(log.getAction())) {
                 appt.setStatus("Cancelled");
+                appt.setQueueNumber(null);
             }
             appointmentRepository.save(appt);
         }

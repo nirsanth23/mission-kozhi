@@ -23,6 +23,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import TransactionDetailModal from "../components/TransactionDetailModal.jsx";
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 function StatCard({ label, value, subtext, icon }) {
   return (
@@ -481,6 +482,14 @@ export default function ReportDetails() {
   return (
     <div className="bg-[#F2F4F7] min-h-screen p-8">
       <div className="max-w-7xl mx-auto">
+
+        {/* BREADCRUMB HEADER NAV */}
+        <Breadcrumbs
+          items={[
+            { label: "Dashboard", to: "/pharmacist" },
+            { label: "Report Details" },
+          ]}
+        />
 
         {/* TOP ACTIONS CONTROL HEADER ROW */}
         <div className="flex justify-between items-start mb-8">

@@ -6,12 +6,12 @@ import com.hms.Backend.admin.repository.WardRepository;
 import com.hms.Backend.admin.repository.NurseRepository;
 import com.hms.Backend.nurse.dto.NurseContextDto;
 import com.hms.Backend.nurse.dto.HeadNurseDashboardDto;
-import com.hms.Backend.nurse.dto.WardInchargeCandidateDto;
-import com.hms.Backend.nurse.dto.WardInchargeUpdateRequest;
+
 import com.hms.Backend.nurse.service.HeadNurseService;
 import com.hms.Backend.nurse.service.NurseContextService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -116,19 +116,6 @@ public class HeadNurseController {
         }
     }
 
-    @GetMapping("/ward-incharge/shifts")
-    public ResponseEntity<List<java.util.Map<String, Object>>> getShifts(@RequestParam String wardCode, @RequestParam String date, Principal principal) {
-        try {
-            if (!isHeadNurse(principal)) {
-                return ResponseEntity.status(403).build();
-            }
-            return ResponseEntity.ok(headNurseService.getAvailableShifts(wardCode, LocalDate.parse(date)));
-        } catch (org.springframework.security.authentication.AuthenticationCredentialsNotFoundException e) {
-            return ResponseEntity.status(401).build();
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
-        }
-    }
 
 
 
@@ -169,5 +156,15 @@ public class HeadNurseController {
             return ResponseEntity.badRequest().build();
         }
     }
-}
 
+    @GetMapping("/dashboard/coverage-summary")
+    @PreAuthorize("hasAnyRole('HEAD_NURSE','ADMIN')")
+    public ResponseEntity<java.util.Map<String, Object>> getCoverageSummary() {
+        try {
+            return ResponseEntity.ok(headNurseService.getHospitalWideCoverageSummary());
+        } catch (Exception e) {
+            logger.error("Failed to load hospital-wide coverage summary", e);
+            return ResponseEntity.badRequest().build();
+        }
+    }
+}

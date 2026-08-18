@@ -24,6 +24,8 @@ import Swal from "sweetalert2";
 import { SHORTAGE_THRESHOLD } from "../utils/inventoryMetrics.js";
 import { usePendingRequests, findPendingRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 
+import Breadcrumbs from "../components/Breadcrumbs.jsx";
+
 const formatDate = (value) => {
     if (!value) return "N/A";
     const parsed = new Date(value);
@@ -245,11 +247,18 @@ export default function MedicineDetails() {
         <div className="bg-[#F2F4F7] min-h-screen p-8">
 
             {/* BREADCRUMB HEADER NAV TRACK */}
-            <div className="text-xs font-bold text-slate-400 mb-4 flex items-center gap-2">
-                <Link to="/inventory" className="hover:text-slate-600">Inventory</Link>
-                <span>/</span>
-                <span className="text-[#061E8A]">{medicine.name}</span>
-            </div>
+            <Breadcrumbs
+                items={[
+                    { label: "Inventory", to: "/inventory" },
+                    ...(medicine.group
+                        ? [
+                            { label: "Medicine Groups", to: "/medicine-groups" },
+                            { label: medicine.group, to: `/medicine-groups/${encodeURIComponent(medicine.group)}` },
+                        ]
+                        : [{ label: "Medicines", to: "/inventory" }]),
+                    { label: medicine.name },
+                ]}
+            />
 
             {/* TOP ACTIONS CONTROL HEADER ROW */}
             <div className="flex justify-between items-start mb-8">

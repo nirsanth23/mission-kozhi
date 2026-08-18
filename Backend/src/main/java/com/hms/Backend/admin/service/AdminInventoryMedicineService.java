@@ -1,5 +1,6 @@
 package com.hms.Backend.admin.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -92,6 +93,14 @@ public class AdminInventoryMedicineService {
     }
 
     public AdminInventoryMedicine createMedicine(AdminInventoryMedicine med) {
+        if (med.getPrice() != null && med.getContractPrice() != null
+                && med.getContractPrice().compareTo(med.getPrice()) > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Contract price cannot exceed the selling price."
+            );
+        }
+
         med.setId(null); // Force creation of a brand new database record with unique auto-generated ID
         if (med.getSku() == null || med.getSku().trim().isEmpty() || adminMedRepository.findBySku(med.getSku().trim()).isPresent()) {
             List<AdminInventoryMedicine> all = adminMedRepository.findAll();
@@ -212,6 +221,15 @@ public class AdminInventoryMedicineService {
     public AdminInventoryMedicine updateMedicine(Long id, AdminInventoryMedicine details) {
         AdminInventoryMedicine existing = adminMedRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Admin Medicine not found"));
+
+        BigDecimal targetPrice = details.getPrice() != null ? details.getPrice() : existing.getPrice();
+        BigDecimal targetContractPrice = details.getContractPrice() != null ? details.getContractPrice() : existing.getContractPrice();
+        if (targetPrice != null && targetContractPrice != null && targetContractPrice.compareTo(targetPrice) > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Contract price cannot exceed the selling price."
+            );
+        }
 
         if (details.getName() != null) existing.setName(details.getName());
         if (details.getSku() != null) existing.setSku(details.getSku());

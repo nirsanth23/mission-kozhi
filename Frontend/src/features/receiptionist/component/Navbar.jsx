@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, MessageSquare, Search } from 'lucide-react';
+import { Bell, Search } from 'lucide-react';
 import { useNavigate } from "react-router-dom";
 import { getReceptionistProfile } from "../services/receptionistService";
 import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
@@ -66,12 +66,6 @@ const Navbar = () => {
               <Bell size={20} className="group-hover:text-[#061E8A]" />
               <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
                 5
-              </span>
-            </button>
-            <button className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group">
-              <MessageSquare size={20} className="group-hover:text-[#061E8A]" />
-              <span className="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-white">
-                2
               </span>
             </button>
           </div>

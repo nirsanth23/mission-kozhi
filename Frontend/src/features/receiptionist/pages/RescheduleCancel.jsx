@@ -137,8 +137,12 @@ export default function RescheduleCancel() {
         const dRes = await fetch("/api/doctors", { headers: getAuthHeaders() });
         if (dRes.ok) {
           const data = await dRes.json();
-          setDoctors(data);
-          const depts = Array.from(new Set(data.map(d => d.specialization).filter(Boolean)));
+          const appointmentDoctors = (data || []).filter(d => {
+            const spec = (d.specialization || d.department || "").toLowerCase();
+            return !spec.includes("general medicine") && !spec.includes("general surgeon") && !spec.includes("general surgery") && !spec.includes("general practice");
+          });
+          setDoctors(appointmentDoctors);
+          const depts = Array.from(new Set(appointmentDoctors.map(d => d.specialization).filter(Boolean)));
           setDepartments(depts);
         }
       } catch (err) { console.error("Initial fetch error:", err); }

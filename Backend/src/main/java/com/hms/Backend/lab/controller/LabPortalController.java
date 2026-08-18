@@ -176,7 +176,7 @@ public class LabPortalController {
 
     // Fetch dashboard summary statistics
     @GetMapping("/dashboard")
-    @PreAuthorize("hasRole('LAB_TECHNICIAN')")
+    @PreAuthorize("hasAnyRole('LAB_TECHNICIAN','ADMIN')")
     public ResponseEntity<LabDashboardResponseDto> getDashboard() {
         return ResponseEntity.ok(labPortalService.getDashboardStats());
     }
