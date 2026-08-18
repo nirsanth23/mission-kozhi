@@ -320,11 +320,17 @@ export default function DutySchedule() {
     [selectedStaff, mainCategory, opdType]
   );
 
+  const isDoctorUnit = (title) => {
+    if (!title) return false;
+    const lower = title.toLowerCase();
+    return !lower.startsWith("room") && !lower.startsWith("ward") && !lower.startsWith("unit") && title.includes("(");
+  };
+
   const doctorGroups = useMemo(() => {
     if (!isNurseDoctorOPD || sections.length === 0) return [];
     
     const groups = {};
-    sections.forEach(section => {
+    sections.filter(s => isDoctorUnit(s.title)).forEach(section => {
       // Find badge or specialization from title e.g. "Harikeshan (General Medicine)"
       let spec = section.badge || "Other";
       const match = section.title.match(/\(([^)]+)\)/);
@@ -349,8 +355,12 @@ export default function DutySchedule() {
   }, [isNurseDoctorOPD, sections]);
 
   const filteredSections = useMemo(() => {
-    if (!isNurseDoctorOPD || !selectedDoctor.name) return sections;
-    return sections.filter(s => {
+    if (!isNurseDoctorOPD) return sections;
+    const docSections = sections.filter(s => isDoctorUnit(s.title));
+    if (!selectedDoctor.name) {
+      return docSections.length > 0 ? [docSections[0]] : [];
+    }
+    return docSections.filter(s => {
        const rawName = s.title.split(' (')[0];
        const normalizedName = rawName.toUpperCase().replace(/^DR\.\s*/, "").trim();
        const docName = `DR. ${normalizedName}`;
@@ -886,8 +896,19 @@ export default function DutySchedule() {
 
     void syncSchedule();
 
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        void syncSchedule();
+      }
+    };
+
+    window.addEventListener("focus", handleFocusOrVisible);
+    document.addEventListener("visibilitychange", handleFocusOrVisible);
+
     return () => {
       isActive = false;
+      window.removeEventListener("focus", handleFocusOrVisible);
+      document.removeEventListener("visibilitychange", handleFocusOrVisible);
     };
   }, [selectedStaff, weekStartKey, mainCategory, opdType]);
 
@@ -1132,7 +1153,36 @@ export default function DutySchedule() {
     return false;
   };
 
-  const checkNurseDutyConflict = (sectionIndex, dayIndex, targetStaffId, shiftToAssign) => {
+  const parseTimeToMinutes = (timeStr) => {
+    if (!timeStr) return null;
+    const clean = timeStr.trim();
+    const match = clean.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (!match) return null;
+    let h = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const ampm = match[3] ? match[3].toUpperCase() : null;
+    if (ampm === "PM" && h < 12) h += 12;
+    if (ampm === "AM" && h === 12) h = 0;
+    return h * 60 + m;
+  };
+
+  const doTimeRangesOverlap = (timeRange1, timeRange2) => {
+    if (!timeRange1 || !timeRange2) return true;
+    const parts1 = timeRange1.split(" - ");
+    const parts2 = timeRange2.split(" - ");
+    if (parts1.length !== 2 || parts2.length !== 2) return true;
+
+    const start1 = parseTimeToMinutes(parts1[0]);
+    const end1 = parseTimeToMinutes(parts1[1]);
+    const start2 = parseTimeToMinutes(parts2[0]);
+    const end2 = parseTimeToMinutes(parts2[1]);
+
+    if (start1 === null || end1 === null || start2 === null || end2 === null) return true;
+
+    return start1 < end2 && start2 < end1;
+  };
+
+  const checkNurseDutyConflict = (sectionIndex, dayIndex, targetStaffId, shiftToAssign, targetShiftTime) => {
     const isConsultationNurse = selectedStaff === "Nurses" && (
       mainCategory === "CONSULTATION_NURSE" || (mainCategory === "Outpatient (OPD)" && opdType === "Doctor Consultation")
     );
@@ -1166,9 +1216,20 @@ export default function DutySchedule() {
         const isAssigned = staffOnDay.some(s => isSameNurse(s, targetStaffId));
 
         if (isAssigned) {
-          conflictFound = true;
-          conflictingSectionTitle = sec.title || `Section ${secIdx + 1}`;
-          conflictingShiftLabel = sh.label || "Shift";
+          if (isConsultationNurse) {
+            // For Consultation Nurse: ONLY conflict if the doctor shift times OVERLAP!
+            const assignedShiftTime = sh.time;
+            const currentShiftTime = targetShiftTime;
+            if (doTimeRangesOverlap(currentShiftTime, assignedShiftTime)) {
+              conflictFound = true;
+              conflictingSectionTitle = sec.title || `Doctor ${secIdx + 1}`;
+              conflictingShiftLabel = `${sh.label || "Shift"} (${assignedShiftTime || "Overlapping Time"})`;
+            }
+          } else {
+            conflictFound = true;
+            conflictingSectionTitle = sec.title || `Section ${secIdx + 1}`;
+            conflictingShiftLabel = sh.label || "Shift";
+          }
         }
       });
     });
@@ -1183,9 +1244,19 @@ export default function DutySchedule() {
           const isAssigned = staffOnDay.some(s => isSameNurse(s, targetStaffId));
 
           if (isAssigned) {
-            conflictFound = true;
-            conflictingSectionTitle = `${sec.title || `Section ${secIdx + 1}`} - ${oppositeCategoryLabel}`;
-            conflictingShiftLabel = sh.label || "Shift";
+            if (isConsultationNurse) {
+              const assignedShiftTime = sh.time;
+              const currentShiftTime = targetShiftTime;
+              if (doTimeRangesOverlap(currentShiftTime, assignedShiftTime)) {
+                conflictFound = true;
+                conflictingSectionTitle = `${sec.title || `Section ${secIdx + 1}`} - ${oppositeCategoryLabel}`;
+                conflictingShiftLabel = `${sh.label || "Shift"} (${assignedShiftTime || "Overlapping Time"})`;
+              }
+            } else {
+              conflictFound = true;
+              conflictingSectionTitle = `${sec.title || `Section ${secIdx + 1}`} - ${oppositeCategoryLabel}`;
+              conflictingShiftLabel = sh.label || "Shift";
+            }
           }
         });
       });
@@ -1210,29 +1281,26 @@ export default function DutySchedule() {
 
   const handleSaveStaff = async () => {
     if (!addStaffModal) return;
-    if (!newStaffId.trim() || !selectedShift) return;
+    if (!newStaffId.trim()) return;
     
     const { sectionIndex, dayIndex, shiftIndex: modalShiftIndex } = addStaffModal;
     let shiftIndex = modalShiftIndex;
     
     if (shiftIndex === undefined || shiftIndex === -1) {
-      shiftIndex = sections[sectionIndex].shifts.findIndex(
+      shiftIndex = sections[sectionIndex]?.shifts?.findIndex(
         (shift) => shift.label === selectedShift
       );
     }
     
-    if (shiftIndex !== -1) {
+    if (shiftIndex !== -1 && sections[sectionIndex]?.shifts[shiftIndex]) {
       const staffIdUpper = newStaffId.trim().toUpperCase();
+      const shiftTime = sections[sectionIndex].shifts[shiftIndex].time || "";
+      const currentShiftLabel = selectedShift || sections[sectionIndex].shifts[shiftIndex].label || "";
       
-      const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, staffIdUpper, selectedShift);
+      const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, staffIdUpper, currentShiftLabel, shiftTime);
       if (isBlocked) {
         return;
       }
-      
-      const shiftTime = sections[sectionIndex].shifts[shiftIndex].time;
-      
-      const currentDays = getWeekDays(weekOffset);
-      const targetDate = toDateKey(currentDays[dayIndex].fullDate);
       
       applyStaffSave(sectionIndex, shiftIndex, dayIndex, staffIdUpper);
     }
@@ -1510,8 +1578,11 @@ export default function DutySchedule() {
       if (!assignMultipleModal || !staffId) return;
       const { sectionIndex, dayIndex } = assignMultipleModal;
       const tidiedStaffId = staffId.trim().toUpperCase();
+      const shiftTime = selectedShiftForAssign !== "ALL" 
+        ? sections[sectionIndex]?.shifts?.find(s => s.label === selectedShiftForAssign)?.time || ""
+        : "";
       
-      const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, tidiedStaffId, selectedShiftForAssign);
+      const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, tidiedStaffId, selectedShiftForAssign, shiftTime);
       if (isBlocked) {
         return;
       }
@@ -1560,29 +1631,34 @@ export default function DutySchedule() {
 
     const handleStaffChange = (staff) => {
       if (staff !== selectedStaff) {
-        triggerImmediateSave();
         setSelectedStaff(staff);
         setSections([]);
+        setSelectedDoctor({ name: "", specialization: "" });
+        setEditingSectionIndex(null);
       }
-      setEditingSectionIndex(null);
       setOpenDropdown(false);
     };
 
     const handleCategoryChange = (cat) => {
       if (cat !== mainCategory) {
-        triggerImmediateSave();
         setMainCategory(cat);
+        if (cat === "CONSULTATION_NURSE") {
+          setOpdType("Doctor Consultation");
+        }
         setSections([]);
+        setSelectedDoctor({ name: "", specialization: "" });
+        setEditingSectionIndex(null);
       }
       setOpenMainCategoryDropdown(false);
     };
 
     const handleOpdChange = (type) => {
       if ("Outpatient (OPD)" !== mainCategory || type !== opdType) {
-        triggerImmediateSave();
         setMainCategory("Outpatient (OPD)");
         setOpdType(type);
         setSections([]);
+        setSelectedDoctor({ name: "", specialization: "" });
+        setEditingSectionIndex(null);
       }
       setOpenMainCategoryDropdown(false);
       setShowOpdSubMenu(false);

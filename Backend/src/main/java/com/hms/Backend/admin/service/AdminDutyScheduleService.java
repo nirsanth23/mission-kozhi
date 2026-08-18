@@ -722,6 +722,25 @@ public class AdminDutyScheduleService {
         week.getUnits().addAll(updatedUnits);
     }
 
+    @Transactional
+    public void syncAllDoctorConsultationDutyWeeks() {
+        try {
+            List<AdminDutyScheduleWeek> docWeeks = weekRepository.findAll().stream()
+                .filter(w -> "Nurses".equalsIgnoreCase(w.getStaffType()) && (
+                    "CONSULTATION_NURSE".equalsIgnoreCase(w.getMainCategory()) ||
+                    ("Outpatient (OPD)".equalsIgnoreCase(w.getMainCategory()) && "Doctor Consultation".equalsIgnoreCase(w.getOpdType()))
+                ))
+                .collect(Collectors.toList());
+            
+            for (AdminDutyScheduleWeek week : docWeeks) {
+                syncDoctorConsultation(week);
+                weekRepository.save(week);
+            }
+        } catch (Exception e) {
+            // log error
+        }
+    }
+
     private void setupEmptyWarningUnit(AdminDutyScheduleWeek week) {
         week.getUnits().clear();
         AdminDutyScheduleUnit dummy = new AdminDutyScheduleUnit();
