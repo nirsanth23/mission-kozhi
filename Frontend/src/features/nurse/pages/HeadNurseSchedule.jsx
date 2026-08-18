@@ -7,6 +7,7 @@ import {
 import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, Users, Activity } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 import { toLocalDateString } from "../utils/dateUtils";
+import toast from "react-hot-toast";
 
 const LiveClock = () => {
   const [time, setTime] = useState(new Date());
@@ -29,6 +30,7 @@ export default function HeadNurseSchedule() {
   const [onDuty, setOnDuty] = useState([]);
   const [unassigned, setUnassigned] = useState([]);
 
+
   useEffect(() => {
     fetchData();
   }, []);
@@ -46,10 +48,13 @@ export default function HeadNurseSchedule() {
       setUnassigned(unassignedRes.data || []);
     } catch (e) {
       console.error(e);
+      toast.error("Failed to load schedule data.");
     } finally {
       setLoading(false);
     }
   };
+
+
 
   const getShiftSummary = () => {
     const summaryMap = {};
@@ -65,7 +70,8 @@ export default function HeadNurseSchedule() {
           staffCount: 0
         };
       }
-      summaryMap[key].staffCount += assignment.assignedNurses?.length || 0;
+      summaryMap[key].staffCount += 1; 
+
     });
     return Object.values(summaryMap);
   };
@@ -113,7 +119,6 @@ export default function HeadNurseSchedule() {
                       <th className="p-4 pl-6">Ward / Area</th>
                       <th className="p-4">Shift</th>
                       <th className="p-4 text-center">Assigned Staff</th>
-                      <th className="p-4">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
@@ -135,17 +140,6 @@ export default function HeadNurseSchedule() {
                               {s.staffCount}
                             </span>
                           </td>
-                          <td className="p-4">
-                            {s.staffCount > 0 ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-wider border border-emerald-100">
-                                <CheckCircle2 size={12} /> Covered
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-50 text-red-600 text-[10px] font-black uppercase tracking-wider border border-red-100">
-                                <AlertCircle size={12} /> No Staff
-                              </span>
-                            )}
-                          </td>
                         </tr>
                       ))
                     )}
@@ -158,7 +152,7 @@ export default function HeadNurseSchedule() {
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="p-5 border-b border-gray-100 flex justify-between items-center">
                 <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                  <Users className="text-[#061E8A]" size={20} /> Today's Nursing Schedule
+                  <Users className="text-[#061E8A]" size={20} /> Current On-Duty Snapshot
                 </h2>
               </div>
               <div className="p-0 overflow-x-auto">
@@ -166,40 +160,37 @@ export default function HeadNurseSchedule() {
                   <thead>
                     <tr className="bg-gray-50 text-[10px] uppercase tracking-wider font-black text-gray-400 border-b border-gray-100">
                       <th className="p-4 pl-6">Nurse</th>
-                      <th className="p-4">Role / Category</th>
                       <th className="p-4">Ward / Area</th>
-                      <th className="p-4">Shift & Time</th>
+                      <th className="p-4">Shift</th>
+                      <th className="p-4">Role / Work Type</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
                     {onDuty.length === 0 ? (
                       <tr><td colSpan="4" className="p-8 text-center text-gray-400 text-xs font-medium">No staff scheduled today</td></tr>
                     ) : (
-                      onDuty.flatMap(assignment => 
-                        (assignment.assignedNurses || []).map((nurse) => (
-                          <tr key={`${assignment.wardCode}-${assignment.shiftId}-${nurse.nurseId}`} className="hover:bg-blue-50/10 transition-colors">
-                            <td className="p-4 pl-6">
-                              <p className="text-sm font-bold text-gray-800 flex items-center gap-2">
-                                {nurse.nurseName}
-                              </p>
-                              <p className="text-[10px] font-semibold text-gray-400 mt-0.5">{nurse.nurseId}</p>
-                            </td>
-                            <td className="p-4">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 text-[10px] font-black uppercase tracking-wider border border-purple-100">
-                                {nurse.role || 'Staff Nurse'}
-                              </span>
-                            </td>
-                            <td className="p-4">
-                              <p className="text-sm font-bold text-gray-700">{assignment.wardName}</p>
-                              <p className="text-[10px] font-medium text-gray-400 mt-0.5">{assignment.wardCode}</p>
-                            </td>
-                            <td className="p-4">
-                              <p className="text-sm font-bold text-gray-800">{assignment.shiftLabel}</p>
-                              <p className="text-[10px] text-gray-400 mt-0.5">{assignment.shiftStart} - {assignment.shiftEnd}</p>
-                            </td>
-                          </tr>
-                        ))
-                      )
+                      onDuty.map((nurse) => (
+                        <tr key={`${nurse.wardCode}-${nurse.shiftId}-${nurse.nurseId}`} className="hover:bg-blue-50/10 transition-colors">
+                          <td className="p-4 pl-6">
+                            <p className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                              {nurse.name}
+                            </p>
+                            <p className="text-[10px] font-semibold text-gray-400 mt-0.5">{nurse.nurseId}</p>
+                          </td>
+                          <td className="p-4">
+                            <p className="text-sm font-bold text-gray-700">{nurse.wardName}</p>
+                            <p className="text-[10px] font-medium text-gray-400 mt-0.5">{nurse.wardCode}</p>
+                          </td>
+                          <td className="p-4">
+                            <p className="text-sm font-bold text-gray-800">{nurse.shiftLabel}</p>
+                          </td>
+                          <td className="p-4">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border bg-purple-50 text-purple-700 border-purple-100">
+                              {nurse.workType || 'General Care'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
                     )}
                   </tbody>
                 </table>
@@ -210,8 +201,9 @@ export default function HeadNurseSchedule() {
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="p-5 border-b border-gray-100 flex justify-between items-center">
                 <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                  <AlertCircle className="text-amber-500" size={20} /> Unassigned Staff Available Today
+                  <AlertCircle className="text-amber-500" size={20} /> Unassigned Staff List
                 </h2>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Supervisory Information Only</p>
               </div>
               <div className="p-0 overflow-x-auto">
                 <table className="w-full text-left border-collapse">
@@ -220,7 +212,7 @@ export default function HeadNurseSchedule() {
                       <th className="p-4 pl-6">Nurse ID</th>
                       <th className="p-4">Name</th>
                       <th className="p-4">Category</th>
-                      <th className="p-4">Status</th>
+                      <th className="p-4">Status Reason</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
@@ -234,7 +226,7 @@ export default function HeadNurseSchedule() {
                           <td className="p-4 text-xs font-medium text-gray-600">{nurse.category || nurse.role || 'Staff Nurse'}</td>
                           <td className="p-4">
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gray-100 text-gray-600 text-[10px] font-black uppercase tracking-wider border border-gray-200">
-                              Available
+                              {nurse.reason || "Not Scheduled"}
                             </span>
                           </td>
                         </tr>
@@ -248,6 +240,8 @@ export default function HeadNurseSchedule() {
           </div>
         )}
       </div>
+
+
     </NurseLayout>
   );
 }

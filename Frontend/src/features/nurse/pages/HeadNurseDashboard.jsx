@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { 
   Users, AlertTriangle, Activity, Calendar, ShieldAlert, X, ChevronRight,
-  BedDouble, Info, Clock, CheckCheck
+  BedDouble, Info, Clock, CheckCheck, Crown, LayoutDashboard
 } from "lucide-react";
 import { 
   getHeadNurseDashboard, getHeadNurseStaff, getHeadNurseOnDuty, 
@@ -80,6 +80,14 @@ export default function HeadNurseDashboard() {
     return name.replace(/\sstaff$/i, '').trim();
   };
 
+  const getWardCoverage = () => {
+    if (!stats || !stats.coverage) return { covered: 0, total: stats?.totalWards || 0 };
+    const covered = stats.coverage.filter(c => c.assignedNursesCount > 0).length;
+    return { covered, total: stats.totalWards || 0 };
+  };
+
+  const coverage = getWardCoverage();
+
   return (
     <NurseLayout>
       <div className="flex flex-col gap-6 font-sans px-2 py-4 max-w-[1400px] mx-auto">
@@ -129,30 +137,9 @@ export default function HeadNurseDashboard() {
       </div>
 
       {/* ================= KPI CARDS ================= */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* Unit Status */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Unit Occupancy</h3>
-            <div className="flex items-baseline gap-1.5 mt-2">
-              {loading ? (
-                <span className="text-2xl font-black text-slate-400 leading-none">—</span>
-              ) : !stats?.assignedUnit || stats?.assignedUnit === "Loading..." ? (
-                <span className="text-2xl font-black text-slate-400 leading-none">—</span>
-              ) : (
-                <>
-                  <span className="text-2xl font-black text-[#061E8A] leading-none">{stats.bedOccupancyPercent}%</span>
-                  <span className="text-xs font-bold text-slate-400">{stats.unitBedsOccupied} of {stats.unitBedsTotal} Beds</span>
-                </>
-              )}
-            </div>
-          </div>
-          <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
-            <BedDouble size={20} />
-          </div>
-        </div>
-
-        {/* Assigned Staff */}
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-5">
+        
+        {/* On-Duty Nursing Staff */}
         <div 
           onClick={() => handleCardClick('onduty')}
           className={`bg-white rounded-2xl p-5 border shadow-sm flex items-center justify-between cursor-pointer transition-all duration-300 ${activeDetail === 'onduty' ? 'border-[#061E8A] shadow-md ring-1 ring-[#061E8A]/20' : 'border-slate-200 hover:border-[#061E8A]/50'}`}
@@ -166,6 +153,48 @@ export default function HeadNurseDashboard() {
           </div>
           <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
             <Users size={20} />
+          </div>
+        </div>
+
+        {/* Ward / Unit Coverage */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Ward Coverage</h3>
+            <div className="flex items-baseline gap-1.5 mt-2">
+              {loading ? (
+                <span className="text-2xl font-black text-slate-400 leading-none">—</span>
+              ) : (
+                <>
+                  <span className="text-2xl font-black text-[#061E8A] leading-none">{coverage.covered}</span>
+                  <span className="text-xs font-bold text-slate-400">of {coverage.total} Wards</span>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
+            <LayoutDashboard size={20} />
+          </div>
+        </div>
+
+        {/* Bed Occupancy */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Bed Occupancy</h3>
+            <div className="flex items-baseline gap-1.5 mt-2">
+              {loading ? (
+                <span className="text-2xl font-black text-slate-400 leading-none">—</span>
+              ) : !stats?.assignedUnit || stats?.assignedUnit === "Loading..." ? (
+                <span className="text-2xl font-black text-slate-400 leading-none">—</span>
+              ) : (
+                <>
+                  <span className="text-2xl font-black text-[#061E8A] leading-none">{stats.bedOccupancyPercent}%</span>
+                  <span className="text-[10px] font-bold text-slate-400">{stats.unitBedsOccupied}/{stats.unitBedsTotal}</span>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="w-11 h-11 bg-[#EAF6FF] text-[#061E8A] rounded-full flex items-center justify-center shrink-0">
+            <BedDouble size={20} />
           </div>
         </div>
 
@@ -188,9 +217,9 @@ export default function HeadNurseDashboard() {
         {/* Operational Issues */}
         <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm flex items-center justify-between">
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Operational Issues</h3>
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Issues</h3>
             <div className="flex items-baseline gap-1.5 mt-2">
-              <span className={`text-[28px] font-extrabold leading-none ${!loading && stats?.pendingOperationalIssuesCount > 0 ? 'text-amber-500' : 'text-gray-400'}`}>
+              <span className={`text-2xl font-black leading-none ${!loading && stats?.pendingOperationalIssuesCount > 0 ? 'text-amber-500' : 'text-gray-400'}`}>
                 {loading || (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") ? "—" : (stats?.pendingOperationalIssuesCount || 0)}
               </span>
               <span className="text-[12px] font-bold text-gray-400">Warnings</span>
@@ -293,8 +322,8 @@ export default function HeadNurseDashboard() {
                             </td>
                             <td className="py-3.5 px-6 text-[13px] font-semibold text-gray-700">{row.shiftLabel}</td>
                             <td className="py-3.5 px-6">
-                              <span className={`px-2.5 py-1 font-bold text-[10px] uppercase tracking-wider rounded-md ${row.workType === 'In-charge' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
-                                {row.workType}
+                              <span className={`px-2.5 py-1 font-bold text-[10px] uppercase tracking-wider rounded-md ${row.workType === 'In-charge' || row.workType === 'Ward In-charge' ? 'bg-amber-50 text-amber-700 border border-amber-100' : 'bg-gray-100 text-gray-600 border border-gray-200'}`}>
+                                {row.workType === 'In-charge' || row.workType === 'Ward In-charge' ? <span className="inline-flex items-center gap-1"><Crown size={10}/> In-Charge</span> : 'General Care'}
                               </span>
                             </td>
                           </>
@@ -336,7 +365,7 @@ export default function HeadNurseDashboard() {
           ) : !stats?.criticalPatients || stats.criticalPatients.length === 0 ? (
             <div className="py-8 flex flex-col items-center justify-center text-center bg-gray-50 rounded-xl border border-dashed border-gray-200">
               <CheckCheck size={28} className="text-emerald-400 mb-2" />
-              <p className="text-[13px] font-semibold text-gray-500">No critical patient alerts in unit</p>
+              <p className="text-[13px] font-semibold text-gray-500">No critical patient alerts currently</p>
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -451,6 +480,9 @@ export default function HeadNurseDashboard() {
               <Users className="text-[#061E8A]" size={18} />
               Coverage Snapshot
             </h3>
+            <Link to="/nurse/head-nurse/schedule" className="text-xs font-bold text-[#061E8A] hover:underline flex items-center gap-1">
+              View Schedule <ChevronRight size={14} />
+            </Link>
           </div>
           
           <div className="p-0 flex-1">
@@ -465,15 +497,32 @@ export default function HeadNurseDashboard() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-[#F8FAFC] border-b border-gray-200">
-                      <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Ward</th>
-                      <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Staff</th>
+                      <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Ward / Unit</th>
+                      <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">Current Shift</th>
+                      <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest text-center">Nurses On Duty</th>
+                      <th className="py-3.5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest text-center">Coverage Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {stats.coverage.map((c, idx) => (
                       <tr key={idx} className="hover:bg-[#F8FAFC]/50 transition-colors">
-                        <td className="py-4 px-6 text-[14px] font-extrabold text-[#061E8A]">{c.wardCode}</td>
-                        <td className="py-4 px-6 text-[13px] font-bold text-gray-800">{c.assignedNursesCount} Staff</td>
+                        <td className="py-4 px-6 text-[14px] font-extrabold text-[#061E8A]">
+                          {c.wardCode}
+                          <div className="text-[10px] font-semibold text-gray-400 mt-0.5">{c.wardName}</div>
+                        </td>
+                        <td className="py-4 px-6 text-[13px] font-bold text-gray-700">
+                          {stats.currentShiftLabel || "N/A"}
+                        </td>
+                        <td className="py-4 px-6 text-[13px] font-bold text-gray-800 text-center">
+                          <span className="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md border border-blue-100">{c.assignedNursesCount}</span>
+                        </td>
+                        <td className="py-4 px-6 text-center">
+                          {c.assignedNursesCount > 0 ? (
+                            <span className="text-[11px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">Covered</span>
+                          ) : (
+                            <span className="text-[11px] text-red-500 font-bold bg-red-50 px-2 py-0.5 rounded border border-red-100">Uncovered</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
