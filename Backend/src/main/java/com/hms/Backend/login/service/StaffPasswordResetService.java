@@ -185,6 +185,10 @@ public class StaffPasswordResetService {
             helper.setTo(toEmail);
             helper.setSubject(subject);
             helper.setText(htmlBody, true);
+            
+            // Embed the logo inline
+            helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
+
             mailSender.send(message);
 
             log.info("Staff password reset email sent to: {}", toEmail);
@@ -206,6 +210,7 @@ public class StaffPasswordResetService {
                     <!-- Header -->
                     <tr>
                       <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
+                        <img src="cid:logoImage" alt="Healing NestCare Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
                         <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
                         <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                       </td>

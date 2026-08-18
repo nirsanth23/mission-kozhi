@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { Search, ListFilter, Eye, X } from "lucide-react";
+import { Search, ListFilter, Eye, X, FileDown } from "lucide-react";
+import { jsPDF } from "jspdf";
+import "jspdf-autotable";
+import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
 
@@ -16,6 +19,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [selectedTx, setSelectedTx] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [statusChoice, setStatusChoice] = useState("Paid");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchTransactions = async () => {
@@ -52,6 +56,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
   const openViewModal = (tx) => {
     setSelectedTx(tx);
     setPaymentMethod(tx.method && tx.method !== "-" ? tx.method : "Cash");
+    setStatusChoice(tx.status || "Paid");
     setIsViewModalOpen(true);
   };
 
@@ -71,7 +76,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
         },
         body: JSON.stringify({
           ...selectedTx,
-          status: "Paid",
+          status: statusChoice,
           method: paymentMethod
         })
       });
@@ -90,6 +95,103 @@ export default function LabExtraServicesBilling({ onUpdate }) {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handlePrintInvoice = () => {
+    if (!selectedTx) return;
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const now = new Date();
+    const todayStr = now.toISOString().split("T")[0];
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    // Header
+    if (hospitalLogo) {
+      try { doc.addImage(hospitalLogo, 'PNG', 14, 15, 30, 30); } catch(e){}
+    }
+    doc.setFontSize(22);
+    doc.setTextColor(30, 58, 138);
+    doc.text("Healing Nest Care", 50, 25);
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text("123 Health Avenue, Medical District", 50, 32);
+    doc.text("Phone: +1 234 567 8900 | Email: contact@healingnest.com", 50, 38);
+
+    // Invoice Title
+    doc.setFontSize(16);
+    doc.setTextColor(15, 23, 42);
+    doc.text("PAYMENT INVOICE", pageWidth - 14, 25, { align: 'right' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${selectedTx.date || todayStr}`, pageWidth - 14, 32, { align: 'right' });
+
+    // Invoice Number
+    doc.setFontSize(16);
+    doc.setTextColor(30, 58, 138);
+    doc.text(`Invoice ID: ${selectedTx.invoiceId || selectedTx.id}`, pageWidth - 14, 42, { align: 'right' });
+
+    doc.line(14, 50, pageWidth - 14, 50);
+
+    // Patient & Service Details
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Billed To:", 14, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Patient Name: ${selectedTx.patientName || "—"}`, 14, 66);
+    doc.text(`Patient ID: ${selectedTx.patientCode || selectedTx.patientId || selectedTx.patientRef || "—"}`, 14, 72);
+
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Service Details:", pageWidth / 2, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    if (activeTab === "Lab Test") {
+      doc.text(`Department: Laboratory & Diagnostics`, pageWidth / 2, 66);
+      doc.text(`Doctor: ${selectedTx.doctorName ? (selectedTx.doctorName.startsWith("Dr.") ? selectedTx.doctorName : "Dr. " + selectedTx.doctorName) : "—"}`, pageWidth / 2, 72);
+      doc.text(`Time: ${timeStr}`, pageWidth / 2, 78);
+    } else {
+      doc.text(`Department: Outpatient & Nursing Care`, pageWidth / 2, 66);
+      doc.text(`Nurse In-Charge: ${selectedTx.nurseName || "Staff Nurse"}`, pageWidth / 2, 72);
+      doc.text(`Time: ${timeStr}`, pageWidth / 2, 78);
+    }
+
+    // Table items
+    const tableBody = [];
+    if (selectedTx.items && selectedTx.items.length > 0) {
+      selectedTx.items.forEach(item => {
+        const name = activeTab === "Lab Test" ? (item.testName || item.serviceName) : item.serviceName;
+        const qty = item.quantity || 1;
+        const unitPrice = Number(item.unitPrice || item.amount || 0).toFixed(2);
+        const total = Number(item.amount || 0).toFixed(2);
+        tableBody.push([name, String(qty), unitPrice, total]);
+      });
+    } else {
+      const name = activeTab === "Lab Test" ? selectedTx.testName : (selectedTx.serviceType || "Nurse Service");
+      const total = Number(selectedTx.amount || 0).toFixed(2);
+      tableBody.push([name, "1", total, total]);
+    }
+
+    doc.autoTable({
+      startY: 90,
+      head: [['Description / Service', 'Qty', 'Unit Price (Rs.)', 'Total (Rs.)']],
+      body: tableBody,
+      foot: [['Total Amount', '', '', Number(selectedTx.amount || 0).toFixed(2)]],
+      theme: 'grid',
+      headStyles: { fillColor: [30, 58, 138] },
+      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
+    });
+
+    const finalY = doc.lastAutoTable.finalY + 20;
+    doc.setFontSize(10);
+    doc.text(`Payment Method: ${paymentMethod || selectedTx.method || "Cash"}`, 14, finalY);
+    doc.text(`Payment Status: ${(statusChoice || selectedTx.status || "Paid").toUpperCase()}`, 14, finalY + 6);
+
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Thank you for choosing Healing Nest Care.", pageWidth / 2, 280, { align: 'center' });
+
+    doc.save(`Invoice_${(selectedTx.patientName || "Patient").replace(/\s+/g, '_')}_${selectedTx.invoiceId || selectedTx.id}.pdf`);
   };
 
   const filteredTransactions = transactions.filter(tx => {
@@ -472,47 +574,56 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                   </>
                 )}
 
-                <div className="col-span-2 border-t border-gray-100 pt-4 mt-2 flex justify-between items-center">
-                  <div>
-                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Payment Method</p>
-                    {selectedTx.status?.toLowerCase() === "pending" ? (
-                      <select 
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="mt-1 h-9 px-3 border border-[#C5C5D4] rounded-lg text-[13px] font-semibold bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A] shadow-sm cursor-pointer"
-                      >
-                        <option value="Cash">Cash</option>
-                        <option value="Card">Card</option>
-                      </select>
-                    ) : (
-                      <p className="text-[14px] font-bold text-[#0F172A] mt-0.5">{selectedTx.method}</p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
-                    <p className="text-[20px] font-bold text-[#001261] mt-0.5">
-                      Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </p>
-                  </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Payment Method</p>
+                  <select 
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className="mt-1 h-9 w-full px-2.5 border border-[#E2E8F0] rounded-lg text-[13px] font-medium bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A]"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
+                  </select>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
+                  <select 
+                    value={statusChoice}
+                    onChange={(e) => setStatusChoice(e.target.value)}
+                    className="mt-1 h-9 w-full px-2.5 border border-[#E2E8F0] rounded-lg text-[13px] font-medium bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A]"
+                  >
+                    <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
+                  </select>
+                </div>
+
+                <div className="col-span-2 border-t border-gray-100 pt-3 mt-1 flex justify-between items-center">
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
+                  <p className="text-[20px] font-bold text-[#001261]">
+                    Rs. {Number(selectedTx.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
                 </div>
               </div>
             </div>
             <div className="bg-gray-50 border-t border-gray-100 p-4 flex justify-end gap-3">
               <button 
-                onClick={() => setIsViewModalOpen(false)}
-                className="px-5 py-2 bg-white border border-gray-300 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+                type="button"
+                onClick={handlePrintInvoice}
+                disabled={statusChoice !== "Paid"}
+                className="flex items-center gap-2 px-5 py-2 rounded-lg border border-[#061E8A] bg-[#EFF6FF] text-[#061E8A] hover:bg-[#DBEAFE] font-bold text-sm transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Close
+                <FileDown size={16} />
+                <span>Print Invoice</span>
               </button>
-              {selectedTx.status?.toLowerCase() === "pending" && (
-                <button 
-                  onClick={handleMarkAsPaid}
-                  disabled={isSubmitting}
-                  className="px-5 py-2 bg-[#001261] rounded-lg text-sm font-bold text-white hover:opacity-90 transition disabled:bg-slate-400 cursor-pointer flex items-center gap-2"
-                >
-                  {isSubmitting ? "Processing..." : "Save Payment"}
-                </button>
-              )}
+              <button 
+                type="button"
+                onClick={handleMarkAsPaid}
+                disabled={isSubmitting}
+                className="px-5 py-2 bg-[#001261] rounded-lg text-sm font-bold text-white hover:opacity-90 transition disabled:bg-slate-400 cursor-pointer flex items-center gap-2"
+              >
+                {isSubmitting ? "Processing..." : "Save"}
+              </button>
             </div>
           </div>
         </div>

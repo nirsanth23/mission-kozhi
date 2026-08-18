@@ -15,20 +15,6 @@ const buildFlowRequestId = () =>
     ? globalThis.crypto.randomUUID()
     : `rx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-// ─── DOSAGE FREQUENCY OPTIONS ─────────────────────────────────────────────────
-const FREQUENCY_OPTIONS = [
-  'Once daily (QD)',
-  'Twice daily (BID)',
-  'Three times daily (TID)',
-  'Four times daily (QID)',
-  'Every 8 hours (Q8H)',
-  'Every 12 hours (Q12H)',
-  'As needed (PRN)',
-  'Before meals (AC)',
-  'After meals (PC)',
-  'At bedtime (QHS)',
-];
-
 // ─── STATIC DRUG INTERACTION ALERTS (would come from a drug DB in production) ──
 const DRUG_ALERTS = [
   {
@@ -82,9 +68,14 @@ const Prescribe = () => {
   const [medicine,         setMedicine]         = useState('');
   const [selectedMedicine, setSelectedMedicine] = useState(null);
   const [isMedSelected,    setIsMedSelected]    = useState(false);
-  const [frequency,        setFrequency]        = useState(FREQUENCY_OPTIONS[0]);
-  const [duration,         setDuration]         = useState('30');
-  const [quantity,         setQuantity]         = useState('30');
+
+  const [morningDose,      setMorningDose]      = useState('');
+  const [afternoonDose,    setAfternoonDose]    = useState('');
+  const [nightDose,        setNightDose]        = useState('');
+  const [mealTime,         setMealTime]         = useState('After meals');
+
+  const [duration,         setDuration]         = useState('1');
+  const [quantity,         setQuantity]         = useState('1');
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [priority,         setPriority]         = useState('ROUTINE');
   const [showDropdown,     setShowDropdown]      = useState(false);
@@ -95,6 +86,17 @@ const Prescribe = () => {
 
   // ── safety checklist ──
   const [checklist, setChecklist] = useState(INITIAL_CHECKLIST);
+
+  // Compute quantity automatically
+  useEffect(() => {
+    const m = parseInt(morningDose) || 0;
+    const a = parseInt(afternoonDose) || 0;
+    const n = parseInt(nightDose) || 0;
+    const d = parseInt(duration) || 0;
+    if (d > 0 && (m > 0 || a > 0 || n > 0)) {
+      setQuantity(String((m + a + n) * d));
+    }
+  }, [morningDose, afternoonDose, nightDose, duration]);
 
   // ─── load remote data ────────────────────────────────────────────────────
   useEffect(() => {
@@ -157,9 +159,12 @@ const Prescribe = () => {
     setMedicine('');
     setSelectedMedicine(null);
     setIsMedSelected(false);
-    setFrequency(FREQUENCY_OPTIONS[0]);
-    setDuration('30');
-    setQuantity('30');
+    setMorningDose('');
+    setAfternoonDose('');
+    setNightDose('');
+    setMealTime('After meals');
+    setDuration('1');
+    setQuantity('1');
     setSpecialInstructions('');
   };
 
@@ -176,13 +181,13 @@ const Prescribe = () => {
     const newItem = {
       medicineCode:  selectedMedicine.code,
       medicineName:  selectedMedicine.name,
-      frequency,
+      frequency:     `${morningDose || 0}-${afternoonDose || 0}-${nightDose || 0} (${mealTime})`,
       duration:      `${duration.trim()} Days`,
       instructions:  specialInstructions.trim(),
-      mealTime:      frequency,
-      morningDose:   '1',
-      afternoonDose: '0',
-      nightDose:     frequency.includes('BID') || frequency.includes('TID') ? '1' : '0',
+      mealTime:      mealTime,
+      morningDose:   morningDose || '0',
+      afternoonDose: afternoonDose || '0',
+      nightDose:     nightDose || '0',
       quantity:      quantity || '1',
     };
     setPrescriptions((prev) => [...prev, newItem]);
@@ -195,7 +200,7 @@ const Prescribe = () => {
 
   // ── prescription summary derived values ──────────────────────────────────
   const summaryMed  = selectedMedicine ? `${selectedMedicine.name}` : (prescriptions.length > 0 ? `${prescriptions.length} medication(s)` : '—');
-  const summaryDose = frequency ? frequency.split('(')[1]?.replace(')', '') || frequency : '—';
+  const summaryDose = `${morningDose || 0}-${afternoonDose || 0}-${nightDose || 0} (${mealTime})`;
   const summaryDispense = duration ? `${duration} Days` : '—';
 
   // ── confirm prescription ──────────────────────────────────────────────────
@@ -405,47 +410,66 @@ const Prescribe = () => {
                 </div>
               </div>
 
-              {/* Dosage Frequency */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Dosage Frequency</label>
-                <div className="relative">
-                  <select
-                    value={frequency}
-                    onChange={(e) => setFrequency(e.target.value)}
-                    className="w-full h-[42px] rounded-xl border border-gray-200 bg-[#F7F9FF] pl-4 pr-8 text-[13.5px] text-gray-800 font-medium outline-none focus:ring-1 focus:ring-[#061E8A]/20 appearance-none cursor-pointer"
-                  >
-                    {FREQUENCY_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              </div>
+
+              {/* Dosage Fields Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Morning Dose</label>
+                  <input
+                    type="number" min="0" value={morningDose} onChange={(e) => setMorningDose(e.target.value)}
+                    className="h-[42px] rounded-xl border border-gray-200 bg-[#F7F9FF] px-4 text-[13.5px] text-gray-800 font-medium outline-none focus:ring-1 focus:ring-[#061E8A]/20"
+                    placeholder="0"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Afternoon Dose</label>
+                  <input
+                    type="number" min="0" value={afternoonDose} onChange={(e) => setAfternoonDose(e.target.value)}
+                    className="h-[42px] rounded-xl border border-gray-200 bg-[#F7F9FF] px-4 text-[13.5px] text-gray-800 font-medium outline-none focus:ring-1 focus:ring-[#061E8A]/20"
+                    placeholder="0"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Night Dose</label>
+                  <input
+                    type="number" min="0" value={nightDose} onChange={(e) => setNightDose(e.target.value)}
+                    className="h-[42px] rounded-xl border border-gray-200 bg-[#F7F9FF] px-4 text-[13.5px] text-gray-800 font-medium outline-none focus:ring-1 focus:ring-[#061E8A]/20"
+                    placeholder="0"
+                  />
                 </div>
               </div>
-            </div>
 
-            {/* row 2: duration + refills */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Duration (Days)</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  className="h-[42px] rounded-xl border border-gray-200 bg-[#F7F9FF] px-4 text-[13.5px] text-gray-800 font-medium outline-none focus:ring-1 focus:ring-[#061E8A]/20"
-                />
+              {/* Meal Time & Duration & Quantity */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Meal Time</label>
+                  <div className="flex items-center gap-4 h-[42px]">
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input type="radio" name="mealTime" value="Before meals" checked={mealTime === 'Before meals'} onChange={(e) => setMealTime(e.target.value)} className="accent-[#061E8A] cursor-pointer" />
+                      <span className="text-[13px] text-gray-700 font-medium">Before meals</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input type="radio" name="mealTime" value="After meals" checked={mealTime === 'After meals'} onChange={(e) => setMealTime(e.target.value)} className="accent-[#061E8A] cursor-pointer" />
+                      <span className="text-[13px] text-gray-700 font-medium">After meals</span>
+                    </label>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Duration (Days)</label>
+                  <input
+                    type="number" min="1" value={duration} onChange={(e) => setDuration(e.target.value)}
+                    className="h-[42px] rounded-xl border border-gray-200 bg-[#F7F9FF] px-4 text-[13.5px] text-gray-800 font-medium outline-none focus:ring-1 focus:ring-[#061E8A]/20"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Quantity</label>
+                  <input
+                    type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)}
+                    className="h-[42px] rounded-xl border border-gray-200 bg-[#F7F9FF] px-4 text-[13.5px] text-gray-800 font-medium outline-none focus:ring-1 focus:ring-[#061E8A]/20"
+                  />
+                </div>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">Quantity</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  className="h-[42px] rounded-xl border border-gray-200 bg-[#F7F9FF] px-4 text-[13.5px] text-gray-800 font-medium outline-none focus:ring-1 focus:ring-[#061E8A]/20"
-                />
-              </div>
-            </div>
 
             {/* row 3: special instructions */}
             <div className="flex flex-col gap-1.5">

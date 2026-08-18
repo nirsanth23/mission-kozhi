@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Play, Calendar as CalendarIcon, MoreVertical, XCircle, RotateCcw, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
-import { getAppointmentsForDate, getDoctorAppointments, getTodaysRemainingAppointments, updateDoctorAppointment } from '../api/appointmentsApi';
+import { getAppointmentsForDate, getDoctorAppointments, getTodaysRemainingAppointments, getTodaysAppointments, updateDoctorAppointment } from '../api/appointmentsApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { createConsultationVisit } from '../api/patientVisitsApi';
+import Swal from '../utils/DoctorSwal';
 
 // Displays the daily schedule and allows the doctor to start, complete, or cancel patient sessions.
 
@@ -364,6 +365,10 @@ const Appointments = () => {
     }
   };
 
+  const hasOngoingSession = useMemo(() => {
+    return getTodaysAppointments(appointments).some(app => normalizeStatus(app.type) === 'ongoing' || normalizeStatus(app.status) === 'ongoing');
+  }, [appointments]);
+
   const handleApplyChanges = (e) => {
     e.preventDefault();
     setShowFormAlert(true);
@@ -511,8 +516,19 @@ const Appointments = () => {
                             </span>
                           ) : (
                             <button 
-                              onClick={() => handleStartSession(app)}
-                              className="w-full flex items-center justify-center gap-2 bg-[#061E8A] hover:opacity-90 text-white px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all shadow-sm outline-none"
+                              onClick={() => {
+                                if (hasOngoingSession) {
+                                  Swal.fire({
+                                    icon: 'warning',
+                                    title: 'Action Blocked',
+                                    text: 'You cannot start a new consultation until the ongoing consultation is completed.',
+                                    confirmButtonColor: '#061E8A'
+                                  });
+                                } else {
+                                  handleStartSession(app);
+                                }
+                              }}
+                              className={`w-full flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg font-bold text-[11px] transition-all shadow-sm outline-none ${hasOngoingSession ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-[#061E8A] hover:opacity-90 text-white cursor-pointer'}`}
                             >
                               <Play size={10} fill="currentColor" className="shrink-0" />
                               Start

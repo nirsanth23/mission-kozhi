@@ -308,12 +308,17 @@ const UserProfile = () => {
     setStatusLoading(true);
     try {
       const { updateUserStatus } = await import("../../../services/adminService");
-      const next = user.status === "Active" ? "Deactivated" : "Active";
+      const isCurrentlyActive = user.status === "Active" || user.status === "Available";
+      const next = isCurrentlyActive ? "Deactivated" : "Active";
       await updateUserStatus(id, next, role);
       setUser((u) => ({ ...u, status: next }));
     } catch (err) {
-      Swal.fire(err.message || "Failed to update user status.");
-      setUser((u) => ({ ...u, status: u.status === "Active" ? "Deactivated" : "Active" }));
+      const msg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to update user status.";
+      Swal.fire({ icon: "error", title: "Error", text: msg, confirmButtonColor: "#061E8A" });
     } finally {
       setStatusLoading(false);
     }
