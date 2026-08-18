@@ -119,6 +119,9 @@ export default function useReadNotifications(
   }, [loadReadNotificationIds]);
 
   useEffect(() => {
+    if (!Array.isArray(notifications) || notifications.length === 0) {
+      return;
+    }
     // Remove stale ids when notification data changes so unread counts stay accurate.
     const cleaned = keepOnlyValidReadNotifications(notifications, readNotificationIds);
     const next = autoMarkAll

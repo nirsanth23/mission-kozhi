@@ -325,21 +325,6 @@ export default function AdminSidebar() {
             <span>Operation Theatre</span>
           </NavLink>
 
-          {/* Insurance & Claims */}
-          <NavLink
-            to="/admin/insurance"
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                isActive
-                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
-                  : "hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <ShieldCheck size={16} />
-            <span>Insurance & Claims</span>
-          </NavLink>
-
           {/* Blood Bank */}
           <NavLink
             to="/admin/blood-bank"
@@ -370,7 +355,7 @@ export default function AdminSidebar() {
             <span>Assets</span>
           </NavLink>
 
-          {/* Disposal & Dispatch */}
+          {/* Disposal Management */}
           <NavLink
             to="/admin/disposal-dispatch"
             className={({ isActive }) =>
@@ -382,39 +367,7 @@ export default function AdminSidebar() {
             }
           >
             <Trash2 size={16} />
-            <span>Disposal & Dispatch</span>
-          </NavLink>
-
-
-
-          {/* Linen & Laundry service */}
-          <NavLink
-            to="/admin/laundry"
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                isActive
-                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
-                  : "hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <Shirt size={16} />
-            <span>Linen & Laundry service</span>
-          </NavLink>
-
-          {/* Waste Management */}
-          <NavLink
-            to="/admin/waste"
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                isActive
-                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
-                  : "hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <Trash2 size={16} />
-            <span>Waste Management</span>
+            <span>Disposal Management</span>
           </NavLink>
 
           {/* Settings Collapsible Dropdown */}

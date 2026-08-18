@@ -1,8 +1,9 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
-import Swal from "sweetalert2";
+import customSwal from "../../../utils/customSwal.js";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import { SHORTAGE_THRESHOLD, getInventoryMetrics } from "../utils/inventoryMetrics.js";
 import { derivePriority } from "../utils/prescriptionViewModels.js";
 import {
@@ -119,6 +120,8 @@ export default function Dashboard() {
     () => patientHistory.filter((entry) => isSameDay(entry.dispensedAt)).length,
     [patientHistory]
   );
+  const [cancelTarget, setCancelTarget] = useState(null);
+
   const overduePrescriptions = useMemo(() => {
     const now = new Date();
     return pendingPrescriptions.filter(p => {
@@ -129,33 +132,22 @@ export default function Dashboard() {
   }, [pendingPrescriptions]);
 
   const handleCancelOverdue = (p) => {
-    Swal.fire({
-      title: "Cancel Overdue Prescription?",
-      text: `Are you sure you want to cancel the pending prescription for ${p.patientName || p.pid || "this patient"}?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#d33",
-      cancelButtonColor: "#3085d6",
-      confirmButtonText: "Yes, cancel it!",
-      cancelButtonText: "No, keep pending"
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await cancelPrescription(p.dbId, "Cancelled due to being overdue for more than 24 hours");
-          Swal.fire({
-            title: "Cancelled!",
-            text: "Prescription has been cancelled and soft-deleted.",
-            icon: "success",
-            timer: 1800,
-            showConfirmButton: false
-          });
-        } catch (err) {
-          console.error(err);
-          Swal.fire("Error", "Failed to cancel the prescription.", "error");
-        }
-      }
-    });
+    setCancelTarget(p);
   };
+
+  const confirmCancelAction = async () => {
+    if (!cancelTarget) return;
+    const target = cancelTarget;
+    setCancelTarget(null);
+    try {
+      await cancelPrescription(target.dbId, "Cancelled due to being overdue for more than 24 hours");
+      await customSwal.success("Prescription Cancelled", "Prescription has been cancelled.");
+    } catch (err) {
+      console.error(err);
+      customSwal.error("Cancellation Failed", "Failed to cancel the prescription.");
+    }
+  };
+
   const queueRows = useMemo(
     () => {
       return [...pendingPrescriptions]
@@ -404,6 +396,17 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      <ConfirmDeleteModal
+        open={!!cancelTarget}
+        title="Cancel Overdue Prescription?"
+        message={`Are you sure you want to cancel the pending prescription for ${cancelTarget?.patientName || cancelTarget?.pid || "this patient"}?`}
+        confirmText="Yes, Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] text-white"
+        iconType="warning"
+        onConfirm={confirmCancelAction}
+        onCancel={() => setCancelTarget(null)}
+      />
     </div>
   );
 }

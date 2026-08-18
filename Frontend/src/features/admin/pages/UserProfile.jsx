@@ -36,7 +36,6 @@ import {
   Smartphone,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import Swal from "sweetalert2";
 import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
@@ -260,40 +259,24 @@ const UserProfile = () => {
     }
   };
 
-  const handleRevokeDevice = async (deviceId) => {
-    try {
-      const result = await Swal.fire({
-        title: 'Are you sure?',
-        text: "Revoke trust for this device? The user will have to complete MFA again.",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#0A1B44',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Yes, revoke it!'
-      });
+  const [revokeConfirmDevice, setRevokeConfirmDevice] = useState(null);
 
-      if (result.isConfirmed) {
-        const staffId = user?.[cfg.idKey] || user?.id || id;
-        await revokeUserTrustedDevice(staffId, deviceId);
-        Swal.fire({
-          icon: 'success',
-          title: 'Revoked!',
-          text: 'Device trust has been revoked.',
-          timer: 2000,
-          showConfirmButton: false,
-          toast: true,
-          position: 'top-end'
-        });
-        loadDevices();
-      }
+  const handleRevokeDevice = (deviceId) => {
+    setRevokeConfirmDevice(deviceId);
+  };
+
+  const confirmRevokeDeviceAction = async () => {
+    if (!revokeConfirmDevice) return;
+    const deviceId = revokeConfirmDevice;
+    setRevokeConfirmDevice(null);
+    try {
+      const staffId = user?.[cfg.idKey] || user?.id || id;
+      await revokeUserTrustedDevice(staffId, deviceId);
+      toast.success("Device trust has been revoked.");
+      loadDevices();
     } catch (err) {
       console.error("Failed to revoke user device:", err);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to revoke trusted device.',
-        confirmButtonColor: '#0A1B44'
-      });
+      toast.error("Failed to revoke trusted device.");
     }
   };
 
@@ -312,13 +295,10 @@ const UserProfile = () => {
       const next = isCurrentlyActive ? "Deactivated" : "Active";
       await updateUserStatus(id, next, role);
       setUser((u) => ({ ...u, status: next }));
+      toast.success(`User status updated to ${next}.`);
     } catch (err) {
-      const msg =
-        err?.response?.data?.error ||
-        err?.response?.data?.message ||
-        err?.message ||
-        "Failed to update user status.";
-      Swal.fire({ icon: "error", title: "Error", text: msg, confirmButtonColor: "#061E8A" });
+      toast.error(err.message || "Failed to update user status.");
+      setUser((u) => ({ ...u, status: u.status === "Active" ? "Deactivated" : "Active" }));
     } finally {
       setStatusLoading(false);
     }
@@ -337,21 +317,10 @@ const UserProfile = () => {
       if (user) {
         setUser((u) => ({ ...u, mfaEnabled: updatedVal }));
       }
-      Swal.fire({
-        title: 'Success',
-        text: `MFA has been ${updatedVal ? 'enabled' : 'disabled'} successfully.`,
-        icon: 'success',
-        timer: 1500,
-        showConfirmButton: false
-      });
+      toast.success(`MFA has been ${updatedVal ? 'enabled' : 'disabled'} successfully.`);
     } catch (err) {
       console.error("Failed to toggle MFA", err);
-      Swal.fire({
-        title: 'Error',
-        text: err.response?.data?.error || err.message || 'Failed to update MFA status.',
-        icon: 'error',
-        confirmButtonColor: '#0A1B44'
-      });
+      toast.error(err.response?.data?.error || err.message || 'Failed to update MFA status.');
     } finally {
       setTogglingMfa(false);
     }
@@ -423,100 +392,8 @@ const UserProfile = () => {
         setSavingEdit(false);
         try {
           await sendOtp(editForm.email);
-          let resendTimer = 60;
-          let expiryTimer = 300;
-          let swalTimerInterval;
-
-          const formatTime = (seconds) => {
-            const m = Math.floor(seconds / 60);
-            const s = seconds % 60;
-            return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-          };
-
-          window.handleSwalResendOtp = async () => {
-            if (resendTimer > 0) return;
-            try {
-              const btn = document.getElementById('swal-resend-btn');
-              if (btn) btn.innerText = 'Sending...';
-              await sendOtp(editForm.email);
-              resendTimer = 60;
-              expiryTimer = 300;
-            } catch (err) {
-              console.error("Failed to resend OTP", err);
-            }
-          };
-
-          const updateTimers = () => {
-             const resendBtn = document.getElementById('swal-resend-btn');
-             const expiryText = document.getElementById('swal-expiry-text');
-             if (resendBtn && resendTimer > 0) {
-                 resendBtn.innerText = `Resend in ${resendTimer}s`;
-                 resendBtn.disabled = true;
-                 resendBtn.style.cursor = 'not-allowed';
-             } else if (resendBtn) {
-                 resendBtn.innerText = 'Resend OTP';
-                 resendBtn.disabled = false;
-                 resendBtn.style.cursor = 'pointer';
-             }
-             if (expiryText) {
-                 expiryText.innerText = expiryTimer > 0 ? `Expires in ${formatTime(expiryTimer)}` : 'OTP Expired';
-             }
-          };
-
-          const { isConfirmed } = await Swal.fire({
-            title: 'Verify New Email',
-            html: `We sent a 6-digit verification code to <b>${editForm.email}</b>.<br/>Please enter it below to authorize this change.<br/>
-                   <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-top: 15px;">
-                      <span id="swal-expiry-text" style="color: #ef4444; font-weight: bold;">Expires in 05:00</span>
-                      <button id="swal-resend-btn" onclick="window.handleSwalResendOtp()" type="button" disabled style="padding: 4px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; cursor: not-allowed; font-weight: 600; color: #0A1B44;">Resend in 60s</button>
-                   </div>`,
-            input: 'text',
-            inputAttributes: {
-              maxlength: 6,
-              autocapitalize: 'off',
-              autocorrect: 'off',
-              placeholder: '123456'
-            },
-            didOpen: () => {
-                updateTimers();
-                swalTimerInterval = setInterval(() => {
-                   if (resendTimer > 0) resendTimer--;
-                   if (expiryTimer > 0) expiryTimer--;
-                   updateTimers();
-                }, 1000);
-            },
-            willClose: () => {
-                clearInterval(swalTimerInterval);
-                delete window.handleSwalResendOtp;
-            },
-            showCancelButton: true,
-            confirmButtonText: 'Verify & Save',
-            showLoaderOnConfirm: true,
-            confirmButtonColor: '#0A1B44',
-            preConfirm: async (otpInput) => {
-              if (!otpInput) {
-                Swal.showValidationMessage('Please enter the OTP');
-                return false;
-              }
-              if (expiryTimer === 0) {
-                Swal.showValidationMessage('OTP has expired. Please resend.');
-                return false;
-              }
-              try {
-                await verifyOtp(editForm.email, otpInput);
-                return true;
-              } catch (error) {
-                Swal.showValidationMessage(error.response?.data?.error || 'Invalid OTP');
-                return false;
-              }
-            },
-            allowOutsideClick: () => !Swal.isLoading()
-          });
-
-          if (!isConfirmed) {
-            return; // Admin cancelled the OTP prompt
-          }
-          setSavingEdit(true); // Resume saving state
+          setEmailOtpModal({ open: true, email: editForm.email, otp: "", profilePicUrl });
+          return;
         } catch (error) {
           toast.error(error.response?.data?.error || 'Failed to send OTP to the new email address.');
           return;
@@ -1094,6 +971,17 @@ const UserProfile = () => {
         iconType="info"
         onConfirm={handleVerifyOtpAndSave}
         onCancel={() => setEmailOtpModal({ open: false, email: "", otp: "", profilePicUrl: "" })}
+      />
+
+      <AdminConfirmModal
+        open={!!revokeConfirmDevice}
+        title="Revoke Device Trust?"
+        message="Are you sure you want to revoke trust for this device? The user will have to complete MFA authentication again on that device."
+        confirmText="Revoke Device"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616]"
+        iconType="warning"
+        onConfirm={confirmRevokeDeviceAction}
+        onCancel={() => setRevokeConfirmDevice(null)}
       />
     </div>
   );

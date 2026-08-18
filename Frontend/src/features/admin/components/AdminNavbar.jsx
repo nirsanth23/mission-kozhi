@@ -65,7 +65,7 @@ const ALL_ADMIN_PAGES = [
   { title: "Pending Stock Requests", category: "Supplies & Stock", path: "/admin/inventory-control/pending-requests", description: "Review and approve ward & department supply requisitions", icon: TrendingUp, keywords: "requests approvals requisitions transfer nurse supply requisition" },
   { title: "Stock Reports & Analytics", category: "Supplies & Stock", path: "/admin/inventory-control/reports-analytics", description: "Inventory valuation, consumption & turnover metrics", icon: TrendingUp, keywords: "stock report inventory trends consumption turnover metrics charts" },
   { title: "Supplier Management", category: "Supplies & Stock", path: "/admin/inventory-control/suppliers", description: "Vendor contacts, contracts & supply chain logs", icon: Truck, keywords: "vendors manufacturers suppliers contracts supply chain contact" },
-  { title: "Disposal & Dispatch", category: "Audits & Compliance", path: "/admin/disposal-dispatch", description: "Audit trail of soft-deleted, expired, or dispatched items", icon: Trash2, keywords: "waste write-off disposed discarded deleted dispatch condemnation audit" },
+  { title: "Disposal Management", category: "Audits & Compliance", path: "/admin/disposal-dispatch", description: "Audit trail of soft-deleted, expired, or decommissioned items", icon: Trash2, keywords: "waste write-off disposed discarded deleted dispatch condemnation audit" },
   { title: "User & Role Management", category: "Staff & Roles", path: "/admin/management/users", description: "Manage staff accounts, permissions & user roles", icon: Users, keywords: "staff users roles permission accounts access control roles" },
   { title: "Add New Staff / User", category: "Staff & Roles", path: "/admin/add-user", description: "Register a new doctor, nurse, pharmacist, or technician", icon: User, keywords: "create new user add employee register staff add doctor add nurse" },
   { title: "Doctors Directory", category: "Staff & Roles", path: "/admin/management/doctors", description: "Doctor profiles, specializations & qualifications", icon: Stethoscope, keywords: "physicians specialists dr doctors consultation medical staff" },
@@ -137,7 +137,39 @@ const AdminNavbar = () => {
   const fetchNotifications = async () => {
     try {
       const data = await notificationService.getNotifications();
-      setNotifications(data);
+      let notifsList = Array.isArray(data) ? [...data] : [];
+
+      // Check if there are local/portal pending requests that should be alerted
+      try {
+        const savedReqsStr = localStorage.getItem("hms_pending_requests");
+        if (savedReqsStr) {
+          const reqs = JSON.parse(savedReqsStr);
+          if (Array.isArray(reqs)) {
+            reqs.forEach((r) => {
+              if (r.id) {
+                const reqTitle = `New Stock Request from ${r.department || 'Pharmacy'}`;
+                const exists = notifsList.some(
+                  (n) => (n.message && n.message.includes(r.id)) || (n.title === reqTitle && String(n.id) === `local-req-${r.id}`)
+                );
+                if (!exists) {
+                  notifsList.unshift({
+                    id: `local-req-${r.id}`,
+                    title: reqTitle,
+                    message: `${r.requester || 'Portal'} requested ${r.requestedQty || (r.items && r.items[0]?.qty) || 'stock'} units of "${r.medicineName || (r.items && r.items[0]?.name) || 'Supplies'}" (Req #${r.id}).`,
+                    type: "STOCK_REQUEST",
+                    read: false,
+                    createdAt: r.requestedOn || new Date().toISOString()
+                  });
+                }
+              }
+            });
+          }
+        }
+      } catch (localErr) {
+        console.error("Failed to parse local pending requests for notifications:", localErr);
+      }
+
+      setNotifications(notifsList);
     } catch (err) {
       console.error("Failed to fetch admin notifications", err);
     }
@@ -214,10 +246,12 @@ const AdminNavbar = () => {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 10000); // Poll every 10s
+    const interval = setInterval(fetchNotifications, 5000); // Poll every 5s
 
     window.addEventListener("storage", fetchNotifications);
     window.addEventListener("admin_notifications_updated", fetchNotifications);
+    window.addEventListener("hms_request_updated", fetchNotifications);
+    window.addEventListener("nurse_supply_requests_updated", fetchNotifications);
 
     // Global shortcut: Cmd+K / Ctrl+K to focus search
     const handleKeyDown = (e) => {
@@ -237,6 +271,8 @@ const AdminNavbar = () => {
       clearInterval(interval);
       window.removeEventListener("storage", fetchNotifications);
       window.removeEventListener("admin_notifications_updated", fetchNotifications);
+      window.removeEventListener("hms_request_updated", fetchNotifications);
+      window.removeEventListener("nurse_supply_requests_updated", fetchNotifications);
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
@@ -263,6 +299,10 @@ const AdminNavbar = () => {
   };
 
   const handleMarkRead = async (id) => {
+    if (String(id).startsWith("local-req-")) {
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+      return;
+    }
     await notificationService.markAsRead(id);
     fetchNotifications();
   };
@@ -270,6 +310,7 @@ const AdminNavbar = () => {
   const handleMarkAllRead = async () => {
     try {
       await notificationService.markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       fetchNotifications();
     } catch (err) {
       console.error("Failed to mark all notifications as read", err);
@@ -1033,11 +1074,11 @@ const AdminNavbar = () => {
                 </div>
               )}
 
-              {/* Section 10: Disposal & Dispatch */}
+              {/* Section 10: Disposal Management */}
               {searchResults.disposals.length > 0 && (
                 <div className="pt-2">
                   <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                    <span>Disposal & Dispatch Audit</span>
+                    <span>Disposal Management Audit</span>
                     <span className="text-[9px] bg-red-50 text-red-700 px-1.5 py-0.2 rounded font-bold">{searchResults.disposals.length}</span>
                   </div>
                   <div className="space-y-0.5 mt-1">
@@ -1090,15 +1131,18 @@ const AdminNavbar = () => {
         {/* Notification Bell */}
         <div className="relative" ref={notifDropdownRef}>
           <button 
+            type="button"
             onClick={() => setShowNotifDropdown(!showNotifDropdown)}
             className={`p-2.5 rounded-xl transition-all relative cursor-pointer ${
               showNotifDropdown ? "bg-slate-50 text-[#061E8A]" : "hover:bg-slate-50 text-gray-500 hover:text-gray-800"
             }`}
+            title="Notifications"
+            aria-label="Notifications"
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[9px] font-black flex items-center justify-center rounded-full border-2 border-white animate-pulse">
-                {unreadCount}
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-white shadow-sm animate-pulse z-10">
+                {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
           </button>

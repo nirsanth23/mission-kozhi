@@ -2,8 +2,9 @@ import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer } from "../../../services/adminService";
+import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer, getPendingNurseSupplyRequests, getStockMovements } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import customSwal from "../../../utils/customSwal.js";
 
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
@@ -87,6 +88,8 @@ export default function InventoryControl() {
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [stockMovementsCount, setStockMovementsCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -228,44 +231,44 @@ export default function InventoryControl() {
         const newStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
         if (selectedItem.rawItem?.isAdminMed) {
-          await transferAdminInventoryMedicineToPharmacy(selectedItem.rawItem.rawId, qtyNum);
+          await transferAdminInventoryMedicineToPharmacy(selectedItem.rawItem.rawId, qtyNum, "Admin (Stock Transfer)");
         } else if (selectedItem.source === "inventory") {
           await updateInventoryItem(selectedItem.rawItem.id, {
             ...buildInventoryTransferPayload(selectedItem.rawItem, updatedStock, newStatus)
           });
+          
+          // Log central StockMovement record for general inventory items
+          const now = new Date();
+          const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const movementEntry = {
+            dateTime: formattedDate,
+            item: selectedItem.name,
+            category: selectedItem.category || "Consumables",
+            batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
+            type: "OUT",
+            qty: -Math.abs(qtyNum),
+            sourceTarget: `${toDepartment || "Pharmacy"}`,
+            user: "Admin (Stock Transfer)"
+          };
+
+          try {
+            await createStockMovement(movementEntry);
+          } catch (e) {
+            console.error("Failed to log movement to database:", e);
+          }
+
+          try {
+            const savedMovements = localStorage.getItem("hms_stock_movements");
+            const movementList = savedMovements ? JSON.parse(savedMovements) : [];
+            localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementList]));
+          } catch (e) {
+            console.error("Failed to save local stock movement:", e);
+          }
         } else if (selectedItem.source === "medicine") {
           await updateMedicine(selectedItem.originalMedId, {
             ...selectedItem.rawItem,
             stock: updatedStock
           });
-        }
-
-        // Log central StockMovement record for items transferred to pharmacy (marked as OUT in ledger)
-        const now = new Date();
-        const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        const movementEntry = {
-          dateTime: formattedDate,
-          item: selectedItem.name,
-          category: selectedItem.category || "Medicines",
-          batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
-          type: "OUT",
-          qty: -Math.abs(qtyNum),
-          sourceTarget: `${toDepartment || "Pharmacy"}`,
-          user: "Admin (Stock Transfer)"
-        };
-
-        try {
-          await createStockMovement(movementEntry);
-        } catch (e) {
-          console.error("Failed to log movement to database:", e);
-        }
-
-        try {
-          const savedMovements = localStorage.getItem("hms_stock_movements");
-          const movementList = savedMovements ? JSON.parse(savedMovements) : [];
-          localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementList]));
-        } catch (e) {
-          console.error("Failed to save local stock movement:", e);
         }
 
         window.dispatchEvent(new Event("stock_movements_updated"));
@@ -305,7 +308,14 @@ export default function InventoryControl() {
         }
       }
 
-      toast.success(`Transferred ${qtyNum} units of ${selectedItem.name} to ${toDepartment}.`);
+      await customSwal.fire({
+        icon: "success",
+        title: "Stock Dispatched Successfully!",
+        html: `Transferred <b class="text-slate-800 font-extrabold">${qtyNum} units</b> of <b class="text-slate-800 font-extrabold">${selectedItem.name}</b> to <b class="text-slate-800 font-extrabold">${toDepartment}</b>.`,
+        showConfirmButton: false,
+        timer: 2000,
+        timerProgressBar: false
+      });
 
       setIsMovementModalOpen(false);
       loadInventory();
@@ -367,9 +377,73 @@ export default function InventoryControl() {
     }
   };
 
+  const loadLiveStats = async () => {
+    // 1. Live Pending Requests (Database nurse requests + localStorage pharmacy requests)
+    let dbReqCount = 0;
+    let localReqCount = 0;
+    try {
+      const dbRequests = await getPendingNurseSupplyRequests();
+      if (Array.isArray(dbRequests)) {
+        dbReqCount = dbRequests.length;
+      }
+    } catch (e) {}
+
+    try {
+      const saved = localStorage.getItem("hms_pending_requests");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          localReqCount = parsed.filter(
+            (r) => !r.isDbRequest && r.id !== "PR-9023" && r.id !== "PR-9024"
+          ).length;
+        }
+      }
+    } catch (e) {}
+
+    setPendingRequestsCount(dbReqCount + localReqCount);
+
+    // 2. Live Stock Movements
+    let dbMovementsCount = 0;
+    let localMovements = [];
+    try {
+      const dbMovements = await getStockMovements();
+      if (Array.isArray(dbMovements)) {
+        dbMovementsCount = dbMovements.length;
+      }
+    } catch (e) {}
+
+    try {
+      const savedMovements = localStorage.getItem("hms_stock_movements");
+      if (savedMovements) {
+        localMovements = JSON.parse(savedMovements);
+      }
+    } catch (e) {}
+
+    setStockMovementsCount(Math.max(dbMovementsCount, localMovements.length));
+  };
+
   useEffect(() => {
     loadInventory();
+    loadLiveStats();
     fetchMedicines?.().catch(err => console.error("Failed to load medicines:", err));
+
+    const handleSync = () => {
+      loadLiveStats();
+    };
+
+    window.addEventListener("storage", handleSync);
+    window.addEventListener("hms_request_updated", handleSync);
+    window.addEventListener("stock_movements_updated", handleSync);
+    window.addEventListener("admin_notifications_updated", handleSync);
+    window.addEventListener("pharmacist-notifications-sync", handleSync);
+
+    return () => {
+      window.removeEventListener("storage", handleSync);
+      window.removeEventListener("hms_request_updated", handleSync);
+      window.removeEventListener("stock_movements_updated", handleSync);
+      window.removeEventListener("admin_notifications_updated", handleSync);
+      window.removeEventListener("pharmacist-notifications-sync", handleSync);
+    };
   }, [fetchMedicines]);
 
   const uniqueCategories = useMemo(() => {
@@ -539,15 +613,20 @@ export default function InventoryControl() {
         />
         <InventoryStatCard
           label="Stock Movements"
-          value={24}
-          trend="24 entries this month"
+          value={stockMovementsCount}
+          trend={`${stockMovementsCount} recorded movement${stockMovementsCount !== 1 ? "s" : ""}`}
           isBlueBorder
+          onClick={() => navigate("/admin/inventory-control/reports-analytics")}
         />
         <InventoryStatCard
           label="Pending Requests"
-          value={8}
-          trend="8 requests pending approval"
-          isBlueBorder
+          value={pendingRequestsCount}
+          trend={`${pendingRequestsCount} request${pendingRequestsCount !== 1 ? "s" : ""} pending approval`}
+          fontColor={pendingRequestsCount > 0 ? "text-orange-500" : undefined}
+          trendColor={pendingRequestsCount > 0 ? "text-orange-500" : undefined}
+          isOrangeBorder={pendingRequestsCount > 0}
+          isBlueBorder={pendingRequestsCount === 0}
+          onClick={() => navigate("/admin/inventory-control/pending-requests")}
         />
       </div>
 

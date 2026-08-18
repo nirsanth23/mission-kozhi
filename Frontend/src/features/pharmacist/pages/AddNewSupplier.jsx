@@ -2,7 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Truck, Save, X, User, Mail, Phone, MapPin, Tag, Info } from "lucide-react";
 import { useMedicines } from "../context/MedicineContext.jsx";
-import Swal from "sweetalert2";
+import customSwal from "../../../utils/customSwal.js";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../utils/phoneValidation.js";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
@@ -222,19 +222,8 @@ export default function AddNewSupplier() {
       await createSupplierRequest(payload);
       setIsSaving(false);
 
-      Swal.fire({
-        title: "Request Submitted!",
-        text: "The new supplier has been submitted to the administrator for review and approval.",
-        icon: "success",
-        confirmButtonColor: "#061E8A",
-        background: "#ffffff",
-        customClass: {
-          popup: "rounded-2xl"
-        }
-      }).then(() => {
-        navigate("/inventory");
-      });
-
+      await customSwal.success("New supplier submitted to administrator for review and approval!");
+      navigate("/inventory");
     } catch (err) {
       const apiMessage = err?.response?.data?.message || err?.response?.data?.error;
       setError(apiMessage || "Failed to submit supplier request. Please check inputs.");

@@ -6,6 +6,8 @@ import { updatePharmacistProfile } from '../api/pharmacistSettingsApi';
 import usePharmacistPreferences from '../hooks/usePharmacistPreferences.js';
 import usePharmacistProfile from '../hooks/usePharmacistProfile.js';
 import { getPharmacistSession, PHARMACIST_PROFILE_SYNC_EVENT } from '../utils/profileUtils.js';
+import customSwal from '../../../utils/customSwal.js';
+import ConfirmDeleteModal from '../components/ConfirmDeleteModal.jsx';
 import Breadcrumbs from '../components/Breadcrumbs.jsx';
 
 export default function Settings() {
@@ -184,39 +186,23 @@ export default function Settings() {
     }
   };
 
-  const handleRevokeDevice = async (deviceId) => {
-    try {
-      const result = await Swal.fire({
-        title: 'Are you sure?',
-        text: "Revoke trust for this device? You will have to complete MFA again.",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#0A1B44',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Yes, revoke it!'
-      });
+  const [revokeTargetDevice, setRevokeTargetDevice] = useState(null);
 
-      if (result.isConfirmed) {
-        await revokeMyTrustedDevice(deviceId);
-        Swal.fire({
-          icon: 'success',
-          title: 'Revoked!',
-          text: 'Device trust has been revoked.',
-          timer: 2000,
-          showConfirmButton: false,
-          toast: true,
-          position: 'top-end'
-        });
-        setTrustedDevices(prev => prev.filter(d => d.id !== deviceId));
-      }
+  const handleRevokeDevice = (deviceId) => {
+    setRevokeTargetDevice(deviceId);
+  };
+
+  const confirmRevokeAction = async () => {
+    if (!revokeTargetDevice) return;
+    const deviceId = revokeTargetDevice;
+    setRevokeTargetDevice(null);
+    try {
+      await revokeMyTrustedDevice(deviceId);
+      await customSwal.success("Device Revoked", "Device trust has been revoked.");
+      setTrustedDevices(prev => prev.filter(d => d.id !== deviceId));
     } catch (err) {
       console.error("Failed to revoke device:", err);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to revoke trusted device.',
-        confirmButtonColor: '#0A1B44'
-      });
+      customSwal.error("Revocation Failed", "Failed to revoke trusted device.");
     }
   };
 
@@ -710,6 +696,17 @@ export default function Settings() {
         </div>
 
       </div>
+
+      <ConfirmDeleteModal
+        open={!!revokeTargetDevice}
+        title="Revoke Device Trust?"
+        message="Are you sure you want to revoke trust for this device? You will have to complete MFA authentication again on that device."
+        confirmText="Revoke Device"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] text-white"
+        iconType="warning"
+        onConfirm={confirmRevokeAction}
+        onCancel={() => setRevokeTargetDevice(null)}
+      />
     </div>
   );
 }

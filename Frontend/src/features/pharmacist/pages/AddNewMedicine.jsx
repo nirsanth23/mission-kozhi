@@ -4,7 +4,7 @@ import { Plus, Save, X, Pill, DollarSign, Activity, Truck, Info } from "lucide-r
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { parseValidatedPrice, isValidPriceInput } from "../utils/medicinePriceValidation.js";
 import { parseValidatedStock, isValidStockInput } from "../utils/medicineStockValidation.js";
-import Swal from "sweetalert2";
+import customSwal from "../../../utils/customSwal.js";
 import { notifyRequestsUpdated } from "../utils/pendingRequestsHelper.js";
 import { getAdminInventoryMedicines, createStockMovement } from "../../../services/adminService.js";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
@@ -259,15 +259,7 @@ export default function AddNewMedicine() {
         console.error("Failed to record stock movement ledger entry:", e);
       }
 
-      await Swal.fire({
-        icon: 'success',
-        title: 'Medicine Added',
-        text: `"${created.name}" has been registered successfully.`,
-        timer: 1800,
-        showConfirmButton: false,
-        confirmButtonColor: '#061E8A'
-      });
-
+      await customSwal.success("Medicine Registered", `"${created.name}" has been registered successfully.`);
       navigate(`/medicines/${created.id}`);
     } catch (err) {
       const apiMessage = err?.response?.data?.message || err?.response?.data?.error;

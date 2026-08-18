@@ -295,6 +295,10 @@ public class AdminInventoryMedicineService {
     }
 
     public AdminInventoryMedicine transferStockToPharmacy(Long adminMedId, Integer transferQty) {
+        return transferStockToPharmacy(adminMedId, transferQty, "Admin (Stock Transfer)");
+    }
+
+    public AdminInventoryMedicine transferStockToPharmacy(Long adminMedId, Integer transferQty, String user) {
         AdminInventoryMedicine adminMed = adminMedRepository.findById(adminMedId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Admin Medicine not found"));
 
@@ -418,16 +422,22 @@ public class AdminInventoryMedicineService {
                 pharmacyStockRepository.save(newStockBatch);
                 pharmacyMed.getStockBatches().add(newStockBatch);
             }
-
-            recordMedicineStockMovement(
-                    adminMed,
-                    chunk.batchId,
-                    chunk.qty,
-                    "OUT",
-                    "Pharmacy",
-                    "Admin (Stock Transfer)"
-            );
         }
+
+        // 4. Record exactly ONE consolidated stock movement record in the ledger
+        String recordedBatch = chunks.isEmpty()
+                ? (adminMed.getSku() != null ? adminMed.getSku() : "N/A")
+                : chunks.get(0).batchId;
+        String recordedUser = (user != null && !user.trim().isEmpty()) ? user : "Admin (Stock Transfer)";
+
+        recordMedicineStockMovement(
+                adminMed,
+                recordedBatch,
+                transferQty,
+                "OUT",
+                "Pharmacy",
+                recordedUser
+        );
 
         return adminMed;
     }

@@ -25,12 +25,13 @@ import {
   X,
   Mail,
   Phone,
-  Clock
+  Clock,
+  Check
 } from "lucide-react";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
-import Swal from "sweetalert2";
-import { usePendingRequests, findPendingRequestForMedicine } from "../utils/pendingRequestsHelper.js";
+import customSwal from "../../../utils/customSwal.js";
+import { usePendingRequests, findPendingRequestForMedicine, useApprovedRequests, findApprovedRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 
 // ─── Tabs Config ──────────────────────────────────────────────────────────────
 
@@ -343,17 +344,10 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
           if (!disposalTarget) return;
           try {
             await deleteMedicine(disposalTarget.id, reason);
-            Swal.fire({
-              toast: true,
-              position: "top-end",
-              icon: "success",
-              title: `${disposalTarget.name} soft-deleted successfully.`,
-              showConfirmButton: false,
-              timer: 2000
-            });
+            await customSwal.success("Medicine Disposed", `${disposalTarget.name} soft-deleted successfully.`);
           } catch (error) {
             console.error("Failed to delete medicine", error);
-            Swal.fire("Error", "Failed to delete medicine.", "error");
+            customSwal.error("Deletion Failed", "Failed to delete medicine.");
           } finally {
             setDisposalTarget(null);
           }
@@ -1185,10 +1179,11 @@ function SuppliersTab() {
     setIsSaving(true);
     try {
       await updateSupplier(editing.id, { ...editing, ...editForm });
+      await customSwal.success("Supplier Updated", "Supplier updated successfully.");
       setEditing(null);
     } catch (err) {
       console.error(err);
-      Swal.fire(err?.response?.data?.message || "Failed to update supplier");
+      customSwal.error("Update Failed", err?.response?.data?.message || "Failed to update supplier");
     } finally {
       setIsSaving(false);
     }
@@ -1198,10 +1193,11 @@ function SuppliersTab() {
     if (!deleteTarget) return;
     try {
       await deleteSupplier(deleteTarget.id);
+      await customSwal.success("Supplier Deleted", "Supplier deleted successfully.");
       setDeleteTarget(null);
     } catch (err) {
       console.error(err);
-      Swal.fire(err?.response?.data?.message || "Failed to delete supplier");
+      customSwal.error("Delete Failed", err?.response?.data?.message || "Failed to delete supplier");
     }
   };
 

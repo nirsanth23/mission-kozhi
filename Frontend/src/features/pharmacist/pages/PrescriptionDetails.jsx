@@ -21,7 +21,8 @@ import { resolvePrescriptionDetailsData } from "../utils/prescriptionViewModels.
 import { calculatePrescriptionBill } from "../utils/prescriptionBilling.js";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import Swal from "sweetalert2";
+import customSwal from "../../../utils/customSwal.js";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
@@ -202,47 +203,18 @@ export default function PrescriptionDetails() {
 
   const handleSubmit = async () => {
     if (bill.hasInsufficientStock) {
-      const shortageDetails = bill.outOfStockItems
-        .map(i => `<li class="py-1"><strong>${i.medicine || i.medicineName}</strong>: Prescribed <strong>${i.quantity}</strong> units (Available in pharmacy: <strong class="text-red-600">${i.availableStock}</strong> units)</li>`)
-        .join("");
-
-      await Swal.fire({
-        icon: "error",
-        title: "Cannot Dispense Prescription",
-        html: `
-          <div class="text-left text-slate-700 text-sm space-y-2 mt-2">
-            <p class="font-bold text-red-600">The following prescribed medicines exceed current pharmacy inventory stock:</p>
-            <ul class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 list-disc list-inside leading-relaxed">
-              ${shortageDetails}
-            </ul>
-            <p class="text-xs text-slate-500 pt-1">The system does not allow dispension when prescribed quantity exceeds available inventory. Please replenish pharmacy stock or contact the prescriber.</p>
-          </div>
-        `,
-        confirmButtonColor: "#061E8A",
-        confirmButtonText: "Understood"
-      });
+      const shortageNames = bill.outOfStockItems.map(i => `${i.medicine || i.medicineName} (${i.availableStock} avail)`).join(", ");
+      customSwal.error("Insufficient Stock", `Cannot dispense: Insufficient stock for ${shortageNames}. Please replenish inventory.`);
       return;
     }
 
     try {
       await submitDispense(data.pid, bill.total);
-      Swal.fire({
-        toast: true,
-        position: "top-end",
-        icon: "success",
-        title: "Prescription dispensed successfully.",
-        showConfirmButton: false,
-        timer: 2000
-      });
+      await customSwal.success("Prescription Dispensed", "Prescription has been dispensed successfully.");
       navigate("/prescriptions?tab=finished");
     } catch (err) {
       const errMsg = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to dispense prescription.";
-      Swal.fire({
-        icon: "error",
-        title: "Cannot Dispense",
-        text: errMsg,
-        confirmButtonColor: "#061E8A"
-      });
+      customSwal.error("Dispense Failed", errMsg);
     }
   };
 
@@ -906,19 +878,12 @@ export default function PrescriptionDetails() {
         onConfirm={async (reason) => {
           try {
             await cancelPrescription(data.dbId, reason);
-            Swal.fire({
-              toast: true,
-              position: "top-end",
-              icon: "success",
-              title: "Prescription cancelled successfully.",
-              showConfirmButton: false,
-              timer: 2000
-            });
             setIsCancelModalOpen(false);
+            await customSwal.success("Prescription Cancelled", "Prescription cancelled successfully.");
             navigate("/prescriptions?tab=cancelled");
           } catch (error) {
             console.error("Failed to cancel prescription", error);
-            Swal.fire("Error", "Failed to cancel prescription.", "error");
+            customSwal.error("Cancellation Failed", "Failed to cancel prescription.");
           }
         }}
         onCancel={() => setIsCancelModalOpen(false)}

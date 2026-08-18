@@ -15,7 +15,8 @@ import {
   X,
   User,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Droplet
 } from "lucide-react";
 import { getAllDisposals } from "../../../services/adminService";
 
@@ -69,10 +70,12 @@ export default function DisposalDispatchManagement() {
     const stockBatchCount = disposals.filter(d => d.recordType === "STOCK_BATCH").length;
     const assetCount = disposals.filter(d => d.recordType === "ASSET").length;
     const prescriptionCount = disposals.filter(d => d.recordType === "PRESCRIPTION").length;
+    const bloodUnitCount = disposals.filter(d => d.recordType === "BLOOD_UNIT").length;
 
     return {
       total,
       pharmacyCount: medicineCount + stockBatchCount,
+      bloodUnitCount,
       assetCount,
       prescriptionCount
     };
@@ -84,6 +87,7 @@ export default function DisposalDispatchManagement() {
       // Type filter
       if (selectedType !== "ALL") {
         if (selectedType === "PHARMACY" && d.recordType !== "MEDICINE" && d.recordType !== "STOCK_BATCH") return false;
+        if (selectedType === "BLOOD_UNIT" && d.recordType !== "BLOOD_UNIT") return false;
         if (selectedType === "ASSET" && d.recordType !== "ASSET") return false;
         if (selectedType === "PRESCRIPTION" && d.recordType !== "PRESCRIPTION") return false;
       }
@@ -199,7 +203,7 @@ export default function DisposalDispatchManagement() {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.setAttribute("href", url);
-    a.setAttribute("download", `Disposal_Dispatch_Report_${new Date().toISOString().split("T")[0]}.csv`);
+    a.setAttribute("download", `Disposal_Management_Report_${new Date().toISOString().split("T")[0]}.csv`);
     a.click();
     window.URL.revokeObjectURL(url);
   };
@@ -220,6 +224,8 @@ export default function DisposalDispatchManagement() {
         return <span className="px-2 py-0.5 text-[9px] font-black tracking-wider uppercase bg-blue-50 text-blue-700 border border-blue-100/50 rounded-md">Medicine</span>;
       case "STOCK_BATCH":
         return <span className="px-2 py-0.5 text-[9px] font-black tracking-wider uppercase bg-teal-50 text-teal-700 border border-teal-100/50 rounded-md">Inventory </span>;
+      case "BLOOD_UNIT":
+        return <span className="px-2 py-0.5 text-[9px] font-black tracking-wider uppercase bg-red-50 text-red-700 border border-red-100/50 rounded-md">Blood Bank</span>;
       case "ASSET":
         return <span className="px-2 py-0.5 text-[9px] font-black tracking-wider uppercase bg-orange-50 text-orange-700 border border-orange-100/50 rounded-md">Asset</span>;
       case "PRESCRIPTION":
@@ -235,6 +241,8 @@ export default function DisposalDispatchManagement() {
       case "MEDICINE":
       case "STOCK_BATCH":
         return <Boxes className="w-5 h-5 text-blue-500" />;
+      case "BLOOD_UNIT":
+        return <Droplet className="w-5 h-5 text-red-500" />;
       case "ASSET":
         return <HardDrive className="w-5 h-5 text-orange-500" />;
       case "PRESCRIPTION":
@@ -318,10 +326,10 @@ export default function DisposalDispatchManagement() {
           <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
             <span>Administration</span>
             <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#061E8A] font-black">Disposal & Dispatch Management</span>
+            <span className="text-[#061E8A] font-black">Disposal Management</span>
           </div>
           <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight mt-1">
-            Disposal & Dispatch Registry
+            Disposal Management Registry
           </h1>
           <p className="text-slate-400 text-xs mt-1">
             Comprehensive audit logs of soft-deleted, decommissioned, dispatched, or written-off system entities.
@@ -338,49 +346,60 @@ export default function DisposalDispatchManagement() {
       </div>
 
       {/* Stats Section */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
 
         {/* Card 1 */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
-          <div className="p-3.5 bg-rose-50 text-rose-600 rounded-xl">
-            <Trash2 size={24} />
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+          <div className="p-3 bg-rose-50 text-rose-600 rounded-xl shrink-0">
+            <Trash2 size={22} />
           </div>
           <div>
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Total Disposals</span>
-            <span className="text-2xl font-black text-[#061E8A] block mt-0.5">{stats.total}</span>
+            <span className="text-xl font-black text-[#061E8A] block mt-0.5">{stats.total}</span>
           </div>
         </div>
 
         {/* Card 2 */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
-          <div className="p-3.5 bg-blue-50 text-blue-600 rounded-xl">
-            <Boxes size={24} />
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+          <div className="p-3 bg-blue-50 text-blue-600 rounded-xl shrink-0">
+            <Boxes size={22} />
           </div>
           <div>
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Pharmacy / Stock</span>
-            <span className="text-2xl font-black text-[#061E8A] block mt-0.5">{stats.pharmacyCount}</span>
+            <span className="text-xl font-black text-[#061E8A] block mt-0.5">{stats.pharmacyCount}</span>
           </div>
         </div>
 
-        {/* Card 3 */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
-          <div className="p-3.5 bg-orange-50 text-orange-600 rounded-xl">
-            <HardDrive size={24} />
+        {/* Card 3: Blood Bank */}
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+          <div className="p-3 bg-red-50 text-red-600 rounded-xl shrink-0">
+            <Droplet size={22} />
           </div>
           <div>
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assets Disposed</span>
-            <span className="text-2xl font-black text-[#061E8A] block mt-0.5">{stats.assetCount}</span>
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Blood Bank Units</span>
+            <span className="text-xl font-black text-[#061E8A] block mt-0.5">{stats.bloodUnitCount}</span>
           </div>
         </div>
 
         {/* Card 4 */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
-          <div className="p-3.5 bg-purple-50 text-purple-600 rounded-xl">
-            <FileText size={24} />
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+          <div className="p-3 bg-orange-50 text-orange-600 rounded-xl shrink-0">
+            <HardDrive size={22} />
+          </div>
+          <div>
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assets Disposed</span>
+            <span className="text-xl font-black text-[#061E8A] block mt-0.5">{stats.assetCount}</span>
+          </div>
+        </div>
+
+        {/* Card 5 */}
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+          <div className="p-3 bg-purple-50 text-purple-600 rounded-xl shrink-0">
+            <FileText size={22} />
           </div>
           <div>
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Cancelled Orders</span>
-            <span className="text-2xl font-black text-[#061E8A] block mt-0.5">{stats.prescriptionCount}</span>
+            <span className="text-xl font-black text-[#061E8A] block mt-0.5">{stats.prescriptionCount}</span>
           </div>
         </div>
       </div>
@@ -413,6 +432,7 @@ export default function DisposalDispatchManagement() {
             >
               <option value="ALL">All Categories</option>
               <option value="PHARMACY">Pharmacy / Stock</option>
+              <option value="BLOOD_UNIT">Blood Bank</option>
               <option value="ASSET">Assets</option>
               <option value="PRESCRIPTION">Prescriptions</option>
             </select>

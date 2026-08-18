@@ -1,23 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import {
-    MinusCircle,
-    Eye,
-    PackagePlus,
-    Info,
-    Trash2,
-    FolderHeart,
-    Download,
-    Plus,
-    Inbox,
-    Clock
-} from "lucide-react";
+import { Eye, Clock, PackagePlus, Trash2, ArrowLeft, Plus, Check, FolderHeart, Inbox, Info, MinusCircle } from "lucide-react";
 import AddExistingMedicineModal from "../components/AddExistingMedicineModal.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import { useMedicineGroups } from "../context/MedicineGroupContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
-import { usePendingRequests, findPendingRequestForMedicine } from "../utils/pendingRequestsHelper.js";
+import { usePendingRequests, findPendingRequestForMedicine, useApprovedRequests, findApprovedRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function MedicineGroupDetails() {

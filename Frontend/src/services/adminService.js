@@ -251,8 +251,8 @@ export const deleteAdminInventoryMedicine = async (id) => {
   return response.data;
 };
 
-export const transferAdminInventoryMedicineToPharmacy = async (id, quantity) => {
-  const response = await adminAxios.post(`${API_BASE}/inventory-medicines/${id}/transfer`, { quantity });
+export const transferAdminInventoryMedicineToPharmacy = async (id, quantity, user = "Admin (Stock Transfer)") => {
+  const response = await adminAxios.post(`${API_BASE}/inventory-medicines/${id}/transfer`, { quantity, user });
   return response.data;
 };
 
@@ -282,8 +282,10 @@ export const updateBloodUnit = async (id, data) => {
   return response.data;
 };
 
-export const deleteBloodUnit = async (id) => {
-  const response = await adminAxios.delete(`${API_BASE}/blood-units/${id}`);
+export const deleteBloodUnit = async (id, reason) => {
+  const response = await adminAxios.delete(`${API_BASE}/blood-units/${id}`, {
+    params: { reason }
+  });
   return response.data;
 };
 
@@ -427,6 +429,37 @@ export const createDirectTransfer = async (itemId, itemName, quantity, wardCode)
   const response = await adminAxios.post(`/api/nurse/supply-requests/direct-transfer`, null, {
     params: { itemId, itemName, quantity, wardCode }
   });
+  return response.data;
+};
+
+// Pharmacy Supply Requests (Database backed)
+export const getPharmacySupplyRequests = async () => {
+  const response = await adminAxios.get(`/api/pharmacist/supply-requests`);
+  return response.data;
+};
+
+export const getPendingPharmacySupplyRequests = async () => {
+  const response = await adminAxios.get(`/api/pharmacist/supply-requests/pending`);
+  return response.data;
+};
+
+export const createPharmacySupplyRequest = async (data) => {
+  const response = await adminAxios.post(`/api/pharmacist/supply-requests`, data);
+  return response.data;
+};
+
+export const getPendingPharmacySupplyRequestForMedicine = async (medicineId) => {
+  const response = await adminAxios.get(`/api/pharmacist/supply-requests/medicine/${medicineId}/pending`);
+  return response.data;
+};
+
+export const approvePharmacySupplyRequest = async (id, quantity, processedBy) => {
+  const response = await adminAxios.put(`/api/pharmacist/supply-requests/${id}/approve`, { quantity, processedBy });
+  return response.data;
+};
+
+export const rejectPharmacySupplyRequest = async (id, reason, processedBy) => {
+  const response = await adminAxios.put(`/api/pharmacist/supply-requests/${id}/reject`, { reason, processedBy });
   return response.data;
 };
 

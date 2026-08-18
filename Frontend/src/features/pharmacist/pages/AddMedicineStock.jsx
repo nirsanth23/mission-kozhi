@@ -2,10 +2,11 @@ import React, { useState, useMemo } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { Layers, Send, Package, Clock, ShieldAlert, X, Info, AlertCircle } from "lucide-react";
-import Swal from "sweetalert2";
 import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
 import { usePendingRequests, findPendingRequestForMedicine, notifyRequestsUpdated } from "../utils/pendingRequestsHelper.js";
 import { createNotification as createAdminNotification } from "../../admin/services/adminNotificationService.js";
+import { createPharmacySupplyRequest } from "../../../services/adminService.js";
+import customSwal from "../../../utils/customSwal.js";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function AddMedicineStock() {
@@ -59,8 +60,8 @@ export default function AddMedicineStock() {
         try {
             const reqId = `PR-${Math.floor(1000 + Math.random() * 9000)}`;
             const now = new Date();
-            const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + 
-                            ", " + now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+            const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
+                ", " + now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
             const estimatedUnitCost = 15.00;
             const totalVal = Number((quantityResult.value * estimatedUnitCost).toFixed(2));
 
@@ -88,45 +89,37 @@ export default function AddMedicineStock() {
             };
 
             const savedRequestsStr = localStorage.getItem("hms_pending_requests");
-            let requestsList = savedRequestsStr ? JSON.parse(savedRequestsStr) : null;
-            if (!requestsList || !Array.isArray(requestsList)) {
-                requestsList = [
-                    newRequest,
-                    {
-                        id: "PR-9023",
-                        priority: "EMERGENCY",
-                        department: "Cardiology Unit",
-                        requester: "Dr. Anis",
-                        requestedOn: "Oct 24, 08:30 AM",
-                        vendor: "MedTech Global",
-                        value: 12450.00,
-                        items: [
-                            { name: "Cardiac Monitor XL-500", qty: 2, unit: "Units", price: 4000.00 },
-                            { name: "Lead Wire Set (10-pack)", qty: 5, unit: "Packs", price: 690.00 },
-                            { name: "ECG Thermal Paper Roll", qty: 20, unit: "Units", price: 50.00 }
-                        ]
-                    },
-                    {
-                        id: "PR-9024",
-                        priority: "ROUTINE",
-                        department: "General Logistics",
-                        requester: "Sam Chen",
-                        requestedOn: "Oct 24, 09:15 AM",
-                        vendor: "Apex Consumables",
-                        value: 840.50,
-                        items: [
-                            { name: "Surgical Gloves (Box of 100)", qty: 10, unit: "Boxes", price: 45.00 },
-                            { name: "Disposable Syringes (10ml)", qty: 50, unit: "Units", price: 2.00 },
-                            { name: "N95 Face Masks", qty: 200, unit: "Units", price: 1.45 }
-                        ]
-                    }
-                ];
-            } else {
-                requestsList = [newRequest, ...requestsList];
+            let requestsList = savedRequestsStr ? JSON.parse(savedRequestsStr) : [];
+            if (!Array.isArray(requestsList)) {
+                requestsList = [];
             }
+            requestsList = [newRequest, ...requestsList.filter(r => r.id !== "PR-9023" && r.id !== "PR-9024")];
 
             localStorage.setItem("hms_pending_requests", JSON.stringify(requestsList));
             notifyRequestsUpdated();
+
+            // Save directly to the pharmacy_supply_requests database table
+            try {
+                await createPharmacySupplyRequest({
+                    requestId: reqId,
+                    medicineId: medicine.id,
+                    medicineName: medicine.name,
+                    medicineSku: medicine.sku || "",
+                    medicineGroup: medicine.group || "",
+                    requestedQuantity: quantityResult.value,
+                    estimatedUnitCost: estimatedUnitCost,
+                    totalValue: totalVal,
+                    priority: form.priority || "ROUTINE",
+                    status: "PENDING",
+                    requesterId: "Pharmacist Portal",
+                    requesterName: "Pharmacist",
+                    notes: form.notes || "Stock replenishment request from Pharmacist.",
+                    vendorName: medicine.group ? `${medicine.group} Logistics` : "Central Pharma Logistics"
+                });
+                window.dispatchEvent(new Event("admin_notifications_updated"));
+            } catch (apiErr) {
+                console.error("Failed to save to pharmacy_supply_requests table:", apiErr);
+            }
 
             // Create persistent Admin Notification in database for Admin Portal
             try {
@@ -141,11 +134,13 @@ export default function AddMedicineStock() {
                 console.error("Failed to push admin notification:", notifErr);
             }
 
-            await Swal.fire({
-                title: "Stock Request Sent to Admin!",
-                html: `Your replenishment request for <b>${quantityResult.value} units</b> of <b>${medicine.name}</b> (Req #${reqId}) has been logged in the <b>Admin Inventory Pending Requests</b> module.`,
+            await customSwal.fire({
                 icon: "success",
-                confirmButtonColor: "#061E8A",
+                title: "Stock Request Sent to Admin!",
+                html: `Your replenishment request for <b class="text-slate-800 font-extrabold">${quantityResult.value} units</b> of <b class="text-slate-800 font-extrabold">${medicine.name}</b> (Req #${reqId}) has been logged in the <b class="text-slate-800 font-extrabold">Admin Inventory Pending Requests</b> module.`,
+                showConfirmButton: false,
+                timer: 2000,
+                timerProgressBar: false
             });
             navigate(`/medicines/${medicineId}`);
         } catch (err) {
@@ -257,17 +252,6 @@ export default function AddMedicineStock() {
                                     <option value="EMERGENCY">Emergency / Critical Shortage</option>
                                 </select>
                             </div>
-                        </div>
-
-                        <div>
-                            <label className={labelCls}>Request Justification / Notes</label>
-                            <textarea
-                                rows="3"
-                                value={form.notes}
-                                onChange={update("notes")}
-                                placeholder="Add additional instructions or reasons for administration review..."
-                                className={`${inputCls} resize-none`}
-                            />
                         </div>
 
                         {/* ADMINISTRATION PROCESS NOTICE ALERT */}
