@@ -171,8 +171,7 @@ export default function PendingRequests() {
     return {
       pendingCount: pendingCount.toString().padStart(2, "0"),
       totalValue: formattedVal,
-      urgentOrders: urgentOrdersCount.toString().padStart(2, "0"),
-      avgTime: "1.2h" // Static historical metric
+      urgentOrders: urgentOrdersCount.toString().padStart(2, "0")
     };
   }, [requests]);
 
@@ -308,7 +307,7 @@ export default function PendingRequests() {
     } else {
       try {
         const transferId = adminMed.rawId || adminMed.id;
-        await transferAdminInventoryMedicineToPharmacy(transferId, requestedQty);
+        await transferAdminInventoryMedicineToPharmacy(transferId, requestedQty, "Admin (Approved Request)");
       } catch (err) {
         console.warn("Error transferring admin stock to pharmacy:", err);
       }
@@ -335,39 +334,7 @@ export default function PendingRequests() {
           firstSeenAt: Date.now()
         };
         localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
-        
-        // Record stock movement entry in ledger for approved request (for local requests only)
-        if (!request.isDbRequest) {
-          const now = new Date();
-          const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-          const targetLocation = isPharmacyRequest ? "Pharmacy" : (request.department || "Requested Stock");
-          const movementEntry = {
-            dateTime: formattedDate,
-            item: adminMed.name,
-            category: adminMed.group || "Medicines",
-            batchNo: adminMed.batchId || adminMed.sku || "N/A",
-            type: "OUT",
-            qty: -Math.abs(requestedQty),
-            sourceTarget: targetLocation,
-            user: "Admin (Approved Request)"
-          };
-          try {
-            await createStockMovement(movementEntry);
-          } catch (err) {
-            console.error("Failed to post stock movement to database:", err);
-          }
-
-          try {
-            const savedMovements = localStorage.getItem("hms_stock_movements");
-            const movementList = savedMovements ? JSON.parse(savedMovements) : [];
-            localStorage.setItem("hms_stock_movements", JSON.stringify([movementEntry, ...movementList]));
-          } catch (err) {
-            console.error("Failed to save local stock movement:", err);
-          }
-
-          window.dispatchEvent(new Event("stock_movements_updated"));
-        }
-
+        window.dispatchEvent(new Event("stock_movements_updated"));
         window.dispatchEvent(new Event("storage"));
         window.dispatchEvent(new Event("hms_notification_added"));
         window.dispatchEvent(new Event("pharmacist-notifications-sync"));
@@ -433,7 +400,7 @@ export default function PendingRequests() {
       </div>
 
       {/* Top Stat Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <PendingStatCard
           label="Pending Requests"
           value={stats.pendingCount}
@@ -451,12 +418,6 @@ export default function PendingRequests() {
           value={stats.urgentOrders}
           icon={AlertOctagon}
           isOrangeBorder={parseInt(stats.urgentOrders) > 0}
-        />
-        <PendingStatCard
-          label="Avg. Approval Time"
-          value={stats.avgTime}
-          icon={Clock}
-          isBlueBorder
         />
       </div>
 

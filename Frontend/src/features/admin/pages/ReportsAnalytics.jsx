@@ -14,6 +14,7 @@ import autoTable from "jspdf-autotable";
 import toast from "react-hot-toast";
 import {
   Calendar,
+  CalendarRange,
   Download,
   AlertTriangle,
   Info,
@@ -25,6 +26,7 @@ import {
   Printer,
   ChevronLeft,
   ChevronRight,
+  X,
 } from "lucide-react";
 import { getAllInventoryItems, getAdminInventoryMedicines, getStockMovements } from "../../../services/adminService";
 
@@ -46,6 +48,9 @@ export default function ReportsAnalytics() {
   const [timeframe, setTimeframe] = useState("Last 30 Days");
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [datePreset, setDatePreset] = useState("ALL");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [ledgerEntries, setLedgerEntries] = useState(INITIAL_LEDGER_ENTRIES);
   const [inventoryItems, setInventoryItems] = useState([]);
   const [medicineItems, setMedicineItems] = useState([]);
@@ -287,21 +292,54 @@ export default function ReportsAnalytics() {
       }
 
       // Combine db and local entries without duplication
-      const combined = [...dbMovements];
+      const rawCombined = [...dbMovements];
       localMovements.forEach(local => {
-        const isDuplicate = combined.some(db =>
+        const isDuplicate = rawCombined.some(db =>
           db.item === local.item &&
-          db.batchNo === local.batchNo &&
-          db.type === local.type &&
           Number(db.qty) === Number(local.qty) &&
-          (db.dateTime === local.dateTime || String(db.id) === String(local.id))
+          (db.dateTime === local.dateTime || String(db.id) === String(local.id) || (db.batchNo === local.batchNo && db.type === local.type))
         );
         if (!isDuplicate) {
-          combined.push(local);
+          rawCombined.push(local);
         }
       });
 
-      const cleanEntries = [...combined, ...INITIAL_LEDGER_ENTRIES].map(entry => ({
+      // Smart consolidation & deduplication
+      const deduplicated = [];
+      const sortedAll = [...rawCombined].sort((a, b) => {
+        const dateA = new Date(a.dateTime || a.createdAt || 0);
+        const dateB = new Date(b.dateTime || b.createdAt || 0);
+        return dateB - dateA;
+      });
+
+      for (const entry of sortedAll) {
+        const itemKey = (entry.item || "").trim().toLowerCase();
+        const dateKey = (entry.dateTime || "").substring(0, 16); // up to minute YYYY-MM-DD HH:mm
+        const qtyKey = String(entry.qty);
+        const userKey = String(entry.user || "");
+
+        // Check if there is an existing entry for same item, same qty, and same minute
+        const existingIdx = deduplicated.findIndex(d => {
+          const dItemKey = (d.item || "").trim().toLowerCase();
+          const dDateKey = (d.dateTime || "").substring(0, 16);
+          const dQtyKey = String(d.qty);
+          return dItemKey === itemKey && dQtyKey === qtyKey && dDateKey === dateKey;
+        });
+
+        if (existingIdx >= 0) {
+          const existing = deduplicated[existingIdx];
+          const existingUserKey = String(existing.user || "");
+          // If the incoming entry has "Admin (Approved Request)" and existing has "Admin (Stock Transfer)", prefer "Admin (Approved Request)"
+          if (userKey.includes("Approved Request") && existingUserKey.includes("Stock Transfer")) {
+            deduplicated[existingIdx] = entry;
+          }
+          // Otherwise, it's a duplicate of the same action, so skip
+        } else {
+          deduplicated.push(entry);
+        }
+      }
+
+      const cleanEntries = [...deduplicated, ...INITIAL_LEDGER_ENTRIES].map(entry => ({
         ...entry,
         sourceTarget: (entry.sourceTarget || "")
           .replace(/^Pharmacy\s*\((.*)\)$/i, "$1")
@@ -320,6 +358,71 @@ export default function ReportsAnalytics() {
     };
   }, []);
 
+  // Helper to extract YYYY-MM-DD from ledger entry dateTime
+  const parseEntryDate = (dateTimeStr) => {
+    if (!dateTimeStr) return "";
+    const str = String(dateTimeStr).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+      return str.substring(0, 10);
+    }
+    try {
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        return d.toISOString().split("T")[0];
+      }
+    } catch (e) {}
+    return "";
+  };
+
+  const handleDatePresetChange = (preset) => {
+    setDatePreset(preset);
+    setCurrentPage(1);
+
+    const today = new Date().toISOString().split("T")[0];
+
+    if (preset === "ALL") {
+      setStartDate("");
+      setEndDate("");
+    } else if (preset === "TODAY") {
+      setStartDate(today);
+      setEndDate(today);
+    } else if (preset === "7DAYS") {
+      const start = new Date();
+      start.setDate(start.getDate() - 7);
+      setStartDate(start.toISOString().split("T")[0]);
+      setEndDate(today);
+    } else if (preset === "30DAYS") {
+      const start = new Date();
+      start.setDate(start.getDate() - 30);
+      setStartDate(start.toISOString().split("T")[0]);
+      setEndDate(today);
+    } else if (preset === "MONTH") {
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
+      setStartDate(firstDay);
+      setEndDate(today);
+    }
+  };
+
+  const handleCustomStartDateChange = (val) => {
+    setStartDate(val);
+    setDatePreset("CUSTOM");
+    setCurrentPage(1);
+  };
+
+  const handleCustomEndDateChange = (val) => {
+    setEndDate(val);
+    setDatePreset("CUSTOM");
+    setCurrentPage(1);
+  };
+
+  const handleClearDateFilter = () => {
+    setStartDate("");
+    setEndDate("");
+    setDatePreset("ALL");
+    setCurrentPage(1);
+  };
+
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
@@ -335,9 +438,18 @@ export default function ReportsAnalytics() {
 
       const matchesType = typeFilter === "ALL" || entry.type === typeFilter;
 
-      return matchesSearch && matchesType;
+      let matchesDate = true;
+      if (startDate || endDate) {
+        const entryDate = parseEntryDate(entry.dateTime);
+        if (entryDate) {
+          if (startDate && entryDate < startDate) matchesDate = false;
+          if (endDate && entryDate > endDate) matchesDate = false;
+        }
+      }
+
+      return matchesSearch && matchesType && matchesDate;
     });
-  }, [ledgerEntries, searchQuery, typeFilter]);
+  }, [ledgerEntries, searchQuery, typeFilter, startDate, endDate]);
 
   // Paginated ledger entries
   const paginatedEntries = useMemo(() => {
@@ -654,53 +766,135 @@ export default function ReportsAnalytics() {
 
       {/* Bottom Section: Stock Movement Ledger table */}
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
-        {/* Ledger Toolbar Toolbar */}
-        <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 gap-4 border-b border-slate-100">
-          <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider select-none">
-            Stock Movement Ledger
-          </h2>
+        
+        {/* Ledger Card Title & Actions Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-white">
+          <div className="flex items-center gap-3">
+            <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider select-none">
+              Stock Movement Ledger
+            </h2>
+            <span className="text-[10px] font-extrabold bg-[#061E8A]/10 text-[#061E8A] px-2.5 py-0.5 rounded-full">
+              {filteredEntries.length} Records
+            </span>
+          </div>
 
-          {/* Table queries and buttons */}
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
-            <div className="relative w-full sm:w-56">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-              <input
-                type="text"
-                placeholder="Search description, batch, category..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700 font-semibold"
-              />
-            </div>
+          <button
+            onClick={() => window.print()}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 border border-slate-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-slate-600 hover:text-[#061E8A] bg-white hover:bg-slate-50 transition-all cursor-pointer shadow-xs"
+            title="Print Ledger"
+          >
+            <Printer size={14} />
+            <span>Print Ledger</span>
+          </button>
+        </div>
 
+        {/* Filter Controls Toolbar */}
+        <div className="p-4 bg-slate-50/70 border-b border-slate-100 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          
+          {/* Left: Search input */}
+          <div className="relative flex-1 min-w-[220px] max-w-sm">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+            <input
+              type="text"
+              placeholder="Search description, batch, source..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-white border border-slate-200 rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-slate-700 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/5 transition-all shadow-xs"
+            />
+          </div>
+
+          {/* Right Controls: Type selector + Date Preset + Date Range */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            
             {/* Type selector filters */}
-            <div className="flex border border-gray-200 rounded-xl overflow-hidden p-0.5 bg-white select-none">
+            <div className="flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-xs select-none">
               {["ALL", "IN", "OUT", "XFER"].map((type) => (
                 <button
                   key={type}
                   onClick={() => handleFilterTypeChange(type)}
-                  className={`px-3 py-1 text-[10px] font-black rounded-lg transition-colors cursor-pointer ${typeFilter === type
-                    ? "bg-[#061E8A] text-white"
-                    : "text-gray-400 hover:text-slate-700 bg-white"
-                    }`}
+                  className={`px-3 py-1 text-[10px] font-black rounded-lg transition-all cursor-pointer ${
+                    typeFilter === type
+                      ? "bg-[#061E8A] text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-800 hover:bg-slate-50"
+                  }`}
                 >
                   {type}
                 </button>
               ))}
             </div>
 
-            {/* Direct print button trigger */}
-            <button
-              onClick={() => {
-                window.print();
-              }}
-              className="p-1.5 border border-gray-200 hover:border-[#061E8A] rounded-xl text-gray-450 hover:text-[#061E8A] bg-white hover:bg-slate-50 transition-all cursor-pointer"
-              title="Print Ledger"
-            >
-              <Printer size={15} />
-            </button>
+            {/* Date Preset Selector */}
+            <div className="relative">
+              <select
+                value={datePreset}
+                onChange={(e) => handleDatePresetChange(e.target.value)}
+                className="bg-white border border-slate-200 rounded-xl py-1.5 px-3 text-xs font-bold text-slate-700 outline-none focus:border-[#061E8A] shadow-xs cursor-pointer h-[32px]"
+              >
+                <option value="ALL">All Dates</option>
+                <option value="TODAY">Today</option>
+                <option value="7DAYS">Last 7 Days</option>
+                <option value="30DAYS">Last 30 Days</option>
+                <option value="MONTH">This Month</option>
+                <option value="CUSTOM">Custom Range</option>
+              </select>
+            </div>
+
+            {/* Date Range Inputs */}
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1 shadow-xs h-[32px]">
+              <Calendar size={13} className="text-[#061E8A] shrink-0" />
+              <div className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="date"
+                  value={startDate}
+                  max={endDate || new Date().toISOString().split("T")[0]}
+                  onChange={(e) => handleCustomStartDateChange(e.target.value)}
+                  className="text-[11px] font-semibold text-slate-700 bg-transparent outline-none cursor-pointer"
+                  title="Start Date"
+                />
+                <span className="text-slate-400 font-bold text-[10px]">&rarr;</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  min={startDate || undefined}
+                  max={new Date().toISOString().split("T")[0]}
+                  onChange={(e) => handleCustomEndDateChange(e.target.value)}
+                  className="text-[11px] font-semibold text-slate-700 bg-transparent outline-none cursor-pointer"
+                  title="End Date"
+                />
+              </div>
+
+              {(startDate || endDate) && (
+                <button
+                  type="button"
+                  onClick={handleClearDateFilter}
+                  className="p-0.5 text-slate-400 hover:text-red-500 rounded transition-colors cursor-pointer"
+                  title="Reset date filter"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
           </div>
         </div>
+
+        {/* Active Date Filter Banner */}
+        {(startDate || endDate) && (
+          <div className="flex items-center justify-between px-6 py-2 bg-blue-50/60 border-b border-blue-100 text-[11px] font-bold text-[#061E8A]">
+            <div className="flex items-center gap-2">
+              <CalendarRange size={14} className="text-blue-600" />
+              <span>
+                Date Filter: <span className="font-extrabold text-slate-800">{startDate || "Earliest"}</span> &rarr; <span className="font-extrabold text-slate-800">{endDate || "Today"}</span> &bull; {filteredEntries.length} record{filteredEntries.length !== 1 ? "s" : ""}
+              </span>
+            </div>
+            <button
+              onClick={handleClearDateFilter}
+              className="text-[11px] text-blue-600 hover:text-red-600 font-extrabold transition-colors cursor-pointer flex items-center gap-1"
+            >
+              <X size={12} /> Reset Dates
+            </button>
+          </div>
+        )}
 
         {/* Ledger Table */}
         <div className="overflow-x-auto">

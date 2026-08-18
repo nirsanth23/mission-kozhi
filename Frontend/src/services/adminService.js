@@ -249,8 +249,8 @@ export const deleteAdminInventoryMedicine = async (id) => {
   return response.data;
 };
 
-export const transferAdminInventoryMedicineToPharmacy = async (id, quantity) => {
-  const response = await adminAxios.post(`${API_BASE}/inventory-medicines/${id}/transfer`, { quantity });
+export const transferAdminInventoryMedicineToPharmacy = async (id, quantity, user = "Admin (Stock Transfer)") => {
+  const response = await adminAxios.post(`${API_BASE}/inventory-medicines/${id}/transfer`, { quantity, user });
   return response.data;
 };
 

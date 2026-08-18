@@ -59,8 +59,8 @@ export default function AddMedicineStock() {
         try {
             const reqId = `PR-${Math.floor(1000 + Math.random() * 9000)}`;
             const now = new Date();
-            const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + 
-                            ", " + now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+            const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
+                ", " + now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
             const estimatedUnitCost = 15.00;
             const totalVal = Number((quantityResult.value * estimatedUnitCost).toFixed(2));
 
@@ -257,17 +257,6 @@ export default function AddMedicineStock() {
                                     <option value="EMERGENCY">Emergency / Critical Shortage</option>
                                 </select>
                             </div>
-                        </div>
-
-                        <div>
-                            <label className={labelCls}>Request Justification / Notes</label>
-                            <textarea
-                                rows="3"
-                                value={form.notes}
-                                onChange={update("notes")}
-                                placeholder="Add additional instructions or reasons for administration review..."
-                                className={`${inputCls} resize-none`}
-                            />
                         </div>
 
                         {/* ADMINISTRATION PROCESS NOTICE ALERT */}

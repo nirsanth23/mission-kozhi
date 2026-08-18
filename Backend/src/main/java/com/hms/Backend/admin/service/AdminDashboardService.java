@@ -8,8 +8,11 @@ import com.hms.Backend.admin.model.BloodUnit;
 import com.hms.Backend.admin.model.Department;
 import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.model.InventoryItem;
+import com.hms.Backend.admin.model.AdminInventoryMedicine;
+import com.hms.Backend.admin.model.AdminInventoryMedicineStock;
 import com.hms.Backend.admin.model.Ward;
 import com.hms.Backend.admin.repository.AdminNotificationRepository;
+import com.hms.Backend.admin.repository.AdminInventoryMedicineRepository;
 import com.hms.Backend.admin.repository.BloodUnitRepository;
 import com.hms.Backend.admin.repository.DepartmentRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
@@ -59,6 +62,9 @@ public class AdminDashboardService {
 
     @Autowired
     private InventoryItemRepository inventoryItemRepository;
+
+    @Autowired
+    private AdminInventoryMedicineRepository adminInventoryMedicineRepository;
 
     @Autowired
     private AdminNotificationRepository notificationRepository;
@@ -580,6 +586,67 @@ public class AdminDashboardService {
                     .severity(severity)
                     .acknowledged(false)
                     .source("INVENTORY")
+                    .createdAt(notif.getCreatedAt())
+                    .build());
+        }
+
+        // 3. Admin Medicine Inventory critical/low stock & stock-outs
+        List<AdminInventoryMedicine> allMedicines = adminInventoryMedicineRepository.findAll();
+        List<AdminInventoryMedicine> lowStockMeds = allMedicines.stream()
+                .filter(med -> {
+                    int stock = med.getStockBatches() != null
+                            ? med.getStockBatches().stream()
+                                    .filter(b -> b.getQuantity() != null && b.getQuantity() > 0)
+                                    .mapToInt(AdminInventoryMedicineStock::getQuantity)
+                                    .sum()
+                            : 0;
+                    return stock < 100;
+                })
+                .sorted(Comparator.comparingInt(med -> {
+                    return med.getStockBatches() != null
+                            ? med.getStockBatches().stream()
+                                    .filter(b -> b.getQuantity() != null && b.getQuantity() > 0)
+                                    .mapToInt(AdminInventoryMedicineStock::getQuantity)
+                                    .sum()
+                            : 0;
+                }))
+                .limit(10)
+                .collect(Collectors.toList());
+
+        for (AdminInventoryMedicine med : lowStockMeds) {
+            int stock = med.getStockBatches() != null
+                    ? med.getStockBatches().stream()
+                            .filter(b -> b.getQuantity() != null && b.getQuantity() > 0)
+                            .mapToInt(AdminInventoryMedicineStock::getQuantity)
+                            .sum()
+                    : 0;
+            boolean isCritical = stock == 0;
+            String severity = isCritical ? "critical" : "warning";
+            String prefix = isCritical ? "Medicine Stock-Out: " : "Medicine Low Stock: ";
+            String title = prefix + med.getName();
+            String skuStr = med.getSku() != null ? med.getSku() : ("MED-" + med.getId());
+            String msg = isCritical
+                    ? "Medicine " + med.getName() + " is completely out of stock in Medicine Inventory (SKU: " + skuStr + ")."
+                    : "Medicine " + med.getName() + " is low on stock: " + stock + " units remaining in Medicine Inventory (SKU: " + skuStr + ").";
+
+            activeAlertTitles.add(title);
+            AdminNotification notif = unreadNotifMap.get(title);
+            if (notif == null) {
+                notif = new AdminNotification();
+                notif.setTitle(title);
+                notif.setMessage(msg);
+                notif.setType("SYSTEM_ALERT");
+                notif.setRead(false);
+                notif.setCreatedAt(LocalDateTime.now());
+                notif = notificationRepository.save(notif);
+            }
+            activeAlerts.add(AdminDashboardAlertDto.builder()
+                    .id(notif.getId())
+                    .title(notif.getTitle())
+                    .message(notif.getMessage())
+                    .severity(severity)
+                    .acknowledged(false)
+                    .source("MEDICINE")
                     .createdAt(notif.getCreatedAt())
                     .build());
         }

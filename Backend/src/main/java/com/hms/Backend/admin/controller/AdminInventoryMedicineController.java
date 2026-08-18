@@ -66,6 +66,7 @@ public class AdminInventoryMedicineController {
     @PostMapping("/{id}/transfer")
     public AdminInventoryMedicine transferToPharmacy(@PathVariable Long id, @RequestBody Map<String, Object> payload) {
         Integer quantity = payload.get("quantity") != null ? Integer.parseInt(payload.get("quantity").toString()) : 0;
-        return adminMedicineService.transferStockToPharmacy(id, quantity);
+        String user = payload.get("user") != null ? payload.get("user").toString() : "Admin (Stock Transfer)";
+        return adminMedicineService.transferStockToPharmacy(id, quantity, user);
     }
 }
