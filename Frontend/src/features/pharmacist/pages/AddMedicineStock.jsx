@@ -2,10 +2,11 @@ import React, { useState, useMemo } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { Layers, Send, Package, Clock, ShieldAlert, X, Info, AlertCircle } from "lucide-react";
-import Swal from "sweetalert2";
 import { isValidStockInput, parseValidatedStock } from "../utils/medicineStockValidation.js";
 import { usePendingRequests, findPendingRequestForMedicine, notifyRequestsUpdated } from "../utils/pendingRequestsHelper.js";
 import { createNotification as createAdminNotification } from "../../admin/services/adminNotificationService.js";
+import { createPharmacySupplyRequest } from "../../../services/adminService.js";
+import customSwal from "../../../utils/customSwal.js";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function AddMedicineStock() {
@@ -97,6 +98,29 @@ export default function AddMedicineStock() {
             localStorage.setItem("hms_pending_requests", JSON.stringify(requestsList));
             notifyRequestsUpdated();
 
+            // Save directly to the pharmacy_supply_requests database table
+            try {
+                await createPharmacySupplyRequest({
+                    requestId: reqId,
+                    medicineId: medicine.id,
+                    medicineName: medicine.name,
+                    medicineSku: medicine.sku || "",
+                    medicineGroup: medicine.group || "",
+                    requestedQuantity: quantityResult.value,
+                    estimatedUnitCost: estimatedUnitCost,
+                    totalValue: totalVal,
+                    priority: form.priority || "ROUTINE",
+                    status: "PENDING",
+                    requesterId: "Pharmacist Portal",
+                    requesterName: "Pharmacist",
+                    notes: form.notes || "Stock replenishment request from Pharmacist.",
+                    vendorName: medicine.group ? `${medicine.group} Logistics` : "Central Pharma Logistics"
+                });
+                window.dispatchEvent(new Event("admin_notifications_updated"));
+            } catch (apiErr) {
+                console.error("Failed to save to pharmacy_supply_requests table:", apiErr);
+            }
+
             // Create persistent Admin Notification in database for Admin Portal
             try {
                 await createAdminNotification({
@@ -110,11 +134,13 @@ export default function AddMedicineStock() {
                 console.error("Failed to push admin notification:", notifErr);
             }
 
-            await Swal.fire({
-                title: "Stock Request Sent to Admin!",
-                html: `Your replenishment request for <b>${quantityResult.value} units</b> of <b>${medicine.name}</b> (Req #${reqId}) has been logged in the <b>Admin Inventory Pending Requests</b> module.`,
+            await customSwal.fire({
                 icon: "success",
-                confirmButtonColor: "#061E8A",
+                title: "Stock Request Sent to Admin!",
+                html: `Your replenishment request for <b class="text-slate-800 font-extrabold">${quantityResult.value} units</b> of <b class="text-slate-800 font-extrabold">${medicine.name}</b> (Req #${reqId}) has been logged in the <b class="text-slate-800 font-extrabold">Admin Inventory Pending Requests</b> module.`,
+                showConfirmButton: false,
+                timer: 2000,
+                timerProgressBar: false
             });
             navigate(`/medicines/${medicineId}`);
         } catch (err) {

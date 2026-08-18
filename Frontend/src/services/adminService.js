@@ -430,6 +430,37 @@ export const createDirectTransfer = async (itemId, itemName, quantity, wardCode)
   return response.data;
 };
 
+// Pharmacy Supply Requests (Database backed)
+export const getPharmacySupplyRequests = async () => {
+  const response = await adminAxios.get(`/api/pharmacist/supply-requests`);
+  return response.data;
+};
+
+export const getPendingPharmacySupplyRequests = async () => {
+  const response = await adminAxios.get(`/api/pharmacist/supply-requests/pending`);
+  return response.data;
+};
+
+export const createPharmacySupplyRequest = async (data) => {
+  const response = await adminAxios.post(`/api/pharmacist/supply-requests`, data);
+  return response.data;
+};
+
+export const getPendingPharmacySupplyRequestForMedicine = async (medicineId) => {
+  const response = await adminAxios.get(`/api/pharmacist/supply-requests/medicine/${medicineId}/pending`);
+  return response.data;
+};
+
+export const approvePharmacySupplyRequest = async (id, quantity, processedBy) => {
+  const response = await adminAxios.put(`/api/pharmacist/supply-requests/${id}/approve`, { quantity, processedBy });
+  return response.data;
+};
+
+export const rejectPharmacySupplyRequest = async (id, reason, processedBy) => {
+  const response = await adminAxios.put(`/api/pharmacist/supply-requests/${id}/reject`, { reason, processedBy });
+  return response.data;
+};
+
 // Admin Dashboard Summary & Alerts
 export const getAdminDashboardSummary = () => adminAxios.get(`${API_BASE}/dashboard/summary`);
 export const getAdminDashboardAlerts = () => adminAxios.get(`${API_BASE}/dashboard/alerts`);

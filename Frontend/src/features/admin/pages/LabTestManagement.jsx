@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FlaskConical, Pencil, Trash2, Plus, ChevronRight, AlertCircle, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
-import Swal from 'sweetalert2';
+import toast from 'react-hot-toast';
 
 const STATUS_ACTIVE = "#2EB67D";
 const STATUS_INACTIVE = "#E89929";
@@ -356,14 +356,15 @@ export default function LabTestManagement() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        Swal.fire(errorData.message || "Failed to create lab test.");
+        toast.error(errorData.message || "Failed to create lab test.");
         return;
       }
 
+      toast.success("Lab test created successfully.");
       setAddModalOpen(false);
       fetchTests();
     } catch {
-      Swal.fire("Error occurred. Please verify backend connectivity.");
+      toast.error("Error occurred. Please verify backend connectivity.");
     }
   };
 
@@ -390,14 +391,15 @@ export default function LabTestManagement() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        Swal.fire(errorData.message || "Failed to update lab test.");
+        toast.error(errorData.message || "Failed to update lab test.");
         return;
       }
 
+      toast.success("Lab test updated successfully.");
       setEditModalItem(null);
       fetchTests();
     } catch {
-      Swal.fire("Error occurred. Please verify backend connectivity.");
+      toast.error("Error occurred. Please verify backend connectivity.");
     }
   };
 
@@ -411,10 +413,11 @@ export default function LabTestManagement() {
       });
 
       if (!response.ok) throw new Error("Failed to delete test");
+      toast.success("Lab test deleted successfully.");
       setDeleteConfirmItem(null);
       fetchTests();
     } catch (e) {
-      Swal.fire(e.message || "Failed to delete test.");
+      toast.error(e.message || "Failed to delete test.");
     }
   };
 

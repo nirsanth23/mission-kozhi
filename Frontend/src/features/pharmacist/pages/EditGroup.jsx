@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMedicineGroups } from "../context/MedicineGroupContext";
 import { FolderPlus, Save, X } from "lucide-react";
 import PharmacistButton from "../components/PharmacistButton.jsx";
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal.js";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
 
 export default function EditGroup() {
@@ -26,7 +26,7 @@ export default function EditGroup() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!groupName.trim()) {
-            Swal.fire("Please satisfy all mandatory definition fields.");
+            customSwal.error("Validation Error", "Please satisfy all mandatory definition fields.");
             return;
         }
         try {
@@ -34,9 +34,11 @@ export default function EditGroup() {
                 groupName: groupName.trim(),
                 description: description.trim(),
             });
+            await customSwal.success("Group Updated", "Medicine group updated successfully.");
             navigate("/medicine-groups");
         } catch (error) {
             console.error(error);
+            customSwal.error("Update Failed", "Failed to update medicine group.");
         }
     };
 

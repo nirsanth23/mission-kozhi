@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer, getPendingNurseSupplyRequests, getStockMovements } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import customSwal from "../../../utils/customSwal.js";
 
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
@@ -307,7 +308,14 @@ export default function InventoryControl() {
         }
       }
 
-      toast.success(`Transferred ${qtyNum} units of ${selectedItem.name} to ${toDepartment}.`);
+      await customSwal.fire({
+        icon: "success",
+        title: "Stock Dispatched Successfully!",
+        html: `Transferred <b class="text-slate-800 font-extrabold">${qtyNum} units</b> of <b class="text-slate-800 font-extrabold">${selectedItem.name}</b> to <b class="text-slate-800 font-extrabold">${toDepartment}</b>.`,
+        showConfirmButton: false,
+        timer: 2000,
+        timerProgressBar: false
+      });
 
       setIsMovementModalOpen(false);
       loadInventory();

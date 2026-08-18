@@ -20,7 +20,7 @@ import {
 import { useMedicines } from "../context/MedicineContext.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
-import Swal from "sweetalert2";
+import customSwal from "../../../utils/customSwal.js";
 import { SHORTAGE_THRESHOLD } from "../utils/inventoryMetrics.js";
 import { usePendingRequests, findPendingRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 
@@ -689,16 +689,11 @@ export default function MedicineDetails() {
                     try {
                         const updated = await deleteStock(medicine.id, deleteBatchTarget.id, reason);
                         setRemoteMedicine(updated);
-                        Swal.fire({
-                            toast: true,
-                            position: "top-end",
-                            icon: "success",
-                            title: `Stock batch disposed successfully.`,
-                            showConfirmButton: false,
-                            timer: 2000
-                        });
+                        await customSwal.success("Stock batch disposed successfully.");
                     } catch (deleteError) {
-                        setError(deleteError?.response?.data?.message || "Failed to delete stock batch.");
+                        const msg = deleteError?.response?.data?.message || "Failed to delete stock batch.";
+                        setError(msg);
+                        customSwal.error("Disposal Failed", msg);
                     } finally {
                         setDeleteBatchTarget(null);
                     }

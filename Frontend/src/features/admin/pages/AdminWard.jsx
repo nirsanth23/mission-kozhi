@@ -18,7 +18,6 @@ import toast from "react-hot-toast";
 
 // Services
 import { getAllBeds, getAllWards, createWard, createBed, deleteWard, getNextRoomNumber } from "../../../services/adminService";
-import Swal from 'sweetalert2';
 
 const AdminWard = () => {
   const [wards, setWards] = useState([]);
