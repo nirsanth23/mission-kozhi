@@ -248,8 +248,6 @@ const Layout = () => {
   const [notifications, setNotifications] = useState([]);
   const [showNotificationsDropdown, setShowNotificationsDropdown] = useState(false);
   const notificationsRef = useRef(null);
-  
-  const [currentDuty, setCurrentDuty] = useState('Loading...');
 
   const loadDoctorProfile = async () => {
     try {
@@ -266,32 +264,6 @@ const Layout = () => {
   useEffect(() => {
     loadDoctorProfile();
   }, []);
-
-  useEffect(() => {
-    if (!doctor) return;
-    const loadDuty = async () => {
-      try {
-        const response = await fetch('/api/admin/duty-roster');
-        if (response.ok) {
-          const rosters = await response.json();
-          const today = new Date().toISOString().split('T')[0];
-          const doctorId = doctor.doctorId || doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`;
-          
-          const todayDuty = rosters.find(r => r.staffId === doctorId && r.date === today);
-          if (todayDuty) {
-            setCurrentDuty(todayDuty.shift || todayDuty.department || 'On Duty');
-          } else {
-            setCurrentDuty('Off Duty');
-          }
-        } else {
-          setCurrentDuty('Unavailable');
-        }
-      } catch (e) {
-        setCurrentDuty('Unavailable');
-      }
-    };
-    loadDuty();
-  }, [doctor]);
 
   useEffect(() => {
     const handleProfileUpdate = () => {
@@ -385,12 +357,10 @@ const Layout = () => {
     navigate('/login');
   };
 
-  const isOPD = currentDuty.toLowerCase().includes('opd');
-
   const navItems = [
     { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
     { name: 'Active Patients', icon: RosterIcon, path: '/doctor/roster' },
-    { name: isOPD ? 'Walk-ins' : 'Appointments', icon: CalendarIcon, path: '/doctor/appointments' },
+    { name: 'Appointments', icon: CalendarIcon, path: '/doctor/appointments' },
     { name: 'Medical Reports', icon: ReportsIcon, path: '/doctor/reports' },
     { name: 'Operation Theatre', icon: OTIcon, path: '/doctor/ot' },
     { name: 'Medical Records', icon: FolderHeart, path: '/doctor/records' },
