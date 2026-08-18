@@ -576,4 +576,50 @@ public class HeadNurseService {
         }
         return details;
     }
+
+    public java.util.Map<String, Object> getHospitalWideCoverageSummary() {
+        java.util.Map<String, Object> result = new java.util.HashMap<>();
+
+        // 1. Unassigned nurses (hospital-wide)
+        List<Nurse> allNurses = nurseRepository.findAll();
+        int totalNurses = allNurses.size();
+
+        LocalDate today = hospitalToday();
+        AdminDutyScheduleShift activeShift = resolveCurrentActiveShift(today);
+
+        int unassignedNurses;
+        if (activeShift == null) {
+            unassignedNurses = totalNurses;
+        } else {
+            List<AdminDutyShiftAssignment> assignmentsToday =
+                    dutyShiftAssignmentRepository.findByDateAndShift(today, activeShift.getId());
+            java.util.Set<String> assignedIds = assignmentsToday.stream()
+                    .map(AdminDutyShiftAssignment::getStaffId)
+                    .collect(java.util.stream.Collectors.toSet());
+            unassignedNurses = (int) allNurses.stream()
+                    .filter(n -> !assignedIds.contains(n.getNurseId()))
+                    .count();
+        }
+
+        // 2. Wards without incharge (reuse existing method)
+        int wardsWithoutIncharge = getWardsWithoutInchargeDetails(today).size();
+
+        // 3. Critical cases count (hospital-wide vitals check)
+        List<com.hms.Backend.receptionist.model.Inpatient> allPatients =
+                inpatientRepository.findByStatusNot(com.hms.Backend.util.AppConstants.STATUS_DISCHARGED);
+        int criticalCasesCount = 0;
+        for (com.hms.Backend.receptionist.model.Inpatient p : allPatients) {
+            List<com.hms.Backend.nurse.model.NurseVitals> vitalsList =
+                    nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(p.getPatientId());
+            if (!vitalsList.isEmpty() &&
+                    com.hms.Backend.util.AppConstants.STATUS_CRITICAL.equalsIgnoreCase(vitalsList.get(0).getStatus())) {
+                criticalCasesCount++;
+            }
+        }
+
+        result.put("unassignedNurses", unassignedNurses);
+        result.put("wardsWithoutIncharge", wardsWithoutIncharge);
+        result.put("criticalCasesCount", criticalCasesCount);
+        return result;
+    }
 }

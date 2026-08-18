@@ -12,6 +12,7 @@ import com.hms.Backend.nurse.service.HeadNurseService;
 import com.hms.Backend.nurse.service.NurseContextService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -206,5 +207,15 @@ public class HeadNurseController {
             return ResponseEntity.badRequest().build();
         }
     }
-}
 
+    @GetMapping("/dashboard/coverage-summary")
+    @PreAuthorize("hasAnyRole('HEAD_NURSE','ADMIN')")
+    public ResponseEntity<java.util.Map<String, Object>> getCoverageSummary() {
+        try {
+            return ResponseEntity.ok(headNurseService.getHospitalWideCoverageSummary());
+        } catch (Exception e) {
+            logger.error("Failed to load hospital-wide coverage summary", e);
+            return ResponseEntity.badRequest().build();
+        }
+    }
+}
