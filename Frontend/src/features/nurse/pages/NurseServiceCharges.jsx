@@ -7,7 +7,7 @@ import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import toast from 'react-hot-toast';
-import Swal from 'sweetalert2';
+import AdminConfirmModal from '../../admin/components/AdminConfirmModal';
 
 export default function NurseServiceCharges() {
   const location = useLocation();
@@ -37,6 +37,7 @@ export default function NurseServiceCharges() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState('');
+  const [confirmCartModal, setConfirmCartModal] = useState(false);
 
   // Sync active tab when role loads
   useEffect(() => {
@@ -150,6 +151,7 @@ export default function NurseServiceCharges() {
 
   const handleSubmitCart = async () => {
     if (cart.length === 0) return;
+    setConfirmCartModal(false);
     setSubmitting(true);
     setError(null);
     setSuccess('');
@@ -165,6 +167,7 @@ export default function NurseServiceCharges() {
       await createBatchServiceCharges(payload);
       
       toast.success('All service charges have been submitted and sent to Receptionist Billing.');
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
 
       setSuccess('All service charges successfully recorded.');
       setCart([]);
@@ -489,7 +492,7 @@ export default function NurseServiceCharges() {
 
                     <div className="flex justify-end mt-4">
                       <button
-                        onClick={handleSubmitCart}
+                        onClick={() => setConfirmCartModal(true)}
                         disabled={submitting}
                         className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 px-7 rounded-xl flex items-center gap-2 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       >
@@ -631,6 +634,19 @@ export default function NurseServiceCharges() {
           </>
         )}
       </div>
+
+      {/* Cart submit confirmation modal */}
+      <AdminConfirmModal
+        open={confirmCartModal}
+        title="Post Service Charges?"
+        message={`You are about to post ${cart.length} service charge${cart.length !== 1 ? 's' : ''} totalling $${cart.reduce((s, i) => s + i.total, 0).toFixed(2)} to the patient billing system. This action cannot be undone.`}
+        confirmText="Post Charges"
+        cancelText="Review Cart"
+        iconType="question"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20"
+        onConfirm={handleSubmitCart}
+        onCancel={() => setConfirmCartModal(false)}
+      />
     </NurseLayout>
   );
 }

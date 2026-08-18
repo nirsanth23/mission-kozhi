@@ -31,7 +31,7 @@ export default function NurseSchedule() {
 }
 
 function NurseScheduleInternal() {
-  const { profile } = useNurseProfile();
+  const { profile, assignmentType } = useNurseProfile();
   const isOTNurse = profile?.nurseCategory === 'OT_NURSE';
 
   const [activeTab, setActiveTab] = useState("today");
@@ -92,6 +92,10 @@ function NurseScheduleInternal() {
     // Rewrite "Ward X" to "OT Room X" for OT nurses, unless it's OPD
     if (isOTNurse && !isOPD && displayUnit && displayUnit.toLowerCase().includes('ward')) {
       displayUnit = displayUnit.replace(/Ward/i, 'OT Room');
+    } else if (assignmentType === 'CONSULTATION_NURSE' && displayUnit && displayUnit.toLowerCase().includes('ward')) {
+      displayUnit = displayUnit.replace(/Ward/i, 'Consultation Room');
+    } else if (assignmentType === 'OUTPATIENT_NURSE' && displayUnit && displayUnit.toLowerCase().includes('ward')) {
+      displayUnit = displayUnit.replace(/Ward/i, 'OPD Unit');
     }
 
     return (
@@ -186,7 +190,7 @@ function NurseScheduleInternal() {
                       <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
                         <CheckCircle2 className="text-[#061E8A]" size={20} /> Current Assignments
                       </h2>
-                      <p className="text-[10px] text-gray-400 font-bold ml-7 uppercase tracking-wider">Real-time status from Ward Administrator</p>
+                      <p className="text-[10px] text-gray-400 font-bold ml-7 uppercase tracking-wider">Real-time status from Administrator</p>
                     </div>
                     <LiveClock />
                   </div>

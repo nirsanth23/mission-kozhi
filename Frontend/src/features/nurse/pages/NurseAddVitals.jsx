@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
-import NurseConfirmModal from "../component/common/NurseConfirmModal";
+import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
 import toast from "react-hot-toast";
 import { useNurseProfile } from "../context/NurseProfileContext";
 
@@ -19,7 +19,7 @@ const defaultVitals = [
 ];
 
 export default function NurseAddVitals() {
-  const { nurseContext } = useNurseProfile();
+  const { nurseContext, assignmentType } = useNurseProfile();
   const { id } = useParams();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
@@ -166,7 +166,10 @@ export default function NurseAddVitals() {
 
   async function onSubmit() {
     setFormError("");
-    if (!clinicalChecks.allergyVerified) {
+    
+    const isOutpatient = assignmentType === 'OUTPATIENT_NURSE' || assignmentType === 'CONSULTATION_NURSE';
+    
+    if (!isOutpatient && !clinicalChecks.allergyVerified) {
       const msg = "Please verify patient allergies before submitting.";
       toast.error(msg);
       setFormError(msg);
@@ -175,6 +178,14 @@ export default function NurseAddVitals() {
     
     if (!validateVitals()) {
       setFormError("Please correct the invalid vital sign entries before saving.");
+      return;
+    }
+
+    const anyVitalFilled = Object.values(values).some(v => v.trim() !== "");
+    if (!anyVitalFilled) {
+      const msg = "Please enter at least one vital sign before saving.";
+      toast.error(msg);
+      setFormError(msg);
       return;
     }
 
@@ -204,6 +215,7 @@ export default function NurseAddVitals() {
       setMedications("");
       setAttachment(null);
       toast.success("Patient vitals recorded successfully!");
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error submitting vitals:", error);
       toast.error("Failed to save data. " + (error.response?.data?.message || ""));
@@ -589,15 +601,15 @@ export default function NurseAddVitals() {
         </>
       )}
 
-      <NurseConfirmModal
-        isOpen={showCancelModal}
-        onClose={() => setShowCancelModal(false)}
+      <AdminConfirmModal
+        open={showCancelModal}
+        onCancel={() => setShowCancelModal(false)}
         onConfirm={() => navigate('/nurse/vitals')}
         title="Discard unsaved changes?"
         message="Your entered information has not been saved. Are you sure you want to leave without saving?"
         confirmText="Discard"
         cancelText="Continue Editing"
-        variant="danger"
+        iconType="warning"
       />
     </NurseLayout>
   );

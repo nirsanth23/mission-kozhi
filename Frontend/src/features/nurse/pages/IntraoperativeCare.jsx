@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Scissors, Clock, User, HeartPulse, Save, Plus, CheckCircle, AlertTriangle } from "lucide-react";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
+import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import toast from "react-hot-toast";
 
@@ -46,6 +47,7 @@ export default function IntraoperativeCare() {
   const [newEvent, setNewEvent] = useState({ eventType: "Nursing Note", note: "" });
 
   const [liveDuration, setLiveDuration] = useState("00:00:00");
+  const [showSafetyCheckModal, setShowSafetyCheckModal] = useState(false);
 
   useEffect(() => {
     if (!surgeryId) {
@@ -134,6 +136,11 @@ export default function IntraoperativeCare() {
         toast.error("Surgery is completed. Record is read-only.");
         return;
       }
+
+      if (!record.safetyCheckConfirmed) {
+        setShowSafetyCheckModal(true);
+        return;
+      }
       
       const hasDiscrepancy = [
         record.initialInstrumentsStatus, record.initialSpongesStatus, record.initialNeedlesStatus,
@@ -152,6 +159,7 @@ export default function IntraoperativeCare() {
       setIsSaving(true);
       await nurseService.post(`/surgeries/${surgeryId}/record`, record);
       toast.success("Nursing record saved successfully.");
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       fetchRecord();
     } catch (err) {
       if (err.response?.status === 403) {
@@ -210,6 +218,7 @@ export default function IntraoperativeCare() {
       await nurseService.post(`/surgeries/${surgeryId}/events`, newEvent);
       toast.success("Event added.");
       setNewEvent({ eventType: "Nursing Note", note: "" });
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       fetchRecord();
     } catch (err) {
       if (err.response?.status === 403) {
@@ -575,6 +584,37 @@ export default function IntraoperativeCare() {
            </div>
         </div>
       )}
+
+      {/* Safety Check Warning Modal */}
+      <AdminConfirmModal
+        open={showSafetyCheckModal}
+        title="Safety Check Not Confirmed"
+        message="The WHO Surgical Safety Checklist has not been confirmed. It is strongly recommended to confirm it before saving the intraoperative record. Do you want to proceed anyway?"
+        confirmText="Proceed Without Confirming"
+        cancelText="Go Back"
+        iconType="warning"
+        confirmColor="bg-amber-600 hover:bg-amber-700 focus:ring-amber-500/20"
+        onConfirm={() => {
+          setShowSafetyCheckModal(false);
+          // Bypass the safety check block and save directly
+          setIsSaving(true);
+          nurseService.post(`/surgeries/${surgeryId}/record`, record)
+            .then(() => {
+              toast.success("Nursing record saved successfully.");
+              window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
+              fetchRecord();
+            })
+            .catch((err) => {
+              if (err.response?.status === 403) {
+                refreshContext();
+              } else {
+                toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to save record.");
+              }
+            })
+            .finally(() => setIsSaving(false));
+        }}
+        onCancel={() => setShowSafetyCheckModal(false)}
+      />
 
     </NurseLayout>
   );

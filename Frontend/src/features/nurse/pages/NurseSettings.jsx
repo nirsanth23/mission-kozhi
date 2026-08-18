@@ -5,7 +5,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { changePassword, logout, getSecurityPolicy, getMyTrustedDevices, revokeMyTrustedDevice } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import AdminConfirmModal from '../../admin/components/AdminConfirmModal';
 
 export default function NurseSettings() {
   const navigate = useNavigate();
@@ -32,6 +32,11 @@ export default function NurseSettings() {
   const [saveMessage, setSaveMessage] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
   const [errors, setErrors] = useState({});
+
+  // Revoke device modal state
+  const [revokeModal, setRevokeModal] = useState({ open: false, deviceId: null });
+  const [revokeSuccessModal, setRevokeSuccessModal] = useState(false);
+  const [revokeErrorModal, setRevokeErrorModal] = useState(false);
 
   // Synchronize local form state with context profile updates
   useEffect(() => {
@@ -236,39 +241,20 @@ export default function NurseSettings() {
     }
   };
 
-  const handleRevokeDevice = async (deviceId) => {
-    try {
-      const result = await Swal.fire({
-        title: 'Are you sure?',
-        text: "Revoke trust for this device? You will have to complete MFA again.",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#0A1B44',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Yes, revoke it!'
-      });
+  const handleRevokeDevice = (deviceId) => {
+    setRevokeModal({ open: true, deviceId });
+  };
 
-      if (result.isConfirmed) {
-        await revokeMyTrustedDevice(deviceId);
-        Swal.fire({
-          icon: 'success',
-          title: 'Revoked!',
-          text: 'Device trust has been revoked.',
-          timer: 2000,
-          showConfirmButton: false,
-          toast: true,
-          position: 'top-end'
-        });
-        setTrustedDevices(prev => prev.filter(d => d.id !== deviceId));
-      }
+  const confirmRevokeDevice = async () => {
+    const { deviceId } = revokeModal;
+    setRevokeModal({ open: false, deviceId: null });
+    try {
+      await revokeMyTrustedDevice(deviceId);
+      setTrustedDevices(prev => prev.filter(d => d.id !== deviceId));
+      setRevokeSuccessModal(true);
     } catch (err) {
       console.error("Failed to revoke device:", err);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to revoke trusted device.',
-        confirmButtonColor: '#0A1B44'
-      });
+      setRevokeErrorModal(true);
     }
   };
 
@@ -776,6 +762,44 @@ export default function NurseSettings() {
 
         </div>
       </div>
+
+      {/* Revoke Device Confirmation Modal */}
+      <AdminConfirmModal
+        open={revokeModal.open}
+        title="Revoke Trusted Device?"
+        message="Revoke trust for this device? You will need to complete MFA again on your next login from it."
+        confirmText="Yes, Revoke"
+        cancelText="Cancel"
+        iconType="warning"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        onConfirm={confirmRevokeDevice}
+        onCancel={() => setRevokeModal({ open: false, deviceId: null })}
+      />
+
+      {/* Revoke Success Modal */}
+      <AdminConfirmModal
+        open={revokeSuccessModal}
+        title="Device Trust Revoked"
+        message="Device trust has been successfully revoked."
+        confirmText="OK"
+        iconType="success"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20"
+        hideCancel={true}
+        onConfirm={() => setRevokeSuccessModal(false)}
+        onCancel={() => setRevokeSuccessModal(false)}
+      />
+
+      {/* Revoke Error Modal */}
+      <AdminConfirmModal
+        open={revokeErrorModal}
+        title="Revocation Failed"
+        message="Failed to revoke trusted device. Please try again."
+        confirmText="OK"
+        iconType="danger"
+        hideCancel={true}
+        onConfirm={() => setRevokeErrorModal(false)}
+        onCancel={() => setRevokeErrorModal(false)}
+      />
     </NurseLayout>
   );
 }

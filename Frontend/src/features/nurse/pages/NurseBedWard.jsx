@@ -13,7 +13,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseWardBeds from "./HeadNurseWardBeds";
-import NurseConfirmModal from "../component/common/NurseConfirmModal";
+import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
 
 export default function NurseBedWard() {
   const {  assignmentType , nurseContext } = useNurseProfile();
@@ -72,6 +72,7 @@ function NurseBedWardInternal() {
       try {
         await assignPatientBed(selectedUnassignedPatient, { bed: assigningBed.bedNumber.toString() });
         toast.success("Bed assigned successfully");
+        dispatchNotification();
         setAssigningBed(null);
         setSelectedUnassignedPatient("");
         fetchData();
@@ -82,6 +83,8 @@ function NurseBedWardInternal() {
         setAssignBedLoading(false);
       }
     };
+
+  const dispatchNotification = () => window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
 
   const getSession = () => {
     return JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
@@ -335,6 +338,7 @@ function NurseBedWardInternal() {
     try {
       await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
       toast.success("Admission cancelled successfully!");
+      dispatchNotification();
       fetchData();
     } catch (err) {
       console.error("Failed to cancel admission:", err);
@@ -345,6 +349,10 @@ function NurseBedWardInternal() {
   const handleSaveTransfer = async () => {
     if (!selectedTransferBed || !toWard || !toBed) {
       toast.error("Please select destination ward and bed details.");
+      return;
+    }
+    if (!transferReason.trim()) {
+      toast.error("Please provide a reason for the transfer.");
       return;
     }
     const session = getSession();
@@ -364,6 +372,7 @@ function NurseBedWardInternal() {
     try {
       await nurseService.post(`/transfers`, payload);
       toast.success("Patient transferred successfully!");
+      dispatchNotification();
       setShowTransferModal(false);
       fetchData();
       setSelectedTransferBed(null);
@@ -823,7 +832,7 @@ function NurseBedWardInternal() {
           </div>
         </div>
       )}
-      <NurseConfirmModal
+      <AdminConfirmModal
         open={!!cancelAdmissionTarget}
         title="Cancel Bed Admission"
         message={`Are you sure you want to cancel the admission for ${cancelAdmissionTarget?.patient}? This will delete the admission record and set the bed status to Available.`}

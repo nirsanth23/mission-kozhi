@@ -10,7 +10,7 @@ import { nurseInpatientService } from "../api/nurseInpatientService";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
-import NurseConfirmModal from "../component/common/NurseConfirmModal";
+import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
 
 const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"];
 
@@ -125,6 +125,7 @@ export default function NurseInpatientServices() {
 
   const submitVisit = async () => {
     if (!visitForm.patientId) return toast.error("Please select a patient first!");
+    if (!visitForm.activities.trim()) return toast.error("Please describe the activities performed for this visit.");
     try {
       const patient = inpatients.find(p => p.patientId === visitForm.patientId);
       await nurseInpatientService.addVisit({
@@ -139,6 +140,7 @@ export default function NurseInpatientServices() {
       setStatusMsg("✅ Nursing visit logged successfully!");
       setVisitForm({ patientId: visitForm.patientId, visitType: "Routine Round", activities: "", notes: "" });
       loadBilling(visitForm.patientId);
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error logging visit:", error);
@@ -176,6 +178,7 @@ export default function NurseInpatientServices() {
       setStatusMsg(`✅ Services logged successfully for ${serviceForm.patientType}!`);
       setServiceForm({ ...serviceForm, selectedServices: [], quantity: 1, details: "" });
       if (serviceForm.patientType === "INPATIENT") loadBilling(serviceForm.patientId);
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error logging services:", error);
@@ -196,6 +199,7 @@ export default function NurseInpatientServices() {
       await nurseInpatientService.dischargeInpatient(ip.id);
       setStatusMsg("✅ Patient discharged successfully!");
       loadData();
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error discharging:", error);
@@ -229,6 +233,7 @@ export default function NurseInpatientServices() {
       await nurseInpatientService.reAdmitInpatient(ip.id);
       setStatusMsg("✅ Patient re-admitted successfully!");
       loadData();
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error re-admitting:", error);
@@ -665,7 +670,7 @@ export default function NurseInpatientServices() {
           </div>
         </div>
 
-      <NurseConfirmModal
+      <AdminConfirmModal
         open={!!confirmDischarge}
         title="Confirm Discharge"
         message={`Are you sure you want to discharge ${confirmDischarge?.patientName}? This will free up the ward space and finalise nursing records.`}
@@ -685,7 +690,7 @@ export default function NurseInpatientServices() {
         onCancel={() => setConfirmDischarge(null)}
       />
 
-      <NurseConfirmModal
+      <AdminConfirmModal
         open={!!readmitTarget}
         title="Re-admit Patient"
         message={`Are you sure you want to re-admit ${readmitTarget?.patientName} to the inpatient ward?`}
