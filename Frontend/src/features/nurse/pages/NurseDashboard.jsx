@@ -12,6 +12,7 @@ import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseDashboard from "./HeadNurseDashboard";
 import NurseDressingDashboard from "./NurseDressingDashboard";
 import NurseOTDashboard from "./NurseOTDashboard";
+import NurseOutpatientDashboard from "./NurseOutpatientDashboard";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
@@ -20,6 +21,7 @@ export default function NurseDashboard() {
   const isHeadNurse = assignmentType === 'HEAD_NURSE';
   const isDressingNurse = assignmentType === 'DRESSING_NURSE';
   const isOTNurse = profile?.nurseCategory === 'OT_NURSE' || profile?.nurseType === 'OT_NURSE' || profile?.role === 'OT_NURSE';
+  const isOutpatientNurse = assignmentType === 'OUTPATIENT_NURSE' || assignmentType === 'CONSULTATION_NURSE';
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -73,6 +75,10 @@ export default function NurseDashboard() {
 
   if (isOTNurse) {
     return <NurseOTDashboard />;
+  }
+
+  if (isOutpatientNurse) {
+    return <NurseOutpatientDashboard />;
   }
 
   const formatName = (name) => {

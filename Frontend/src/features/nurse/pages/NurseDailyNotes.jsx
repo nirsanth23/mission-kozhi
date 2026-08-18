@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import nurseService, { getDailyNotes, createDailyNote } from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
-import NurseConfirmModal from "../component/common/NurseConfirmModal";
+import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
 import { FileText, Save, Clock, AlertCircle, Eye, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import DOMPurify from "dompurify";
@@ -111,6 +111,7 @@ export default function NurseDailyNotes() {
       setCategory("Shift Handover");
       setPriority("Normal");
       fetchNotes();
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error saving log:", error);
       toast.error("Failed to save ward log.");
@@ -405,12 +406,13 @@ export default function NurseDailyNotes() {
         </Modal>
 
         {/* Dirty Form Confirmation Modal */}
-        <NurseConfirmModal
-          isOpen={showConfirm}
+        <AdminConfirmModal
+          open={showConfirm}
           title="Clear unsaved ward log?"
           message="Your entered ward log has not been saved. Are you sure you want to clear it?"
           confirmText="Clear"
           cancelText="Continue Editing"
+          iconType="warning"
           onConfirm={handleConfirmClear}
           onCancel={handleCancelClear}
         />

@@ -236,7 +236,39 @@ public class NursePatientService {
             } catch (Exception e) {}
 
             if (assignedDoctorNames.isEmpty()) {
-                return java.util.Collections.emptyList();
+                String assignedDept = null;
+                try {
+                    com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+                    if ("OUTPATIENT_NURSE".equalsIgnoreCase(context.getAssignmentType())) {
+                        assignedDept = context.getAssignedDepartmentName();
+                        if (assignedDept == null || assignedDept.isEmpty()) {
+                            assignedDept = context.getAssignedWardCode();
+                        }
+                    }
+                } catch (Exception e) {}
+
+                if (assignedDept != null && !assignedDept.trim().isEmpty()) {
+                    List<com.hms.Backend.admin.model.OutpatientRoomAssignment> activeRoomAssignments = 
+                        outpatientRoomAssignmentRepository.findActiveAssignmentsByDate(today);
+                    
+                    if (activeRoomAssignments != null) {
+                        String targetDept = assignedDept.trim().toLowerCase();
+                        for (com.hms.Backend.admin.model.OutpatientRoomAssignment assignment : activeRoomAssignments) {
+                            if (assignment.getRoomName() != null) {
+                                String roomName = assignment.getRoomName().trim().toLowerCase();
+                                if (roomName.contains(targetDept) || targetDept.contains(roomName)) {
+                                    if (assignment.getDoctorName() != null) {
+                                        assignedDoctorNames.add(assignment.getDoctorName());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (assignedDoctorNames.isEmpty()) {
+                    return java.util.Collections.emptyList();
+                }
             }
 
             List<com.hms.Backend.receptionist.model.PatientAppointment> allTodayAppointments = 

@@ -6,7 +6,7 @@ import NurseLayout from '../component/layout/NurseLayout';
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import { ClipboardList, Clock, CheckCircle, ChevronRight, User, Stethoscope, FileText, Activity, DollarSign } from 'lucide-react';
 import toast from 'react-hot-toast';
-import NurseConfirmModal from '../component/common/NurseConfirmModal';
+import AdminConfirmModal from '../../admin/components/AdminConfirmModal';
 
 export default function NurseOutpatientDressing() {
   const navigate = useNavigate();
@@ -38,12 +38,15 @@ export default function NurseOutpatientDressing() {
     }
   };
 
+  const dispatchNotification = () => window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
+
   const handleAccept = async (id) => {
     try {
       await updateDressingRequestStatus(id, 'Accepted');
       // Update local state
       setRequests(requests.map(req => req.id === id ? { ...req, status: 'Accepted' } : req));
       toast.success('Request Accepted');
+      dispatchNotification();
       setConfirmModal({ isOpen: false, requestId: null });
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to accept request');
@@ -57,6 +60,7 @@ export default function NurseOutpatientDressing() {
       // Update local state to remove from accepted list
       setRequests(requests.filter(req => req.id !== request.id));
       toast.success('Dressing Completed');
+      dispatchNotification();
       setConfirmCompleteModal({ isOpen: false, request: null });
     } catch (error) {
       toast.error('Failed to complete request');
@@ -237,22 +241,26 @@ export default function NurseOutpatientDressing() {
         )}
       </div>
 
-      <NurseConfirmModal
-        isOpen={confirmModal.isOpen}
-        onClose={() => setConfirmModal({ isOpen: false, requestId: null })}
+      <AdminConfirmModal
+        open={confirmModal.isOpen}
+        onCancel={() => setConfirmModal({ isOpen: false, requestId: null })}
         onConfirm={() => handleAccept(confirmModal.requestId)}
         title="Accept Dressing Request"
         message="Are you sure you want to accept this request? You will be responsible for completing it."
         confirmText="Accept"
+        iconType="question"
+        confirmColor="bg-[#061E8A] hover:bg-[#041566] focus:ring-blue-500/20"
       />
 
-      <NurseConfirmModal
-        isOpen={confirmCompleteModal.isOpen}
-        onClose={() => setConfirmCompleteModal({ isOpen: false, request: null })}
+      <AdminConfirmModal
+        open={confirmCompleteModal.isOpen}
+        onCancel={() => setConfirmCompleteModal({ isOpen: false, request: null })}
         onConfirm={() => handleComplete(confirmCompleteModal.request)}
         title="Complete Dressing Request"
         message="Are you sure you want to mark this dressing request as complete? The patient will be removed from the active queue."
         confirmText="Complete"
+        iconType="success"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20"
       />
     </NurseLayout>
   );

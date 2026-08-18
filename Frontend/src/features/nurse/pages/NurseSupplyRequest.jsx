@@ -12,6 +12,7 @@ import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, Rota
 import NurseLayout from '../component/layout/NurseLayout';
 import { useModal } from '../../../components/ModalProvider';
 import { useNurseProfile } from '../context/NurseProfileContext';
+import toast from 'react-hot-toast';
 
 const SUPPLY_REQUEST_CATEGORIES = ['Equipment', 'Consumables'];
 
@@ -34,7 +35,7 @@ const isHeadNurseContext = (ctx) => {
 
 const NurseSupplyRequest = () => {
   const modal = useModal();
-  const { profile } = useNurseProfile();
+  const { profile, assignmentType } = useNurseProfile();
   const isOTNurse = profile?.nurseCategory === 'OT_NURSE';
   const [context, setContext] = useState(null);
   const [loadingContext, setLoadingContext] = useState(true);
@@ -301,16 +302,29 @@ const NurseSupplyRequest = () => {
       return;
     }
 
+    const qty = Number(formData.quantity);
+    if (!Number.isInteger(qty) || qty <= 0) {
+      setError('Quantity must be a positive whole number.');
+      return;
+    }
+
+    if (formData.reason.trim().length < 10) {
+      setError('Please provide a more detailed reason (at least 10 characters).');
+      return;
+    }
+
     setLoading(true);
     try {
       await createNurseSupplyRequest({
         itemId: Number(formData.itemId),
-        quantity: Number(formData.quantity),
+        quantity: qty,
         reason: formData.reason,
         priority: formData.priority
       });
 
       setSuccess('Supply request submitted successfully!');
+      toast.success('Supply request submitted successfully!');
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       setFormData({
         itemId: '',
         quantity: '',
@@ -378,6 +392,8 @@ const NurseSupplyRequest = () => {
       }
 
       setSuccess(`${qty} ${item.itemName} marked as returned and restocked in central inventory.`);
+      toast.success(`${qty} ${item.itemName} returned to central inventory.`);
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       await fetchData();
     } catch (err) {
       setError(err.response?.data || 'Failed to return equipment.');
@@ -748,7 +764,7 @@ const NurseSupplyRequest = () => {
             <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-500" />
-                {isOTNurse ? 'Current OT Inventory' : 'Current Ward Inventory'} (Approved Stock)
+                {isOTNurse ? 'Current OT Inventory' : assignmentType === 'CONSULTATION_NURSE' ? 'Current Consultation Room Inventory' : assignmentType === 'OUTPATIENT_NURSE' ? 'Current OPD Unit Inventory' : 'Current Ward Inventory'} (Approved Stock)
               </h2>
             </div>
 
