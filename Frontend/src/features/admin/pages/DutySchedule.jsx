@@ -2038,6 +2038,8 @@ export default function DutySchedule() {
                     <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">From</label>
                     <input
                       type="time"
+                      min="06:00"
+                      max="22:00"
                       value={newShiftFrom}
                       onChange={(e) => setNewShiftFrom(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
@@ -2047,6 +2049,8 @@ export default function DutySchedule() {
                     <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">To</label>
                     <input
                       type="time"
+                      min="06:00"
+                      max="22:00"
                       value={newShiftTo}
                       onChange={(e) => setNewShiftTo(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium"
@@ -2133,6 +2137,8 @@ export default function DutySchedule() {
                     <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">From</label>
                     <input
                       type="time"
+                      min="06:00"
+                      max="22:00"
                       value={editShiftFrom}
                       onChange={(e) => setEditShiftFrom(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#E4A812] transition-all font-medium"
@@ -2142,6 +2148,8 @@ export default function DutySchedule() {
                     <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 ml-1">To</label>
                     <input
                       type="time"
+                      min="06:00"
+                      max="22:00"
                       value={editShiftTo}
                       onChange={(e) => setEditShiftTo(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 outline-none focus:ring-2 focus:ring-[#E4A812] transition-all font-medium"

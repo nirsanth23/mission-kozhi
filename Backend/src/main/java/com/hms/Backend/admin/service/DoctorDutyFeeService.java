@@ -22,6 +22,10 @@ import com.hms.Backend.admin.repository.ConsultationRoomRepository;
 import com.hms.Backend.admin.repository.DoctorConsultationFeeRepository;
 import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.receptionist.model.PatientAppointment;
+import com.hms.Backend.receptionist.repository.AppointmentManagementRepository;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Service
 public class DoctorDutyFeeService {
@@ -30,6 +34,7 @@ public class DoctorDutyFeeService {
     private final DoctorDutyConsultationRepository dutyRepository;
     private final DoctorRepository doctorRepository;
     private final ConsultationRoomRepository consultationRoomRepository;
+    private final AppointmentManagementRepository appointmentManagementRepository;
     private static final Logger log = LoggerFactory.getLogger(DoctorDutyFeeService.class);
 
     private static final List<String> DAY_ORDER = Arrays.asList(
@@ -39,11 +44,13 @@ public class DoctorDutyFeeService {
     public DoctorDutyFeeService(DoctorConsultationFeeRepository feeRepository,
                                 DoctorDutyConsultationRepository dutyRepository,
                                 DoctorRepository doctorRepository,
-                                ConsultationRoomRepository consultationRoomRepository) {
+                                ConsultationRoomRepository consultationRoomRepository,
+                                AppointmentManagementRepository appointmentManagementRepository) {
         this.feeRepository = feeRepository;
         this.dutyRepository = dutyRepository;
         this.doctorRepository = doctorRepository;
         this.consultationRoomRepository = consultationRoomRepository;
+        this.appointmentManagementRepository = appointmentManagementRepository;
     }
 
     public Map<String, List<Map<String, Object>>> getDoctorGroups() {
@@ -159,8 +166,8 @@ public class DoctorDutyFeeService {
                     isOff = dayNode.path("isOff").asBoolean(true);
                 }
 
-                // If slots array is present and empty, it means OFF DUTY
-                if (dayNode.has("slots") && dayNode.path("slots").isArray() && dayNode.path("slots").isEmpty()) {
+                boolean isSlotsExplicitlyEmpty = dayNode.has("slots") && dayNode.path("slots").isArray() && dayNode.path("slots").isEmpty();
+                if (isSlotsExplicitlyEmpty) {
                     isOff = true;
                 }
 
@@ -170,6 +177,9 @@ public class DoctorDutyFeeService {
                     duty.setStartTime(null);
                     duty.setEndTime(null);
                     duty.setMaxSlots(0);
+                    if (isSlotsExplicitlyEmpty) {
+                        deleteAppointmentsForDoctorOnDay(normName, dayName);
+                    }
                 } else {
                     String timeRange = "";
                     if (dayNode.has("slots") && dayNode.path("slots").isArray() && !dayNode.path("slots").isEmpty()) {
@@ -201,7 +211,15 @@ public class DoctorDutyFeeService {
                     }
                 }
 
-                updatedDuties.add(dutyRepository.save(duty));
+                DoctorDutyConsultation savedDuty = dutyRepository.save(duty);
+                updatedDuties.add(savedDuty);
+
+                if (savedDuty.getIsOff() == null || !savedDuty.getIsOff()) {
+                    if (savedDuty.getStartTime() != null && !savedDuty.getStartTime().isBlank()) {
+                        String startTime24 = format12To24(savedDuty.getStartTime());
+                        syncAppointmentsForDoctorSchedule(normName, dayName, startTime24);
+                    }
+                }
             }
         }
 
@@ -345,6 +363,141 @@ public class DoctorDutyFeeService {
                 consultationRoomRepository.save(room);
             });
         }
+    }
+
+    private void syncAppointmentsForDoctorSchedule(String doctorName, String dayName, String newStartTime24h) {
+        if (appointmentManagementRepository == null || doctorName == null || dayName == null || newStartTime24h == null || newStartTime24h.isBlank()) {
+            return;
+        }
+        try {
+            String cleanDoc = doctorName.replaceAll("(?i)^Dr\\.\\s*", "").trim();
+            List<PatientAppointment> allAppts = appointmentManagementRepository.findAll();
+            List<PatientAppointment> toUpdate = new ArrayList<>();
+
+            for (PatientAppointment appt : allAppts) {
+                if (appt.getAppointmentDate() == null || appt.getDoctorName() == null) continue;
+                String apptDoc = appt.getDoctorName().replaceAll("(?i)^Dr\\.\\s*", "").trim();
+                if (!apptDoc.equalsIgnoreCase(cleanDoc)) continue;
+
+                // Check day of week
+                try {
+                    LocalDate date = LocalDate.parse(appt.getAppointmentDate());
+                    if (!date.isBefore(LocalDate.now())) {
+                        String apptDay = date.getDayOfWeek().name(); // e.g. THURSDAY
+                        if (apptDay.equalsIgnoreCase(dayName)) {
+                            if (!newStartTime24h.equals(appt.getAppointmentTime())) {
+                                appt.setAppointmentTime(newStartTime24h);
+                                appt.setUpdatedAt(LocalDateTime.now());
+                                toUpdate.add(appt);
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            if (!toUpdate.isEmpty()) {
+                appointmentManagementRepository.saveAll(toUpdate);
+                log.info("Synced {} appointments for doctor {} on {} to new time {}", toUpdate.size(), doctorName, dayName, newStartTime24h);
+            }
+        } catch (Exception e) {
+            log.error("Failed to sync appointments on doctor duty update", e);
+        }
+    }
+
+    private void deleteAppointmentsForDoctorOnDay(String doctorName, String dayName) {
+        if (appointmentManagementRepository == null || doctorName == null || dayName == null) {
+            return;
+        }
+        try {
+            String cleanDoc = doctorName.replaceAll("(?i)^Dr\\.\\s*", "").trim();
+            List<PatientAppointment> allAppts = appointmentManagementRepository.findAll();
+            List<PatientAppointment> toDelete = new ArrayList<>();
+            LocalDate today = LocalDate.now();
+
+            for (PatientAppointment appt : allAppts) {
+                if (appt.getAppointmentDate() == null || appt.getDoctorName() == null) continue;
+                String apptDoc = appt.getDoctorName().replaceAll("(?i)^Dr\\.\\s*", "").trim();
+                if (!apptDoc.equalsIgnoreCase(cleanDoc)) continue;
+
+                try {
+                    LocalDate date = LocalDate.parse(appt.getAppointmentDate());
+                    if (!date.isBefore(today)) {
+                        String apptDay = date.getDayOfWeek().name();
+                        if (apptDay.equalsIgnoreCase(dayName)) {
+                            toDelete.add(appt);
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            if (!toDelete.isEmpty()) {
+                appointmentManagementRepository.deleteAll(toDelete);
+                log.info("Permanently deleted {} appointments for doctor {} on {} because duty slot was removed.", toDelete.size(), doctorName, dayName);
+            }
+        } catch (Exception e) {
+            log.error("Failed to delete appointments on duty slot removal", e);
+        }
+    }
+
+    @Transactional
+    public void syncAllDoctorAppointmentsWithDuties() {
+        try {
+            List<DoctorDutyConsultation> allDuties = dutyRepository.findAll();
+            List<PatientAppointment> allAppts = appointmentManagementRepository.findAll();
+            List<PatientAppointment> toUpdate = new ArrayList<>();
+            LocalDate today = LocalDate.now();
+
+            for (PatientAppointment appt : allAppts) {
+                if (appt.getAppointmentDate() == null || appt.getDoctorName() == null) continue;
+                String cleanDoc = appt.getDoctorName().replaceAll("(?i)^Dr\\.\\s*", "").trim();
+                
+                try {
+                    LocalDate date = LocalDate.parse(appt.getAppointmentDate());
+                    if (date.isBefore(today)) continue;
+                    String apptDay = date.getDayOfWeek().name(); // e.g. THURSDAY
+
+                    for (DoctorDutyConsultation duty : allDuties) {
+                        if (duty.getIsOff() != null && duty.getIsOff()) continue;
+                        if (duty.getDayOfWeek() == null || !duty.getDayOfWeek().equalsIgnoreCase(apptDay)) continue;
+                        
+                        String dutyDoc = (duty.getDoctorName() != null ? duty.getDoctorName() : "").replaceAll("(?i)^Dr\\.\\s*", "").trim();
+                        if (dutyDoc.equalsIgnoreCase(cleanDoc) && duty.getStartTime() != null && !duty.getStartTime().isBlank()) {
+                            String new24 = format12To24(duty.getStartTime());
+                            if (!new24.isBlank() && !new24.equals(appt.getAppointmentTime())) {
+                                appt.setAppointmentTime(new24);
+                                appt.setUpdatedAt(LocalDateTime.now());
+                                toUpdate.add(appt);
+                            }
+                            break;
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            if (!toUpdate.isEmpty()) {
+                appointmentManagementRepository.saveAll(toUpdate);
+                log.info("syncAllDoctorAppointmentsWithDuties: Updated {} appointments to match current doctor duty times.", toUpdate.size());
+            }
+        } catch (Exception e) {
+            log.error("Failed to sync all appointments with duties", e);
+        }
+    }
+
+    public String format12To24(String timeStr) {
+        if (timeStr == null || timeStr.isBlank()) return "";
+        timeStr = timeStr.trim();
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?i)^(\\d{1,2}):(\\d{2})\\s*(AM|PM)?$").matcher(timeStr);
+        if (!matcher.matches()) {
+            return timeStr;
+        }
+        int h = Integer.parseInt(matcher.group(1));
+        String min = matcher.group(2);
+        String ampm = matcher.group(3);
+        if (ampm != null) {
+            if ("PM".equalsIgnoreCase(ampm) && h < 12) h += 12;
+            if ("AM".equalsIgnoreCase(ampm) && h == 12) h = 0;
+        }
+        return String.format("%02d:%02d", h, Integer.parseInt(min));
     }
 
     private String normalizeValue(String input) {
