@@ -41,6 +41,7 @@ public class LabEmailService {
                         <!-- Header -->
                         <tr>
                           <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
+                            <img src="cid:logoImage" alt="Healing NestCare Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
                             <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
                             <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                           </td>
@@ -71,6 +72,9 @@ public class LabEmailService {
                 """.formatted(patientName, testName);
 
             helper.setText(htmlBody, true);
+            
+            // Embed the logo inline
+            helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
 
             // Attach the PDF if it exists on disk
             File pdfFile = new File(pdfAbsolutePath);
