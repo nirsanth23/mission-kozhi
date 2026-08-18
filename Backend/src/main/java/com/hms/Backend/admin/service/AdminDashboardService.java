@@ -60,6 +60,163 @@ public class AdminDashboardService {
     @Autowired
     private LabInventoryAlertRepository labInventoryAlertRepository;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.AuditLogRepository auditLogRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.ReceptionistRepository receptionistRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.LabTechnicianRepository labTechnicianRepository;
+
+    @Autowired
+    private com.hms.Backend.admin.repository.PharmacistRepository pharmacistRepository;
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getStaffAvailabilitySummary() {
+        Map<String, Object> response = new HashMap<>();
+        
+        long totalAvail = 0, totalUnavail = 0;
+        List<Map<String, Object>> byRole = new ArrayList<>();
+        
+        // Doctors
+        long docAvail = 0, docUnavail = 0;
+        for (Doctor d : doctorRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(d.getStatus())) docAvail++; else docUnavail++;
+        }
+        totalAvail += docAvail; totalUnavail += docUnavail;
+        byRole.add(Map.of("role", "Doctors", "available", docAvail, "unavailable", docUnavail, "total", docAvail + docUnavail));
+        
+        // Nurses
+        long nurAvail = 0, nurUnavail = 0;
+        for (com.hms.Backend.admin.model.Nurse n : nurseRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(n.getStatus())) nurAvail++; else nurUnavail++;
+        }
+        totalAvail += nurAvail; totalUnavail += nurUnavail;
+        byRole.add(Map.of("role", "Nurses", "available", nurAvail, "unavailable", nurUnavail, "total", nurAvail + nurUnavail));
+        
+        // Receptionists
+        long recAvail = 0, recUnavail = 0;
+        for (com.hms.Backend.admin.model.Receptionist r : receptionistRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(r.getStatus())) recAvail++; else recUnavail++;
+        }
+        totalAvail += recAvail; totalUnavail += recUnavail;
+        byRole.add(Map.of("role", "Receptionists", "available", recAvail, "unavailable", recUnavail, "total", recAvail + recUnavail));
+        
+        // Lab Technicians
+        long labAvail = 0, labUnavail = 0;
+        for (com.hms.Backend.admin.model.LabTechnician l : labTechnicianRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(l.getStatus())) labAvail++; else labUnavail++;
+        }
+        totalAvail += labAvail; totalUnavail += labUnavail;
+        byRole.add(Map.of("role", "Lab Technicians", "available", labAvail, "unavailable", labUnavail, "total", labAvail + labUnavail));
+        
+        // Pharmacists
+        long phaAvail = 0, phaUnavail = 0;
+        for (com.hms.Backend.admin.model.Pharmacist p : pharmacistRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(p.getStatus())) phaAvail++; else phaUnavail++;
+        }
+        totalAvail += phaAvail; totalUnavail += phaUnavail;
+        byRole.add(Map.of("role", "Pharmacists", "available", phaAvail, "unavailable", phaUnavail, "total", phaAvail + phaUnavail));
+        
+        response.put("total", Map.of("available", totalAvail, "unavailable", totalUnavail, "total", totalAvail + totalUnavail));
+        response.put("byRole", byRole);
+        return response;
+    }
+
+    @Autowired
+    private com.hms.Backend.admin.repository.AdminTransactionRepository adminTransactionRepository;
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getAdmissionsTrend(int days) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDate startDate = today.minusDays(days - 1);
+        
+        Map<java.time.LocalDate, Integer> counts = new HashMap<>();
+        for (int i = 0; i < days; i++) {
+            counts.put(startDate.plusDays(i), 0);
+        }
+
+        for (Inpatient ip : inpatientRepository.findAll()) {
+            if (ip.getCreatedAt() != null) {
+                java.time.LocalDate date = ip.getCreatedAt().toLocalDate();
+                if (!date.isBefore(startDate) && !date.isAfter(today)) {
+                    counts.put(date, counts.get(date) + 1);
+                }
+            }
+        }
+
+        List<Map<String, Object>> trend = new ArrayList<>();
+        for (int i = 0; i < days; i++) {
+            java.time.LocalDate date = startDate.plusDays(i);
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("date", date.toString());
+            entry.put("count", counts.get(date));
+            trend.add(entry);
+        }
+        return trend;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, java.math.BigDecimal> getRevenueByMethod() {
+        java.math.BigDecimal cash = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal card = java.math.BigDecimal.ZERO;
+        
+        for (com.hms.Backend.admin.model.AdminTransaction txn : adminTransactionRepository.findAll()) {
+            if (txn.getMethod() != null) {
+                if (txn.getMethod().equalsIgnoreCase("Cash")) {
+                    cash = cash.add(txn.getAmount() != null ? txn.getAmount() : java.math.BigDecimal.ZERO);
+                } else if (txn.getMethod().equalsIgnoreCase("Card")) {
+                    card = card.add(txn.getAmount() != null ? txn.getAmount() : java.math.BigDecimal.ZERO);
+                }
+            }
+        }
+        
+        Map<String, java.math.BigDecimal> result = new HashMap<>();
+        result.put("cash", cash);
+        result.put("card", card);
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getBloodStockByGroup() {
+        String[] groups = {"A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"};
+        Map<String, Integer> counts = new HashMap<>();
+        for (String g : groups) {
+            counts.put(g, 0);
+        }
+
+        for (BloodUnit unit : bloodUnitRepository.findAll()) {
+            if ("Available".equalsIgnoreCase(unit.getStatus()) && unit.getBloodGroup() != null) {
+                String group = unit.getBloodGroup().toUpperCase().trim();
+                if (counts.containsKey(group)) {
+                    counts.put(group, counts.get(group) + 1);
+                }
+            }
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (String g : groups) {
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("group", g);
+            entry.put("count", counts.get(g));
+            result.add(entry);
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.hms.Backend.admin.model.AuditLog> getRecentActivity(int limit) {
+        int actualLimit = Math.min(limit, 20);
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+            0, actualLimit, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "timestamp")
+        );
+        return auditLogRepository.findAll(pageable).getContent();
+    }
+
     @Transactional(readOnly = true)
     public AdminDashboardSummaryDto getDashboardSummary() {
         // A1. Total Admissions (Current month, fallback to total ever)

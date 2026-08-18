@@ -41,4 +41,29 @@ public class AdminDashboardController {
             return ResponseEntity.notFound().build();
         }
     }
+
+    @GetMapping("/recent-activity")
+    public ResponseEntity<List<com.hms.Backend.admin.model.AuditLog>> getRecentActivity(@RequestParam(defaultValue = "8") int limit) {
+        return ResponseEntity.ok(dashboardService.getRecentActivity(limit));
+    }
+
+    @GetMapping("/staff-availability")
+    public ResponseEntity<java.util.Map<String, Object>> getStaffAvailability() {
+        return ResponseEntity.ok(dashboardService.getStaffAvailabilitySummary());
+    }
+
+    @GetMapping("/admissions-trend")
+    public ResponseEntity<List<java.util.Map<String, Object>>> getAdmissionsTrend(@RequestParam(defaultValue = "30") int days) {
+        return ResponseEntity.ok(dashboardService.getAdmissionsTrend(days));
+    }
+
+    @GetMapping("/revenue-by-method")
+    public ResponseEntity<java.util.Map<String, java.math.BigDecimal>> getRevenueByMethod() {
+        return ResponseEntity.ok(dashboardService.getRevenueByMethod());
+    }
+
+    @GetMapping("/blood-stock-by-group")
+    public ResponseEntity<List<java.util.Map<String, Object>>> getBloodStockByGroup() {
+        return ResponseEntity.ok(dashboardService.getBloodStockByGroup());
+    }
 }
