@@ -59,6 +59,9 @@ public class UserRegistrationService {
   @Autowired
   private PatientAppointmentRepository patientAppointmentRepository;
 
+  @Autowired
+  private AdminDutyShiftAssignmentRepository adminDutyShiftAssignmentRepository;
+
   // Resolves the staff ID from numeric ID and role
   private String resolveStaffId(Long id, String role) {
     switch (role) {
@@ -556,14 +559,27 @@ public class UserRegistrationService {
 
   public Map<String, Object> updateUserStatus(Long id, String role, String status) {
     if ("Deactivated".equals(status)) {
+        String staffId = resolveStaffId(id, role);
+        java.time.LocalDate today = java.time.LocalDate.now();
+        
+        // General check: Any upcoming duty shifts for any role
+        long upcomingShifts = adminDutyShiftAssignmentRepository.findByStaffIdAndDutyDateAfter(staffId, today.minusDays(1)).stream()
+            .filter(shift -> shift.getDutyDate().compareTo(today) >= 0)
+            .count();
+            
+        if (upcomingShifts > 0) {
+            throw new IllegalArgumentException("Pending tasks: " + role + " has " + upcomingShifts + " upcoming duty assignments. Please reassign them in the Duty Schedule before deactivating.");
+        }
+
+        // Role-specific checks
         if ("Doctor".equals(role)) {
             Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
-            String today = java.time.LocalDate.now().toString();
+            String todayStr = today.toString();
             long pendingAppointments = patientAppointmentRepository.findByDoctorName(doctor.getName()).stream()
-                .filter(appt -> appt.getAppointmentDate().compareTo(today) >= 0 && !appt.getStatus().equals("Cancelled") && !appt.getStatus().equals("Completed"))
+                .filter(appt -> appt.getAppointmentDate().compareTo(todayStr) >= 0 && !appt.getStatus().equals("Cancelled") && !appt.getStatus().equals("Completed"))
                 .count();
             if (pendingAppointments > 0) {
-                throw new IllegalArgumentException("Pending tasks: Doctor has " + pendingAppointments + " upcoming appointments. Please reassign them in the Duty Schedule before deactivating.");
+                throw new IllegalArgumentException("Pending tasks: Doctor has " + pendingAppointments + " upcoming appointments. Please reassign them before deactivating.");
             }
         }
     }

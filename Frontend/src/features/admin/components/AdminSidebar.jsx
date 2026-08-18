@@ -79,7 +79,6 @@ export default function AdminSidebar() {
     { icon: Users, label: "Receptionists", path: "/admin/management/users?role=Receptionist" },
     { icon: Users, label: "Lab Technicians", path: "/admin/management/users?role=Lab%20Technician" },
     { icon: Users, label: "Pharmacists", path: "/admin/management/users?role=Pharmacist" },
-    { icon: Users, label: "Patients", path: "/admin/management/patients" }
   ];
 
   const settingsSubItems = [

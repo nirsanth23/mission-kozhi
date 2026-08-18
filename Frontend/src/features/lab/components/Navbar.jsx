@@ -25,6 +25,7 @@ const Navbar = () => {
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const searchRef = useRef(null);
   const alertedRequestsRef = useRef(new Set());
+  const dismissedNotifsRef = useRef(new Set(JSON.parse(localStorage.getItem('lab_dismissed_notifs') || '[]')));
 
   const staticRoutes = [
     { label: "Dashboard", path: "/lab/dashboard", description: "View key statistics and activity log" },
@@ -146,7 +147,7 @@ const Navbar = () => {
       // Sort by time (newest first)
       list.sort((a, b) => b.time - a.time);
 
-      setNotifications(list);
+      setNotifications(list.filter(n => !dismissedNotifsRef.current.has(n.id)));
     } catch (e) {
       console.error("Error fetching notifications for navbar:", e);
     }
@@ -509,11 +510,38 @@ const Navbar = () => {
                   <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-white">
                       <span className="text-xs font-black text-[#061E8A] uppercase tracking-wider">Notifications</span>
-                      {notifications.length > 0 && (
-                        <span className="text-[9px] font-black text-blue-500 bg-blue-50 px-2 py-0.5 rounded uppercase">
-                          {notifications.length} Active
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {notifications.length > 0 && (
+                          <button
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              try {
+                                if (notifications.some(n => n.dbId)) {
+                                  await markAllNotificationsRead();
+                                }
+                                notifications.forEach(n => dismissedNotifsRef.current.add(n.id));
+                                
+                                // Clean up and save only the latest 100 to prevent localstorage bloat
+                                const dismissedArr = Array.from(dismissedNotifsRef.current);
+                                const trimmedArr = dismissedArr.slice(Math.max(dismissedArr.length - 100, 0));
+                                localStorage.setItem('lab_dismissed_notifs', JSON.stringify(trimmedArr));
+                                
+                                fetchNotifications();
+                              } catch (err) {
+                                console.error("Failed to mark all as read", err);
+                              }
+                            }}
+                            className="text-[9px] font-bold text-gray-500 hover:text-[#061E8A] uppercase"
+                          >
+                            Mark All Read
+                          </button>
+                        )}
+                        {notifications.length > 0 && (
+                          <span className="text-[9px] font-black text-blue-500 bg-blue-50 px-2 py-0.5 rounded uppercase">
+                            {notifications.length} Active
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="max-h-64 overflow-y-auto divide-y divide-gray-50">
@@ -525,10 +553,10 @@ const Navbar = () => {
                             className="p-4 hover:bg-blue-50/30 transition-colors cursor-pointer flex gap-3 items-start"
                           >
                             <div className={`w-1 h-8 rounded-full flex-shrink-0 mt-0.5 ${notif.priority === 'critical'
-                                ? 'bg-red-500'
-                                : notif.priority === 'warning'
-                                  ? 'bg-orange-400'
-                                  : 'bg-blue-500'
+                              ? 'bg-red-500'
+                              : notif.priority === 'warning'
+                                ? 'bg-orange-400'
+                                : 'bg-blue-500'
                               }`}></div>
 
                             <div className="flex-1 min-w-0">

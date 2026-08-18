@@ -95,9 +95,25 @@ public class UserRegistrationController {
     try {
       String status = payload.get("status");
       String role = payload.get("role");
-      if (status == null || role == null) {
-        throw new IllegalArgumentException("Status and role are required");
+
+      // Normalize role aliases
+      if (role != null) {
+        switch (role.trim()) {
+          case "Lab Tech", "LabTechnician", "LAB_TECHNICIAN" -> role = "Lab Technician";
+          case "DOCTOR" -> role = "Doctor";
+          case "NURSE" -> role = "Nurse";
+          case "PHARMACIST" -> role = "Pharmacist";
+          case "RECEPTIONIST" -> role = "Receptionist";
+        }
       }
+
+      if (status == null || status.isBlank()) {
+        throw new IllegalArgumentException("Status is required");
+      }
+      if (role == null || role.isBlank()) {
+        throw new IllegalArgumentException("Role is required");
+      }
+
       Map<String, Object> result = registrationService.updateUserStatus(id, role, status);
       return ResponseEntity.ok(result);
     } catch (IllegalArgumentException e) {

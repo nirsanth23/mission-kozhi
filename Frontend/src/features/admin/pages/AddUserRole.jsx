@@ -3,6 +3,7 @@ import { UserPlus, Upload, X, CheckCircle2, Loader2, ChevronRight } from "lucide
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import * as adminService from "../../../services/adminService";
+import Swal from 'sweetalert2';
 
 const AddUserRole = () => {
   const navigate = useNavigate();
@@ -207,7 +208,7 @@ const AddUserRole = () => {
       }));
     } catch (err) {
       console.error("Upload failed", err);
-      HospitalAlert.fire({
+      Swal.fire({
         icon: 'error',
         title: 'Upload Error',
         text: 'File size too large or invalid format',
@@ -272,7 +273,7 @@ const AddUserRole = () => {
       setOtpState(prev => ({ ...prev, sent: true, code: "" }));
       setResendTimer(60);
       setExpiryTimer(300);
-      HospitalAlert.fire({
+      Swal.fire({
         icon: 'success',
         title: 'OTP Sent',
         text: 'Check your email for code',

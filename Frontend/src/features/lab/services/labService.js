@@ -4,21 +4,21 @@ const labAxios = axios.create();
 
 // ─── Local response interceptor ────────────────────────────────────────────
 labAxios.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const status = error.response?.status;
-    if (status === 401) {
-      // Session expired — clear storage and redirect to login
-      localStorage.removeItem('hms_session');
-      sessionStorage.removeItem('hms_session');
-      window.location.href = '/login';
-    } else if (status === 403) {
-      console.warn('Access denied (403):', error.config?.url);
-    } else if (status >= 500) {
-      console.error('Server error:', error.response?.data?.message || error.message);
+    (response) => response,
+    (error) => {
+        const status = error.response?.status;
+        if (status === 401) {
+            // Session expired — clear storage and redirect to login
+            localStorage.removeItem('hms_session');
+            sessionStorage.removeItem('hms_session');
+            window.location.href = '/login';
+        } else if (status === 403) {
+            console.warn('Access denied (403):', error.config?.url);
+        } else if (status >= 500) {
+            console.error('Server error:', error.response?.data?.message || error.message);
+        }
+        return Promise.reject(error);
     }
-    return Promise.reject(error);
-  }
 );
 
 const API_BASE = "/api/lab";
@@ -298,8 +298,8 @@ export const getLabDraft = async (id) => {
 };
 
 export const getResultForValidation = async (itemId) => {
-  const response = await labAxios.get(`${API_BASE}/requests/${itemId}/result`, { headers: getAuthHeaders() });
-  return response.data;
+    const response = await labAxios.get(`${API_BASE}/requests/${itemId}/result`, { headers: getAuthHeaders() });
+    return response.data;
 };
 
 // Get all tests pending peer validation (excludes own submissions)
@@ -345,44 +345,44 @@ export const getMySignature = async () => {
 // ─── Messaging ───────────────────────────────────────────────────────────────
 
 export const getInbox = async () => {
-  const res = await labAxios.get(`${API_BASE}/messages/inbox`, { headers: getAuthHeaders() });
-  return res.data;
+    const res = await labAxios.get(`${API_BASE}/messages/inbox`, { headers: getAuthHeaders() });
+    return res.data;
 };
 
 export const getSentMessages = async () => {
-  const res = await labAxios.get(`${API_BASE}/messages/sent`, { headers: getAuthHeaders() });
-  return res.data;
+    const res = await labAxios.get(`${API_BASE}/messages/sent`, { headers: getAuthHeaders() });
+    return res.data;
 };
 
 export const getUnreadMessageCount = async () => {
-  try {
-    const response = await labAxios.get(`${API_BASE}/messages/unread-count`, { headers: getAuthHeaders() });
-    return response.data;
-  } catch (e) {
-    return { count: 0 };
-  }
+    try {
+        const response = await labAxios.get(`${API_BASE}/messages/unread-count`, { headers: getAuthHeaders() });
+        return response.data;
+    } catch (e) {
+        return { count: 0 };
+    }
 };
 
 export const getMessageById = async (id) => {
-  const res = await labAxios.get(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
-  return res.data;
+    const res = await labAxios.get(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
+    return res.data;
 };
 
 export const getMessageThread = async (parentId) => {
-  const res = await labAxios.get(`${API_BASE}/messages/thread/${parentId}`, { headers: getAuthHeaders() });
-  return res.data;
+    const res = await labAxios.get(`${API_BASE}/messages/thread/${parentId}`, { headers: getAuthHeaders() });
+    return res.data;
 };
 
 export const sendMessage = async (payload) => {
-  const res = await labAxios.post(`${API_BASE}/messages/send`, payload, { headers: getAuthHeaders() });
-  return res.data;
+    const res = await labAxios.post(`${API_BASE}/messages/send`, payload, { headers: getAuthHeaders() });
+    return res.data;
 };
 
 export const deleteMessage = async (id) => {
-  await labAxios.delete(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
+    await labAxios.delete(`${API_BASE}/messages/${id}`, { headers: getAuthHeaders() });
 };
 
 export const getColleagues = async () => {
-  const res = await labAxios.get(`${API_BASE}/messages/colleagues`, { headers: getAuthHeaders() });
-  return res.data;
+    const res = await labAxios.get(`${API_BASE}/messages/colleagues`, { headers: getAuthHeaders() });
+    return res.data;
 };
