@@ -33,8 +33,14 @@ import {
   HeartPulse,
   Clock,
   CreditCard,
-  CalendarDays
+  CalendarDays,
+  FileDown,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import "jspdf-autotable";
+import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "sweetalert2";
 
 export default function PatientRegistration() {
@@ -51,6 +57,12 @@ export default function PatientRegistration() {
   const [registeredPatientsModalOpen, setRegisteredPatientsModalOpen] = useState(false);
   const [registeredPatientsList, setRegisteredPatientsList] = useState([]);
   const [regSearchQuery, setRegSearchQuery] = useState("");
+  const [regCurrentPage, setRegCurrentPage] = useState(1);
+  const [regRowsPerPage, setRegRowsPerPage] = useState(10);
+
+  useEffect(() => {
+    setRegCurrentPage(1);
+  }, [regSearchQuery, registeredPatientsModalOpen]);
 
   const fetchNextOpdAppointmentNo = async () => {
     try {
@@ -354,6 +366,13 @@ export default function PatientRegistration() {
     });
   }, [registeredPatientsList, regSearchQuery]);
 
+  const totalRegPages = Math.ceil(filteredRegisteredPatients.length / regRowsPerPage) || 1;
+
+  const paginatedRegisteredPatients = useMemo(() => {
+    const start = (regCurrentPage - 1) * regRowsPerPage;
+    return filteredRegisteredPatients.slice(start, start + regRowsPerPage);
+  }, [filteredRegisteredPatients, regCurrentPage, regRowsPerPage]);
+
 
 
   // Form State
@@ -568,6 +587,9 @@ export default function PatientRegistration() {
           return;
         }
       }
+    } else if (name === "fullName" || name === "emergencyName") {
+      let clean = value.replace(/[0-9]/g, "");
+      setForm(p => ({ ...p, [name]: clean }));
     } else if (name === "phoneNumber" || name === "emergencyPhone") {
       let clean = value.replace(/\D/g, "");
       if (clean.length > 10) clean = clean.substring(0, 10);
@@ -1045,6 +1067,96 @@ export default function PatientRegistration() {
     } finally {
       setIsSavingOpdAppt(false);
     }
+  };
+
+  const handlePrintOpdInvoice = (data) => {
+    const pName = data?.patientName || form?.fullName?.trim() || "Patient";
+    const pId = data?.patientId || nextPatientId || "HMS-PAT-001";
+    const apptNo = data?.appointmentNo || "1";
+    const purpose = data?.purpose || "General OPD Checkup";
+    const totalAmt = parseFloat(data?.totalAmount) || 2000.00;
+    const pMethod = data?.paymentMethod || "Cash";
+    const pStatus = data?.paymentStatus || "Paid";
+    const todayStr = new Date().toISOString().split("T")[0];
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    // Header
+    if (hospitalLogo) {
+      try { doc.addImage(hospitalLogo, 'PNG', 14, 15, 30, 30); } catch(e){}
+    }
+    doc.setFontSize(22);
+    doc.setTextColor(30, 58, 138);
+    doc.text("Healing Nest Care", 50, 25);
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text("123 Health Avenue, Medical District", 50, 32);
+    doc.text("Phone: +1 234 567 8900 | Email: contact@healingnest.com", 50, 38);
+
+    // Invoice Title
+    doc.setFontSize(16);
+    doc.setTextColor(15, 23, 42);
+    doc.text("PAYMENT INVOICE", pageWidth - 14, 25, { align: 'right' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${todayStr}`, pageWidth - 14, 32, { align: 'right' });
+
+    // Large Appointment Number
+    doc.setFontSize(18);
+    doc.setTextColor(30, 58, 138);
+    doc.text(`OPD No: #${apptNo}`, pageWidth - 14, 42, { align: 'right' });
+
+    doc.line(14, 50, pageWidth - 14, 50);
+
+    // Patient Details
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Billed To:", 14, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Patient Name: ${pName}`, 14, 66);
+    doc.text(`Patient ID: ${pId}`, 14, 72);
+
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Appointment Details:", pageWidth / 2, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Department: OPD (Outpatient Department)`, pageWidth / 2, 66);
+    doc.text(`Purpose of Visit: ${purpose}`, pageWidth / 2, 72);
+    doc.text(`Time: ${timeStr}`, pageWidth / 2, 78);
+
+    // Payment Details Table
+    const consultationFee = (totalAmt * 0.75).toFixed(2);
+    const serviceFee = (totalAmt * 0.25).toFixed(2);
+
+    doc.autoTable({
+      startY: 90,
+      head: [['Description', 'Amount (LKR)']],
+      body: [
+        ['OPD Consultation Fee', consultationFee],
+        ['Hospital Facility & Service Fee', serviceFee],
+      ],
+      foot: [['Total Amount', totalAmt.toFixed(2)]],
+      theme: 'grid',
+      headStyles: { fillColor: [30, 58, 138] },
+      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
+    });
+
+    // Footer details
+    const finalY = doc.lastAutoTable.finalY + 20;
+    doc.setFontSize(10);
+    doc.text(`Payment Method: ${pMethod}`, 14, finalY);
+    doc.text(`Payment Status: ${pStatus.toUpperCase()}`, 14, finalY + 6);
+
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Thank you for choosing Healing Nest Care.", pageWidth / 2, 280, { align: 'center' });
+
+    doc.save(`OPD_Invoice_${pName.replace(/\s+/g, '_')}_#${apptNo}.pdf`);
   };
 
   const handleCreateAppointment = () => {
@@ -1597,7 +1709,7 @@ export default function PatientRegistration() {
                   <input
                     type="text"
                     readOnly
-                    value={opdAppointmentForm.appointmentNo ? `#${opdAppointmentForm.appointmentNo}` : "#1"}
+                    value={opdAppointmentForm.appointmentNo || "1"}
                     className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed"
                   />
                 </div>
@@ -1611,7 +1723,6 @@ export default function PatientRegistration() {
                     type="text"
                     value={opdAppointmentForm.purpose}
                     onChange={(e) => setOpdAppointmentForm(prev => ({ ...prev, purpose: e.target.value }))}
-                    placeholder="Enter purpose of visit (e.g. General OPD Checkup, Fever)"
                     className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
@@ -1664,10 +1775,12 @@ export default function PatientRegistration() {
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 mt-6">
                 <button
                   type="button"
-                  onClick={() => setOpdModalOpen(false)}
-                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors cursor-pointer"
+                  onClick={() => handlePrintOpdInvoice(opdAppointmentForm)}
+                  disabled={opdAppointmentForm.paymentStatus !== "Paid"}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[#061E8A] bg-[#EFF6FF] text-[#061E8A] hover:bg-[#DBEAFE] font-bold text-sm transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  Cancel
+                  <FileDown size={16} />
+                  <span>Print Invoice</span>
                 </button>
                 <button
                   type="submit"
@@ -1680,7 +1793,7 @@ export default function PatientRegistration() {
                       <span>Loading...</span>
                     </>
                   ) : (
-                    <span>Save OPD Appointment</span>
+                    <span>Save</span>
                   )}
                 </button>
               </div>
@@ -1848,29 +1961,40 @@ export default function PatientRegistration() {
                 </div>
               </div>
 
-              {/* Search Bar */}
-              <div className="relative min-w-[300px]">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  value={regSearchQuery}
-                  onChange={(e) => setRegSearchQuery(e.target.value)}
-                  placeholder="Search by Patient Name, ID, Phone..."
-                  className="w-full h-10 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A] transition-all"
-                />
-                {regSearchQuery && (
-                  <button
-                    onClick={() => setRegSearchQuery("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
+              <div className="flex items-center gap-3">
+                {/* Search Bar */}
+                <div className="relative min-w-[280px]">
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={regSearchQuery}
+                    onChange={(e) => setRegSearchQuery(e.target.value)}
+                    placeholder="Search by Patient Name, ID, Phone..."
+                    className="w-full h-10 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A] transition-all"
+                  />
+                  {regSearchQuery && (
+                    <button
+                      onClick={() => setRegSearchQuery("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Close 'X' Button in Top Right Corner */}
+                <button
+                  onClick={() => setRegisteredPatientsModalOpen(false)}
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 transition cursor-pointer"
+                  title="Close"
+                >
+                  <X size={18} />
+                </button>
               </div>
             </div>
 
             {/* Registered Patients Table */}
-            <div className="overflow-y-auto flex-1 my-3 border border-slate-200 rounded-xl max-h-[520px]">
+            <div className="overflow-x-auto flex-1 my-3 border border-slate-200 rounded-xl">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-50 z-10">
                   <tr className="h-[40px]">
@@ -1883,14 +2007,14 @@ export default function PatientRegistration() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
-                  {filteredRegisteredPatients.length === 0 ? (
+                  {paginatedRegisteredPatients.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-slate-400 font-medium">
                         No registered patients found.
                       </td>
                     </tr>
                   ) : (
-                    filteredRegisteredPatients.map((patient, idx) => {
+                    paginatedRegisteredPatients.map((patient, idx) => {
                       const pId = patient.patientId || patient.nic || `HMS-PAT-${patient.id || idx+1}`;
                       const pName = patient.name || "—";
                       const contact = patient.mobileNumber || patient.phoneNumber || patient.emergencyContact || "—";
@@ -1991,15 +2115,56 @@ export default function PatientRegistration() {
               </table>
             </div>
 
-            {/* Modal Footer */}
-            <div className="flex items-center justify-end pt-3 border-t border-slate-100 shrink-0">
-              <button
-                onClick={() => setRegisteredPatientsModalOpen(false)}
-                className="px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-lg transition"
-              >
-                Close
-              </button>
-            </div>
+            {/* Pagination Footer matching Pharmacy Inventory */}
+            {filteredRegisteredPatients.length > 0 && (
+              <div className="px-4 py-2.5 flex flex-col sm:flex-row justify-between items-center bg-slate-50/50 gap-4 border border-slate-200 rounded-xl shrink-0">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  SHOWING {(regCurrentPage - 1) * regRowsPerPage + 1} TO {Math.min(regCurrentPage * regRowsPerPage, filteredRegisteredPatients.length)} OF {filteredRegisteredPatients.length} ITEMS
+                </span>
+                <div className="flex items-center gap-6">
+                  <div className="flex items-center gap-1">
+                    <button 
+                      disabled={regCurrentPage === 1} 
+                      onClick={() => setRegCurrentPage((p) => Math.max(p - 1, 1))} 
+                      className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm hover:bg-slate-50 transition cursor-pointer"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    {Array.from({ length: totalRegPages }, (_, i) => i + 1).map((page) => (
+                      <button 
+                        key={page} 
+                        onClick={() => setRegCurrentPage(page)} 
+                        className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all cursor-pointer ${
+                          regCurrentPage === page ? "bg-[#061E8A] text-white shadow-sm" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button 
+                      disabled={regCurrentPage === totalRegPages} 
+                      onClick={() => setRegCurrentPage((p) => Math.min(p + 1, totalRegPages))} 
+                      className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm hover:bg-slate-50 transition cursor-pointer"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                    <span>ROWS:</span>
+                    <select 
+                      value={regRowsPerPage} 
+                      onChange={(e) => { setRegRowsPerPage(Number(e.target.value)); setRegCurrentPage(1); }} 
+                      className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm cursor-pointer"
+                    >
+                      <option value={5}>5</option>
+                      <option value={10}>10</option>
+                      <option value={20}>20</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

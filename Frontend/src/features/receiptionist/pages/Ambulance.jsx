@@ -375,7 +375,7 @@ export default function Ambulance() {
                 <input
                   type="text"
                   value={patientName}
-                  onChange={e => setPatientName(e.target.value)}
+                  onChange={e => setPatientName(e.target.value.replace(/[0-9]/g, ""))}
                   placeholder="Enter patient name..."
                   className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] px-3 text-[14px] outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all"
                   required

@@ -444,9 +444,8 @@ export default function AppointmentScheduling() {
   const currentFee = useMemo(() => {
     if (!doctorConfig) return "2,000.00";
     if (consultationType === "Follow-up") return doctorConfig.followUpFee?.toFixed(2) || "1,000.00";
-    if (priority === "High") return doctorConfig.emergencyFee?.toFixed(2) || "3,000.00";
     return doctorConfig.consultationFee?.toFixed(2) || "2,000.00";
-  }, [doctorConfig, consultationType, priority]);
+  }, [doctorConfig, consultationType]);
 
   const handleConfirm = async () => {
     if (!selectedPatient || !selectedDoctor || !selectedTime) {
@@ -563,18 +562,17 @@ export default function AppointmentScheduling() {
           <div className="relative">
             <div className={`flex items-center gap-2 bg-white border ${showPatientResults ? 'border-[#061E8A]/20' : 'border-gray-200'} rounded-lg p-[10px] shadow-sm transition h-[62px]`}>
               <Search size={22} className="text-gray-400 shrink-0 self-center" />
-              <textarea 
-                placeholder="MRN, Name or Phone number"
-                className="flex-1 text-[14px] outline-none bg-transparent text-[#6B7280] placeholder:text-[#6B7280] font-['Inter',sans-serif] font-normal resize-none leading-[17px] h-[34px] overflow-hidden py-[1px]"
+              <input 
+                type="text"
+                placeholder="Patient Name or ID"
+                className="flex-1 text-[14px] outline-none bg-transparent text-[#0F172A] placeholder:text-[#6B7280] font-['Inter',sans-serif] font-normal leading-normal h-full"
                 value={patientSearch}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/\n/g, '');
-                  setPatientSearch(val);
+                  setPatientSearch(e.target.value);
                   setShowPatientResults(true);
                   if (selectedPatient) setSelectedPatient(null);
                 }}
                 onFocus={() => setShowPatientResults(true)}
-                rows={2}
               />
             </div>
 

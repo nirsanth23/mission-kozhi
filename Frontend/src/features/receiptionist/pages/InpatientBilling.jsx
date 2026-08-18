@@ -1,5 +1,8 @@
 import React, { useState } from "react";
-import { Search, ListFilter, Eye, X } from "lucide-react";
+import { Search, ListFilter, Eye, X, FileDown } from "lucide-react";
+import { jsPDF } from "jspdf";
+import "jspdf-autotable";
+import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
 
@@ -51,6 +54,134 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handlePrintInvoice = () => {
+    if (!selectedInvoice) return;
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const now = new Date();
+    const todayStr = now.toISOString().split("T")[0];
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    // Header
+    if (hospitalLogo) {
+      try { doc.addImage(hospitalLogo, 'PNG', 14, 15, 30, 30); } catch(e){}
+    }
+    doc.setFontSize(22);
+    doc.setTextColor(30, 58, 138);
+    doc.text("Healing Nest Care", 50, 25);
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text("123 Health Avenue, Medical District", 50, 32);
+    doc.text("Phone: +1 234 567 8900 | Email: contact@healingnest.com", 50, 38);
+
+    // Invoice Title
+    doc.setFontSize(16);
+    doc.setTextColor(15, 23, 42);
+    doc.text("INPATIENT PAYMENT INVOICE", pageWidth - 14, 25, { align: 'right' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${todayStr}`, pageWidth - 14, 32, { align: 'right' });
+
+    // Invoice Number
+    doc.setFontSize(16);
+    doc.setTextColor(30, 58, 138);
+    doc.text(`Invoice ID: ${selectedInvoice.invoiceId || selectedInvoice.id}`, pageWidth - 14, 42, { align: 'right' });
+
+    doc.line(14, 50, pageWidth - 14, 50);
+
+    // Patient & Inpatient Details
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Billed To:", 14, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Patient Name: ${selectedInvoice.patientName || "—"}`, 14, 66);
+    doc.text(`Patient ID: ${selectedInvoice.patientCode || selectedInvoice.patientId || selectedInvoice.patientRef || "—"}`, 14, 72);
+
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Admission Details:", pageWidth / 2, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Admit Date: ${selectedInvoice.admitDate || "—"}`, pageWidth / 2, 66);
+    doc.text(`Discharge Date: ${selectedInvoice.dischargeDate || "—"}`, pageWidth / 2, 72);
+    const docIncharge = selectedInvoice.doctorIncharge ? (selectedInvoice.doctorIncharge.startsWith("Dr.") ? selectedInvoice.doctorIncharge : "Dr. " + selectedInvoice.doctorIncharge) : "Specialist Consultant";
+    doc.text(`Doctor In-Charge: ${docIncharge}`, pageWidth / 2, 78);
+    doc.text(`Time: ${timeStr}`, pageWidth / 2, 84);
+
+    // 1. Room Charges parsing
+    let parsedRoom = [];
+    try {
+      if (selectedInvoice.roomChargesJson) {
+        parsedRoom = JSON.parse(selectedInvoice.roomChargesJson);
+      }
+    } catch (e) {}
+    if (!parsedRoom || parsedRoom.length === 0) {
+      const roomName = selectedInvoice.ward?.toUpperCase().includes("ICU") ? "ICU Room" : "General Ward Room";
+      const days = 1;
+      const chargePerDay = roomName === "ICU Room" ? 10000 : 5000;
+      parsedRoom = [{ roomName, chargePerDay, daysStayed: days, total: chargePerDay * days }];
+    }
+
+    // 2. Nurse Services parsing
+    let parsedNurse = [];
+    try {
+      if (selectedInvoice.nursingChargesJson) {
+        parsedNurse = JSON.parse(selectedInvoice.nursingChargesJson);
+      }
+    } catch (e) {}
+
+    // Table rows
+    const tableBody = [];
+    let grandTotal = 0;
+
+    // Add Room Charges
+    parsedRoom.forEach(r => {
+      const isOT = (r.roomName || "").toLowerCase().includes("operation theater") || (r.roomName || "").toLowerCase().includes("operation theatre");
+      const name = `${r.roomName || "Ward Room"}${isOT ? "" : ` (x ${r.daysStayed || 1} day(s))`}`;
+      const qty = String(r.daysStayed || 1);
+      const unitRate = Number(r.chargePerDay || r.total || 0).toFixed(2);
+      const total = Number(r.total || 0);
+      grandTotal += total;
+      tableBody.push([name, qty, unitRate, total.toFixed(2)]);
+    });
+
+    // Add Nurse Services
+    parsedNurse.forEach(n => {
+      const name = `${n.serviceName || "Nurse Service"}${n.nurseName ? ` (${n.nurseName})` : ""}`;
+      const qty = String(n.quantity || 1);
+      const unitPrice = Number(n.unitPrice || 0).toFixed(2);
+      const total = Number(n.totalAmount || (n.quantity || 1) * (n.unitPrice || 0));
+      grandTotal += total;
+      tableBody.push([name, qty, unitPrice, total.toFixed(2)]);
+    });
+
+    if (selectedInvoice.totalAmount && Number(selectedInvoice.totalAmount) > 0) {
+      grandTotal = Number(selectedInvoice.totalAmount);
+    }
+
+    doc.autoTable({
+      startY: 94,
+      head: [['Charge Description', 'Qty / Days', 'Rate (Rs.)', 'Total (Rs.)']],
+      body: tableBody,
+      foot: [['Total Amount', '', '', grandTotal.toFixed(2)]],
+      theme: 'grid',
+      headStyles: { fillColor: [30, 58, 138] },
+      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
+    });
+
+    const finalY = doc.lastAutoTable.finalY + 20;
+    doc.setFontSize(10);
+    doc.text(`Payment Method: ${paymentMethod || selectedInvoice.paymentMethod || "Cash"}`, 14, finalY);
+    doc.text(`Payment Status: ${statusChoice.toUpperCase()}`, 14, finalY + 6);
+
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Thank you for choosing Healing Nest Care.", pageWidth / 2, 280, { align: 'center' });
+
+    doc.save(`Inpatient_Invoice_${(selectedInvoice.patientName || "Patient").replace(/\s+/g, '_')}_${selectedInvoice.invoiceId || selectedInvoice.id}.pdf`);
   };
 
   const displayTransactions = transactions || [];
@@ -427,17 +558,21 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
             </div>
             <div className="bg-gray-50 border-t border-gray-100 p-4 flex justify-end gap-3">
               <button 
-                onClick={() => setIsViewModalOpen(false)}
-                className="px-5 py-2 bg-white border border-gray-300 rounded-lg text-sm font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+                type="button"
+                onClick={handlePrintInvoice}
+                disabled={statusChoice !== "Paid"}
+                className="flex items-center gap-2 px-5 py-2 rounded-lg border border-[#061E8A] bg-[#EFF6FF] text-[#061E8A] hover:bg-[#DBEAFE] font-bold text-sm transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Close
+                <FileDown size={16} />
+                <span>Print Invoice</span>
               </button>
               <button 
+                type="button"
                 onClick={handleSavePaymentStatus}
                 disabled={isSubmitting}
                 className="px-5 py-2 bg-[#001261] rounded-lg text-sm font-bold text-white hover:opacity-90 transition disabled:bg-slate-400 cursor-pointer flex items-center gap-2"
               >
-                {isSubmitting ? "Saving..." : "Save Payment"}
+                {isSubmitting ? "Saving..." : "Save"}
               </button>
             </div>
           </div>
