@@ -25,13 +25,42 @@ public class ConsultationRoomController {
     }
 
     @GetMapping
-    public ResponseEntity<?> getAllRooms() {
+    public ResponseEntity<?> getAllRooms(@RequestParam(required = false) String status) {
         List<ConsultationRoom> rooms = roomRepository.findAll();
         List<DoctorDutyConsultation> duties = dutyRepository.findAll();
 
         List<Map<String, Object>> response = new ArrayList<>();
 
         for (ConsultationRoom room : rooms) {
+            // Determine computed status for this room
+            String assignedDoctor = null;
+            for (DoctorDutyConsultation d : duties) {
+                if (room.getRoomNumber().equals(d.getAssignedRoom())) {
+                    assignedDoctor = d.getDoctorName();
+                    break;
+                }
+            }
+
+            String computedStatus;
+            if (room.getDoctorId() != null || assignedDoctor != null) {
+                computedStatus = "Occupied";
+            } else if ("Inactive".equalsIgnoreCase(room.getStatus())) {
+                computedStatus = "Inactive";
+            } else {
+                computedStatus = "Available";
+            }
+
+            // Apply optional status filter (operational consumers may request Active rooms only)
+            if (status != null && !status.isEmpty()) {
+                // "Active" filter: include Available and Occupied rooms but NOT Inactive
+                if ("Active".equalsIgnoreCase(status)) {
+                    if ("Inactive".equalsIgnoreCase(computedStatus)) continue;
+                } else {
+                    // Exact match filter
+                    if (!status.equalsIgnoreCase(computedStatus)) continue;
+                }
+            }
+
             Map<String, Object> roomData = new LinkedHashMap<>();
             roomData.put("id", room.getId());
             String rNum = room.getRoomNumber() != null ? room.getRoomNumber().trim() : "";
@@ -42,25 +71,11 @@ public class ConsultationRoomController {
             roomData.put("doctorId", room.getDoctorId());
             roomData.put("doctorName", room.getDoctorName() != null ? room.getDoctorName() : "Unassigned");
             roomData.put("departmentId", room.getDepartmentId());
-
-            String assignedDoctor = null;
-            for (DoctorDutyConsultation d : duties) {
-                if (room.getRoomNumber().equals(d.getAssignedRoom())) {
-                    assignedDoctor = d.getDoctorName();
-                    break;
-                }
-            }
-
-            if (room.getDoctorId() != null || assignedDoctor != null) {
-                roomData.put("status", "Occupied");
-                if (room.getDoctorId() == null && assignedDoctor != null) {
-                    roomData.put("assignedDoctor", assignedDoctor);
-                } else {
-                    roomData.put("assignedDoctor", room.getDoctorName());
-                }
+            roomData.put("status", computedStatus);
+            if (room.getDoctorId() == null && assignedDoctor != null) {
+                roomData.put("assignedDoctor", assignedDoctor);
             } else {
-                roomData.put("status", "Available");
-                roomData.put("assignedDoctor", null);
+                roomData.put("assignedDoctor", room.getDoctorName());
             }
 
             response.add(roomData);
@@ -68,6 +83,7 @@ public class ConsultationRoomController {
 
         return ResponseEntity.ok(response);
     }
+
 
     @PostMapping
     public ResponseEntity<?> createRoom(@RequestBody Map<String, String> payload) {
@@ -121,11 +137,21 @@ public class ConsultationRoomController {
             boolean isOccupied = duties.stream().anyMatch(d -> room.getRoomNumber().equals(d.getAssignedRoom()));
             
             if (isOccupied || room.getDoctorId() != null) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Cannot delete an occupied room"));
+                return ResponseEntity.badRequest().body(Map.of("message", "Cannot deactivate an occupied room"));
             }
 
-            roomRepository.delete(room);
-            return ResponseEntity.ok().body(Map.of("message", "Room deleted successfully"));
+            room.setStatus("Inactive");
+            roomRepository.save(room);
+            return ResponseEntity.ok().body(Map.of("message", "Room deactivated successfully"));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/{id}/reactivate")
+    public ResponseEntity<?> reactivateRoom(@PathVariable Long id) {
+        return roomRepository.findById(id).map(room -> {
+            room.setStatus("Active");
+            roomRepository.save(room);
+            return ResponseEntity.ok().body(Map.of("message", "Room reactivated successfully"));
         }).orElse(ResponseEntity.notFound().build());
     }
 }

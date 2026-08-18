@@ -1,7 +1,7 @@
 import React from "react";
-import { Layout, Plus, Trash2 } from "lucide-react";
+import { Layout, Plus, Trash2, RotateCcw } from "lucide-react";
 
-const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWardModal, handleDeleteWard, titleOverride, addBtnOverride, onAddClick }) => {
+const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWardModal, handleDeleteWard, handleReactivateWard, titleOverride, addBtnOverride, onAddClick }) => {
   return (
     <div className="w-80 flex flex-col gap-4 overflow-hidden">
       <div className="flex items-center justify-between">
@@ -36,18 +36,35 @@ const WardSidebar = ({ wards, beds, selectedWard, setSelectedWard, setShowAddWar
             >
               <div className="flex justify-between items-start">
                 <div>
-                  <h3 className="font-bold text-xs text-slate-800">{ward.name}</h3>
+                  <h3 className="font-bold text-xs text-slate-800 flex items-center gap-1.5">
+                    {ward.name}
+                    {ward.status === 'Inactive' && <span className="text-[9px] bg-slate-200 text-slate-500 px-1.5 py-0.5 rounded-sm font-bold uppercase tracking-wider">Inactive</span>}
+                  </h3>
                   <p className="text-[11px] text-slate-500 font-medium mt-0.5">{ward.category} • Floor {ward.floor}</p>
                 </div>
-                <button 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDeleteWard(ward.realId, ward.name, ward.isDepartment);
-                  }}
-                  className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
-                >
-                  <Trash2 size={14} />
-                </button>
+                {ward.status === 'Inactive' ? (
+                   <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if(handleReactivateWard) handleReactivateWard(ward.realId, ward.name, ward.isDepartment);
+                    }}
+                    className="p-1.5 text-slate-300 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
+                    title="Reactivate"
+                  >
+                    <RotateCcw size={14} />
+                  </button>
+                ) : (
+                   <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteWard(ward.realId, ward.name, ward.isDepartment);
+                    }}
+                    className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
+                    title="Deactivate"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
               <div className="mt-3 flex items-center gap-2">
                 <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">

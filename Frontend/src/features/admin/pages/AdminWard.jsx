@@ -17,7 +17,7 @@ import AdminConfirmModal from "../components/AdminConfirmModal";
 import toast from "react-hot-toast";
 
 // Services
-import { getAllBeds, getAllWards, createWard, createBed, deleteWard, getNextRoomNumber } from "../../../services/adminService";
+import { getAllBeds, getAllWards, createWard, createBed, deleteWard, reactivateWard, reactivateBed, getNextRoomNumber } from "../../../services/adminService";
 import Swal from 'sweetalert2';
 
 const AdminWard = () => {
@@ -37,6 +37,8 @@ const AdminWard = () => {
   const [showAddBedModal, setShowAddBedModal] = useState(false);
   const [deleteRoomTarget, setDeleteRoomTarget] = useState(null);
   const [deleteWardTarget, setDeleteWardTarget] = useState(null);
+  const [reactivateWardTarget, setReactivateWardTarget] = useState(null);
+  const [reactivateRoomTarget, setReactivateRoomTarget] = useState(null);
 
   // Forms
   const [newWardForm, setNewWardForm] = useState({
@@ -262,10 +264,10 @@ const AdminWard = () => {
         await deleteWard(id);
       }
       if (selectedArea?.realId === id) setSelectedArea(null);
-      toast.success(`${isDepartment ? 'Department' : entityName} "${name}" deleted successfully`);
+      toast.success(`${isDepartment ? 'Department deleted' : entityName + ' deactivated'} successfully`);
       fetchInitialData();
     } catch (error) {
-      toast.error(`Failed to delete ${isDepartment ? 'Department' : entityName}.`);
+      toast.error(error.response?.data?.message || `Failed to deactivate ${isDepartment ? 'Department' : entityName}.`);
     }
   };
 
@@ -295,10 +297,60 @@ const AdminWard = () => {
       } else {
         await axios.delete(`${API_BASE_URL}/api/admin/beds/${roomId}`, { headers });
       }
-      toast.success(`${roomLabel} deleted successfully`);
+      toast.success(`${roomLabel} deactivated successfully`);
       fetchInitialData();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to delete room. It might be occupied.");
+      toast.error(error.response?.data?.message || "Failed to deactivate room. It might be occupied.");
+    }
+  };
+
+  const handleReactivateWard = (id, name, isDepartment) => {
+    if (isDepartment) return; // Departments not soft-deleted
+    setReactivateWardTarget({ id, name });
+  };
+
+  const executeReactivateWard = async () => {
+    if (!reactivateWardTarget) return;
+    try {
+      await reactivateWard(reactivateWardTarget.id);
+      toast.success(`${entityName} "${reactivateWardTarget.name}" reactivated successfully`);
+      setReactivateWardTarget(null);
+      fetchInitialData();
+    } catch (error) {
+      toast.error(`Failed to reactivate ${entityName}.`);
+    }
+  };
+
+  const handleReactivateRoom = (roomOrId) => {
+    if (roomOrId && typeof roomOrId === "object") {
+      setReactivateRoomTarget(roomOrId);
+    } else {
+      const allRooms = [...beds, ...consultationRooms];
+      const found = allRooms.find(r => r.id === roomOrId);
+      setReactivateRoomTarget(found || { id: roomOrId });
+    }
+  };
+
+  const executeReactivateRoom = async () => {
+    if (!reactivateRoomTarget) return;
+    const roomId = reactivateRoomTarget.id;
+    const roomCategory = reactivateRoomTarget.roomCategory;
+    const roomLabel = reactivateRoomTarget.bedNumber
+      ? (String(reactivateRoomTarget.bedNumber).toLowerCase().startsWith("room") ? reactivateRoomTarget.bedNumber : `Room ${reactivateRoomTarget.bedNumber}`)
+      : roomEntityName;
+    setReactivateRoomTarget(null);
+
+    try {
+      if (roomCategory === "CONSULTATION_ROOM" || (typeof roomId === "string" && roomId.startsWith("consult_"))) {
+        const actualId = String(roomId).replace("consult_", "");
+        await axios.put(`${API_BASE_URL}/api/admin/consultation-rooms/${actualId}/reactivate`, {}, { headers });
+      } else {
+        await reactivateBed(roomId);
+      }
+      toast.success(`${roomLabel} reactivated successfully`);
+      fetchInitialData();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to reactivate room.");
     }
   };
 
@@ -456,6 +508,7 @@ const AdminWard = () => {
           setSelectedWard={setSelectedArea} 
           setShowAddWardModal={setShowAddWardModal} 
           handleDeleteWard={handleDeleteWard}
+          handleReactivateWard={handleReactivateWard}
           titleOverride={isRoomBased ? "Departments" : `${entityName}s`}
           addBtnOverride={isRoomBased ? addActionName : addActionName}
           onAddClick={isRoomBased ? handleOpenAddRoomModal : null}
@@ -478,6 +531,7 @@ const AdminWard = () => {
                     key={room.id} 
                     room={room} 
                     onDelete={handleDeleteRoom}
+                    onReactivate={handleReactivateRoom}
                   />
                 ))}
             </div>
@@ -592,9 +646,9 @@ const AdminWard = () => {
       {/* Delete Room Confirmation Modal */}
       <AdminConfirmModal
         open={!!deleteRoomTarget}
-        title={`Delete ${deleteRoomTarget?.bedNumber ? (String(deleteRoomTarget.bedNumber).toLowerCase().startsWith('room') ? deleteRoomTarget.bedNumber : `Room ${deleteRoomTarget.bedNumber}`) : roomEntityName}`}
-        message={`Are you sure you want to delete ${deleteRoomTarget?.bedNumber ? (String(deleteRoomTarget.bedNumber).toLowerCase().startsWith('room') ? deleteRoomTarget.bedNumber : `Room ${deleteRoomTarget.bedNumber}`) : 'this room'}? This action cannot be undone.`}
-        confirmText="Confirm Delete"
+        title={`Deactivate ${deleteRoomTarget?.bedNumber ? (String(deleteRoomTarget.bedNumber).toLowerCase().startsWith('room') ? deleteRoomTarget.bedNumber : `Room ${deleteRoomTarget.bedNumber}`) : roomEntityName}`}
+        message={`Are you sure you want to deactivate ${deleteRoomTarget?.bedNumber ? (String(deleteRoomTarget.bedNumber).toLowerCase().startsWith('room') ? deleteRoomTarget.bedNumber : `Room ${deleteRoomTarget.bedNumber}`) : 'this room'}? It will no longer be available for assignment.`}
+        confirmText="Confirm Deactivate"
         cancelText="Cancel"
         confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
         iconType="danger"
@@ -605,14 +659,40 @@ const AdminWard = () => {
       {/* Delete Ward/Department Confirmation Modal */}
       <AdminConfirmModal
         open={!!deleteWardTarget}
-        title={`Delete ${deleteWardTarget?.isDepartment ? 'Department' : entityName}`}
-        message={`Are you sure you want to permanently delete "${deleteWardTarget?.name}"? All associated rooms and data will be affected.`}
-        confirmText="Confirm Delete"
+        title={`${deleteWardTarget?.isDepartment ? 'Delete Department' : 'Deactivate ' + entityName}`}
+        message={`Are you sure you want to ${deleteWardTarget?.isDepartment ? 'permanently delete' : 'deactivate'} "${deleteWardTarget?.name}"? ${deleteWardTarget?.isDepartment ? 'All associated rooms and data will be affected.' : 'It will no longer accept new admissions.'}`}
+        confirmText={deleteWardTarget?.isDepartment ? 'Confirm Delete' : 'Confirm Deactivate'}
         cancelText="Cancel"
         confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
         iconType="danger"
         onConfirm={executeDeleteWard}
         onCancel={() => setDeleteWardTarget(null)}
+      />
+
+      {/* Reactivate Ward Confirmation Modal */}
+      <AdminConfirmModal
+        open={!!reactivateWardTarget}
+        title={`Reactivate ${entityName}`}
+        message={`Are you sure you want to reactivate "${reactivateWardTarget?.name}"? It will become available for new admissions.`}
+        confirmText="Confirm Reactivate"
+        cancelText="Cancel"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20"
+        iconType="warning"
+        onConfirm={executeReactivateWard}
+        onCancel={() => setReactivateWardTarget(null)}
+      />
+
+      {/* Reactivate Room Confirmation Modal */}
+      <AdminConfirmModal
+        open={!!reactivateRoomTarget}
+        title={`Reactivate ${reactivateRoomTarget?.bedNumber ? (String(reactivateRoomTarget.bedNumber).toLowerCase().startsWith('room') ? reactivateRoomTarget.bedNumber : `Room ${reactivateRoomTarget.bedNumber}`) : roomEntityName}`}
+        message={`Are you sure you want to reactivate this room? It will become available for assignment.`}
+        confirmText="Confirm Reactivate"
+        cancelText="Cancel"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20"
+        iconType="warning"
+        onConfirm={executeReactivateRoom}
+        onCancel={() => setReactivateRoomTarget(null)}
       />
     </div>
   );

@@ -26,6 +26,9 @@ public class ConsultationRoom {
     @Column(name = "department_id")
     private Long departmentId;
 
+    @Column(name = "status", length = 20)
+    private String status = "Active";
+
     public ConsultationRoom() {}
 
     public ConsultationRoom(String roomNumber) {
