@@ -1245,8 +1245,8 @@ public class AdminDutyScheduleService {
             String currentMonth = LocalDate.now().getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
             return Arrays.asList(
                 section("Schedule for the month : " + currentMonth, Arrays.asList(
-                    shift("Morning Shift", "06:00 AM - 06:00 PM"),
-                    shift("Night Shift", "06:00 PM - 06:00 AM")
+                    shift("Morning Shift", "12:00 AM - 12:00 PM"),
+                    shift("Night Shift", "12:00 PM - 12:00 AM")
                 ))
             );
         }
@@ -1472,7 +1472,7 @@ public class AdminDutyScheduleService {
         if (isConsultationNurse) return;
         
         String label = shift.getShiftLabel().trim();
-        if (label.equalsIgnoreCase("Day Shift")) {
+        if (label.equalsIgnoreCase("Day Shift") || label.equalsIgnoreCase("Morning Shift")) {
             shift.setStartTime("12:00 AM");
             shift.setEndTime("12:00 PM");
         } else if (label.equalsIgnoreCase("Night Shift")) {

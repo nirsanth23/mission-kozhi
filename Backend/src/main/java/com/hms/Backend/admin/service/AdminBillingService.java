@@ -40,6 +40,7 @@ public class AdminBillingService {
     private final LabBillingRepository labBillingRepository;
     private final LabTestPaymentRepository labTestPaymentRepository;
     private final NurseServicePaymentRepository nurseServicePaymentRepository;
+    private final com.hms.Backend.receptionist.repository.InpatientBillingRepository inpatientBillingRepository;
 
     public AdminBillingService(AdminInvoiceRepository invoiceRepository,
                                AdminTransactionRepository transactionRepository,
@@ -48,7 +49,8 @@ public class AdminBillingService {
                                ConsultationBillingRepository consultationBillingRepository,
                                LabBillingRepository labBillingRepository,
                                LabTestPaymentRepository labTestPaymentRepository,
-                               NurseServicePaymentRepository nurseServicePaymentRepository) {
+                               NurseServicePaymentRepository nurseServicePaymentRepository,
+                               com.hms.Backend.receptionist.repository.InpatientBillingRepository inpatientBillingRepository) {
         this.invoiceRepository = invoiceRepository;
         this.transactionRepository = transactionRepository;
         this.notificationRepository = notificationRepository;
@@ -57,6 +59,7 @@ public class AdminBillingService {
         this.labBillingRepository = labBillingRepository;
         this.labTestPaymentRepository = labTestPaymentRepository;
         this.nurseServicePaymentRepository = nurseServicePaymentRepository;
+        this.inpatientBillingRepository = inpatientBillingRepository;
     }
 
     public Page<AdminTransactionDto> getRecentTransactions(Pageable pageable) {
@@ -74,17 +77,14 @@ public class AdminBillingService {
         AdminBillingDashboardDto dto = new AdminBillingDashboardDto();
 
         LocalDateTime startOfDay = LocalDateTime.now().withHour(0).withMinute(0).withSecond(0).withNano(0);
-        BigDecimal daily = transactionRepository.sumCompletedPaymentsSince(startOfDay);
-        dto.setDailyCollections(daily != null ? daily.doubleValue() : 0.0);
+        java.time.LocalDate todayDate = java.time.LocalDate.now();
+        BigDecimal daily = BigDecimal.ZERO;
 
-        dto.setInsuranceClaimsCount(invoiceRepository.countInsuranceClaims());
-        dto.setOutstandingInvoicesCount(invoiceRepository.countOutstandingInvoices());
+        dto.setInsuranceClaimsCount(invoiceRepository != null ? invoiceRepository.countInsuranceClaims() : 0);
+        dto.setOutstandingInvoicesCount(invoiceRepository != null ? invoiceRepository.countOutstandingInvoices() : 0);
 
         LocalDateTime twoYearsAgo = startOfDay.minusMonths(24).withDayOfMonth(1);
-        List<AdminTransaction> recentPayments = transactionRepository.findCompletedPaymentsSince(twoYearsAgo);
-
         Map<String, BigDecimal> monthlyRevenue = new LinkedHashMap<>();
-        
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM yyyy");
         for (int i = 0; i < 24; i++) {
             LocalDateTime m = twoYearsAgo.plusMonths(i);
@@ -92,13 +92,104 @@ public class AdminBillingService {
         }
 
         BigDecimal totalRevenue = BigDecimal.ZERO;
-        for (AdminTransaction t : recentPayments) {
-            String month = t.getTransactionDate().format(fmt);
-            if (monthlyRevenue.containsKey(month)) {
-                monthlyRevenue.put(month, monthlyRevenue.get(month).add(t.getAmount()));
-                totalRevenue = totalRevenue.add(t.getAmount());
+
+        // Add Consultation Billing (Receptionist) - ONLY PAID
+        if (consultationBillingRepository != null) {
+            for (com.hms.Backend.receptionist.model.ConsultationBilling cb : consultationBillingRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(cb.getStatus()) || (!"-".equals(cb.getMethod()) && cb.getMethod() != null && !cb.getMethod().trim().isEmpty() && !"pending".equalsIgnoreCase(cb.getStatus()));
+                if (isPaid && cb.getAmount() != null && cb.getAmount() > 0) {
+                    BigDecimal amt = BigDecimal.valueOf(cb.getAmount());
+                    totalRevenue = totalRevenue.add(amt);
+                    if (cb.getDate() != null) {
+                        if (cb.getDate().equals(todayDate)) daily = daily.add(amt);
+                        String m = cb.getDate().format(fmt);
+                        if (monthlyRevenue.containsKey(m)) monthlyRevenue.put(m, monthlyRevenue.get(m).add(amt));
+                    }
+                }
             }
         }
+
+        // Add Inpatient Billing (Receptionist) - ONLY PAID
+        if (inpatientBillingRepository != null) {
+            for (com.hms.Backend.receptionist.model.InpatientBilling ib : inpatientBillingRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(ib.getStatus()) || (ib.getPaidDate() != null && !ib.getPaidDate().trim().isEmpty());
+                if (isPaid && ib.getTotalAmount() != null && ib.getTotalAmount().compareTo(BigDecimal.ZERO) > 0) {
+                    totalRevenue = totalRevenue.add(ib.getTotalAmount());
+                    if (ib.getPaidDate() != null && ib.getPaidDate().contains(todayDate.toString())) {
+                        daily = daily.add(ib.getTotalAmount());
+                    }
+                }
+            }
+        }
+
+        // Add Lab Billing (Receptionist) - ONLY PAID
+        if (labBillingRepository != null) {
+            for (com.hms.Backend.receptionist.model.LabBilling lb : labBillingRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(lb.getStatus()) || (!"-".equals(lb.getMethod()) && lb.getMethod() != null && !lb.getMethod().trim().isEmpty() && !"pending".equalsIgnoreCase(lb.getStatus()));
+                if (isPaid && lb.getAmount() != null && lb.getAmount() > 0) {
+                    BigDecimal amt = BigDecimal.valueOf(lb.getAmount());
+                    totalRevenue = totalRevenue.add(amt);
+                    if (lb.getDate() != null) {
+                        if (lb.getDate().equals(todayDate)) daily = daily.add(amt);
+                        String m = lb.getDate().format(fmt);
+                        if (monthlyRevenue.containsKey(m)) monthlyRevenue.put(m, monthlyRevenue.get(m).add(amt));
+                    }
+                }
+            }
+        }
+
+        // Add Lab Test Payment (Receptionist) - ONLY PAID
+        if (labTestPaymentRepository != null) {
+            for (com.hms.Backend.receptionist.model.LabTestPayment ltp : labTestPaymentRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(ltp.getStatus()) || (!"-".equals(ltp.getMethod()) && ltp.getMethod() != null && !ltp.getMethod().trim().isEmpty() && !"pending".equalsIgnoreCase(ltp.getStatus()));
+                if (isPaid && ltp.getAmount() != null && ltp.getAmount() > 0) {
+                    BigDecimal amt = BigDecimal.valueOf(ltp.getAmount());
+                    totalRevenue = totalRevenue.add(amt);
+                    if (ltp.getDate() != null) {
+                        if (ltp.getDate().equals(todayDate)) daily = daily.add(amt);
+                        String m = ltp.getDate().format(fmt);
+                        if (monthlyRevenue.containsKey(m)) monthlyRevenue.put(m, monthlyRevenue.get(m).add(amt));
+                    }
+                }
+            }
+        }
+
+        // Add Nurse Service Payment (Receptionist) - ONLY PAID
+        if (nurseServicePaymentRepository != null) {
+            for (com.hms.Backend.receptionist.model.NurseServicePayment nsp : nurseServicePaymentRepository.findAll()) {
+                boolean isPaid = "paid".equalsIgnoreCase(nsp.getStatus()) || (!"-".equals(nsp.getMethod()) && nsp.getMethod() != null && !nsp.getMethod().trim().isEmpty() && !"pending".equalsIgnoreCase(nsp.getStatus()));
+                if (isPaid && nsp.getAmount() != null && nsp.getAmount() > 0) {
+                    BigDecimal amt = BigDecimal.valueOf(nsp.getAmount());
+                    totalRevenue = totalRevenue.add(amt);
+                    if (nsp.getDate() != null) {
+                        if (nsp.getDate().equals(todayDate)) daily = daily.add(amt);
+                        String m = nsp.getDate().format(fmt);
+                        if (monthlyRevenue.containsKey(m)) monthlyRevenue.put(m, monthlyRevenue.get(m).add(amt));
+                    }
+                }
+            }
+        }
+
+        // Add Pharmacy today & monthly trends (Pharmacist) - ONLY DISPENSED/COMPLETED/PAID
+        if (prescriptionRepository != null) {
+            BigDecimal todayPharmacyRev = prescriptionRepository.sumTodayFinishedBilledAmount(startOfDay);
+            if (todayPharmacyRev != null) daily = daily.add(todayPharmacyRev);
+
+            for (com.hms.Backend.pharmacist.model.Prescription p : prescriptionRepository.findAll()) {
+                String st = p.getStatus() != null ? p.getStatus().toUpperCase() : "";
+                boolean isPaid = st.equals("DISPENSED") || st.equals("FINISHED") || st.equals("COMPLETED") || st.equals("PAID");
+                if (isPaid && p.getBilledAmount() != null && p.getBilledAmount().compareTo(BigDecimal.ZERO) > 0 && (p.getDeleted() == null || !p.getDeleted())) {
+                    totalRevenue = totalRevenue.add(p.getBilledAmount());
+                    LocalDateTime pDate = p.getUpdatedAt() != null ? p.getUpdatedAt() : p.getSentToPharmacyAt();
+                    if (pDate != null) {
+                        String m = pDate.format(fmt);
+                        if (monthlyRevenue.containsKey(m)) monthlyRevenue.put(m, monthlyRevenue.get(m).add(p.getBilledAmount()));
+                    }
+                }
+            }
+        }
+
+        dto.setDailyCollections(daily.doubleValue());
 
         List<AdminBillingDashboardDto.RevenuePoint> trends = new ArrayList<>();
         for (Map.Entry<String, BigDecimal> entry : monthlyRevenue.entrySet()) {
