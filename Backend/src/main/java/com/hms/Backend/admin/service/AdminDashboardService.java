@@ -338,10 +338,16 @@ public class AdminDashboardService {
         }
 
         for (BloodUnit unit : bloodUnitRepository.findAll()) {
-            if ("Available".equalsIgnoreCase(unit.getStatus()) && unit.getBloodGroup() != null) {
+            if (unit.getDeleted() != null && unit.getDeleted()) continue;
+            String status = unit.getStatus();
+            if (status != null && !status.equalsIgnoreCase("Discarded") 
+                    && !status.equalsIgnoreCase("Issued") 
+                    && !status.equalsIgnoreCase("Transferred") 
+                    && unit.getBloodGroup() != null) {
                 String group = unit.getBloodGroup().toUpperCase().trim();
                 if (counts.containsKey(group)) {
-                    counts.put(group, counts.get(group) + 1);
+                    int qty = unit.getQuantity() != null ? unit.getQuantity() : 1;
+                    counts.put(group, counts.get(group) + qty);
                 }
             }
         }
@@ -494,6 +500,7 @@ public class AdminDashboardService {
             componentStock.put(type, 0);
         }
         for (BloodUnit unit : allBloodUnits) {
+            if (unit.getDeleted() != null && unit.getDeleted()) continue;
             String cType = unit.getComponentType();
             String status = unit.getStatus();
             if (cType != null && status != null && !status.equalsIgnoreCase("Discarded") 

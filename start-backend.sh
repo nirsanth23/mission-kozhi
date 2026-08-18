@@ -12,6 +12,9 @@ else
     exit 1
 fi
 
+export JAVA_HOME=/Users/nirukshithpremkumar/Library/Java/JavaVirtualMachines/ms-21.0.10/Contents/Home
+export PATH="$JAVA_HOME/bin:$PATH"
+
 # Navigate to backend and run
 cd Backend
 ./mvnw compile spring-boot:run -Dmaven.test.skip=true -Dspring-boot.run.jvmArguments="-Dapp.data.seed.enabled=true" -Denforcer.skip=true

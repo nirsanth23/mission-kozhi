@@ -65,7 +65,7 @@ const ALL_ADMIN_PAGES = [
   { title: "Pending Stock Requests", category: "Supplies & Stock", path: "/admin/inventory-control/pending-requests", description: "Review and approve ward & department supply requisitions", icon: TrendingUp, keywords: "requests approvals requisitions transfer nurse supply requisition" },
   { title: "Stock Reports & Analytics", category: "Supplies & Stock", path: "/admin/inventory-control/reports-analytics", description: "Inventory valuation, consumption & turnover metrics", icon: TrendingUp, keywords: "stock report inventory trends consumption turnover metrics charts" },
   { title: "Supplier Management", category: "Supplies & Stock", path: "/admin/inventory-control/suppliers", description: "Vendor contacts, contracts & supply chain logs", icon: Truck, keywords: "vendors manufacturers suppliers contracts supply chain contact" },
-  { title: "Disposal & Dispatch", category: "Audits & Compliance", path: "/admin/disposal-dispatch", description: "Audit trail of soft-deleted, expired, or dispatched items", icon: Trash2, keywords: "waste write-off disposed discarded deleted dispatch condemnation audit" },
+  { title: "Disposal Management", category: "Audits & Compliance", path: "/admin/disposal-dispatch", description: "Audit trail of soft-deleted, expired, or decommissioned items", icon: Trash2, keywords: "waste write-off disposed discarded deleted dispatch condemnation audit" },
   { title: "User & Role Management", category: "Staff & Roles", path: "/admin/management/users", description: "Manage staff accounts, permissions & user roles", icon: Users, keywords: "staff users roles permission accounts access control roles" },
   { title: "Add New Staff / User", category: "Staff & Roles", path: "/admin/add-user", description: "Register a new doctor, nurse, pharmacist, or technician", icon: User, keywords: "create new user add employee register staff add doctor add nurse" },
   { title: "Doctors Directory", category: "Staff & Roles", path: "/admin/management/doctors", description: "Doctor profiles, specializations & qualifications", icon: Stethoscope, keywords: "physicians specialists dr doctors consultation medical staff" },
@@ -1033,11 +1033,11 @@ const AdminNavbar = () => {
                 </div>
               )}
 
-              {/* Section 10: Disposal & Dispatch */}
+              {/* Section 10: Disposal Management */}
               {searchResults.disposals.length > 0 && (
                 <div className="pt-2">
                   <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                    <span>Disposal & Dispatch Audit</span>
+                    <span>Disposal Management Audit</span>
                     <span className="text-[9px] bg-red-50 text-red-700 px-1.5 py-0.2 rounded font-bold">{searchResults.disposals.length}</span>
                   </div>
                   <div className="space-y-0.5 mt-1">

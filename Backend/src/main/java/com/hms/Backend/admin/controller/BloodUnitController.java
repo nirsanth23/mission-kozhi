@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.Backend.admin.model.BloodUnit;
 import com.hms.Backend.admin.service.BloodUnitService;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/api/admin/blood-units")
@@ -45,7 +46,7 @@ public class BloodUnitController {
     }
 
     @DeleteMapping("/{id}")
-    public void deleteBloodUnit(@PathVariable Long id) {
-        bloodUnitService.deleteBloodUnit(id);
+    public void deleteBloodUnit(@PathVariable Long id, @RequestParam(required = false) String reason) {
+        bloodUnitService.deleteBloodUnit(id, reason);
     }
 }

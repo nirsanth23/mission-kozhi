@@ -1,30 +1,39 @@
 package com.hms.Backend.admin.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import com.hms.Backend.admin.model.BloodUnit;
+import com.hms.Backend.admin.model.DisposalRecord;
 import com.hms.Backend.admin.repository.BloodDonorRepository;
 import com.hms.Backend.admin.repository.BloodUnitRepository;
+import com.hms.Backend.admin.repository.DisposalRecordRepository;
 
 @Service
 public class BloodUnitService {
 
     private final BloodUnitRepository bloodUnitRepository;
     private final BloodDonorRepository bloodDonorRepository;
+    private final DisposalRecordRepository disposalRecordRepository;
 
-    public BloodUnitService(BloodUnitRepository bloodUnitRepository, BloodDonorRepository bloodDonorRepository) {
+    public BloodUnitService(
+            BloodUnitRepository bloodUnitRepository, 
+            BloodDonorRepository bloodDonorRepository,
+            DisposalRecordRepository disposalRecordRepository) {
         this.bloodUnitRepository = bloodUnitRepository;
         this.bloodDonorRepository = bloodDonorRepository;
+        this.disposalRecordRepository = disposalRecordRepository;
     }
 
     @Transactional(readOnly = true)
     public List<BloodUnit> getAllBloodUnits() {
-        return bloodUnitRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
+        return bloodUnitRepository.findAllActiveUnits();
     }
 
     @Transactional(readOnly = true)
@@ -145,8 +154,12 @@ public class BloodUnitService {
     }
 
     @Transactional
-    public void deleteBloodUnit(Long id) {
+    public void deleteBloodUnit(Long id, String reason) {
         BloodUnit unit = findOrThrow(id);
+        unit.setDeleted(true);
+        unit.setStatus("Discarded");
+        bloodUnitRepository.save(unit);
+
         String donorId = unit.getDonorId();
         int unitQty = unit.getQuantity() != null ? unit.getQuantity() : 1;
         if (donorId != null && !donorId.trim().isEmpty()) {
@@ -155,11 +168,39 @@ public class BloodUnitService {
                 bloodDonorRepository.save(donor);
             });
         }
-        bloodUnitRepository.delete(unit);
+
+        // Log disposal record for Disposal & Dispatch Management
+        DisposalRecord record = new DisposalRecord();
+        record.setRecordType("BLOOD_UNIT");
+        record.setOriginalId(unit.getId());
+        record.setReferenceCode(unit.getUnitId());
+        record.setItemName(unit.getComponentType() + " (" + unit.getBloodGroup() + ")");
+        record.setReason(reason != null && !reason.trim().isEmpty() ? reason : "Discarded / Expired");
+        record.setDetails("BloodGroup: " + unit.getBloodGroup() + ", Component: " + unit.getComponentType() + ", Quantity: " + unitQty + " Units, Donor: " + (unit.getDonorName() != null ? unit.getDonorName() : "Unknown") + " (" + (unit.getDonorId() != null ? unit.getDonorId() : "N/A") + "), Expiry: " + unit.getExpirationDate() + ", Storage: " + unit.getStorageLocation());
+        record.setDisposedAt(LocalDateTime.now());
+        record.setDisposedBy(getCurrentUsername());
+        disposalRecordRepository.save(record);
+    }
+
+    public void deleteBloodUnit(Long id) {
+        deleteBloodUnit(id, null);
     }
 
     private BloodUnit findOrThrow(Long id) {
         return bloodUnitRepository.findById(id)
+            .filter(u -> u.getDeleted() == null || !u.getDeleted())
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Blood unit not found"));
+    }
+
+    private String getCurrentUsername() {
+        try {
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.getName() != null && !auth.getName().trim().isEmpty()) {
+                return auth.getName();
+            }
+        } catch (Exception e) {
+            // Ignore security context lookup failure
+        }
+        return "Admin";
     }
 }

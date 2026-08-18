@@ -66,6 +66,8 @@ public class BloodUnit {
     @Column(columnDefinition = "TEXT")
     private String remarks;
 
+    private Boolean deleted = false;
+
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 

@@ -207,12 +207,7 @@ const AddUserRole = () => {
       }));
     } catch (err) {
       console.error("Upload failed", err);
-      HospitalAlert.fire({
-        icon: 'error',
-        title: 'Upload Error',
-        text: 'File size too large or invalid format',
-        confirmButtonText: 'Try Again'
-      });
+      toast.error('Upload failed: File size too large or invalid format');
     } finally {
       setUploading(prev => ({ ...prev, [type]: false }));
     }
@@ -272,13 +267,7 @@ const AddUserRole = () => {
       setOtpState(prev => ({ ...prev, sent: true, code: "" }));
       setResendTimer(60);
       setExpiryTimer(300);
-      HospitalAlert.fire({
-        icon: 'success',
-        title: 'OTP Sent',
-        text: 'Check your email for code',
-        timer: 3000,
-        showConfirmButton: false
-      });
+      toast.success('OTP sent! Please check your email for the code.');
     } catch (err) {
       console.error("Failed to send OTP", err);
       if (err.response?.data?.error) {

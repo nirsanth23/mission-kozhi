@@ -683,8 +683,8 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
     setDeleteUnitTarget(null);
 
     try {
-      await deleteBloodUnit(id);
-      toast.success(`Unit ${unitId} deleted successfully.`);
+      await deleteBloodUnit(id, reason);
+      toast.success(`Unit ${unitId} soft-deleted and logged in Disposal registry.`);
       if (fetchSamples) fetchSamples();
     } catch (err) {
       console.error(err);
@@ -802,9 +802,9 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
       </div>
       <AdminConfirmModal
         open={!!deleteUnitTarget}
-        title="Delete Blood Unit"
-        message={`Are you sure you want to permanently delete unit ${deleteUnitTarget?.unitId}? This action cannot be undone.`}
-        confirmText="Confirm Delete"
+        title="Confirm Blood Unit Disposal"
+        message={`Are you sure you want to dispose unit ${deleteUnitTarget?.unitId}? This action will soft-delete the record and log it in the Disposal & Dispatch registry.`}
+        confirmText="Confirm Disposal"
         cancelText="Cancel"
         confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
         iconType="danger"
@@ -1011,6 +1011,32 @@ function DonorManagementTab() {
     setForm((prev) => ({ ...prev, [key]: val }));
   };
 
+  // Standard donor age limits (Sri Lanka: 18 - 60 years)
+  const getDonorDobBounds = () => {
+    const today = new Date();
+    const maxYear = today.getFullYear() - 18;
+    const minYear = today.getFullYear() - 60;
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    return {
+      minDob: `${minYear}-${month}-${day}`,
+      maxDob: `${maxYear}-${month}-${day}`
+    };
+  };
+
+  const calculateDonorAge = (dobString) => {
+    if (!dobString) return null;
+    const birthDate = new Date(dobString);
+    if (isNaN(birthDate.getTime())) return null;
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age;
+  };
+
   const validate = () => {
     const newErrors = {};
     if (!form.name.trim()) newErrors.name = "Full Name is required.";
@@ -1025,7 +1051,16 @@ function DonorManagementTab() {
       }
     }
 
-    if (!form.dateOfBirth) newErrors.dateOfBirth = "Date of Birth is required.";
+    if (!form.dateOfBirth) {
+      newErrors.dateOfBirth = "Date of Birth is required.";
+    } else {
+      const age = calculateDonorAge(form.dateOfBirth);
+      if (age === null) {
+        newErrors.dateOfBirth = "Please enter a valid Date of Birth.";
+      } else if (age < 18 || age > 60) {
+        newErrors.dateOfBirth = "Donor must be between 18 and 60 years of age (Sri Lanka standard).";
+      }
+    }
 
     if (!form.phone.trim()) {
       newErrors.phone = "Contact number is required.";
@@ -1313,9 +1348,14 @@ function DonorManagementTab() {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block mb-1">Date of Birth</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide block">Date of Birth</label>
+                      <span className="text-[9px] font-bold text-slate-400">Age: 18 - 60 yrs</span>
+                    </div>
                     <input
                       type="date"
+                      min={getDonorDobBounds().minDob}
+                      max={getDonorDobBounds().maxDob}
                       value={form.dateOfBirth}
                       onChange={handleInputChange("dateOfBirth")}
                       className={`w-full border ${errors.dateOfBirth ? 'border-red-500 bg-red-50' : 'border-slate-200'} rounded-lg px-3 py-2 text-[12px] font-semibold text-slate-700 outline-none focus:border-[#061E8A] transition-all h-[38px]`}
@@ -1418,13 +1458,24 @@ function DonorManagementTab() {
 // ─── Tab: Blood Components ───────────────────────────────────────────────────
 
 function BloodComponentsTab({ samples = [], loading }) {
+  const matchComponent = (sampleType, targetName) => {
+    if (!sampleType) return false;
+    const s = String(sampleType).toLowerCase().trim();
+    if (targetName === "Whole Blood") return s.includes("whole");
+    if (targetName === "Packed RBC") return s.includes("packed") || s.includes("prbc") || s.includes("rbc");
+    if (targetName === "Platelets") return s.includes("platelet");
+    if (targetName === "Fresh Plasma") return s.includes("plasma") || s.includes("ffp");
+    if (targetName === "Cryoprecipitate") return s.includes("cryo");
+    return s === targetName.toLowerCase();
+  };
+
   const dynamicComponents = useMemo(() => {
     return [
-      { name: "Whole Blood", icon: Droplet, units: samples.filter(s => s.componentType === "Whole Blood" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-red-500", bg: "bg-red-50", bar: "bg-red-400" },
-      { name: "Packed RBC", icon: Layers, units: samples.filter(s => s.componentType === "Packed RBC" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-rose-500", bg: "bg-rose-50", bar: "bg-rose-400" },
-      { name: "Platelets", icon: Beaker, units: samples.filter(s => s.componentType === "Platelets" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-amber-500", bg: "bg-amber-50", bar: "bg-amber-400" },
-      { name: "Fresh Plasma", icon: FlaskConical, units: samples.filter(s => s.componentType === "Fresh Plasma" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-blue-500", bg: "bg-blue-50", bar: "bg-blue-400" },
-      { name: "Cryoprecipitate", icon: HeartPulse, units: samples.filter(s => s.componentType === "Cryoprecipitate" && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-purple-500", bg: "bg-purple-50", bar: "bg-purple-400" },
+      { name: "Whole Blood", icon: Droplet, units: samples.filter(s => matchComponent(s.componentType, "Whole Blood") && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-red-500", bg: "bg-red-50", bar: "bg-red-400" },
+      { name: "Packed RBC", icon: Layers, units: samples.filter(s => matchComponent(s.componentType, "Packed RBC") && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-rose-500", bg: "bg-rose-50", bar: "bg-rose-400" },
+      { name: "Platelets", icon: Beaker, units: samples.filter(s => matchComponent(s.componentType, "Platelets") && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-amber-500", bg: "bg-amber-50", bar: "bg-amber-400" },
+      { name: "Fresh Plasma", icon: FlaskConical, units: samples.filter(s => matchComponent(s.componentType, "Fresh Plasma") && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-blue-500", bg: "bg-blue-50", bar: "bg-blue-400" },
+      { name: "Cryoprecipitate", icon: HeartPulse, units: samples.filter(s => matchComponent(s.componentType, "Cryoprecipitate") && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0), threshold: 30, color: "text-purple-500", bg: "bg-purple-50", bar: "bg-purple-400" },
     ];
   }, [samples]);
 
@@ -1433,7 +1484,7 @@ function BloodComponentsTab({ samples = [], loading }) {
     const componentNames = ["Whole Blood", "Packed RBC", "Platelets", "Fresh Plasma", "Cryoprecipitate"];
     return componentNames.map(name => {
       const vals = groups.map(g => {
-        return samples.filter(s => s.componentType === name && s.bloodGroup === g && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0);
+        return samples.filter(s => matchComponent(s.componentType, name) && s.bloodGroup === g && s.status !== "Discarded" && s.status !== "Issued" && s.status !== "Transferred").reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0);
       });
       return { name, vals };
     });

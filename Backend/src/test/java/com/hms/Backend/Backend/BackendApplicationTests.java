@@ -12,6 +12,7 @@ import com.hms.Backend.admin.model.BloodDonor;
 import com.hms.Backend.admin.model.BloodUnit;
 import com.hms.Backend.admin.repository.BloodDonorRepository;
 import com.hms.Backend.admin.repository.BloodUnitRepository;
+import com.hms.Backend.admin.repository.DisposalRecordRepository;
 import com.hms.Backend.admin.service.BloodUnitService;
 
 import java.time.LocalDate;
@@ -28,6 +29,9 @@ class BackendApplicationTests {
 
     @Mock
     private BloodUnitRepository bloodUnitRepository;
+
+    @Mock
+    private DisposalRecordRepository disposalRecordRepository;
 
     @Test
     void testCreateBloodUnitIncrementsDonorCount() {
@@ -121,10 +125,13 @@ class BackendApplicationTests {
         // Execute
         bloodUnitService.deleteBloodUnit(1L);
 
-        // Verify donor decremented
+        // Verify donor decremented and unit soft-deleted
         assertEquals(4, donor.getTotalDonations());
         verify(bloodDonorRepository, times(1)).save(donor);
-        verify(bloodUnitRepository, times(1)).delete(existingUnit);
+        assertTrue(existingUnit.getDeleted());
+        assertEquals("Discarded", existingUnit.getStatus());
+        verify(bloodUnitRepository, times(1)).save(existingUnit);
+        verify(disposalRecordRepository, times(1)).save(any());
     }
 }
 

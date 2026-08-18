@@ -280,8 +280,10 @@ export const updateBloodUnit = async (id, data) => {
   return response.data;
 };
 
-export const deleteBloodUnit = async (id) => {
-  const response = await adminAxios.delete(`${API_BASE}/blood-units/${id}`);
+export const deleteBloodUnit = async (id, reason) => {
+  const response = await adminAxios.delete(`${API_BASE}/blood-units/${id}`, {
+    params: { reason }
+  });
   return response.data;
 };
 

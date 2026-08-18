@@ -13,6 +13,7 @@ import com.hms.Backend.admin.model.BloodUnit;
 import com.hms.Backend.admin.model.BloodDonor;
 import com.hms.Backend.admin.repository.BloodUnitRepository;
 import com.hms.Backend.admin.repository.BloodDonorRepository;
+import com.hms.Backend.admin.repository.DisposalRecordRepository;
 import com.hms.Backend.admin.service.BloodUnitService;
 
 import java.time.LocalDate;
@@ -29,6 +30,9 @@ class BloodUnitServiceTests {
 
     @Mock
     private BloodDonorRepository bloodDonorRepository;
+
+    @Mock
+    private DisposalRecordRepository disposalRecordRepository;
 
     @Test
     void testCreateBloodUnitIncrementsDonorDonationCount() {

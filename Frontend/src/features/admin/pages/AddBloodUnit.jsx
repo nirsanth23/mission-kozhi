@@ -5,6 +5,100 @@ import { ArrowLeft, Save, X, Info, Droplet, Beaker, ClipboardList, Thermometer, 
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { createBloodUnit, getBloodUnitById, updateBloodUnit, getAllDonors, getAllBloodUnits, registerDonor } from "../../../services/adminService";
 
+export const BLOOD_COMPONENTS = [
+  {
+    value: "Whole Blood",
+    label: "Whole Blood",
+    defaultTemp: "4.0",
+    tempMin: 2.0,
+    tempMax: 6.0,
+    tempRange: "2°C to 6°C",
+    defaultLocation: "Blood Bank Refrigerator (2°C - 6°C)",
+    guideline: "Store at 2°C to 6°C in a blood bank refrigerator.",
+    shelfLifeDays: 35,
+    locations: [
+      "Blood Bank Refrigerator (2°C - 6°C)",
+      "Refrigerator A-1 (Main Blood Bank)",
+      "Refrigerator A-2 (Emergency Reserve)"
+    ]
+  },
+  {
+    value: "Packed Red Blood Cells (PRBC)",
+    label: "Packed Red Blood Cells (PRBC)",
+    defaultTemp: "4.0",
+    tempMin: 2.0,
+    tempMax: 6.0,
+    tempRange: "2°C to 6°C",
+    defaultLocation: "Blood Bank Refrigerator (2°C - 6°C)",
+    guideline: "Store at 2°C to 6°C in a blood bank refrigerator.",
+    shelfLifeDays: 42,
+    locations: [
+      "Blood Bank Refrigerator (2°C - 6°C)",
+      "Refrigerator A-1 (Main Blood Bank)",
+      "Refrigerator A-2 (Surgical Stock)"
+    ]
+  },
+  {
+    value: "Platelets",
+    label: "Platelets",
+    defaultTemp: "22.0",
+    tempMin: 20.0,
+    tempMax: 24.0,
+    tempRange: "20°C to 24°C",
+    defaultLocation: "Platelet Agitator / Incubator (20°C - 24°C)",
+    guideline: "Store at 20°C to 24°C with continuous gentle agitation.",
+    shelfLifeDays: 5,
+    locations: [
+      "Platelet Agitator / Incubator (20°C - 24°C)",
+      "Agitator B-1 (Platelets)",
+      "Agitator B-2 (Incubator)"
+    ]
+  },
+  {
+    value: "Fresh Frozen Plasma (FFP)",
+    label: "Fresh Frozen Plasma (FFP)",
+    defaultTemp: "-18.0",
+    tempMin: -80.0,
+    tempMax: -18.0,
+    tempRange: "−18°C or colder",
+    defaultLocation: "Plasma Freezer (-18°C or colder)",
+    guideline: "Store frozen at −18°C or colder.",
+    shelfLifeDays: 365,
+    locations: [
+      "Plasma Freezer (-18°C or colder)",
+      "Freezer C-1 (Plasma -20°C)",
+      "Ultra-Low Freezer C-2 (-40°C)"
+    ]
+  },
+  {
+    value: "Cryoprecipitate",
+    label: "Cryoprecipitate",
+    defaultTemp: "-18.0",
+    tempMin: -80.0,
+    tempMax: -18.0,
+    tempRange: "−18°C or colder",
+    defaultLocation: "Cryo Freezer (-18°C or colder)",
+    guideline: "Store frozen at −18°C or colder.",
+    shelfLifeDays: 365,
+    locations: [
+      "Cryo Freezer (-18°C or colder)",
+      "Freezer C-3 (Cryo -25°C)",
+      "Plasma Freezer (-18°C or colder)"
+    ]
+  }
+];
+
+export const getComponentConfig = (type) => {
+  if (!type) return BLOOD_COMPONENTS[0];
+  const normalized = String(type).trim().toLowerCase();
+  if (normalized.includes("whole")) return BLOOD_COMPONENTS[0];
+  if (normalized.includes("packed") || normalized.includes("prbc") || normalized.includes("rbc")) return BLOOD_COMPONENTS[1];
+  if (normalized.includes("platelet")) return BLOOD_COMPONENTS[2];
+  if (normalized.includes("plasma") || normalized.includes("ffp")) return BLOOD_COMPONENTS[3];
+  if (normalized.includes("cryo")) return BLOOD_COMPONENTS[4];
+  return BLOOD_COMPONENTS[0];
+};
+
 export default function AddBloodUnit() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -31,6 +125,7 @@ export default function AddBloodUnit() {
 
   const [selectedCountryCode, setSelectedCountryCode] = useState("+94");
   const [localPhone, setLocalPhone] = useState("");
+  const [isCustomStorageLocation, setIsCustomStorageLocation] = useState(false);
 
   const sortedCountries = useMemo(() => {
     return Object.entries(COUNTRY_PHONE_CONFIG)
@@ -54,11 +149,11 @@ export default function AddBloodUnit() {
   const handleCountryCodeChange = (code) => {
     setRegisterDonorErrors(prev => ({ ...prev, phone: null }));
     setSelectedCountryCode(code);
-    
+
     const cleanCC = code.replace("+", "");
     const config = COUNTRY_PHONE_CONFIG[cleanCC];
     const maxLength = config ? config.length : (15 - cleanCC.length);
-    
+
     const digitsOnly = localPhone.replace(/\D/g, "");
     if (digitsOnly.length > maxLength) {
       const countryName = config ? config.name : "this country code";
@@ -66,7 +161,7 @@ export default function AddBloodUnit() {
         ...prev,
         phone: `For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`
       }));
-      
+
       let keptDigits = 0;
       let truncated = "";
       for (let i = 0; i < localPhone.length; i++) {
@@ -105,7 +200,7 @@ export default function AddBloodUnit() {
         ...prev,
         phone: `For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`
       }));
-      
+
       let keptDigits = 0;
       let truncated = "";
       for (let i = 0; i < sanitized.length; i++) {
@@ -214,6 +309,32 @@ export default function AddBloodUnit() {
     setNewDonorForm((prev) => ({ ...prev, [key]: val }));
   };
 
+  // Standard donor age limits (Sri Lanka: 18 - 60 years)
+  const getDonorDobBounds = () => {
+    const today = new Date();
+    const maxYear = today.getFullYear() - 18;
+    const minYear = today.getFullYear() - 60;
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    return {
+      minDob: `${minYear}-${month}-${day}`,
+      maxDob: `${maxYear}-${month}-${day}`
+    };
+  };
+
+  const calculateDonorAge = (dobString) => {
+    if (!dobString) return null;
+    const birthDate = new Date(dobString);
+    if (isNaN(birthDate.getTime())) return null;
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age;
+  };
+
   const handleRegisterDonorSubmit = async (e) => {
     e.preventDefault();
     const errs = {};
@@ -229,7 +350,16 @@ export default function AddBloodUnit() {
       }
     }
 
-    if (!newDonorForm.dateOfBirth.trim()) errs.dateOfBirth = "Date of birth is required";
+    if (!newDonorForm.dateOfBirth.trim()) {
+      errs.dateOfBirth = "Date of birth is required";
+    } else {
+      const age = calculateDonorAge(newDonorForm.dateOfBirth);
+      if (age === null) {
+        errs.dateOfBirth = "Please enter a valid Date of Birth";
+      } else if (age < 18 || age > 60) {
+        errs.dateOfBirth = "Donor must be between 18 and 60 years of age (Sri Lanka standard).";
+      }
+    }
 
     if (!newDonorForm.phone.trim()) {
       errs.phone = "Phone number is required";
@@ -261,14 +391,7 @@ export default function AddBloodUnit() {
       setErrors((prev) => ({ ...prev, donorId: null, donorName: null }));
 
       setShowRegisterDonorModal(false);
-      HospitalAlert.fire({
-        icon: 'success',
-        title: 'Donor Registered',
-        text: `Donor ${createdDonor.name} (${createdDonor.donorId}) registered & selected!`,
-        timer: 1800,
-        showConfirmButton: false
-      });
-      toast.success(`Donor ${newDonor.name} registered successfully.`);
+      toast.success(`Donor ${createdDonor.name} (${createdDonor.donorId}) registered & selected!`);
     } catch (err) {
       console.error("Failed to register donor:", err);
       toast.error('Failed to register donor.');
@@ -283,17 +406,21 @@ export default function AddBloodUnit() {
       const loadDetails = async () => {
         try {
           const res = await getBloodUnitById(id);
+          const comp = res.componentType || "Whole Blood";
+          const cfg = getComponentConfig(comp);
+          const customLoc = res.storageLocation && !cfg.locations.includes(res.storageLocation);
+          setIsCustomStorageLocation(Boolean(customLoc));
           setForm({
             unitId: res.unitId || "",
             bloodGroup: res.bloodGroup || "A+",
-            componentType: res.componentType || "Whole Blood",
+            componentType: comp,
             donorId: res.donorId || "",
             donorName: res.donorName || "",
             collectionDate: res.collectionDate || "",
             expirationDate: res.expirationDate || "",
             quantity: String(res.quantity || 1),
-            temperature: String(res.temperature || "4.0"),
-            storageLocation: res.storageLocation || "Refrigerator A-1",
+            temperature: String(res.temperature !== undefined && res.temperature !== null ? res.temperature : cfg.defaultTemp),
+            storageLocation: res.storageLocation || cfg.defaultLocation,
             testStatus: res.testStatus || "Pending",
             remarks: res.remarks || ""
           });
@@ -344,29 +471,96 @@ export default function AddBloodUnit() {
     }
   }, [id, isEdit]);
 
-  // Recalculate expiration date based on component type and collection date
+  const currentConfig = useMemo(() => getComponentConfig(form.componentType), [form.componentType]);
+
+  // Calculate the maximum allowed expiration date based on component type and collection date
+  const maxExpirationDate = useMemo(() => {
+    if (!form.collectionDate) return "";
+    const cfg = getComponentConfig(form.componentType);
+    const shelfLifeDays = cfg.shelfLifeDays || 35;
+    const baseDate = new Date(form.collectionDate);
+    const maxExpiry = new Date(baseDate.getTime() + shelfLifeDays * 24 * 60 * 60 * 1000);
+    return maxExpiry.toISOString().split("T")[0];
+  }, [form.collectionDate, form.componentType]);
+
+  // Set default expiration date or cap it if it exceeds maximum shelf life
   useEffect(() => {
     if (!form.collectionDate) return;
     if (isEdit && !initialLoadDone) return; // Skip calculation on initial data load in edit mode
 
-    let shelfLifeDays = 35; // default Whole Blood
-    if (form.componentType === "Packed RBC") shelfLifeDays = 42;
-    else if (form.componentType === "Platelets") shelfLifeDays = 5;
-    else if (form.componentType === "Fresh Plasma") shelfLifeDays = 365;
-    else if (form.componentType === "Cryoprecipitate") shelfLifeDays = 365;
+    const cfg = getComponentConfig(form.componentType);
+    const shelfLifeDays = cfg.shelfLifeDays || 35;
 
     const baseDate = new Date(form.collectionDate);
-    const calculatedExpiry = new Date(baseDate.getTime() + shelfLifeDays * 24 * 60 * 60 * 1000);
+    const calculatedMaxExpiry = new Date(baseDate.getTime() + shelfLifeDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
-    setForm(prev => ({
-      ...prev,
-      expirationDate: calculatedExpiry.toISOString().split('T')[0]
-    }));
+    setForm(prev => {
+      // If expiration date is missing, or exceeds max shelf life, or is before collection date, adjust to max
+      if (!prev.expirationDate || prev.expirationDate > calculatedMaxExpiry || (prev.collectionDate && prev.expirationDate < prev.collectionDate)) {
+        return {
+          ...prev,
+          expirationDate: calculatedMaxExpiry
+        };
+      }
+      return prev;
+    });
   }, [form.componentType, form.collectionDate, initialLoadDone, isEdit]);
 
   const update = (key) => (e) => {
     const val = e.target.value;
     setErrors(prev => ({ ...prev, [key]: null }));
+
+    if (key === "componentType") {
+      const cfg = getComponentConfig(val);
+      setForm(prev => ({
+        ...prev,
+        componentType: val,
+        temperature: cfg.defaultTemp,
+        ...(!isCustomStorageLocation ? { storageLocation: cfg.defaultLocation } : {})
+      }));
+      setErrors(prev => ({ ...prev, componentType: null, temperature: null, storageLocation: null }));
+      return;
+    }
+
+    if (key === "expirationDate") {
+      if (maxExpirationDate && val > maxExpirationDate) {
+        const cfg = getComponentConfig(form.componentType);
+        setErrors(prev => ({
+          ...prev,
+          expirationDate: `Expiration date cannot exceed ${cfg.shelfLifeDays} days for ${cfg.label} (Max: ${maxExpirationDate}).`
+        }));
+      } else if (form.collectionDate && val < form.collectionDate) {
+        setErrors(prev => ({
+          ...prev,
+          expirationDate: `Expiration date cannot be earlier than collection date (${form.collectionDate}).`
+        }));
+      } else {
+        setErrors(prev => ({ ...prev, expirationDate: null }));
+      }
+      setForm(prev => ({ ...prev, expirationDate: val }));
+      return;
+    }
+
+    if (key === "collectionDate") {
+      setForm(prev => {
+        const cfg = getComponentConfig(prev.componentType);
+        const shelfLifeDays = cfg.shelfLifeDays || 35;
+        const newBase = new Date(val);
+        const newMax = new Date(newBase.getTime() + shelfLifeDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        
+        let newExpiry = prev.expirationDate;
+        if (!newExpiry || newExpiry > newMax || newExpiry < val) {
+          newExpiry = newMax;
+        }
+        return {
+          ...prev,
+          collectionDate: val,
+          expirationDate: newExpiry
+        };
+      });
+      return;
+    }
+
     if (key === "quantity") {
       const amount = Number(val);
       if (val.trim() === "") {
@@ -399,11 +593,29 @@ export default function AddBloodUnit() {
     if (!form.donorId.trim()) newErrors.donorId = "Donor ID is required.";
     if (!form.donorName.trim()) newErrors.donorName = "Donor Name is required.";
     if (!form.collectionDate) newErrors.collectionDate = "Collection date is required.";
-    if (!form.expirationDate) newErrors.expirationDate = "Expiration date is required.";
+
+    const cfg = getComponentConfig(form.componentType);
+    if (!form.expirationDate) {
+      newErrors.expirationDate = "Expiration date is required.";
+    } else if (maxExpirationDate && form.expirationDate > maxExpirationDate) {
+      newErrors.expirationDate = `Expiration date cannot exceed maximum shelf life of ${cfg.shelfLifeDays} days for ${cfg.label} (Max allowed: ${maxExpirationDate}).`;
+    } else if (form.collectionDate && form.expirationDate < form.collectionDate) {
+      newErrors.expirationDate = `Expiration date cannot be earlier than collection date (${form.collectionDate}).`;
+    }
+
     if (!form.quantity || isNaN(Number(form.quantity)) || Number(form.quantity) <= 0) {
       newErrors.quantity = "Quantity must be greater than 0.";
     }
-    if (form.temperature === "" || isNaN(Number(form.temperature))) newErrors.temperature = "Temperature must be a valid number.";
+    if (!form.storageLocation || !form.storageLocation.trim()) {
+      newErrors.storageLocation = "Storage location is required.";
+    }
+
+    const tempNum = Number(form.temperature);
+    if (form.temperature === "" || isNaN(tempNum)) {
+      newErrors.temperature = "Temperature must be a valid number.";
+    } else if (tempNum < cfg.tempMin || tempNum > cfg.tempMax) {
+      newErrors.temperature = `${cfg.label} must be stored at ${cfg.tempRange} (entered: ${tempNum}°C)`;
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -514,11 +726,14 @@ export default function AddBloodUnit() {
                   <select
                     value={form.componentType}
                     onChange={update("componentType")}
-                    className={`${inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white`}
+                    className={`${inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white font-semibold`}
                   >
-                    {["Whole Blood", "Packed RBC", "Platelets", "Fresh Plasma", "Cryoprecipitate"].map((c) => (
-                      <option key={c} value={c}>{c}</option>
+                    {BLOOD_COMPONENTS.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
                     ))}
+                    {!BLOOD_COMPONENTS.some(c => c.value === form.componentType) && (
+                      <option value={form.componentType}>{form.componentType}</option>
+                    )}
                   </select>
                   <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
                     <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
@@ -592,14 +807,30 @@ export default function AddBloodUnit() {
 
           {/* Section 3: Storage & Safety */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
-            <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
-              <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl"><Thermometer size={18} /></div>
-              <h2 className="text-sm font-extrabold text-[#061E8A]">Storage & Safety Parameters</h2>
+            <div className="flex items-center justify-between border-b border-slate-50 pb-3 flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl"><Thermometer size={18} /></div>
+                <h2 className="text-sm font-extrabold text-[#061E8A]">Storage & Safety Parameters</h2>
+              </div>
+              <span className="text-[11px] font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
+                {currentConfig.tempRange}
+              </span>
+            </div>
+
+            {/* Standard Storage Guideline Banner */}
+            <div className="p-3.5 bg-blue-50/70 border border-blue-100 rounded-xl flex items-start gap-3 text-xs">
+              <div className="p-1.5 bg-blue-100 text-[#061E8A] rounded-lg mt-0.5"><Info size={15} /></div>
+              <div>
+                <p className="font-extrabold text-[#061E8A] mb-0.5">{currentConfig.label} Protocol</p>
+                <p className="text-slate-600 font-medium leading-relaxed">{currentConfig.guideline}</p>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className={labelCls}>Storage Temperature (°C) *</label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className={labelCls}>Storage Temperature (°C) *</label>
+                </div>
                 <input
                   type="number"
                   step="0.1"
@@ -611,22 +842,65 @@ export default function AddBloodUnit() {
               </div>
 
               <div>
-                <label className={labelCls}>Storage Location *</label>
-                <div className="relative">
-                  <select
-                    value={form.storageLocation}
-                    onChange={update("storageLocation")}
-                    className={`${inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white`}
+                <div className="flex items-center justify-between mb-2">
+                  <label className={labelCls}>Storage Location *</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextState = !isCustomStorageLocation;
+                      setIsCustomStorageLocation(nextState);
+                      if (nextState) {
+                        setForm(p => ({ ...p, storageLocation: "" }));
+                      } else {
+                        setForm(p => ({ ...p, storageLocation: currentConfig.defaultLocation }));
+                      }
+                      setErrors(p => ({ ...p, storageLocation: null }));
+                    }}
+                    className="text-[11px] font-bold text-[#061E8A] hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <option value="Refrigerator A-1">Refrigerator A-1 (Whole Blood)</option>
-                    <option value="Refrigerator A-2">Refrigerator A-2 (RBC)</option>
-                    <option value="Agitator B-1">Agitator B-1 (Platelets)</option>
-                    <option value="Freezer C-1">Freezer C-1 (Plasma)</option>
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
-                    <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
-                  </div>
+                    {isCustomStorageLocation ? "← Choose from Presets" : "+ Custom Location"}
+                  </button>
                 </div>
+
+                {isCustomStorageLocation ? (
+                  <div>
+                    <input
+                      type="text"
+                      value={form.storageLocation}
+                      onChange={update("storageLocation")}
+                      placeholder="e.g. Ward 4 - Cold Storage Unit 2 / Bay 3"
+                      className={`${errors.storageLocation ? inputErrorCls : inputCls} font-semibold`}
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1 font-medium">Type your hospital's specific room, rack, or refrigerator designation.</p>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <select
+                      value={form.storageLocation}
+                      onChange={(e) => {
+                        if (e.target.value === "__CUSTOM__") {
+                          setIsCustomStorageLocation(true);
+                          setForm(p => ({ ...p, storageLocation: "" }));
+                        } else {
+                          update("storageLocation")(e);
+                        }
+                      }}
+                      className={`${errors.storageLocation ? inputErrorCls : inputCls} appearance-none pr-10 h-[42px] cursor-pointer bg-white font-semibold`}
+                    >
+                      {currentConfig.locations.map((loc) => (
+                        <option key={loc} value={loc}>{loc}</option>
+                      ))}
+                      {form.storageLocation && !currentConfig.locations.includes(form.storageLocation) && (
+                        <option value={form.storageLocation}>{form.storageLocation}</option>
+                      )}
+                      <option value="__CUSTOM__">+ Enter Custom Location...</option>
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
+                      <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
+                    </div>
+                  </div>
+                )}
+                {errors.storageLocation && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.storageLocation}</p>}
               </div>
             </div>
           </div>
@@ -650,9 +924,10 @@ export default function AddBloodUnit() {
             </div>
 
             <div>
-              <label className={labelCls}>Collection Date</label>
+              <label className={labelCls}>Collection Date *</label>
               <input
                 type="date"
+                max={new Date().toISOString().split('T')[0]}
                 value={form.collectionDate}
                 onChange={update("collectionDate")}
                 className={errors.collectionDate ? inputErrorCls : inputCls}
@@ -661,13 +936,25 @@ export default function AddBloodUnit() {
             </div>
 
             <div>
-              <label className={labelCls}>Expiration Date</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className={labelCls}>Expiration Date *</label>
+                {maxExpirationDate && (
+                  <span className="text-[10px] font-bold text-slate-400">
+                    Max: {maxExpirationDate} ({currentConfig.shelfLifeDays}d limit)
+                  </span>
+                )}
+              </div>
               <input
                 type="date"
+                min={form.collectionDate || new Date().toISOString().split('T')[0]}
+                max={maxExpirationDate || undefined}
                 value={form.expirationDate}
                 onChange={update("expirationDate")}
                 className={errors.expirationDate ? inputErrorCls : inputCls}
               />
+              <p className="text-[10px] text-slate-400 mt-1 font-medium leading-normal">
+                Standard shelf life is {currentConfig.shelfLifeDays} days. You may choose an earlier date for short-expiry units.
+              </p>
               {errors.expirationDate && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.expirationDate}</p>}
             </div>
           </div>
@@ -748,9 +1035,14 @@ export default function AddBloodUnit() {
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block mb-2">Date of Birth</label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider block">Date of Birth</label>
+                    <span className="text-[10px] font-bold text-slate-400">Age: 18 - 60 yrs</span>
+                  </div>
                   <input
                     type="date"
+                    min={getDonorDobBounds().minDob}
+                    max={getDonorDobBounds().maxDob}
                     value={newDonorForm.dateOfBirth}
                     onChange={handleNewDonorFormChange("dateOfBirth")}
                     className={`w-full rounded-xl border ${registerDonorErrors.dateOfBirth ? 'border-red-500 bg-red-50' : 'border-slate-200'} px-4 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#061E8A] transition-all`}
@@ -787,7 +1079,7 @@ export default function AddBloodUnit() {
                       </select>
                       <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
                         <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                          <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                          <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
                         </svg>
                       </div>
                     </div>
