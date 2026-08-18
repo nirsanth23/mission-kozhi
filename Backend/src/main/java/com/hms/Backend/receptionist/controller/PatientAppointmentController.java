@@ -99,4 +99,15 @@ public class PatientAppointmentController {
             @RequestParam String time) {
         return ResponseEntity.ok(appointmentService.getRemainingSlots(doctorName, date, time));
     }
+
+    @GetMapping("/check-duplicate")
+    public ResponseEntity<java.util.Map<String, Object>> checkDuplicate(
+            @RequestParam(required = false) String patientId,
+            @RequestParam(required = false) String patientName,
+            @RequestParam String doctorName,
+            @RequestParam String date,
+            @RequestParam(required = false) String excludeId) {
+        boolean duplicate = appointmentService.isDuplicateAppointment(patientId, patientName, doctorName, date, excludeId);
+        return ResponseEntity.ok(java.util.Map.of("duplicate", duplicate));
+    }
 }

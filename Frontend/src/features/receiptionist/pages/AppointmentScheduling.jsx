@@ -48,6 +48,7 @@ export default function AppointmentScheduling() {
   const [availableShifts, setAvailableShifts] = useState([]);
   const [isShiftsLoading, setIsShiftsLoading] = useState(false);
   const [nextAppNo, setNextAppNo] = useState(null);
+  const [duplicateWarning, setDuplicateWarning] = useState(null);
 
   // Handle pre-filled patient from navigation state
   useEffect(() => {
@@ -252,6 +253,61 @@ export default function AppointmentScheduling() {
     }
   }, [selectedDoctor, selectedDate, selectedTime]);
 
+  // Check if patient already has an appointment with the same doctor on the selected date
+  useEffect(() => {
+    if (!selectedPatient || !selectedDoctor || !selectedDate) {
+      setDuplicateWarning(null);
+      return;
+    }
+
+    let isMounted = true;
+    const checkDuplicate = async () => {
+      try {
+        const dateStr = getLocalDateString(selectedDate);
+        const patId = selectedPatient.patientId || selectedPatient.id || "";
+        const patName = selectedPatient.name || "";
+        const docName = (selectedDoctor.name || "").replace(/^Dr\.\s*/i, "").trim();
+
+        const res = await fetch(`/api/appointments/check-duplicate?patientId=${encodeURIComponent(patId)}&patientName=${encodeURIComponent(patName)}&doctorName=${encodeURIComponent(docName)}&date=${encodeURIComponent(dateStr)}`, {
+          headers: getAuthHeaders()
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (!isMounted) return;
+          if (data.duplicate) {
+            const warningMsg = `Patient ${selectedPatient.name} already has an appointment with Dr. ${docName} on ${dateStr}.`;
+            setDuplicateWarning(warningMsg);
+            Swal.fire({
+              title: "Appointment Already Exists!",
+              html: `
+                <div class="text-left text-sm space-y-2">
+                  <p class="text-gray-700">Patient <b class="text-[#061E8A]">${selectedPatient.name}</b> already has an active appointment scheduled with <b class="text-[#061E8A]">Dr. ${docName}</b> on <b class="text-[#0F172A]">${dateStr}</b>.</p>
+                  <p class="text-xs text-amber-700 font-semibold bg-amber-50 p-2.5 rounded-lg border border-amber-200">
+                    A patient cannot be scheduled with the same doctor more than once on the same day. Please choose another date or doctor.
+                  </p>
+                </div>
+              `,
+              icon: "warning",
+              confirmButtonColor: "#061E8A",
+              confirmButtonText: "OK",
+              borderRadius: "15px"
+            });
+          } else {
+            setDuplicateWarning(null);
+          }
+        }
+      } catch (err) {
+        console.error("Error checking duplicate appointment:", err);
+      }
+    };
+
+    checkDuplicate();
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedPatient, selectedDoctor, selectedDate]);
+
   const filteredPatients = useMemo(() => {
     if (!patientSearch || selectedPatient) return [];
     return patients.filter(p => 
@@ -388,9 +444,8 @@ export default function AppointmentScheduling() {
   const currentFee = useMemo(() => {
     if (!doctorConfig) return "2,000.00";
     if (consultationType === "Follow-up") return doctorConfig.followUpFee?.toFixed(2) || "1,000.00";
-    if (priority === "High") return doctorConfig.emergencyFee?.toFixed(2) || "3,000.00";
     return doctorConfig.consultationFee?.toFixed(2) || "2,000.00";
-  }, [doctorConfig, consultationType, priority]);
+  }, [doctorConfig, consultationType]);
 
   const handleConfirm = async () => {
     if (!selectedPatient || !selectedDoctor || !selectedTime) {
@@ -398,6 +453,24 @@ export default function AppointmentScheduling() {
         title: "Incomplete details",
         text: "Please select a patient, doctor, and time slot.",
         icon: "warning",
+        confirmButtonColor: "#061E8A",
+        borderRadius: "15px"
+      });
+      return;
+    }
+
+    if (duplicateWarning) {
+      Swal.fire({
+        title: "Duplicate Appointment",
+        html: `
+          <div class="text-left text-sm space-y-2">
+            <p class="text-gray-700">${duplicateWarning}</p>
+            <p class="text-xs text-red-600 font-semibold bg-red-50 p-2.5 rounded-lg border border-red-200">
+              Multiple appointments for the same doctor on the same day are not permitted.
+            </p>
+          </div>
+        `,
+        icon: "error",
         confirmButtonColor: "#061E8A",
         borderRadius: "15px"
       });
@@ -489,18 +562,17 @@ export default function AppointmentScheduling() {
           <div className="relative">
             <div className={`flex items-center gap-2 bg-white border ${showPatientResults ? 'border-[#061E8A]/20' : 'border-gray-200'} rounded-lg p-[10px] shadow-sm transition h-[62px]`}>
               <Search size={22} className="text-gray-400 shrink-0 self-center" />
-              <textarea 
-                placeholder="MRN, Name or Phone number"
-                className="flex-1 text-[14px] outline-none bg-transparent text-[#6B7280] placeholder:text-[#6B7280] font-['Inter',sans-serif] font-normal resize-none leading-[17px] h-[34px] overflow-hidden py-[1px]"
+              <input 
+                type="text"
+                placeholder="Patient Name or ID"
+                className="flex-1 text-[14px] outline-none bg-transparent text-[#0F172A] placeholder:text-[#6B7280] font-['Inter',sans-serif] font-normal leading-normal h-full"
                 value={patientSearch}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/\n/g, '');
-                  setPatientSearch(val);
+                  setPatientSearch(e.target.value);
                   setShowPatientResults(true);
                   if (selectedPatient) setSelectedPatient(null);
                 }}
                 onFocus={() => setShowPatientResults(true)}
-                rows={2}
               />
             </div>
 
@@ -849,6 +921,16 @@ export default function AppointmentScheduling() {
               </div>
               <h2 className="text-[18px] font-semibold text-gray-900 font-['Inter',sans-serif]">Appointment Summary</h2>
             </div>
+
+            {duplicateWarning && (
+              <div className="mb-4 p-3.5 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-2.5 text-amber-900 animate-in fade-in">
+                <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-[12px] leading-tight">
+                  <p className="font-bold text-amber-800">Duplicate Appointment Warning</p>
+                  <p className="text-[11px] text-amber-700 mt-1">{duplicateWarning}</p>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-3 mb-0">
               {/* Appointment No */}

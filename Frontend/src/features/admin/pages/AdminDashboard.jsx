@@ -638,7 +638,7 @@ export default function AdminDashboard() {
                             <div className="p-2 bg-teal-50 text-teal-600 rounded-xl"><ShieldCheck size={18} /></div>
                         </div>
                         {nursingKpi !== null ? (
-                            nursingKpi.wardsWithoutIncharge === 0 && nursingKpi.unassignedNurses === 0 ? (
+                            nursingKpi.uncoveredWards === 0 && nursingKpi.unassignedNurses === 0 ? (
                                 <div className="mt-2">
                                     <div className="flex items-center gap-2">
                                         <CheckCircle2 size={20} className="text-emerald-500" />
@@ -650,9 +650,9 @@ export default function AdminDashboard() {
                                 <div className="flex items-baseline gap-4 mt-2">
                                     <div>
                                         <span className="text-2xl font-black text-amber-500 block leading-none">
-                                            {nursingKpi.wardsWithoutIncharge}
+                                            {nursingKpi.uncoveredWards}
                                         </span>
-                                        <span className="text-[10px] font-bold text-slate-400 uppercase">Wards w/o incharge</span>
+                                        <span className="text-[10px] font-bold text-slate-400 uppercase">Uncovered Wards</span>
                                     </div>
                                     <div className="h-6 w-px bg-slate-100" />
                                     <div>

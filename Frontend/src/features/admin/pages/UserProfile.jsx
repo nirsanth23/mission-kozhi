@@ -291,7 +291,8 @@ const UserProfile = () => {
     setStatusLoading(true);
     try {
       const { updateUserStatus } = await import("../../../services/adminService");
-      const next = user.status === "Active" ? "Deactivated" : "Active";
+      const isCurrentlyActive = user.status === "Active" || user.status === "Available";
+      const next = isCurrentlyActive ? "Deactivated" : "Active";
       await updateUserStatus(id, next, role);
       setUser((u) => ({ ...u, status: next }));
       toast.success(`User status updated to ${next}.`);

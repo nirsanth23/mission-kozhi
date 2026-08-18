@@ -15,14 +15,21 @@ public class WardController {
 
     private final WardRepository wardRepository;
     private final com.hms.Backend.admin.service.WardService wardService;
+    private final com.hms.Backend.receptionist.repository.InpatientRepository inpatientRepository;
 
-    public WardController(WardRepository wardRepository, com.hms.Backend.admin.service.WardService wardService) {
+    public WardController(WardRepository wardRepository, com.hms.Backend.admin.service.WardService wardService, com.hms.Backend.receptionist.repository.InpatientRepository inpatientRepository) {
         this.wardRepository = wardRepository;
         this.wardService = wardService;
+        this.inpatientRepository = inpatientRepository;
     }
 
     @GetMapping
-    public List<Ward> getAllWards() {
+    public List<Ward> getAllWards(@RequestParam(required = false) String status) {
+        if (status != null && !status.isEmpty()) {
+            return wardRepository.findAll().stream()
+                    .filter(w -> status.equalsIgnoreCase(w.getStatus()))
+                    .collect(java.util.stream.Collectors.toList());
+        }
         return wardRepository.findAll();
     }
 
@@ -75,27 +82,39 @@ public class WardController {
     private com.hms.Backend.admin.repository.DepartmentRepository departmentRepository;
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteWard(@PathVariable Long id) {
+    public ResponseEntity<?> deleteWard(@PathVariable Long id) {
         return wardRepository.findById(id)
                 .map(ward -> {
-                    // Remove ward from department to satisfy foreign key constraint
-                    if (ward.getDepartmentId() != null) {
-                        departmentRepository.findById(ward.getDepartmentId()).ifPresent(dept -> {
-                            dept.getWards().removeIf(w -> w.getId().equals(ward.getId()));
-                            departmentRepository.save(dept);
-                        });
-                    }
-
-                    // Delete all beds associated with this ward name
+                    // Check for dependencies: occupied beds
                     List<com.hms.Backend.admin.model.Bed> beds = new java.util.ArrayList<>(bedRepository.findByWardUnit(ward.getName()));
                     if (ward.getId() != null) {
                         beds.addAll(bedRepository.findByWardId(ward.getId()));
                     }
-                    bedRepository.deleteAll(beds);
+                    boolean hasOccupied = beds.stream().anyMatch(b -> "Occupied".equalsIgnoreCase(b.getStatus()));
+
+                    // Check if any patient is admitted to this ward, even if they don't have a specific room assigned
+                    List<com.hms.Backend.receptionist.model.Inpatient> admittedPatients = inpatientRepository.findByWardIgnoreCaseAndStatusIgnoreCaseOrderByCreatedAtDesc(ward.getName(), "ADMITTED");
                     
-                    // Delete the ward
-                    wardRepository.delete(ward);
-                    return ResponseEntity.ok().<Void>build();
+                    if (hasOccupied || !admittedPatients.isEmpty()) {
+                        return ResponseEntity.badRequest().body(java.util.Map.of("message", "Ward cannot be deactivated while it has admitted patients or active bed occupancy."));
+                    }
+
+                    // Soft Deactivate Ward
+                    ward.setStatus("Inactive");
+                    wardRepository.save(ward);
+
+                    return ResponseEntity.ok().body(java.util.Map.of("message", "Ward deactivated successfully"));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/{id}/reactivate")
+    public ResponseEntity<?> reactivateWard(@PathVariable Long id) {
+        return wardRepository.findById(id)
+                .map(ward -> {
+                    ward.setStatus("Active");
+                    wardRepository.save(ward);
+                    return ResponseEntity.ok().body(java.util.Map.of("message", "Ward reactivated successfully"));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

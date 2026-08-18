@@ -28,8 +28,15 @@ export default function HeadNurseWardBeds() {
           getNurseBeds(),
           getHeadNurseOnDuty(todayStr)
         ]);
-        setDashboardData(dashRes.data);
-        setBedsData(bedsRes.data);
+        
+        const dashData = dashRes.data;
+        setDashboardData(dashData);
+        
+        // Filter beds structurally using roomCategory
+        const inpatientBeds = bedsRes.data.filter(b => 
+          b.roomCategory === 'Inpatient' || b.roomCategory === 'ICU'
+        );
+        setBedsData(inpatientBeds);
         setOnDutyData(onDutyRes.data || []);
       } catch (err) {
         console.error("Failed to load Head Nurse ward coverage data", err);

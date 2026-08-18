@@ -35,9 +35,32 @@ public class BedController {
 
     // GET all beds
     @GetMapping
-    public List<Bed> getAllBeds() {
+    public List<Bed> getAllBeds(@RequestParam(required = false) String status) {
+        if (status != null && !status.isEmpty()) {
+            // For operational queries (e.g. status=Available), additionally exclude beds
+            // whose parent Ward is Inactive — an Available bed in an Inactive Ward is
+            // not operationally available even though its own status field is Available.
+            boolean isOperationalQuery = "Available".equalsIgnoreCase(status);
+            return bedRepository.findAll().stream()
+                    .filter(b -> status.equalsIgnoreCase(b.getStatus()))
+                    .filter(b -> {
+                        if (!isOperationalQuery) return true; // historical queries pass through
+                        // Check parent ward status
+                        Ward parentWard = null;
+                        if (b.getWardId() != null) {
+                            parentWard = wardRepository.findById(b.getWardId()).orElse(null);
+                        }
+                        if (parentWard == null && b.getWardUnit() != null && !b.getWardUnit().trim().isEmpty()) {
+                            parentWard = wardRepository.findByNameIgnoreCase(b.getWardUnit().trim()).orElse(null);
+                        }
+                        if (parentWard == null) return true; // no parent ward reference — pass through
+                        return !"Inactive".equalsIgnoreCase(parentWard.getStatus());
+                    })
+                    .collect(java.util.stream.Collectors.toList());
+        }
         return bedRepository.findAll();
     }
+
 
     // GET beds by ward unit
     @GetMapping("/unit/{wardUnit}")
@@ -79,13 +102,29 @@ public class BedController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // DELETE - delete a bed
+    // DELETE - deactivate a bed
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBed(@PathVariable Long id) {
+    public ResponseEntity<?> deleteBed(@PathVariable Long id) {
         return bedRepository.findById(id)
                 .map(bed -> {
-                    bedRepository.delete(bed);
-                    return ResponseEntity.ok().<Void>build();
+                    if ("Occupied".equalsIgnoreCase(bed.getStatus())) {
+                        return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room cannot be deactivated while it has an admitted patient or active occupancy."));
+                    }
+                    bed.setStatus("Inactive");
+                    bedRepository.save(bed);
+                    return ResponseEntity.ok().body(java.util.Map.of("message", "Room deactivated successfully"));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // PUT - reactivate a bed
+    @PutMapping("/{id}/reactivate")
+    public ResponseEntity<?> reactivateBed(@PathVariable Long id) {
+        return bedRepository.findById(id)
+                .map(bed -> {
+                    bed.setStatus("Available");
+                    bedRepository.save(bed);
+                    return ResponseEntity.ok().body(java.util.Map.of("message", "Room reactivated successfully"));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

@@ -59,6 +59,9 @@ public class UserRegistrationService {
   @Autowired
   private PatientAppointmentRepository patientAppointmentRepository;
 
+  @Autowired
+  private AdminDutyShiftAssignmentRepository adminDutyShiftAssignmentRepository;
+
   // Resolves the staff ID from numeric ID and role
   private String resolveStaffId(Long id, String role) {
     switch (role) {
@@ -556,14 +559,27 @@ public class UserRegistrationService {
 
   public Map<String, Object> updateUserStatus(Long id, String role, String status) {
     if ("Deactivated".equals(status)) {
+        String staffId = resolveStaffId(id, role);
+        java.time.LocalDate today = java.time.LocalDate.now();
+        
+        // General check: Any upcoming duty shifts for any role
+        long upcomingShifts = adminDutyShiftAssignmentRepository.findByStaffIdAndDutyDateAfter(staffId, today.minusDays(1)).stream()
+            .filter(shift -> shift.getDutyDate().compareTo(today) >= 0)
+            .count();
+            
+        if (upcomingShifts > 0) {
+            throw new IllegalArgumentException("Pending tasks: " + role + " has " + upcomingShifts + " upcoming duty assignments. Please reassign them in the Duty Schedule before deactivating.");
+        }
+
+        // Role-specific checks
         if ("Doctor".equals(role)) {
             Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
-            String today = java.time.LocalDate.now().toString();
+            String todayStr = today.toString();
             long pendingAppointments = patientAppointmentRepository.findByDoctorName(doctor.getName()).stream()
-                .filter(appt -> appt.getAppointmentDate().compareTo(today) >= 0 && !appt.getStatus().equals("Cancelled") && !appt.getStatus().equals("Completed"))
+                .filter(appt -> appt.getAppointmentDate().compareTo(todayStr) >= 0 && !appt.getStatus().equals("Cancelled") && !appt.getStatus().equals("Completed"))
                 .count();
             if (pendingAppointments > 0) {
-                throw new IllegalArgumentException("Pending tasks: Doctor has " + pendingAppointments + " upcoming appointments. Please reassign them in the Duty Schedule before deactivating.");
+                throw new IllegalArgumentException("Pending tasks: Doctor has " + pendingAppointments + " upcoming appointments. Please reassign them before deactivating.");
             }
         }
     }
@@ -636,6 +652,7 @@ public class UserRegistrationService {
                   <!-- Header -->
                   <tr>
                     <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
+                      <img src="cid:logoImage" alt="Healing NestCare Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
                       <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
                       <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                     </td>
@@ -673,6 +690,9 @@ public class UserRegistrationService {
       helper.setTo(oldEmail);
       helper.setSubject("Security Alert: Your Email Address Was Changed");
       helper.setText(htmlBody, true);
+      
+      // Embed the logo inline
+      helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
 
       mailSender.send(message);
     } catch (Exception e) {
@@ -696,6 +716,7 @@ public class UserRegistrationService {
                     <!-- Header -->
                     <tr>
                       <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
+                        <img src="cid:logoImage" alt="Healing NestCare Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
                         <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
                         <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                       </td>
@@ -737,6 +758,9 @@ public class UserRegistrationService {
         helper.setTo(email);
         helper.setSubject("Welcome to HMS - Your Login Credentials");
         helper.setText(htmlBody, true);
+        
+        // Embed the logo inline
+        helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
 
         mailSender.send(message);
         System.out.println("Welcome email sent to " + email);

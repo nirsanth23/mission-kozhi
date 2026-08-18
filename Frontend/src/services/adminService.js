@@ -68,6 +68,7 @@ export const getWardById = (id) => adminAxios.get(`${API_BASE}/wards/${id}`);
 export const createWard = (data) => adminAxios.post(`${API_BASE}/wards`, data);
 export const updateWard = (id, data) => adminAxios.put(`${API_BASE}/wards/${id}`, data);
 export const deleteWard = (id) => adminAxios.delete(`${API_BASE}/wards/${id}`);
+export const reactivateWard = (id) => adminAxios.put(`${API_BASE}/wards/${id}/reactivate`);
 
 // Bed and room assignment endpoints
 export const getAllBeds = () => adminAxios.get(`${API_BASE}/beds`);
@@ -75,6 +76,7 @@ export const getBedById = (id) => adminAxios.get(`${API_BASE}/beds/${id}`);
 export const createBed = (data) => adminAxios.post(`${API_BASE}/beds`, data);
 export const updateBed = (id, data) => adminAxios.put(`${API_BASE}/beds/${id}`, data);
 export const deleteBed = (id) => adminAxios.delete(`${API_BASE}/beds/${id}`);
+export const reactivateBed = (id) => adminAxios.put(`${API_BASE}/beds/${id}/reactivate`);
 export const assignBed = (id, data) => adminAxios.post(`${API_BASE}/beds/${id}/assign`, data);
 export const getNextRoomNumber = (wardName) => adminAxios.get(`${API_BASE}/beds/next-number/${encodeURIComponent(wardName)}`);
 

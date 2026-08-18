@@ -3,10 +3,13 @@ import {
   Calendar, Plus, RefreshCw, Search, ChevronDown, MoreVertical,
   User, CheckCircle, Clock, AlertTriangle, Info, ArrowRight,
   Activity, ChevronLeft, ChevronRight, Wifi, WifiOff, ListFilter, TrendingUp,
-  X, Loader2, UserPlus, Bed, DoorOpen, CheckCircle2, ArrowLeft
+  X, Loader2, UserPlus, Bed, DoorOpen, CheckCircle2, ArrowLeft, FileDown
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getAuthHeaders } from "../services/receptionistService";
+import { jsPDF } from "jspdf";
+import "jspdf-autotable";
+import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "sweetalert2";
 
 const STATUS_STYLES = {
@@ -150,7 +153,8 @@ const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
           const isToday = dateStr === getTodayString();
           const dayNum = parseInt(dateStr.split("-")[2], 10);
           
-          const checkedIn = dayAppts.filter(a => a.status === "Checked In" || a.status === "Completed").length;
+          const confirmedCount = dayAppts.filter(a => a.status === "Confirmed").length;
+          const pendingCount = dayAppts.filter(a => a.status === "Scheduled" || a.status === "Pending" || (!a.status && a.status !== "Cancelled")).length;
           
           return (
             <div 
@@ -168,11 +172,11 @@ const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
                 <div className="mt-auto space-y-1">
                   <div className="flex items-center gap-1">
                     <div className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></div>
-                    <span className="text-[10px] font-semibold text-[#64748B]">{checkedIn} Arrived</span>
+                    <span className="text-[10px] font-semibold text-[#64748B]">{confirmedCount} Confirmed</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <div className="w-1.5 h-1.5 rounded-full bg-[#FB923C]"></div>
-                    <span className="text-[10px] font-semibold text-[#64748B]">{dayAppts.length - checkedIn} Pending</span>
+                    <span className="text-[10px] font-semibold text-[#64748B]">{pendingCount} Pending</span>
                   </div>
                 </div>
               )}
@@ -532,6 +536,96 @@ export default function AppointmentManagement() {
     }
   };
 
+  const handlePrintOpdInvoice = (data) => {
+    const pName = data?.patientName || "Patient";
+    const pId = data?.patientId || "HMS-PAT-001";
+    const apptNo = data?.appointmentNo || "1";
+    const purpose = data?.purpose || "General OPD Checkup";
+    const totalAmt = parseFloat(data?.totalAmount) || 2000.00;
+    const pMethod = data?.paymentMethod || "Cash";
+    const pStatus = data?.paymentStatus || "Paid";
+    const todayStr = new Date().toISOString().split("T")[0];
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    // Header
+    if (hospitalLogo) {
+      try { doc.addImage(hospitalLogo, 'PNG', 14, 15, 30, 30); } catch(e){}
+    }
+    doc.setFontSize(22);
+    doc.setTextColor(30, 58, 138);
+    doc.text("Healing Nest Care", 50, 25);
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text("123 Health Avenue, Medical District", 50, 32);
+    doc.text("Phone: +1 234 567 8900 | Email: contact@healingnest.com", 50, 38);
+
+    // Invoice Title
+    doc.setFontSize(16);
+    doc.setTextColor(15, 23, 42);
+    doc.text("PAYMENT INVOICE", pageWidth - 14, 25, { align: 'right' });
+    doc.setFontSize(10);
+    doc.text(`Date: ${todayStr}`, pageWidth - 14, 32, { align: 'right' });
+
+    // Large Appointment Number
+    doc.setFontSize(18);
+    doc.setTextColor(30, 58, 138);
+    doc.text(`OPD No: #${apptNo}`, pageWidth - 14, 42, { align: 'right' });
+
+    doc.line(14, 50, pageWidth - 14, 50);
+
+    // Patient Details
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Billed To:", 14, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Patient Name: ${pName}`, 14, 66);
+    doc.text(`Patient ID: ${pId}`, 14, 72);
+
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Appointment Details:", pageWidth / 2, 60);
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Department: OPD (Outpatient Department)`, pageWidth / 2, 66);
+    doc.text(`Purpose of Visit: ${purpose}`, pageWidth / 2, 72);
+    doc.text(`Time: ${timeStr}`, pageWidth / 2, 78);
+
+    // Payment Details Table
+    const consultationFee = (totalAmt * 0.75).toFixed(2);
+    const serviceFee = (totalAmt * 0.25).toFixed(2);
+
+    doc.autoTable({
+      startY: 90,
+      head: [['Description', 'Amount (LKR)']],
+      body: [
+        ['OPD Consultation Fee', consultationFee],
+        ['Hospital Facility & Service Fee', serviceFee],
+      ],
+      foot: [['Total Amount', totalAmt.toFixed(2)]],
+      theme: 'grid',
+      headStyles: { fillColor: [30, 58, 138] },
+      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
+    });
+
+    // Footer details
+    const finalY = doc.lastAutoTable.finalY + 20;
+    doc.setFontSize(10);
+    doc.text(`Payment Method: ${pMethod}`, 14, finalY);
+    doc.text(`Payment Status: ${pStatus.toUpperCase()}`, 14, finalY + 6);
+
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Thank you for choosing Healing Nest Care.", pageWidth / 2, 280, { align: 'center' });
+
+    doc.save(`OPD_Invoice_${pName.replace(/\s+/g, '_')}_#${apptNo}.pdf`);
+  };
+
   const fetchDashboard = async () => {
     setIsLoading(true);
     try {
@@ -641,94 +735,141 @@ export default function AppointmentManagement() {
   }, [allAppointments]);
 
   const appointmentsWithNo = useMemo(() => {
-    // Sort all appointments by id/createdAt to preserve booking order
-    const sorted = [...allAppointments].sort((a, b) => {
-      const timeA = a.scheduledAt || a.createdAt;
-      const timeB = b.scheduledAt || b.createdAt;
-      
-      if (timeA && timeB) {
-        return new Date(timeA).getTime() - new Date(timeB).getTime();
-      }
-      
-      const getNum = (appt) => {
+    const normalizeSlotTime = (tStr) => {
+      if (!tStr) return "";
+      const clean = tStr.trim();
+      const match = clean.match(/^(\d{1,2})[:.](\d{2})\s*(AM|PM)?$/i);
+      if (!match) return clean;
+      let h = parseInt(match[1], 10);
+      const m = match[2];
+      const ampm = match[3] ? match[3].toUpperCase() : null;
+      if (ampm === "PM" && h < 12) h += 12;
+      if (ampm === "AM" && h === 12) h = 0;
+      return `${String(h).padStart(2, '0')}:${m}`;
+    };
+
+    const getApptSortKey = (appt) => {
+      const time = appt.scheduledAt || appt.createdAt;
+      const numId = (() => {
         const idStr = appt?.appointmentId || appt?.id || "";
         if (typeof idStr === "number") return idStr;
         const match = String(idStr).match(/\d+/);
         return match ? parseInt(match[0], 10) : 0;
+      })();
+      return {
+        timeVal: time ? new Date(time).getTime() : 0,
+        numId,
+        qNum: appt.queueNumber || 0
       };
-      return getNum(a) - getNum(b);
-    });
-    
-    // Keep track of counts per doctorName + appointmentDate + appointmentTime
-    const counts = {};
-    
-    // First pass: find max queueNumber for each slot
-    sorted.forEach(appt => {
-      const docName = appt.doctorName || appt.doctor?.name || "";
-      const cleanDoc = docName.replace(/^Dr\.\s+/i, '').trim();
-      const date = appt.appointmentDate || "";
-      let time = appt.appointmentTime || "";
-      if (time.includes(".")) time = time.replace(".", ":");
-      const key = `${cleanDoc}_${date}_${time}`;
-      
-      if (!counts[key]) counts[key] = { max: 0 };
-      if (appt.queueNumber && appt.queueNumber > counts[key].max) {
-         counts[key].max = appt.queueNumber;
-      }
+    };
+
+    // Group appointments by Doctor + Date + Normalized Time Slot
+    const slotGroups = {};
+    allAppointments.forEach(appt => {
+      if (appt.status === "Cancelled") return;
+      const docName = (appt.doctorName || appt.doctor?.name || "").replace(/^Dr\.\s+/i, '').trim().toLowerCase();
+      const date = (appt.appointmentDate || "").trim();
+      const time = normalizeSlotTime(appt.appointmentTime);
+      const key = `${docName}_${date}_${time}`;
+
+      if (!slotGroups[key]) slotGroups[key] = [];
+      slotGroups[key].push(appt);
     });
 
     const idToNo = {};
-    sorted.forEach(appt => {
-      if (appt.queueNumber) {
-        idToNo[appt.appointmentId || appt.id] = appt.queueNumber;
-      } else {
-        const docName = appt.doctorName || appt.doctor?.name || "";
-        const cleanDoc = docName.replace(/^Dr\.\s+/i, '').trim();
-        const date = appt.appointmentDate || "";
-        let time = appt.appointmentTime || "";
-        if (time.includes(".")) time = time.replace(".", ":");
-        const key = `${cleanDoc}_${date}_${time}`;
-        
-        counts[key].max += 1;
-        idToNo[appt.appointmentId || appt.id] = counts[key].max;
+
+    Object.values(slotGroups).forEach(groupAppts => {
+      groupAppts.sort((a, b) => {
+        const keyA = getApptSortKey(a);
+        const keyB = getApptSortKey(b);
+        if (keyA.timeVal !== keyB.timeVal && keyA.timeVal > 0 && keyB.timeVal > 0) {
+          return keyA.timeVal - keyB.timeVal;
+        }
+        return keyA.numId - keyB.numId;
+      });
+
+      groupAppts.forEach((appt, index) => {
+        const apptId = appt.appointmentId || appt.id;
+        idToNo[apptId] = index + 1;
+      });
+    });
+
+    // Fallback for any non-cancelled ungrouped appointments
+    allAppointments.forEach(appt => {
+      const apptId = appt.appointmentId || appt.id;
+      if (appt.status === "Cancelled") {
+        idToNo[apptId] = "";
+      } else if (!idToNo[apptId]) {
+        idToNo[apptId] = appt.queueNumber || 1;
       }
     });
-    
+
     return idToNo;
   }, [allAppointments]);
 
-  // Helper to calculate exact time for an appointment based on its slot number
+  // Helper to calculate exact time for an appointment based on its slot number spread across doctor shift
   const calculateExactTime = (appt, appNo) => {
-    const defaultTime = appt.appointmentTime || "";
-    if (!doctorSchedules || doctorSchedules.length === 0) return defaultTime.replace(".", ":");
-    
-    const cleanDoc = (appt.doctorName || appt.doctor?.name || "").replace(/^Dr\.\s+/i, '').trim();
-    const docSchedule = doctorSchedules.find(d => (d.name || "").replace(/^Dr\.\s+/i, '').trim() === cleanDoc);
-    
-    if (docSchedule && docSchedule.dutySlots && docSchedule.dutySlots.length > 0) {
-       // Try to match the appointment time (start time) with a duty slot
-       const tStr = defaultTime.replace(".", ":");
-       const [hStr, mStr] = tStr.split(":");
-       if (!hStr || !mStr) return tStr;
-       let h = parseInt(hStr, 10);
-       const ampm = h >= 12 ? "PM" : "AM";
-       const dispH = h % 12 || 12;
-       const formattedDefault = `${String(dispH).padStart(2, '0')}:${mStr} ${ampm}`;
-       
-       const matchedSlot = docSchedule.dutySlots.find(s => s.timeRange.startsWith(formattedDefault));
-       if (matchedSlot && matchedSlot.maxSlots > 0) {
-          return formattedDefault;
-       }
+    const defaultTime = appt.appointmentTime || "14:00";
+    const queueNo = parseInt(appNo, 10) || 1;
+
+    const parseTimeToMins = (tStr) => {
+      if (!tStr) return 14 * 60;
+      const clean = tStr.trim().toUpperCase();
+      const isPM = clean.includes("PM");
+      const isAM = clean.includes("AM");
+      const parts = clean.replace(/[APM\s]/g, "").split(/[:.]/);
+      let h = parseInt(parts[0] || 0, 10);
+      const m = parseInt(parts[1] || 0, 10);
+      if (isPM && h < 12) h += 12;
+      if (isAM && h === 12) h = 0;
+      return h * 60 + m;
+    };
+
+    let startMins = parseTimeToMins(defaultTime);
+    let endMins = startMins + 6 * 60; // 6 hours default (e.g. 2 PM to 8 PM -> 14:00 to 20:00)
+    let maxSlots = 10; // default 10 slots
+
+    const cleanDoc = (appt.doctorName || appt.doctor?.name || "").replace(/^Dr\.\s+/i, '').trim().toLowerCase();
+
+    if (doctorSchedules && doctorSchedules.length > 0) {
+      const docSchedule = doctorSchedules.find(d => (d.name || "").replace(/^Dr\.\s+/i, '').trim().toLowerCase() === cleanDoc);
+      if (docSchedule) {
+        if (docSchedule.dutySlots && docSchedule.dutySlots.length > 0) {
+          const matchedSlot = docSchedule.dutySlots.find(s => {
+            const slotStart = s.from || s.startTime || (s.timeRange ? s.timeRange.split(/\s*(?:TO|-)\s*/i)[0] : "");
+            return Math.abs(parseTimeToMins(slotStart) - startMins) <= 30;
+          }) || docSchedule.dutySlots[0];
+
+          if (matchedSlot) {
+            const rangeStr = matchedSlot.timeRange || `${matchedSlot.from || matchedSlot.startTime || ""} - ${matchedSlot.to || matchedSlot.endTime || ""}`;
+            const parts = rangeStr.split(/\s*(?:TO|-)\s*/i);
+            if (parts.length >= 2) {
+              startMins = parseTimeToMins(parts[0]);
+              endMins = parseTimeToMins(parts[1]);
+            }
+            if (matchedSlot.maxSlots > 0) {
+              maxSlots = matchedSlot.maxSlots;
+            }
+          }
+        } else if (docSchedule.availableSlotsRange) {
+          const parts = docSchedule.availableSlotsRange.split(/\s*(?:TO|-)\s*/i);
+          if (parts.length >= 2) {
+            startMins = parseTimeToMins(parts[0]);
+            endMins = parseTimeToMins(parts[1]);
+          }
+        }
+      }
     }
-    
-    // Fallback format
-    const tStr = defaultTime.replace(".", ":");
-    const [hStr, mStr] = tStr.split(":");
-    if (!hStr || !mStr) return tStr;
-    let h = parseInt(hStr, 10);
-    const ampm = h >= 12 ? "PM" : "AM";
-    const dispH = h % 12 || 12;
-    return `${String(dispH).padStart(2, '0')}:${mStr} ${ampm}`;
+
+    if (endMins <= startMins) endMins = startMins + 6 * 60;
+    const duration = endMins - startMins;
+    const interval = maxSlots > 1 ? duration / maxSlots : 30;
+
+    const exactMins = startMins + Math.round((queueNo - 1) * interval);
+    const finalH = Math.floor(exactMins / 60) % 24;
+    const finalM = exactMins % 60;
+
+    return `${String(finalH).padStart(2, '0')}:${String(finalM).padStart(2, '0')}`;
   };
 
   const filteredAppointments = useMemo(() => {
@@ -999,13 +1140,13 @@ export default function AppointmentManagement() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto max-h-[700px] overflow-y-auto">
                 <table className="w-full text-left border-collapse min-w-[700px]">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-[#F8FAFC]">
                     <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
-                      <th className="w-20 px-4 py-3 text-[12px] font-semibold text-[#64748B]">Time</th>
+                      <th className="w-20 px-4 py-3 text-[12px] font-semibold text-[#64748B] bg-[#F8FAFC]">Time</th>
                       {(roomKeys.length > 0 ? roomKeys : ["Room"]).map(room => (
-                        <th key={room} className={`px-4 py-3 text-[12px] font-semibold text-[#64748B] ${roomKeys.length === 0 ? 'text-center' : ''}`}>{room}</th>
+                        <th key={room} className={`px-4 py-3 text-[12px] font-semibold text-[#64748B] bg-[#F8FAFC] ${roomKeys.length === 0 ? 'text-center' : ''}`}>{room}</th>
                       ))}
                     </tr>
                   </thead>
@@ -1257,7 +1398,9 @@ export default function AppointmentManagement() {
                     <tr key={index} className="hover:bg-[#F8F9FD] transition">
                       {/* Appointment No */}
                       <td className="px-6 py-4">
-                        <p className="text-[12px] font-bold text-[#061E8A]">#{appNo}</p>
+                        <p className="text-[12px] font-bold text-[#061E8A]">
+                          {appt.status === "Cancelled" || !appNo || appNo === "—" ? "—" : `#${appNo}`}
+                        </p>
                       </td>
                       {/* Patient Name */}
                       <td className="px-6 py-4">
@@ -1451,16 +1594,16 @@ export default function AppointmentManagement() {
             </div>
 
             {/* OPD Appointments Table (Newest First) */}
-            <div className="overflow-y-auto flex-1 my-4 border border-slate-200 rounded-xl">
+            <div className="overflow-y-auto flex-1 my-3 border border-slate-200 rounded-xl max-h-[520px]">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-50 z-10">
-                  <tr>
-                    <th className="py-3 px-4">Patient ID</th>
-                    <th className="py-3 px-4">Patient Name</th>
-                    <th className="py-3 px-4">Doctor Name</th>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Purpose of Visit</th>
-                    <th className="py-3 px-4 text-center">Action</th>
+                  <tr className="h-[40px]">
+                    <th className="py-2.5 px-4">Patient ID</th>
+                    <th className="py-2.5 px-4">Patient Name</th>
+                    <th className="py-2.5 px-4">Doctor Name</th>
+                    <th className="py-2.5 px-4">Date</th>
+                    <th className="py-2.5 px-4">Purpose of Visit</th>
+                    <th className="py-2.5 px-4 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
@@ -1484,13 +1627,13 @@ export default function AppointmentManagement() {
                       }
 
                       return (
-                        <tr key={item.id || item.appointmentId || idx} className="hover:bg-blue-50/30 transition-colors">
-                          <td className="py-3 px-4 font-bold text-[#061E8A]">{pId}</td>
-                          <td className="py-3 px-4 font-semibold text-slate-900">{pName}</td>
-                          <td className="py-3 px-4 font-medium text-slate-700">{dName}</td>
-                          <td className="py-3 px-4 text-slate-600">{appDate}</td>
-                          <td className="py-3 px-4 text-slate-600 max-w-[200px] truncate">{purpose}</td>
-                          <td className="py-3 px-4 text-center">
+                        <tr key={item.id || item.appointmentId || idx} className="hover:bg-blue-50/30 transition-colors h-[48px]">
+                          <td className="py-2 px-4 font-bold text-[#061E8A]">{pId}</td>
+                          <td className="py-2 px-4 font-semibold text-slate-900">{pName}</td>
+                          <td className="py-2 px-4 font-medium text-slate-700">{dName}</td>
+                          <td className="py-2 px-4 text-slate-600">{appDate}</td>
+                          <td className="py-2 px-4 text-slate-600 max-w-[200px] truncate">{purpose}</td>
+                          <td className="py-2 px-4 text-center">
                             <button
                               title="Create New OPD Appointment for this Patient"
                               onClick={() => handleOpenCreateForPatient({ patientId: pId, patientName: pName })}
@@ -1589,7 +1732,7 @@ export default function AppointmentManagement() {
                   <input
                     type="text"
                     readOnly
-                    value={opdForm.appointmentNo ? `#${opdForm.appointmentNo}` : "#1"}
+                    value={opdForm.appointmentNo || "1"}
                     className="w-full h-10 px-3.5 bg-blue-50/60 border border-blue-200 rounded-lg text-sm font-bold text-[#061E8A] cursor-not-allowed"
                   />
                 </div>
@@ -1603,7 +1746,6 @@ export default function AppointmentManagement() {
                     type="text"
                     value={opdForm.purpose}
                     onChange={(e) => setOpdForm(prev => ({ ...prev, purpose: e.target.value }))}
-                    placeholder="Enter purpose of visit (e.g. General OPD Checkup, Fever)"
                     className="w-full h-10 px-3.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
@@ -1656,10 +1798,12 @@ export default function AppointmentManagement() {
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 mt-6">
                 <button
                   type="button"
-                  onClick={() => setOpdCreateModalOpen(false)}
-                  className="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-bold transition-colors cursor-pointer"
+                  onClick={() => handlePrintOpdInvoice(opdForm)}
+                  disabled={opdForm.paymentStatus !== "Paid"}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[#061E8A] bg-[#EFF6FF] text-[#061E8A] hover:bg-[#DBEAFE] font-bold text-sm transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  Cancel
+                  <FileDown size={16} />
+                  <span>Print Invoice</span>
                 </button>
                 <button
                   type="submit"
@@ -1672,7 +1816,7 @@ export default function AppointmentManagement() {
                       <span>Loading...</span>
                     </>
                   ) : (
-                    <span>Save OPD Appointment</span>
+                    <span>Save</span>
                   )}
                 </button>
               </div>

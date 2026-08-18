@@ -9,7 +9,6 @@ public class HeadNurseDashboardDto {
     private int todayAssignedNurses;
     private int unassignedNurses;
     private int totalWards;
-    private int wardsWithoutIncharge;
     private List<CoverageSummary> coverage;
 
     // New Fields for Clinical Summary Revamp
@@ -60,9 +59,6 @@ public class HeadNurseDashboardDto {
         private String wardCode;
         private String wardName;
         private int assignedNursesCount;
-        private String inchargeNurseId;
-        private String inchargeNurseName;
-        private boolean hasIncharge;
     }
 
     @Data
@@ -94,16 +90,5 @@ public class HeadNurseDashboardDto {
         private String category;
         private String department;
         private String reason;
-    }
-
-    @Data
-    public static class WardWithoutInchargeDetail {
-        private String wardCode;
-        private String wardName;
-        private String date;
-        private Long shiftId;
-        private String shiftLabel;
-        private int assignedStaffCount;
-        private boolean needsIncharge;
     }
 }

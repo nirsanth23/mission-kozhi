@@ -3,6 +3,7 @@ import { UserPlus, Upload, X, CheckCircle2, Loader2, ChevronRight } from "lucide
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import * as adminService from "../../../services/adminService";
+import Swal from 'sweetalert2';
 
 const AddUserRole = () => {
   const navigate = useNavigate();

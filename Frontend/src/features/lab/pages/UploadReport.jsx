@@ -825,7 +825,7 @@ function UploadReport() {
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${getCategoryColor(targetItem.testName)}`}>
                     {getCategoryLabel(targetItem.testName)}
                   </span>
-                  {targetItem.priority === 'high' ? (
+                  {targetItem.priority?.toLowerCase() === 'high' || targetItem.priority?.toLowerCase() === 'emergency' ? (
                     <span className="text-[10px] font-black bg-red-50 text-red-600 px-2.5 py-1 rounded-full border border-red-100 uppercase tracking-widest flex items-center gap-1.5 shadow-[0_0_10px_rgba(220,38,38,0.3)]">
                       <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span> Emergency
                     </span>

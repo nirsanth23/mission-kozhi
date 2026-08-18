@@ -4,15 +4,22 @@ import { useNavigate } from "react-router-dom";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import toast from "react-hot-toast";
+import { useNurseProfile } from "../context/NurseProfileContext";
+import HeadNurseSurgeryHistory from "./HeadNurseSurgeryHistory";
 
 export default function SurgeryHistory() {
   const navigate = useNavigate();
+  const { assignmentType } = useNurseProfile();
   const [surgeries, setSurgeries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
   const [searchPatient, setSearchPatient] = useState("");
   const [searchSurgeon, setSearchSurgeon] = useState("");
+
+  if (assignmentType === "HEAD_NURSE") {
+    return <HeadNurseSurgeryHistory />;
+  }
 
   useEffect(() => {
     fetchSurgeries();

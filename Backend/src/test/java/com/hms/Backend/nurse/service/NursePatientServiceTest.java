@@ -23,6 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -47,6 +48,8 @@ public class NursePatientServiceTest {
     @Mock private PatientCleanupService patientCleanupService;
     @Mock private NurseContextService nurseContextService;
     @Mock private NurseRepository nurseRepository;
+    @Mock private com.hms.Backend.admin.repository.OutpatientRoomAssignmentRepository outpatientRoomAssignmentRepository;
+    @Mock private com.hms.Backend.receptionist.repository.AppointmentManagementRepository appointmentManagementRepository;
 
     @Test
     void testGetPatientsForNurse_Admin_Success() {
@@ -256,5 +259,75 @@ public class NursePatientServiceTest {
         assertNotNull(result);
         assertEquals("P100", result.getPatientId());
         verify(nurseVitalsRepository, times(1)).save(vitals);
+    }
+
+    @Test
+    void testNormalOPDNurse_withActiveDoctorInRoom_returnsPatients() {
+        String nurseId = "NUR-OPD";
+        
+        NurseContextDto context = new NurseContextDto();
+        context.setAssignmentType("OUTPATIENT_NURSE");
+        context.setAssignedDepartmentName("General OPD Room 1");
+        lenient().when(nurseContextService.getContextForNurse(nurseId)).thenReturn(context);
+
+        com.hms.Backend.admin.model.Nurse nurseObj = new com.hms.Backend.admin.model.Nurse();
+        nurseObj.setNurseType("OUTPATIENT_NURSE");
+        lenient().when(nurseRepository.findByNurseId(nurseId)).thenReturn(Optional.of(nurseObj));
+
+        com.hms.Backend.admin.model.OutpatientRoomAssignment assignment = new com.hms.Backend.admin.model.OutpatientRoomAssignment();
+        assignment.setRoomName("General OPD Room 1");
+        assignment.setDoctorName("Dr. Smith");
+        lenient().when(outpatientRoomAssignmentRepository.findActiveAssignmentsByDate(any(LocalDate.class))).thenReturn(Arrays.asList(assignment));
+
+        com.hms.Backend.receptionist.model.PatientAppointment appt = new com.hms.Backend.receptionist.model.PatientAppointment();
+        appt.setPatientId("P101");
+        appt.setDoctorName("Dr. Smith");
+        lenient().when(appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(any(String.class))).thenReturn(Arrays.asList(appt));
+
+        PatientRegistration reg = new PatientRegistration();
+        reg.setPatientId("P101");
+        reg.setName("John Doe");
+        lenient().when(patientRegistrationRepository.findByPatientIdIn(anyList())).thenReturn(Arrays.asList(reg));
+
+        List<NursePatientResponseDto> result = nursePatientService.getPatientsForNurse(nurseId);
+        
+        assertEquals(1, result.size());
+        assertEquals("P101", result.get(0).getPatientId());
+        assertEquals("John Doe", result.get(0).getPatientName());
+    }
+
+    @Test
+    void testNormalOPDNurse_withDoctorInAnotherRoom_returnsEmpty() {
+        String nurseId = "NUR-OPD";
+        
+        NurseContextDto context = new NurseContextDto();
+        context.setAssignmentType("OUTPATIENT_NURSE");
+        context.setAssignedDepartmentName("General OPD Room 1");
+        lenient().when(nurseContextService.getContextForNurse(nurseId)).thenReturn(context);
+
+        com.hms.Backend.admin.model.OutpatientRoomAssignment assignment = new com.hms.Backend.admin.model.OutpatientRoomAssignment();
+        assignment.setRoomName("Pediatrics Room 2");
+        assignment.setDoctorName("Dr. Smith");
+        lenient().when(outpatientRoomAssignmentRepository.findActiveAssignmentsByDate(any())).thenReturn(Arrays.asList(assignment));
+
+        List<NursePatientResponseDto> result = nursePatientService.getPatientsForNurse(nurseId);
+        
+        assertEquals(0, result.size());
+    }
+
+    @Test
+    void testNormalOPDNurse_withNoActiveDoctor_returnsEmpty() {
+        String nurseId = "NUR-OPD";
+        
+        NurseContextDto context = new NurseContextDto();
+        context.setAssignmentType("OUTPATIENT_NURSE");
+        context.setAssignedDepartmentName("General OPD Room 1");
+        lenient().when(nurseContextService.getContextForNurse(nurseId)).thenReturn(context);
+
+        lenient().when(outpatientRoomAssignmentRepository.findActiveAssignmentsByDate(any())).thenReturn(Collections.emptyList());
+
+        List<NursePatientResponseDto> result = nursePatientService.getPatientsForNurse(nurseId);
+        
+        assertEquals(0, result.size());
     }
 }

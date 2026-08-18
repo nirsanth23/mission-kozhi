@@ -517,7 +517,7 @@ export default function Consultation() {
                 let surgeryAction = { label: 'Schedule Surgery', icon: Calendar, path: `/doctor/patients/${id}/schedule-surgery`, color: 'text-[#9333EA]' };
                 if (activeSurgery) {
                   if (activeSurgery.status === 'Scheduled') {
-                    surgeryAction = { label: 'Start Surgery', icon: Activity, action: () => handleSurgeryAction('start'), color: 'text-amber-600' };
+                    surgeryAction = { label: 'Start Surgery', icon: Activity, action: () => handleSurgeryAction('start'), color: 'text-amber-600', disabled: !patient?.isInpatient };
                   } else if (activeSurgery.status === 'In Progress') {
                     surgeryAction = { label: `End Surgery (${surgeryDurationStr})`, icon: CheckCircle, action: () => handleSurgeryAction('end'), color: 'text-red-600' };
                   }
@@ -540,6 +540,7 @@ export default function Consultation() {
                 <button
                   key={action.label}
                   type="button"
+                  disabled={action.disabled}
                   onClick={() => {
                     if (action.action) {
                       action.action();
@@ -559,12 +560,12 @@ export default function Consultation() {
                       });
                     }
                   }}
-                  className={`flex items-center gap-3 p-3.5 bg-gray-50 hover:bg-gray-100 rounded-xl transition-all cursor-pointer text-left border border-gray-100 group`}
+                  className={`flex items-center gap-3 p-3.5 bg-gray-50 rounded-xl transition-all text-left border border-gray-100 group ${action.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100 cursor-pointer'}`}
                 >
-                  <div className={`p-2 bg-white rounded-lg shadow-sm border border-gray-100 group-hover:scale-105 transition-transform ${action.color}`}>
+                  <div className={`p-2 bg-white rounded-lg shadow-sm border border-gray-100 transition-transform ${action.disabled ? '' : 'group-hover:scale-105'} ${action.disabled ? 'text-gray-400' : action.color}`}>
                     <action.icon size={18} strokeWidth={2.5} />
                   </div>
-                  <span className="font-bold text-[14px] text-gray-800 group-hover:text-gray-900">{action.label}</span>
+                  <span className={`font-bold text-[14px] ${action.disabled ? 'text-gray-400' : 'text-gray-800 group-hover:text-gray-900'}`}>{action.label}</span>
                 </button>
               ))}
             </div>

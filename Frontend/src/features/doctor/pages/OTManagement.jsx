@@ -641,7 +641,7 @@ const OTManagement = () => {
               <FileSpreadsheet size={16} className="text-gray-400" />
             </div>
 
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 h-[385px] overflow-y-auto pr-1">
               {allTheatres.map(room => (
                 <div key={room.id} className="flex items-center justify-between p-3.5 bg-gray-50/50 hover:bg-gray-50 border border-gray-100 rounded-2xl transition-all">
                   <span className="text-[13px] font-bold text-gray-800">OT Room {room.bedNumber}</span>
