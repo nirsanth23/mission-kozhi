@@ -5,6 +5,7 @@ import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "sweetalert2";
 import { getAuthHeaders } from "../services/receptionistService";
+import Pagination from "../../../utils/pagination.jsx";
 
 export default function ConsultationBilling({ transactions, onUpdate, isLoading }) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -13,6 +14,8 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
   const [doctorFilter, setDoctorFilter] = useState("");
   const [methodFilter, setMethodFilter] = useState("All");
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   // View modal states
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
@@ -161,6 +164,12 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
     return matchesSearch && matchesStatus && matchesDate && matchesDoctor && matchesMethod;
   });
 
+  const totalPages = Math.ceil(filteredTransactions.length / rowsPerPage) || 1;
+  const paginatedTransactions = filteredTransactions.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage
+  );
+
   return (
     <div className="lg:col-span-12 bg-white border border-[#C5C5D4] rounded-[12px] shadow-[0_4px_6px_rgba(0,0,0,0.05)] flex flex-col">
       <div className="p-6 border-b border-[#C5C5D4] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -248,14 +257,14 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
                   </div>
                 </td>
               </tr>
-            ) : filteredTransactions.length === 0 ? (
+            ) : paginatedTransactions.length === 0 ? (
               <tr>
                 <td colSpan="7" className="px-6 py-8 text-center text-sm text-gray-500 font-medium">
                   No transactions found matching criteria.
                 </td>
               </tr>
             ) : (
-              filteredTransactions.map(tx => (
+              paginatedTransactions.map(tx => (
                 <tr key={tx.id} className="hover:bg-slate-50 transition-colors text-[14px]">
                   <td className="px-6 py-4 text-[#454652] font-semibold">{tx.invoiceId || "-"}</td>
                   <td className="px-6 py-4">
@@ -288,6 +297,19 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
           </tbody>
         </table>
       </div>
+
+      {/* Pagination */}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={filteredTransactions.length}
+        rowsPerPage={rowsPerPage}
+        onPageChange={(p) => setCurrentPage(p)}
+        onRowsPerPageChange={(size) => { setRowsPerPage(size); setCurrentPage(1); }}
+        rowsPerPageOptions={[5, 10, 20, 50]}
+        itemLabel="TRANSACTIONS"
+        className="rounded-b-[12px]"
+      />
 
       {/* View Transaction Details Modal */}
       {isViewModalOpen && selectedTx && (

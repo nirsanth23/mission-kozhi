@@ -11,6 +11,7 @@ import "jspdf-autotable";
 import Swal from "sweetalert2";
 import { useNavigate, useLocation } from "react-router-dom";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
+import Pagination from "../../../utils/pagination.jsx";
 
 const TABS = ["Patient ID", "Appointment ID", "Surgical Check-In"];
 
@@ -66,6 +67,7 @@ export default function PatientCheckIn() {
   const [fees, setFees] = useState({ doctorFee: 0, hospitalFee: 0, total: 0 });
   const [tokenNo, setTokenNo]           = useState(null);
   const [page, setPage]                 = useState(1);
+  const [pageSize, setPageSize]         = useState(10);
   const location = useLocation();
   const [rooms, setRooms]               = useState([]);
   const [selectedSurgery, setSelectedSurgery] = useState(null);
@@ -658,8 +660,8 @@ export default function PatientCheckIn() {
 
 
   // ── Pagination ──────────────────────────────────────────────────────
-  const totalPages = Math.max(1, Math.ceil(todayRows.length / PAGE_SIZE));
-  const pageRows   = todayRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(todayRows.length / pageSize));
+  const pageRows   = todayRows.slice((page - 1) * pageSize, page * pageSize);
 
   const isAdmissionTimePassed = (surgery) => {
     if (!surgery || !surgery.surgeryDate) return false;
@@ -1127,26 +1129,17 @@ export default function PatientCheckIn() {
             </div>
 
             {/* Pagination */}
-            <div className="ci-pagination">
-              <span className="ci-page-info">
-                Showing {Math.min((page-1)*PAGE_SIZE+1, todayRows.length)}–{Math.min(page*PAGE_SIZE, todayRows.length)} of {todayRows.length} arrivals
-              </span>
-              <div className="ci-page-btns">
-                <button className="ci-page-arrow" onClick={() => setPage(p => Math.max(1, p-1))} disabled={page===1}>
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i+1).map(n => (
-                  <button
-                    key={n}
-                    className={`ci-page-num ${page===n ? "ci-page-active" : ""}`}
-                    onClick={() => setPage(n)}
-                  >{n}</button>
-                ))}
-                <button className="ci-page-arrow" onClick={() => setPage(p => Math.min(totalPages, p+1))} disabled={page===totalPages}>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            </div>
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalItems={todayRows.length}
+              rowsPerPage={pageSize}
+              onPageChange={(p) => setPage(p)}
+              onRowsPerPageChange={(size) => { setPageSize(size); setPage(1); }}
+              rowsPerPageOptions={[5, 10, 20, 50]}
+              itemLabel="ARRIVALS"
+              className="border-t border-slate-100"
+            />
           </div>
         </div>
 

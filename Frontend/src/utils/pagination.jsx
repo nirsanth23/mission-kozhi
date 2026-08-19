@@ -29,6 +29,48 @@ export const generatePagination = (currentPage, totalPages) => {
 };
 
 /**
+ * Reusable Table Pagination Component matching the Hospital Management System standard design.
+ * 
+ * Props:
+ * - currentPage (number): Currently active page (1-based)
+ * - totalPages (number): Total number of pages
+ * - totalItems (number): Total number of items across all pages
+ * - rowsPerPage (number): Items per page (e.g., 5, 10, 20, 50)
+ * - onPageChange (function): Callback when page changes (newPage) => void
+ * - onRowsPerPageChange (function): Callback when rowsPerPage changes (newRowsPerPage) => void
+ * - rowsPerPageOptions (array): Options for rows per page dropdown, defaults to [5, 10, 20, 50]
+ * - itemLabel (string): Singular/plural label, defaults to "ITEMS"
+ * - className (string): Extra container CSS classes
+ * - showRowsPerPage (boolean): Whether to display rows per page dropdown, defaults to true
+ */
+export default function Pagination({
+  currentPage = 1,
+  totalPages = 1,
+  totalItems = 0,
+  rowsPerPage = 10,
+  onPageChange,
+  onRowsPerPageChange,
+  rowsPerPageOptions = [5, 10, 20, 50],
+  itemLabel = "ITEMS",
+  className = "",
+  showRowsPerPage = true,
+}) {
+  if (!totalItems || totalItems <= 0) return null;
+
+  const safeCurrentPage = Math.max(1, Math.min(currentPage, totalPages || 1));
+  const pages = generatePagination(safeCurrentPage, totalPages || 1);
+
+  const startItem = (safeCurrentPage - 1) * rowsPerPage + 1;
+  const endItem = Math.min(safeCurrentPage * rowsPerPage, totalItems);
+
+  const handlePageClick = (page) => {
+    if (page === "..." || page === safeCurrentPage) return;
+    if (onPageChange) onPageChange(page);
+  };
+
+  const handlePrev = () => {
+    if (safeCurrentPage > 1 && onPageChange) {
+      onPageChange(safeCurrentPage - 1);
  * Standard page size options for tables across portals.
  */
 export const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
@@ -156,36 +198,90 @@ export const Pagination = ({
   };
 
   const handleNext = () => {
-    if (currentPage < safeTotalPages && onPageChange) {
-      onPageChange(currentPage + 1);
+    if (safeCurrentPage < totalPages && onPageChange) {
+      onPageChange(safeCurrentPage + 1);
     }
   };
 
   return (
     <div
-      className={`p-4 border-t border-gray-150 bg-[#FCFCFD] flex flex-col sm:flex-row items-center justify-between gap-3 select-none ${className}`}
+      className={`px-6 py-3.5 flex flex-col sm:flex-row justify-between items-center bg-slate-50/50 gap-4 border-t border-slate-100 ${className}`}
     >
-      {/* Left: Info & Rows per page selector */}
-      <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-gray-500 font-medium">
-        {totalItems !== undefined && (
-          <span className="font-bold text-gray-500">
-            Showing <span className="text-gray-700">{startItem}</span> to{' '}
-            <span className="text-gray-700">{endItem}</span> of{' '}
-            <span className="text-gray-700">{totalItems}</span> {itemName}
-          </span>
-        )}
+      {/* Left: Showing Range Info */}
+      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        SHOWING {startItem} TO {endItem} OF {totalItems} {itemLabel}
+      </span>
 
-        {showRowsPerPage && onItemsPerPageChange && (
-          <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
-            <span className="text-xs text-gray-400 font-medium">Rows per page:</span>
+      {/* Right: Controls */}
+      <div className="flex items-center gap-6">
+        {/* Page Buttons */}
+        <div className="flex items-center gap-1">
+          {/* Previous Button */}
+          <button
+            type="button"
+            disabled={safeCurrentPage === 1}
+            onClick={handlePrev}
+            className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm hover:bg-slate-50 transition cursor-pointer text-slate-600 flex items-center justify-center"
+            title="Previous Page"
+          >
+            <ChevronLeft size={14} />
+          </button>
+
+          {/* Numbered Page Buttons */}
+          {pages.map((page, idx) => {
+            if (page === "...") {
+              return (
+                <span
+                  key={`ellipsis-${idx}`}
+                  className="h-7 w-7 flex items-center justify-center font-bold text-xs text-slate-400 select-none"
+                >
+                  ...
+                </span>
+              );
+            }
+
+            const isActive = safeCurrentPage === page;
+            return (
+              <button
+                key={`page-${page}`}
+                type="button"
+                onClick={() => handlePageClick(page)}
+                className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all cursor-pointer ${
+                  isActive
+                    ? "bg-[#061E8A] text-white shadow-sm"
+                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
+                }`}
+              >
+                {page}
+              </button>
+            );
+          })}
+
+          {/* Next Button */}
+          <button
+            type="button"
+            disabled={safeCurrentPage === totalPages}
+            onClick={handleNext}
+            className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm hover:bg-slate-50 transition cursor-pointer text-slate-600 flex items-center justify-center"
+            title="Next Page"
+          >
+            <ChevronRight size={14} />
+          </button>
+        </div>
+
+        {/* Rows Per Page Dropdown */}
+        {showRowsPerPage && onRowsPerPageChange && (
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+            <span>ROWS:</span>
             <select
-              value={itemsPerPage}
+              value={rowsPerPage}
               onChange={(e) => {
-                onItemsPerPageChange(Number(e.target.value));
+                const newSize = Number(e.target.value);
+                onRowsPerPageChange(newSize);
               }}
-              className="border border-gray-200 rounded-lg px-2 py-1 bg-white text-xs font-semibold text-gray-700 shadow-2xs hover:border-gray-300 focus:outline-none focus:ring-1 focus:ring-[#061E8A] cursor-pointer"
+              className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm cursor-pointer text-xs font-semibold"
             >
-              {pageSizeOptions.map((opt) => (
+              {rowsPerPageOptions.map((opt) => (
                 <option key={opt} value={opt}>
                   {opt}
                 </option>
@@ -194,6 +290,11 @@ export const Pagination = ({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+export { Pagination };
 
       {/* Right: Page Navigation Buttons */}
       <div className="flex items-center gap-1.5">

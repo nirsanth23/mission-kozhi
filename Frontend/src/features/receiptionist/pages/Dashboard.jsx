@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import Pagination from "../../../utils/pagination.jsx";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -110,6 +111,7 @@ export default function Dashboard() {
   const [showFilter, setShowFilter] = useState(false);
   const [filters, setFilters] = useState({ doctor: '', department: '', status: '' });
   const [currentPage, setCurrentPage] = useState(1);
+  const [dashboardRowsPerPage, setDashboardRowsPerPage] = useState(10);
   const [showFullCalendar, setShowFullCalendar] = useState(false);
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(new Date().getDate());
   const [calendarDate, setCalendarDate] = useState(new Date());
@@ -717,9 +719,8 @@ export default function Dashboard() {
                 if (filters.status && r.status !== filters.status) return false;
                 return true;
               });
-              const itemsPerPage = 5;
-              const totalPages = Math.ceil(filteredRows.length / itemsPerPage) || 1;
-              const displayRows = filteredRows.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+              const totalPages = Math.ceil(filteredRows.length / dashboardRowsPerPage) || 1;
+              const displayRows = filteredRows.slice((currentPage - 1) * dashboardRowsPerPage, currentPage * dashboardRowsPerPage);
               return (
                 <>
             <div className="overflow-x-auto">
@@ -812,11 +813,11 @@ export default function Dashboard() {
                                   e.stopPropagation();
                                   navigate(`appointments/reschedule-cancel/${row.dbId}`);
                                   setActiveDropdown(null);
-                                }}
-                                className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
-                              >
-                                Reschedule / Cancel
-                              </button>
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                >
+                                  Reschedule / Cancel
+                                </button>
                             </div>
                           )}
                         </td>
@@ -834,37 +835,17 @@ export default function Dashboard() {
             </div>
 
             {/* Pagination */}
-            <div className="px-6 py-4 border-t border-[#C5C5D4] flex justify-between items-center bg-[#EFF4FF]">
-              <span className="text-[12px] text-[#454652] font-normal font-['Inter',sans-serif]">
-                Showing {filteredRows.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredRows.length)} of {filteredRows.length} results
-              </span>
-              <div className="flex gap-1">
-                <button 
-                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                  disabled={currentPage === 1}
-                  className="w-8 h-8 rounded-[6px] border border-[#C5C5D4] flex items-center justify-center text-[#454652] hover:bg-white transition cursor-pointer bg-transparent disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`w-8 h-8 rounded-[6px] border flex items-center justify-center text-[13px] font-bold cursor-pointer font-['Inter',sans-serif] transition
-                      ${page === currentPage ? 'bg-[#061E8A] text-white border-[#061E8A]' : 'bg-white text-[#454652] border-[#C5C5D4] hover:bg-gray-50'}`}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button 
-                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                  disabled={currentPage === totalPages}
-                  className="w-8 h-8 rounded-[6px] border border-[#C5C5D4] flex items-center justify-center text-[#454652] hover:bg-white transition cursor-pointer bg-transparent disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredRows.length}
+              rowsPerPage={dashboardRowsPerPage}
+              onPageChange={(p) => setCurrentPage(p)}
+              onRowsPerPageChange={(size) => { setDashboardRowsPerPage(size); setCurrentPage(1); }}
+              rowsPerPageOptions={[5, 10, 20, 50]}
+              itemLabel="APPOINTMENTS"
+              className="border-t border-[#C5C5D4] rounded-b-2xl"
+            />
           </>
         );
       })()}
