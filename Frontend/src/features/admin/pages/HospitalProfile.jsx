@@ -46,7 +46,9 @@ function HospitalProfile() {
       setLoading(true);
       setError('');
       try {
-        const response = await axios.get(`${API_BASE_URL}/api/admin/settings/hospital-profile`);
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+        const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+        const response = await axios.get(`${API_BASE_URL}/api/admin/settings/hospital-profile`, { headers });
         setForm({
           hospitalName: response.data.hospitalName || '',
           licenseNumber: response.data.licenseNumber || '',
@@ -87,7 +89,9 @@ function HospitalProfile() {
     setError('');
     setSuccess(false);
     try {
-      const response = await axios.put(`${API_BASE_URL}/api/admin/settings/hospital-profile`, form);
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+      const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+      const response = await axios.put(`${API_BASE_URL}/api/admin/settings/hospital-profile`, form, { headers });
       setForm({
         hospitalName: response.data.hospitalName || '',
         licenseNumber: response.data.licenseNumber || '',

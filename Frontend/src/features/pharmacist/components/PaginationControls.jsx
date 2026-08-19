@@ -1,5 +1,5 @@
 import React from "react";
-import Pagination from "../../../utils/pagination";
+import Pagination from "../../../utils/pagination.jsx";
 
 export default function PaginationControls({
   currentPage,

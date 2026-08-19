@@ -31,7 +31,7 @@ import {
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
 import customSwal from "../../../utils/customSwal.js";
-import Pagination from "../../../utils/pagination";
+import Pagination from "../../../utils/pagination.jsx";
 import { usePendingRequests, findPendingRequestForMedicine, useApprovedRequests, findApprovedRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 
 // ─── Tabs Config ──────────────────────────────────────────────────────────────

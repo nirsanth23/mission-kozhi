@@ -18,7 +18,7 @@ import { useMedicines } from "../context/MedicineContext.jsx";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import PharmacistButton from "../components/PharmacistButton.jsx";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
-import Pagination from "../../../utils/pagination";
+import Pagination from "../../../utils/pagination.jsx";
 
 export default function MedicineGroups() {
   const { groups, deleteGroup } = useMedicineGroups();

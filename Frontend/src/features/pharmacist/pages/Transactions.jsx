@@ -7,7 +7,7 @@ import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.
 import { Eye } from "lucide-react";
 import TransactionDetailModal from "../components/TransactionDetailModal.jsx";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
-import Pagination, { usePagination } from "../../../utils/pagination";
+import Pagination, { usePagination } from "../../../utils/pagination.jsx";
 
 export default function Transactions() {
   const { patientHistory } = usePrescription();
