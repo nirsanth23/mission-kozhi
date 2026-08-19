@@ -16,6 +16,7 @@ import { getPrescriptionRows, derivePriority } from "../utils/prescriptionViewMo
 import { calculatePrescriptionBill } from "../utils/prescriptionBilling.js";
 import customSwal from "../../../utils/customSwal.js";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
+import Pagination from "../../../utils/pagination";
 
 function normalizeStatus(value) {
   if (!value || typeof value !== "string") return "";
@@ -582,55 +583,19 @@ export default function Prescriptions() {
 
         {/* COMPREHENSIVE PAGINATION FOOTER CONTROL */}
         {filteredRows.length > 0 && (
-          <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4">
-            <span className="text-[11px] font-bold text-slate-400 uppercase">
-              Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, filteredRows.length)} of {filteredRows.length} prescriptions
-            </span>
-
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-1 text-xs">
-                <button
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page
-                      ? "bg-[#061E8A] text-white"
-                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                      }`}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button
-                  disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <span className="whitespace-nowrap">Rows per page:</span>
-                <select
-                  value={rowsPerPage}
-                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                  className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700"
-                >
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                </select>
-              </div>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredRows.length}
+            itemsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(newSize) => {
+              setRowsPerPage(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[5, 10, 25, 50]}
+            itemName="prescriptions"
+          />
         )}
       </div>
 
