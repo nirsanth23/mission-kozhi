@@ -7,7 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Activity, Users, BedDouble, AlertCircle, FileText, ChevronRight } from "lucide-react";
 
 export default function NurseIcuDashboard() {
-  const { nurseContext, assignmentType } = useNurseProfile();
+  const { nurseContext, assignmentType, profile } = useNurseProfile();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -18,11 +18,13 @@ export default function NurseIcuDashboard() {
       const interval = setInterval(fetchStats, 60000);
       return () => clearInterval(interval);
     }
-  }, [nurseContext]);
+  }, [nurseContext, profile]);
 
   const fetchStats = async () => {
     try {
-      const response = await getNurseDashboardStats();
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const nurseId = session?.username || profile?.nurseId || profile?.id || "N-001";
+      const response = await getNurseDashboardStats(nurseId);
       setStats(response.data);
     } catch (err) {
       console.error("Failed to load ICU dashboard stats", err);
