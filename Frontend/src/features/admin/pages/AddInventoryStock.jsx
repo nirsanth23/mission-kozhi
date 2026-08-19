@@ -12,7 +12,10 @@ import {
   AlertCircle, 
   Info,
   Check,
-  ChevronDown
+  ChevronDown,
+  Plus,
+  Save,
+  X
 } from "lucide-react";
 import { createInventoryItem, getAllInventoryItems } from "../../../services/adminService";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";

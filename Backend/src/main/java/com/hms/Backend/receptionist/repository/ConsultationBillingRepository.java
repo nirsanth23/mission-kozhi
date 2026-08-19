@@ -19,4 +19,7 @@ public interface ConsultationBillingRepository extends JpaRepository<Consultatio
 
     @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(c.amount), 0.0) FROM ConsultationBilling c")
     Double sumTotalAmount();
+
+    @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(c.amount), 0.0) FROM ConsultationBilling c WHERE c.date = :date")
+    Double sumAmountByDate(@org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
 }

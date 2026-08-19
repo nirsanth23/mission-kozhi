@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -219,26 +220,27 @@ public class AdminBillingService {
             dto.setPharmacyTotalRevenue(0.0);
         }
 
-        // Outpatient Billing: Consultation + Lab + Extra Services from Receptionist
+        // Outpatient Billing: Today's Consultation + Lab + Extra Services from Receptionist
+        LocalDate today = LocalDate.now();
         Double consultSum = 0.0;
         if (consultationBillingRepository != null) {
-            Double c = consultationBillingRepository.sumTotalAmount();
+            Double c = consultationBillingRepository.sumAmountByDate(today);
             if (c != null) consultSum = c;
         }
 
         Double labSum = 0.0;
         if (labBillingRepository != null) {
-            Double l1 = labBillingRepository.sumTotalAmount();
+            Double l1 = labBillingRepository.sumAmountByDate(today);
             if (l1 != null) labSum += l1;
         }
         if (labTestPaymentRepository != null) {
-            Double l2 = labTestPaymentRepository.sumTotalAmount();
+            Double l2 = labTestPaymentRepository.sumAmountByDate(today);
             if (l2 != null) labSum += l2;
         }
 
         Double extraSum = 0.0;
         if (nurseServicePaymentRepository != null) {
-            Double n1 = nurseServicePaymentRepository.sumTotalAmount();
+            Double n1 = nurseServicePaymentRepository.sumAmountByDate(today);
             if (n1 != null) extraSum += n1;
         }
 
@@ -247,6 +249,57 @@ public class AdminBillingService {
         dto.setOutpatientConsultationBilling(consultSum);
         dto.setOutpatientLabBilling(labSum);
         dto.setOutpatientExtraServicesBilling(extraSum);
+
+        // Inpatient Collections (from Receptionist Inpatient Billing)
+        Double inpatientTodaySum = 0.0;
+        Double inpatientTotalSum = 0.0;
+        if (inpatientBillingRepository != null) {
+            List<com.hms.Backend.receptionist.model.InpatientBilling> inpatients = inpatientBillingRepository.findAllByOrderByIdDesc();
+            String todayIso = today.toString(); // "2026-08-19"
+            String todayFormatted = today.format(java.time.format.DateTimeFormatter.ofPattern("d MMM uuuu", java.util.Locale.ENGLISH));
+            String todayFormattedPad = today.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM uuuu", java.util.Locale.ENGLISH));
+
+            for (com.hms.Backend.receptionist.model.InpatientBilling ib : inpatients) {
+                if (ib == null) continue;
+                String status = ib.getStatus() != null ? ib.getStatus().trim().toLowerCase() : "";
+                if ("paid".equals(status) || "completed".equals(status)) {
+                    double amt = ib.getTotalAmount() != null ? ib.getTotalAmount().doubleValue() : 0.0;
+                    inpatientTotalSum += amt;
+
+                    boolean isTodayRecord = false;
+                    String paidDate = ib.getPaidDate();
+                    if (paidDate != null) {
+                        String p = paidDate.trim();
+                        if (p.startsWith(todayIso) || p.contains(todayFormatted) || p.contains(todayFormattedPad)) {
+                            isTodayRecord = true;
+                        }
+                    }
+                    if (!isTodayRecord && ib.getDischargeDate() != null) {
+                        String d = ib.getDischargeDate().trim();
+                        if (d.startsWith(todayIso) || d.contains(todayFormatted) || d.contains(todayFormattedPad)) {
+                            isTodayRecord = true;
+                        }
+                    }
+                    if (!isTodayRecord && ib.getUpdatedAt() != null) {
+                        if (ib.getUpdatedAt().toLocalDate().equals(today)) {
+                            isTodayRecord = true;
+                        }
+                    }
+                    if (!isTodayRecord && ib.getCreatedAt() != null) {
+                        if (ib.getCreatedAt().toLocalDate().equals(today)) {
+                            isTodayRecord = true;
+                        }
+                    }
+
+                    if (isTodayRecord) {
+                        inpatientTodaySum += amt;
+                    }
+                }
+            }
+        }
+
+        dto.setInpatientTotalBilling(inpatientTotalSum);
+        dto.setInpatientTodayBilling(inpatientTodaySum > 0 ? inpatientTodaySum : inpatientTotalSum);
 
         return dto;
     }
