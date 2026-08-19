@@ -13,10 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.stream.Collectors;
 
 import com.hms.Backend.admin.repository.WardRepository;
 import com.hms.Backend.admin.model.Ward;
+import com.hms.Backend.admin.model.Bed;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -868,6 +871,41 @@ public class AdminDutyScheduleService {
         }
     }
 
+    public boolean isWardOrUnitActive(String unitName) {
+        if (unitName == null || unitName.trim().isEmpty()) return true;
+        String cleanTitle = unitName.trim();
+
+        // 1. Check exact Ward name or "WardName (DeptCode)"
+        List<Ward> allWards = wardRepository.findAll();
+        for (Ward ward : allWards) {
+            String titleWithCode = buildWardTitle(ward);
+            if (ward.getName().equalsIgnoreCase(cleanTitle) || titleWithCode.equalsIgnoreCase(cleanTitle)) {
+                return !"Inactive".equalsIgnoreCase(ward.getStatus());
+            }
+        }
+
+        // 2. Check room/bed (e.g. "Room 101" or "101")
+        if (cleanTitle.toLowerCase().startsWith("room ")) {
+            String bedNumStr = cleanTitle.substring(5).trim();
+            try {
+                int bedNum = Integer.parseInt(bedNumStr.replaceAll("[^0-9]", ""));
+                List<Bed> beds = bedRepository.findAll();
+                for (Bed bed : beds) {
+                    if (bed.getBedNumber() == bedNum) {
+                        if ("Inactive".equalsIgnoreCase(bed.getStatus())) return false;
+                        if (bed.getWardId() != null) {
+                            Optional<Ward> parentWard = wardRepository.findById(bed.getWardId());
+                            if (parentWard.isPresent() && "Inactive".equalsIgnoreCase(parentWard.get().getStatus())) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        return true;
+    }
+
     public Map<String, Object> mapWeekToSectionsResponse(AdminDutyScheduleWeek week, String weekStartStr) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("id", week.getId());
@@ -879,6 +917,10 @@ public class AdminDutyScheduleService {
             sectionMap.put("title", unit.getUnitName());
             sectionMap.put("badge", unit.getBadge());
             sectionMap.put("dotColor", unit.getDotColor());
+            
+            boolean active = isWardOrUnitActive(unit.getUnitName());
+            sectionMap.put("isDeactivated", !active);
+            sectionMap.put("status", active ? "Active" : "Inactive");
             
             List<Map<String, Object>> shiftsList = new ArrayList<>();
             for (AdminDutyScheduleShift shift : unit.getShifts()) {
@@ -931,6 +973,13 @@ public class AdminDutyScheduleService {
 
     private boolean syncMissingClinicalAreaWards(AdminDutyScheduleWeek week, String clinicalAreaType) {
         boolean addedAny = false;
+        Set<String> seenUnitNames = new HashSet<>();
+        boolean removedDuplicates = week.getUnits().removeIf(u -> {
+            String name = u.getUnitName() == null ? "" : u.getUnitName().trim().toLowerCase();
+            return !seenUnitNames.add(name);
+        });
+        if (removedDuplicates) addedAny = true;
+
         java.util.List<com.hms.Backend.admin.model.Ward> areaWards = wardRepository.findByClinicalAreaTypeIgnoreCase(clinicalAreaType);
         for (com.hms.Backend.admin.model.Ward ward : areaWards) {
             String finalTitle = buildWardTitle(ward);
@@ -968,6 +1017,14 @@ public class AdminDutyScheduleService {
                 }
             }
         }
+
+        // Deduplicate any existing units in week
+        Set<String> seenUnitNames = new HashSet<>();
+        boolean removedDuplicates = week.getUnits().removeIf(u -> {
+            String name = u.getUnitName() == null ? "" : u.getUnitName().trim().toLowerCase();
+            return !seenUnitNames.add(name);
+        });
+        if (removedDuplicates) addedAny = true;
 
         // Remove any doctor units accidentally present
         boolean removed = week.getUnits().removeIf(u -> u.getUnitName().contains("(") && u.getUnitName().contains(")"));
@@ -1037,6 +1094,14 @@ public class AdminDutyScheduleService {
                 }
             }
         }
+
+        // Deduplicate any existing units in week
+        Set<String> seenUnitNames = new HashSet<>();
+        boolean removedDuplicates = week.getUnits().removeIf(u -> {
+            String name = u.getUnitName() == null ? "" : u.getUnitName().trim().toLowerCase();
+            return !seenUnitNames.add(name);
+        });
+        if (removedDuplicates) addedAny = true;
 
         // Remove any old Department units (e.g. Operation Theater A (DEP-004))
         boolean removed = week.getUnits().removeIf(u -> u.getUnitName().contains("(DEP-") || ((u.getUnitName().contains("(") && u.getUnitName().contains(")")) && !u.getUnitName().startsWith("Room")));

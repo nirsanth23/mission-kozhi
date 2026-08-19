@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { validateDutyOverlap } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import { Pagination } from "../../../utils/pagination.jsx";
 
 import {
   Check,
@@ -16,6 +17,7 @@ import {
   Send,
   AlertTriangle,
   Clock,
+  Search,
 } from "lucide-react";
 import customSwal from "../../../utils/customSwal.js";
 
@@ -40,18 +42,18 @@ const getAuthHeader = () => {
 
 
 const getInitialSelectedStaff = () => {
-  if (typeof window === "undefined") return "";
-
-  return window.localStorage.getItem(SELECTED_STAFF_STORAGE_KEY) || "";
+  if (typeof window === "undefined") return "Nurses";
+  return window.localStorage.getItem(SELECTED_STAFF_STORAGE_KEY) || "Nurses";
 };
 
 const getInitialMainCategory = () => {
   if (typeof window === "undefined") return "HEAD_NURSE";
   const stored = window.localStorage.getItem(MAIN_CATEGORY_STORAGE_KEY);
+  if (!stored) return "HEAD_NURSE";
   if (stored === "Head Nurse") return "HEAD_NURSE";
   if (stored === "Inpatient (IPD)") return "STAFF_NURSE";
-  if (stored === "Outpatient (OPD)" || stored === "OUTPATIENT_NURSE") return "CONSULTATION_NURSE";
-  return stored || "HEAD_NURSE";
+  if (stored === "Outpatient (OPD)") return "CONSULTATION_NURSE";
+  return stored;
 };
 
 const getInitialOpdType = () => {
@@ -256,6 +258,15 @@ export default function DutySchedule() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [removeStaffTarget, setRemoveStaffTarget] = useState(null);
   const [conflictModalData, setConflictModalData] = useState(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
+  const [wardSearchQuery, setWardSearchQuery] = useState("");
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setWardSearchQuery("");
+  }, [selectedStaff, mainCategory, opdType, weekOffset]);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -1252,6 +1263,9 @@ export default function DutySchedule() {
     let conflictingShiftLabel = "";
 
     sections.forEach((sec, secIdx) => {
+      // Skip deactivated sections from causing conflicts
+      if (sec.isDeactivated || sec.status === "Inactive") return;
+
       (sec.shifts || []).forEach((sh) => {
         // Skip exact same section and shift being assigned if specific shift
         if (secIdx === sectionIndex && (shiftToAssign === "ALL" || sh.label === shiftToAssign)) {
@@ -1285,6 +1299,9 @@ export default function DutySchedule() {
       const oppositeCategoryLabel = isConsultationNurse ? "Outpatient Nurse" : "Doctor Consultation";
 
       (oppositeCategorySections || []).forEach((sec, secIdx) => {
+        // Skip deactivated sections from causing cross-category conflicts
+        if (sec.isDeactivated || sec.status === "Inactive") return;
+
         (sec.shifts || []).forEach((sh) => {
           const staffOnDay = (sh.staffByDay || [])[dayIndex] || [];
           const isAssigned = staffOnDay.some(s => isSameNurse(s, targetStaffId));
@@ -1698,8 +1715,14 @@ export default function DutySchedule() {
     const handleCategoryChange = (cat) => {
       if (cat !== mainCategory) {
         setMainCategory(cat);
+        try {
+          window.localStorage.setItem(MAIN_CATEGORY_STORAGE_KEY, cat);
+        } catch (e) {}
         if (cat === "CONSULTATION_NURSE") {
           setOpdType("Doctor Consultation");
+          try {
+            window.localStorage.setItem(OPD_TYPE_STORAGE_KEY, "Doctor Consultation");
+          } catch (e) {}
         }
         setSections([]);
         setSelectedDoctor({ name: "", specialization: "" });
@@ -1712,6 +1735,10 @@ export default function DutySchedule() {
       if ("Outpatient (OPD)" !== mainCategory || type !== opdType) {
         setMainCategory("Outpatient (OPD)");
         setOpdType(type);
+        try {
+          window.localStorage.setItem(MAIN_CATEGORY_STORAGE_KEY, "Outpatient (OPD)");
+          window.localStorage.setItem(OPD_TYPE_STORAGE_KEY, type);
+        } catch (e) {}
         setSections([]);
         setSelectedDoctor({ name: "", specialization: "" });
         setEditingSectionIndex(null);
@@ -1785,6 +1812,36 @@ export default function DutySchedule() {
               >
                 Today
               </button>
+
+              {/* Search Bar for Staff Nurse Wards */}
+              {selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)") && (
+                <div className="relative w-64">
+                  <input
+                    type="text"
+                    value={wardSearchQuery}
+                    onChange={(e) => {
+                      setWardSearchQuery(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Search ward..."
+                    className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#061E8A] focus:border-[#061E8A] text-slate-700 placeholder-slate-400 shadow-sm"
+                  />
+                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  {wardSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWardSearchQuery("");
+                        setCurrentPage(1);
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                      title="Clear search"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Actions Group: Add Ward, Category, Support Staff */}
@@ -1992,56 +2049,114 @@ export default function DutySchedule() {
               </div>
             ) : (
               <div className="flex flex-col gap-6">
-                {sections.map((section, sectionIndex) => (
-                  <article key={section.title} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0">
-                    <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
-                      <div className="flex items-center gap-3">
-                        <h3 className="text-[17px] font-semibold text-slate-800">
-                          {isHeadNurse && visibleDays.length > 0
-                            ? `Schedule for the month : ${visibleDays[0].fullDate.toLocaleString("en-US", { month: "long" })}`
-                            : (dynamicSectionEntityLabel === "Section" 
-                              ? section.title.replace(/\s*\(Section\s*\d+\)$/i, "") 
-                              : section.title.replace(/\s*\}\}$/, ""))}
-                        </h3>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-                          {`${getScheduledStaffCount(section)} Staff Assigned`}
-                        </span>
-                      </div>
-                      <div className="flex gap-2">
-                        {selectedStaff === "Nurses" && (
-                          <button
-                            type="button"
-                            onClick={() => handleNotifyUnitWeek(section.title)}
-                            className="p-1.5 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer text-blue-500"
-                            aria-label={`Send Notifications for ${section.title}`}
-                            title="Send weekly schedule notification"
-                          >
-                            <Send size={18} />
-                          </button>
-                        )}
+                {(() => {
+                  const isStaffNurse = selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)");
+                  const filteredList = (isStaffNurse && wardSearchQuery.trim())
+                    ? sections.filter(sec => (sec.title || "").toLowerCase().includes(wardSearchQuery.trim().toLowerCase()))
+                    : sections;
+
+                  if (filteredList.length === 0 && wardSearchQuery.trim()) {
+                    return (
+                      <div className="mx-6 h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm gap-2">
+                        <p className="text-slate-500 font-medium">No wards found matching "{wardSearchQuery}"</p>
                         <button
                           type="button"
-                          onClick={() => handleToggleEdit(sectionIndex)}
-                          className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
-                          style={{ color: editingSectionIndex === sectionIndex ? '#22c55e' : '#E4A812' }}
-                          aria-label={editingSectionIndex === sectionIndex ? "Save Schedule" : `Edit ${section.title}`}
+                          onClick={() => setWardSearchQuery("")}
+                          className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer"
                         >
-                          {editingSectionIndex === sectionIndex ? (
-                            <Check size={20} strokeWidth={2.5} />
-                          ) : (
-                            <Pencil size={18} />
-                          )}
+                          Clear Search
                         </button>
+                      </div>
+                    );
+                  }
 
-                      </div>
-                    </header>
-                    <div className="overflow-x-auto">
-                      <div className="min-w-[920px]">
-                        {renderScheduleContent(section, sectionIndex)}
-                      </div>
-                    </div>
-                  </article>
-                ))}
+                  const totalItems = filteredList.length;
+                  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+                  const paginatedSections = (!isHeadNurse && itemsPerPage !== -1 && itemsPerPage < totalItems)
+                    ? filteredList.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                    : filteredList;
+
+                  return (
+                    <>
+                      {paginatedSections.map((section) => {
+                        const sectionIndex = sections.findIndex(s => s.title === section.title);
+                        const isDeactivated = section.isDeactivated || section.status === "Inactive";
+                        return (
+                          <article key={section.title} className={`rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0 ${isDeactivated ? 'bg-slate-50/50' : ''}`}>
+                            <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
+                              <div className="flex items-center gap-3">
+                                <h3 className={`text-[17px] font-semibold ${isDeactivated ? 'text-slate-500' : 'text-slate-800'}`}>
+                                  {isHeadNurse && visibleDays.length > 0
+                                    ? `Schedule for the month : ${visibleDays[0].fullDate.toLocaleString("en-US", { month: "long" })}`
+                                    : (dynamicSectionEntityLabel === "Section" 
+                                      ? section.title.replace(/\s*\(Section\s*\d+\)$/i, "") 
+                                      : section.title.replace(/\s*\}\}$/, ""))}
+                                </h3>
+                                {isDeactivated && (
+                                  <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                                    Deactivated
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex gap-2">
+                                {!isDeactivated && selectedStaff === "Nurses" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleNotifyUnitWeek(section.title)}
+                                    className="p-1.5 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer text-blue-500"
+                                    aria-label={`Send Notifications for ${section.title}`}
+                                    title="Send weekly schedule notification"
+                                  >
+                                    <Send size={18} />
+                                  </button>
+                                )}
+                                {!isDeactivated && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleEdit(sectionIndex)}
+                                    className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+                                    style={{ color: editingSectionIndex === sectionIndex ? '#22c55e' : '#E4A812' }}
+                                    aria-label={editingSectionIndex === sectionIndex ? "Save Schedule" : `Edit ${section.title}`}
+                                  >
+                                    {editingSectionIndex === sectionIndex ? (
+                                      <Check size={20} strokeWidth={2.5} />
+                                    ) : (
+                                      <Pencil size={18} />
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            </header>
+                            <div className="overflow-x-auto">
+                              <div className={`min-w-[920px] ${isDeactivated ? 'opacity-60 pointer-events-none select-none filter blur-[0.3px]' : ''}`}>
+                                {renderScheduleContent(section, sectionIndex)}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+
+                      {/* Pagination Controls */}
+                      {!isHeadNurse && totalItems > 0 && (
+                        <Pagination
+                          currentPage={currentPage}
+                          totalPages={totalPages}
+                          totalItems={totalItems}
+                          itemsPerPage={itemsPerPage}
+                          onPageChange={setCurrentPage}
+                          onItemsPerPageChange={(newSize) => {
+                            const size = newSize === "All" || Number(newSize) === -1 ? totalItems : Number(newSize);
+                            setItemsPerPage(size);
+                            setCurrentPage(1);
+                          }}
+                          pageSizeOptions={[5, 10, 20, 50]}
+                          itemName={mainCategory === "STAFF_NURSE" ? "Wards" : mainCategory === "ICU_NURSE" ? "Units" : "Rooms"}
+                          className="bg-white rounded-2xl border border-slate-200 shadow-sm"
+                        />
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             )}
           </div>
