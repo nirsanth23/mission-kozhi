@@ -3,7 +3,7 @@ import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphon
 import { getReceptionistProfile, updateReceptionistProfile, getAuthHeaders } from '../services/receptionistService';
 import { changePassword, logout, getSecurityPolicy, getMyTrustedDevices, revokeMyTrustedDevice } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import Swal from "../../../utils/customSwal.js";
 
 const Settings = () => {
   const navigate = useNavigate();

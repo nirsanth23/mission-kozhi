@@ -4,7 +4,7 @@ import {
   TrendingUp, Download, ListFilter, Building, ShieldCheck, ArrowUpRight, BarChart3, X, HelpCircle, Search,
   MoreVertical, Edit, Trash2
 } from "lucide-react";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 import { getAuthHeaders } from "../services/receptionistService";
 
 import ConsultationBilling from "./ConsultationBilling";

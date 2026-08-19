@@ -3,7 +3,7 @@ import { Search, ListFilter, Eye, X, FileDown } from "lucide-react";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 import { getAuthHeaders } from "../services/receptionistService";
 import Pagination from "../../../utils/pagination.jsx";
 

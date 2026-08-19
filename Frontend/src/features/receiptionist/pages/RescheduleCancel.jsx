@@ -6,7 +6,7 @@ import {
   Stethoscope, Ban, CalendarPlus
 } from "lucide-react";
 import { getAuthHeaders } from "../services/receptionistService";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 import patientAvatar from "../../../assets/patient_avatar.png";
 import calendarCustomIcon from "../../../assets/calendar_custom.png";
 import rescheduleCustomIcon from "../../../assets/reschedule_custom.png";

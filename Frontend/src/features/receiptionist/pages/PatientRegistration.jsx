@@ -42,7 +42,7 @@ import {
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 
 export default function PatientRegistration() {
   const navigate = useNavigate();
@@ -997,34 +997,36 @@ export default function PatientRegistration() {
         body: JSON.stringify(payload)
       });
 
-      // 3. Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
-      const billingPayload = {
-        patientName: finalPatientName,
-        doctorName: "OPD",
-        appointmentId: finalPatientId,
-        date: todayStr,
-        amount: parseFloat(opdAppointmentForm.totalAmount) || 2000.00,
-        method: opdAppointmentForm.paymentMethod || "Cash",
-        status: opdAppointmentForm.paymentStatus || "Pending"
-      };
-
-      try {
-        await fetch("/api/receptionist/consultation-billing", {
-          method: "POST",
-          headers: {
-            ...getAuthHeaders(),
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(billingPayload)
-        });
-      } catch (billingErr) {
-        console.error("Error saving consultation billing transaction for OPD:", billingErr);
-      }
-
       if (res.ok) {
+        const savedOpd = await res.json();
+
+        // 3. Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
+        const billingPayload = {
+          patientName: finalPatientName,
+          doctorName: "OPD",
+          appointmentId: savedOpd.appointmentId || finalPatientId,
+          date: todayStr,
+          amount: parseFloat(opdAppointmentForm.totalAmount) || 2000.00,
+          method: opdAppointmentForm.paymentMethod || "Cash",
+          status: opdAppointmentForm.paymentStatus || "Pending"
+        };
+
+        try {
+          await fetch("/api/receptionist/consultation-billing", {
+            method: "POST",
+            headers: {
+              ...getAuthHeaders(),
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(billingPayload)
+          });
+        } catch (billingErr) {
+          console.error("Error saving consultation billing transaction for OPD:", billingErr);
+        }
+
         Swal.fire({
           title: isExistingPatient ? "OPD Room Assigned & Appointment Saved!" : "Patient Registered & OPD Room Assigned!",
-          text: `OPD Appointment #${opdAppointmentForm.appointmentNo} successfully assigned to ${assignedRoom} for ${finalPatientName}.`,
+          text: `OPD Appointment #${opdAppointmentForm.appointmentNo} (${savedOpd.appointmentId || ""}) successfully assigned to ${assignedRoom} for ${finalPatientName}.`,
           icon: "success",
           timer: 2500,
           showConfirmButton: false

@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 import { useNavigate, useLocation } from "react-router-dom";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Pagination from "../../../utils/pagination.jsx";
