@@ -4,10 +4,10 @@ import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
 import { formatBillAmount } from "../utils/prescriptionBilling.js";
 import { formatDispensedDateTime, parseDispensedDate } from "../utils/dateUtils.js";
-import usePagination from "../hooks/usePagination.js";
-import { Eye, ChevronLeft, ChevronRight } from "lucide-react";
+import { Eye } from "lucide-react";
 import TransactionDetailModal from "../components/TransactionDetailModal.jsx";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
+import Pagination, { usePagination } from "../../../utils/pagination";
 
 export default function Transactions() {
   const { patientHistory } = usePrescription();
@@ -280,56 +280,19 @@ export default function Transactions() {
 
           {/* Table pagination: Keep long transaction histories manageable without overwhelming the screen. */}
           {transactions.length > 0 && (
-            <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">
-                Showing {((currentPage - 1) * rowsPerPage) + 1} to {Math.min(currentPage * rowsPerPage, transactions.length)} of {transactions.length} transactions
-              </span>
-              
-              <div className="flex items-center gap-6">
-                <div className="flex items-center gap-1">
-                  <button
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                    <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${
-                        currentPage === page 
-                          ? "bg-[#061E8A] text-white" 
-                          : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  ))}
-                  <button
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                  <span>Rows per page:</span>
-                  <select
-                    value={rowsPerPage}
-                    onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                    className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm animate-none"
-                  >
-                    <option value={5}>5</option>
-                    <option value={10}>10</option>
-                    <option value={25}>25</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={transactions.length}
+              itemsPerPage={rowsPerPage}
+              onPageChange={setCurrentPage}
+              onItemsPerPageChange={(newSize) => {
+                setRowsPerPage(newSize);
+                setCurrentPage(1);
+              }}
+              pageSizeOptions={[5, 10, 25, 50]}
+              itemName="transactions"
+            />
           )}
         </div>
 

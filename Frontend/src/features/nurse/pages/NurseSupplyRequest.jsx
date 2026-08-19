@@ -120,10 +120,12 @@ const NurseSupplyRequest = () => {
           }
         });
 
-      return Object.values(inventoryMap).map(item => ({
-        ...item,
-        sourceRows: item.sourceRows.filter(row => row.totalQty > 0)
-      }));
+      return Object.values(inventoryMap)
+        .filter(item => (Number(item.totalQty) || 0) > 0)
+        .map(item => ({
+          ...item,
+          sourceRows: item.sourceRows.filter(row => row.totalQty > 0)
+        }));
     }
 
     const approvedList = requests.filter(req => req.status === "APPROVED");
@@ -181,7 +183,7 @@ const NurseSupplyRequest = () => {
       }
     });
 
-    return Object.values(inventoryMap);
+    return Object.values(inventoryMap).filter(item => (Number(item.totalQty) || 0) > 0);
   }, [requests, items, movements, wardInventory]);
 
   const [requestsPage, setRequestsPage] = useState(1);
@@ -308,8 +310,8 @@ const NurseSupplyRequest = () => {
       return;
     }
 
-    if (formData.reason.trim().length < 10) {
-      setError('Please provide a more detailed reason (at least 10 characters).');
+    if (formData.reason.trim().length < 5) {
+      setError('Please provide a more detailed reason (at least 5 characters).');
       return;
     }
 
@@ -436,14 +438,6 @@ const NurseSupplyRequest = () => {
               {context.assignedWard && ` | Unit: ${context.assignedWard}`}
             </p>
           </div>
-          <button
-            onClick={fetchData}
-            disabled={loading}
-            className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
         </div>
 
         {error && (
@@ -622,9 +616,8 @@ const NurseSupplyRequest = () => {
                     step="1"
                     value={formData.quantity}
                     onChange={handleInputChange}
-                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none ${
-                      formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) ? 'border-red-500' : 'border-gray-300'
-                    }`}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none ${formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) ? 'border-red-500' : 'border-gray-300'
+                      }`}
                     required
                   />
                   {formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) && (
@@ -760,13 +753,13 @@ const NurseSupplyRequest = () => {
             </div>
 
             {/* Current Inventory Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6">
-            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500" />
-                {isOTNurse ? 'Current OT Inventory' : assignmentType === 'CONSULTATION_NURSE' ? 'Current Consultation Room Inventory' : assignmentType === 'OUTPATIENT_NURSE' ? 'Current OPD Unit Inventory' : 'Current Ward Inventory'} (Approved Stock)
-              </h2>
-            </div>
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6">
+              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-500" />
+                  {isOTNurse ? 'Current OT Inventory' : assignmentType === 'CONSULTATION_NURSE' ? 'Current Consultation Room Inventory' : assignmentType === 'OUTPATIENT_NURSE' ? 'Current OPD Unit Inventory' : 'Current Ward Inventory'} (Approved Stock)
+                </h2>
+              </div>
 
               {approvedInventory.length === 0 ? (
                 <div className="p-8 text-center text-gray-500 text-sm">

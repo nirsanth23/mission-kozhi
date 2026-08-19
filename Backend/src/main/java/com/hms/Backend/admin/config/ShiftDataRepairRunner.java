@@ -18,6 +18,31 @@ public class ShiftDataRepairRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Disabled after repair
+        List<AdminDutyScheduleShift> allShifts = shiftRepository.findAll();
+        boolean changed = false;
+        for (AdminDutyScheduleShift shift : allShifts) {
+            String label = shift.getShiftLabel() != null ? shift.getShiftLabel().trim() : "";
+            boolean isStartMissing = shift.getStartTime() == null || shift.getStartTime().trim().isEmpty();
+            boolean isEndMissing = shift.getEndTime() == null || shift.getEndTime().trim().isEmpty();
+            
+            if (isStartMissing || isEndMissing) {
+                if (label.equalsIgnoreCase("Day Shift") || label.equalsIgnoreCase("Morning Shift") || label.toLowerCase().contains("day")) {
+                    if (isStartMissing) shift.setStartTime("12:00 AM");
+                    if (isEndMissing) shift.setEndTime("12:00 PM");
+                    changed = true;
+                } else if (label.equalsIgnoreCase("Night Shift") || label.equalsIgnoreCase("Evening Shift") || label.toLowerCase().contains("night")) {
+                    if (isStartMissing) shift.setStartTime("12:00 PM");
+                    if (isEndMissing) shift.setEndTime("12:00 AM");
+                    changed = true;
+                } else {
+                    if (isStartMissing) shift.setStartTime("12:00 AM");
+                    if (isEndMissing) shift.setEndTime("12:00 PM");
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            shiftRepository.saveAll(allShifts);
+        }
     }
 }
