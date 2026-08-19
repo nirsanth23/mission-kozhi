@@ -445,15 +445,44 @@ export default function VisitorInquiries() {
     try {
       const passNumber = await fetchNextPassNumber();
       generateVisitorPassPDF(passNumber, form, selectedPatient);
-      Swal.fire({
-        title: "Visitor Pass Generated!",
-        html: `<p style="font-size:15px;color:#374151">Pass <strong style="color:#061E8A;letter-spacing:1px">${passNumber}</strong> PDF has been generated and downloaded.<br/><span style="font-size:13px;color:#6B7280;margin-top:6px;display:block;">Click "Save Inquiry" to save this record to history.</span></p>`,
-        icon: "success",
-        confirmButtonColor: "#061E8A",
-        confirmButtonText: "OK",
+
+      // Save inquiry to database automatically when generating pass
+      const res = await fetch("/api/visitor-inquiries", {
+        method: "POST",
+        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          visitorPassRequest: true,
+          personOrDepartmentToMeet: selectedPatient?.name || selectedPatient?.patientName || "",
+          wardNo: selectedPatient?.ward || selectedPatient?.wardNo || "",
+          bedNo: selectedPatient?.bed || selectedPatient?.bedNo || "",
+          patientId: selectedPatient?.patientId,
+          patientName: selectedPatient?.name || selectedPatient?.patientName || "",
+          departmentCategory: selectedPatient?.departmentCategory || "",
+          passNumber: passNumber,
+          status: "Approved",
+        }),
       });
+
+      if (res.ok) {
+        setForm(initialForm);
+        setDateType("text");
+        setSelectedPatient(null);
+        setPatientSearch("");
+        setErrors({});
+        fetchVisitorHistory();
+        Swal.fire({
+          title: "Visitor Pass Generated & Saved!",
+          html: `<p style="font-size:15px;color:#374151">Pass <strong style="color:#061E8A;letter-spacing:1px">${passNumber}</strong> has been generated and successfully saved to visitor history.</p>`,
+          icon: "success",
+          confirmButtonColor: "#061E8A",
+          confirmButtonText: "OK",
+        });
+      } else {
+        Swal.fire({ title: "Warning", text: "Pass generated, but failed to save inquiry to database.", icon: "warning" });
+      }
     } catch (err) {
-      Swal.fire({ title: "Error", text: "Failed to generate pass", icon: "error" });
+      Swal.fire({ title: "Error", text: "Failed to generate and save pass", icon: "error" });
     } finally {
       setGenerating(false);
     }

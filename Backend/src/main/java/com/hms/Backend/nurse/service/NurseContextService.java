@@ -31,7 +31,24 @@ public class NurseContextService {
     @Autowired
     private com.hms.Backend.admin.repository.AdminDutyShiftAssignmentRepository dutyShiftAssignmentRepository;
 
-    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("hh:mm a");
+    private static final DateTimeFormatter TIME_FORMATTER = new java.time.format.DateTimeFormatterBuilder()
+            .parseCaseInsensitive()
+            .appendPattern("[hh:mm a][h:mm a][hh:mma][h:mma][HH:mm:ss][H:mm:ss][HH:mm][H:mm]")
+            .toFormatter(Locale.ENGLISH);
+
+    private LocalTime parseShiftTime(String timeStr, String fallbackDefault) {
+        if (timeStr != null && !timeStr.trim().isEmpty()) {
+            try {
+                return LocalTime.parse(timeStr.trim(), TIME_FORMATTER);
+            } catch (Exception ignored) {}
+        }
+        if (fallbackDefault != null && !fallbackDefault.trim().isEmpty()) {
+            try {
+                return LocalTime.parse(fallbackDefault.trim(), TIME_FORMATTER);
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
 
     private List<String> resolveWardIdentifiers(String unitName) {
         List<String> codes = new ArrayList<>();
@@ -121,21 +138,20 @@ public class NurseContextService {
         for (var a : relevantAssignments) {
             com.hms.Backend.admin.model.AdminDutyScheduleShift shift = a.getShift();
             if (shift == null) continue;
-            if (shift.getStartTime() == null || shift.getStartTime().trim().isEmpty() || 
-                shift.getEndTime() == null || shift.getEndTime().trim().isEmpty()) {
+            
+            String label = shift.getShiftLabel() != null ? shift.getShiftLabel().trim().toLowerCase() : "";
+            String defaultStart = label.contains("night") ? "12:00 PM" : "12:00 AM";
+            String defaultEnd = label.contains("night") ? "12:00 AM" : "12:00 PM";
+            
+            LocalTime start = parseShiftTime(shift.getStartTime(), defaultStart);
+            LocalTime end = parseShiftTime(shift.getEndTime(), defaultEnd);
+            
+            if (start == null || end == null || start.equals(end)) {
                 isMalformed = true;
                 break;
             }
             
             try {
-                LocalTime start = LocalTime.parse(shift.getStartTime().trim(), TIME_FORMATTER);
-                LocalTime end = LocalTime.parse(shift.getEndTime().trim(), TIME_FORMATTER);
-                
-                if (start.equals(end)) {
-                    isMalformed = true;
-                    break; 
-                }
-
                 LocalDateTime startDateTime = LocalDateTime.of(a.getDutyDate(), start);
                 LocalDateTime endDateTime = LocalDateTime.of(a.getDutyDate(), end);
                 
@@ -161,16 +177,18 @@ public class NurseContextService {
             LocalDateTime nextShiftTime = null;
             for (var a : relevantAssignments) {
                 com.hms.Backend.admin.model.AdminDutyScheduleShift shift = a.getShift();
-                if (shift.getStartTime() == null) continue;
-                try {
-                    LocalTime start = LocalTime.parse(shift.getStartTime().trim(), TIME_FORMATTER);
+                if (shift == null) continue;
+                String label = shift.getShiftLabel() != null ? shift.getShiftLabel().trim().toLowerCase() : "";
+                String defaultStart = label.contains("night") ? "12:00 PM" : "12:00 AM";
+                LocalTime start = parseShiftTime(shift.getStartTime(), defaultStart);
+                if (start != null) {
                     LocalDateTime startDateTime = LocalDateTime.of(a.getDutyDate(), start);
                     if (startDateTime.isAfter(nowDateTime)) {
                         if (nextShiftTime == null || startDateTime.isBefore(nextShiftTime)) {
                             nextShiftTime = startDateTime;
                         }
                     }
-                } catch (Exception e) {}
+                }
             }
             
             if (nextShiftTime == null) {
@@ -178,16 +196,18 @@ public class NurseContextService {
                 List<com.hms.Backend.admin.model.AdminDutyShiftAssignment> futureAssignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDateAfter(nurseId, today);
                 for (var a : futureAssignments) {
                     com.hms.Backend.admin.model.AdminDutyScheduleShift shift = a.getShift();
-                    if (shift == null || shift.getStartTime() == null) continue;
-                    try {
-                        LocalTime start = LocalTime.parse(shift.getStartTime().trim(), TIME_FORMATTER);
+                    if (shift == null) continue;
+                    String label = shift.getShiftLabel() != null ? shift.getShiftLabel().trim().toLowerCase() : "";
+                    String defaultStart = label.contains("night") ? "12:00 PM" : "12:00 AM";
+                    LocalTime start = parseShiftTime(shift.getStartTime(), defaultStart);
+                    if (start != null) {
                         LocalDateTime startDateTime = LocalDateTime.of(a.getDutyDate(), start);
                         if (startDateTime.isAfter(nowDateTime)) {
                             if (nextShiftTime == null || startDateTime.isBefore(nextShiftTime)) {
                                 nextShiftTime = startDateTime;
                             }
                         }
-                    } catch (Exception e) {}
+                    }
                 }
             }
             
@@ -206,14 +226,19 @@ public class NurseContextService {
             dto.setShiftDate(activeAssignment.getDutyDate().toString());
             
             try {
-                LocalTime start = LocalTime.parse(shift.getStartTime().trim(), TIME_FORMATTER);
-                LocalTime end = LocalTime.parse(shift.getEndTime().trim(), TIME_FORMATTER);
-                LocalDateTime startDateTime = LocalDateTime.of(activeAssignment.getDutyDate(), start);
-                LocalDateTime endDateTime = LocalDateTime.of(activeAssignment.getDutyDate(), end);
-                if (start.isAfter(end)) endDateTime = endDateTime.plusDays(1);
-                
-                dto.setActiveShiftStart(startDateTime.atZone(clockProvider.getClock().getZone()).toOffsetDateTime().toString());
-                dto.setActiveShiftEnd(endDateTime.atZone(clockProvider.getClock().getZone()).toOffsetDateTime().toString());
+                String label = shift.getShiftLabel() != null ? shift.getShiftLabel().trim().toLowerCase() : "";
+                String defaultStart = label.contains("night") ? "12:00 PM" : "12:00 AM";
+                String defaultEnd = label.contains("night") ? "12:00 AM" : "12:00 PM";
+                LocalTime start = parseShiftTime(shift.getStartTime(), defaultStart);
+                LocalTime end = parseShiftTime(shift.getEndTime(), defaultEnd);
+                if (start != null && end != null) {
+                    LocalDateTime startDateTime = LocalDateTime.of(activeAssignment.getDutyDate(), start);
+                    LocalDateTime endDateTime = LocalDateTime.of(activeAssignment.getDutyDate(), end);
+                    if (start.isAfter(end)) endDateTime = endDateTime.plusDays(1);
+                    
+                    dto.setActiveShiftStart(startDateTime.atZone(clockProvider.getClock().getZone()).toOffsetDateTime().toString());
+                    dto.setActiveShiftEnd(endDateTime.atZone(clockProvider.getClock().getZone()).toOffsetDateTime().toString());
+                }
             } catch (Exception e) {}
             
             if (shift.getUnit() != null) {
