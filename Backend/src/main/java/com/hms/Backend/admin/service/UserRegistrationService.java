@@ -89,7 +89,7 @@ public class UserRegistrationService {
   public Map<String, Object> sendPasswordResetLink(Long id, String role) {
     String staffId = resolveStaffId(id, role);
     staffPasswordResetService.forgotPassword(staffId);
-    
+
     Map<String, Object> response = new HashMap<>();
     response.put("message", "A password reset link has been sent to the user's registered email address.");
     return response;
@@ -101,6 +101,7 @@ public class UserRegistrationService {
     validationService.validateEmailNotTaken(request.getEmail());
     validationService.validateNicNotTaken(request.getNic());
     validationService.validatePhoneNotTaken(request.getPhone());
+    validationService.validateLicenseNumber(request.getLicenseNumber(), request.getRole());
 
     String role = request.getRole();
     String newId = "";
@@ -115,7 +116,7 @@ public class UserRegistrationService {
         doctor.setPhone(request.getPhone());
         doctor.setEmail(request.getEmail());
         doctor.setSpecialization(request.getSpecialization());
-        doctor.setLicenseNumber(request.getLicenseNumber());
+        doctor.setLicenseNumber(validationService.sanitizeLicenseNumber(request.getLicenseNumber()));
         doctor.setWardNumber(null); // ward must be null during registration
         if (request.getProfilePic() != null)
           doctor.setProfilePic(request.getProfilePic());
@@ -138,7 +139,7 @@ public class UserRegistrationService {
           nurse.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null)
           nurse.setNicImage(request.getNicImage());
-        
+
         // Category-based department flow
         String category = request.getNurseCategory() != null ? request.getNurseCategory() : request.getNurseType();
         nurse.setNurseType(category);
@@ -161,7 +162,7 @@ public class UserRegistrationService {
         pharmacist.setPhoneCode(request.getPhoneCode());
         pharmacist.setPhone(request.getPhone());
         pharmacist.setEmail(request.getEmail());
-        pharmacist.setLicenseNumber(request.getLicenseNumber());
+        pharmacist.setLicenseNumber(validationService.sanitizeLicenseNumber(request.getLicenseNumber()));
         if (request.getProfilePic() != null)
           pharmacist.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null)
@@ -378,40 +379,45 @@ public class UserRegistrationService {
     // Compute dynamic MFA state
     boolean mfaEnabled = false;
     String staffId = "";
-    
-    if (role.equals("Doctor")) staffId = (String) profile.get("doctorId");
-    else if (role.equals("Nurse")) staffId = (String) profile.get("nurseId");
-    else if (role.equals("Pharmacist")) staffId = (String) profile.get("pharmacistId");
-    else if (role.equals("Lab Technician")) staffId = (String) profile.get("labTechId");
-    else if (role.equals("Receptionist")) staffId = (String) profile.get("receptionistId");
-    
-    if (staffId != null && !staffId.isEmpty()) {
-        java.util.Optional<com.hms.Backend.login.model.User> optUser = userRepository.findByUsername(staffId);
-        if (optUser.isPresent()) {
-            com.hms.Backend.login.model.User u = optUser.get();
-            
-            // Add lastLogin to profile
-            profile.put("lastLogin", u.getLastLoginAt());
 
-            boolean globalMfa = false;
-            try {
-                com.hms.Backend.admin.model.PasswordPolicy policy = passwordPolicyRepository.findAll().stream()
-                        .filter(com.hms.Backend.admin.model.PasswordPolicy::isActive)
-                        .findFirst()
-                        .orElse(null);
-                
-                if (policy != null && policy.isMfaEnabledGlobally()) {
-                    if (policy.getMfaEnforcedRoles() != null && policy.getMfaEnforcedRoles().contains(u.getRole())) {
-                        globalMfa = true;
-                    }
-                }
-            } catch (Exception e) {
-                // Ignore
+    if (role.equals("Doctor"))
+      staffId = (String) profile.get("doctorId");
+    else if (role.equals("Nurse"))
+      staffId = (String) profile.get("nurseId");
+    else if (role.equals("Pharmacist"))
+      staffId = (String) profile.get("pharmacistId");
+    else if (role.equals("Lab Technician"))
+      staffId = (String) profile.get("labTechId");
+    else if (role.equals("Receptionist"))
+      staffId = (String) profile.get("receptionistId");
+
+    if (staffId != null && !staffId.isEmpty()) {
+      java.util.Optional<com.hms.Backend.login.model.User> optUser = userRepository.findByUsername(staffId);
+      if (optUser.isPresent()) {
+        com.hms.Backend.login.model.User u = optUser.get();
+
+        // Add lastLogin to profile
+        profile.put("lastLogin", u.getLastLoginAt());
+
+        boolean globalMfa = false;
+        try {
+          com.hms.Backend.admin.model.PasswordPolicy policy = passwordPolicyRepository.findAll().stream()
+              .filter(com.hms.Backend.admin.model.PasswordPolicy::isActive)
+              .findFirst()
+              .orElse(null);
+
+          if (policy != null && policy.isMfaEnabledGlobally()) {
+            if (policy.getMfaEnforcedRoles() != null && policy.getMfaEnforcedRoles().contains(u.getRole())) {
+              globalMfa = true;
             }
-            
-            // True if globally enforced and not exempt, OR individually enabled
-            mfaEnabled = u.isMfaEnabled() || (globalMfa && !u.isMfaExempt());
+          }
+        } catch (Exception e) {
+          // Ignore
         }
+
+        // True if globally enforced and not exempt, OR individually enabled
+        mfaEnabled = u.isMfaEnabled() || (globalMfa && !u.isMfaExempt());
+      }
     }
 
     profile.put("mfaEnabled", mfaEnabled);
@@ -424,7 +430,7 @@ public class UserRegistrationService {
   public Map<String, Object> updateUserProfile(Long id, UserProfileUpdateRequest request) {
     String role = request.getRole();
     String staffId = "";
-    
+
     // Fetch the current profile to get the original email
     Map<String, Object> currentProfile = getUserProfile(id, role);
     String oldEmail = currentProfile != null ? (String) currentProfile.get("email") : null;
@@ -540,7 +546,7 @@ public class UserRegistrationService {
     if (staffId != null && !staffId.isEmpty()) {
       userRepository.findByUsername(staffId).ifPresent(user -> {
         if (request.getName() != null)
-        user.setFullName(request.getName());
+          user.setFullName(request.getName());
         userRepository.save(user);
       });
     }
@@ -548,7 +554,7 @@ public class UserRegistrationService {
     Map<String, Object> result = new HashMap<>();
     result.put("message", "Profile updated successfully for " + role);
     result.put("staffId", staffId);
-    
+
     // Check if email changed and send alert to old email
     if (request.getEmail() != null && oldEmail != null && !request.getEmail().equals(oldEmail)) {
       sendEmailChangeAlert(oldEmail, request.getEmail(), role);
@@ -559,29 +565,34 @@ public class UserRegistrationService {
 
   public Map<String, Object> updateUserStatus(Long id, String role, String status) {
     if ("Deactivated".equals(status)) {
-        String staffId = resolveStaffId(id, role);
-        java.time.LocalDate today = java.time.LocalDate.now();
-        
-        // General check: Any upcoming duty shifts for any role
-        long upcomingShifts = adminDutyShiftAssignmentRepository.findByStaffIdAndDutyDateAfter(staffId, today.minusDays(1)).stream()
-            .filter(shift -> shift.getDutyDate().compareTo(today) >= 0)
-            .count();
-            
-        if (upcomingShifts > 0) {
-            throw new IllegalArgumentException("Pending tasks: " + role + " has " + upcomingShifts + " upcoming duty assignments. Please reassign them in the Duty Schedule before deactivating.");
-        }
+      String staffId = resolveStaffId(id, role);
+      java.time.LocalDate today = java.time.LocalDate.now();
 
-        // Role-specific checks
-        if ("Doctor".equals(role)) {
-            Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
-            String todayStr = today.toString();
-            long pendingAppointments = patientAppointmentRepository.findByDoctorName(doctor.getName()).stream()
-                .filter(appt -> appt.getAppointmentDate().compareTo(todayStr) >= 0 && !appt.getStatus().equals("Cancelled") && !appt.getStatus().equals("Completed"))
-                .count();
-            if (pendingAppointments > 0) {
-                throw new IllegalArgumentException("Pending tasks: Doctor has " + pendingAppointments + " upcoming appointments. Please reassign them before deactivating.");
-            }
+      // General check: Any upcoming duty shifts for any role
+      long upcomingShifts = adminDutyShiftAssignmentRepository
+          .findByStaffIdAndDutyDateAfter(staffId, today.minusDays(1)).stream()
+          .filter(shift -> shift.getDutyDate().compareTo(today) >= 0)
+          .count();
+
+      if (upcomingShifts > 0) {
+        throw new IllegalArgumentException("Pending tasks: " + role + " has " + upcomingShifts
+            + " upcoming duty assignments. Please reassign them in the Duty Schedule before deactivating.");
+      }
+
+      // Role-specific checks
+      if ("Doctor".equals(role)) {
+        Doctor doctor = doctorRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Doctor not found"));
+        String todayStr = today.toString();
+        long pendingAppointments = patientAppointmentRepository.findByDoctorName(doctor.getName()).stream()
+            .filter(appt -> appt.getAppointmentDate().compareTo(todayStr) >= 0 && !appt.getStatus().equals("Cancelled")
+                && !appt.getStatus().equals("Completed"))
+            .count();
+        if (pendingAppointments > 0) {
+          throw new IllegalArgumentException("Pending tasks: Doctor has " + pendingAppointments
+              + " upcoming appointments. Please reassign them before deactivating.");
         }
+      }
     }
 
     String staffId = "";
@@ -682,7 +693,8 @@ public class UserRegistrationService {
             </table>
           </body>
           </html>
-          """.formatted(role, newEmail);
+          """
+          .formatted(role, newEmail);
 
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -690,7 +702,7 @@ public class UserRegistrationService {
       helper.setTo(oldEmail);
       helper.setSubject("Security Alert: Your Email Address Was Changed");
       helper.setText(htmlBody, true);
-      
+
       // Embed the logo inline
       helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
 
@@ -724,7 +736,7 @@ public class UserRegistrationService {
                     <!-- Body -->
                     <tr>
                       <td style="padding:40px;">
-                        <h2 style="color:#0f172a;font-size:20px;margin:0 0 8px;">Welcome to HMS!</h2>
+                        <h2 style="color:#0f172a;font-size:20px;margin:0 0 8px;">Welcome to Healing Nest Care!</h2>
                         <p style="color:#64748b;font-size:15px;margin:0 0 20px;">Dear %s,</p>
                         <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 32px;">
                           An administrator has created your staff account for the Hospital Management System.
@@ -750,7 +762,8 @@ public class UserRegistrationService {
               </table>
             </body>
             </html>
-            """.formatted(fullName, username, rawPassword);
+            """
+            .formatted(fullName, username, rawPassword);
 
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -758,9 +771,10 @@ public class UserRegistrationService {
         helper.setTo(email);
         helper.setSubject("Welcome to HMS - Your Login Credentials");
         helper.setText(htmlBody, true);
-        
+
         // Embed the logo inline
-        helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
+        helper.addInline("logoImage",
+            new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
 
         mailSender.send(message);
         System.out.println("Welcome email sent to " + email);

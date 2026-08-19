@@ -251,6 +251,26 @@ const AddUserRole = () => {
       }
     }
 
+    if (role === "Doctor") {
+      const sanitizedDocLicense = (formData.licenseNumber || "").trim().toUpperCase().replace(/\s+/g, "");
+      const docLicenseRegex = /^([A-Z]{1,3}[-/]?)?\d{3,6}$/;
+      if (!sanitizedDocLicense) {
+        newErrors.licenseNumber = "Medical License Number is required";
+      } else if (!docLicenseRegex.test(sanitizedDocLicense)) {
+        newErrors.licenseNumber = "Invalid license format. Must be 3-6 digits (e.g., 12345 or MD/12345)";
+      }
+    }
+
+    if (role === "Pharmacist") {
+      const sanitizedPhrLicense = (formData.licenseNumber || "").trim().toUpperCase().replace(/\s+/g, "");
+      const phrLicenseRegex = /^(SLMC\/PH\/|PH\/|PHC-|[A-Z]{1,3}[-/]?)?\d{3,6}$/;
+      if (!sanitizedPhrLicense) {
+        newErrors.licenseNumber = "Pharmacy License Number is required";
+      } else if (!phrLicenseRegex.test(sanitizedPhrLicense)) {
+        newErrors.licenseNumber = "Invalid license format. Must be 3-6 digits or with prefix (e.g., 4321, PH/4321, or SLMC/PH/4321)";
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -682,9 +702,12 @@ const AddUserRole = () => {
                       value={formData.licenseNumber}
                       onChange={handleInputChange}
                       required
-                      placeholder="e.g. SLMC-12345"
-                      className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
+                      placeholder="e.g. 12345 or MD/12345"
+                      className={`w-full px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${
+                        errors.licenseNumber ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
+                      }`}
                     />
+                    {errors.licenseNumber && <p className="text-red-500 text-[12px] mt-1">{errors.licenseNumber}</p>}
                   </div>
                 </div>
               </>
@@ -772,9 +795,12 @@ const AddUserRole = () => {
                       value={formData.licenseNumber}
                       onChange={handleInputChange}
                       required
-                      placeholder="e.g. PHC-76543"
-                      className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
+                      placeholder="e.g. 4321, PH/4321, or SLMC/PH/4321"
+                      className={`w-full px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${
+                        errors.licenseNumber ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
+                      }`}
                     />
+                    {errors.licenseNumber && <p className="text-red-500 text-[12px] mt-1">{errors.licenseNumber}</p>}
                   </div>
                 </div>
               </>

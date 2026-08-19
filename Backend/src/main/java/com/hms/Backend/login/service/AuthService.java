@@ -24,6 +24,7 @@ public class AuthService {
     private final com.hms.Backend.login.service.MfaService mfaService;
     private final com.hms.Backend.admin.repository.PasswordPolicyRepository passwordPolicyRepository;
     private final com.hms.Backend.login.repository.StaffSessionRepository staffSessionRepository;
+    private final com.hms.Backend.login.service.UserService userService;
 
     //Username checking (compatibility overload)
     public LoginResponse login(LoginRequest request) {
@@ -83,12 +84,7 @@ public class AuthService {
 
         log.info("Login successful for user: {} with role: {}", user.getUsername(), user.getRole());
 
-        // Notify Admin on First Login
-        if (Boolean.TRUE.equals(user.getFirstLogin()) && !"ADMIN".equals(user.getRole())) {
-            user.setFirstLogin(false);
-            createFirstLoginNotification(user);
-        }
-        
+        // First login check removed here, will be handled at the end of the login/MFA flow
         // ── Reset lockout state on successful login ───────────────────────────
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
@@ -200,6 +196,19 @@ public class AuthService {
             log.error("Failed to log login success", e);
         }
 
+        // ── First Login Enforcement ──────────────────────────────────────────
+        if (Boolean.TRUE.equals(user.getFirstLogin()) && !"ADMIN".equals(user.getRole())) {
+            String tempToken = java.util.UUID.randomUUID().toString();
+            user.setResetPasswordToken(tempToken);
+            user.setResetTokenExpiresAt(java.time.LocalDateTime.now().plusHours(1));
+            userRepository.save(user);
+            return java.util.Map.of(
+                "requiresPasswordChange", true,
+                "username", user.getUsername(),
+                "tempToken", tempToken
+            );
+        }
+
         String jti = java.util.UUID.randomUUID().toString();
         String token = jwtUtil.generateToken(user.getUsername(), user.getRole(), jti);
         
@@ -283,6 +292,19 @@ public class AuthService {
             log.error("Failed to log MFA login success", e);
         }
 
+        // ── First Login Enforcement ──────────────────────────────────────────
+        if (Boolean.TRUE.equals(user.getFirstLogin()) && !"ADMIN".equals(user.getRole())) {
+            String tempToken = java.util.UUID.randomUUID().toString();
+            user.setResetPasswordToken(tempToken);
+            user.setResetTokenExpiresAt(java.time.LocalDateTime.now().plusHours(1));
+            userRepository.save(user);
+            return java.util.Map.of(
+                "requiresPasswordChange", true,
+                "username", user.getUsername(),
+                "tempToken", tempToken
+            );
+        }
+
         String jti = java.util.UUID.randomUUID().toString();
         String token = jwtUtil.generateToken(user.getUsername(), user.getRole(), jti);
         
@@ -347,7 +369,97 @@ public class AuthService {
         return response;
     }
 
-    private void createFirstLoginNotification(User user) {
+    public Object firstLoginChangePassword(com.hms.Backend.login.dto.FirstLoginPasswordChangeRequest request) {
+        if (request.getTempToken() == null || request.getTempToken().isBlank()) {
+            throw new RuntimeException("Invalid temporary token.");
+        }
+        if (request.getNewPassword() == null || request.getNewPassword().isBlank()) {
+            throw new RuntimeException("New password is required.");
+        }
+
+        var userOpt = userRepository.findByResetPasswordToken(request.getTempToken());
+        if (userOpt.isEmpty()) {
+            throw new RuntimeException("Invalid or expired session. Please log in again.");
+        }
+
+        User user = userOpt.get();
+
+        if (user.getResetTokenExpiresAt() != null && java.time.LocalDateTime.now().isAfter(user.getResetTokenExpiresAt())) {
+            throw new RuntimeException("Session expired. Please log in again.");
+        }
+
+        // Validate the new password
+        com.hms.Backend.admin.model.PasswordPolicy policy = passwordPolicyRepository.findByActive(true)
+            .stream().findFirst().orElseGet(com.hms.Backend.admin.model.PasswordPolicy::new);
+        try {
+            userService.validatePassword(request.getNewPassword(), policy);
+        } catch (RuntimeException ex) {
+            throw new RuntimeException(ex.getMessage());
+        }
+
+        // Update password
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setResetPasswordToken(null);
+        user.setResetTokenExpiresAt(null);
+        
+        // Unset first login and notify admin
+        user.setFirstLogin(false);
+        createFirstLoginNotification(user);
+        
+        userRepository.save(user);
+
+        // Generate full JWT token
+        String jti = java.util.UUID.randomUUID().toString();
+        String token = jwtUtil.generateToken(user.getUsername(), user.getRole(), jti);
+        
+        com.hms.Backend.login.model.StaffSession session = new com.hms.Backend.login.model.StaffSession();
+        session.setUserId(user.getId());
+        session.setJti(jti);
+        session.setCreatedAt(java.time.LocalDateTime.now());
+        session.setExpiresAt(java.time.LocalDateTime.now().plusHours(24));
+        staffSessionRepository.save(session);
+        
+        user.setActiveJwtToken(token);
+        userRepository.save(user);
+        
+        String deviceToken = null;
+        if (request.isRememberDevice()) {
+            log.info("Generating trusted device token for user on first login: {}", user.getUsername());
+            com.hms.Backend.login.model.TrustedDevice device = new com.hms.Backend.login.model.TrustedDevice();
+            device.setUserId(user.getId());
+            
+            java.security.SecureRandom secureRandom = new java.security.SecureRandom();
+            byte[] values = new byte[32];
+            secureRandom.nextBytes(values);
+            deviceToken = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(values);
+            device.setDeviceToken(deviceToken);
+            
+            device.setDeviceLabel(request.getDeviceLabel() != null ? request.getDeviceLabel() : "Unknown Device");
+            device.setLastUsedIp(getIpAddress());
+            device.setCreatedAt(java.time.LocalDateTime.now());
+            
+            int trustedDays = 14;
+            if (policy != null) {
+                trustedDays = policy.getTrustedDeviceDays();
+            }
+            device.setExpiresAt(java.time.LocalDateTime.now().plusDays(trustedDays));
+            
+            trustedDeviceRepository.save(device);
+        }
+
+        // Return a response map containing token and metadata
+        java.util.Map<String, Object> response = new java.util.HashMap<>();
+        response.put("token", token);
+        response.put("role", user.getRole());
+        response.put("username", user.getUsername());
+        response.put("fullName", user.getFullName());
+        if (deviceToken != null) {
+            response.put("deviceToken", deviceToken);
+        }
+        return response;
+    }
+
+    public void createFirstLoginNotification(User user) {
         try {
             com.hms.Backend.admin.model.AdminNotification notification = new com.hms.Backend.admin.model.AdminNotification();
             notification.setTitle("First-Time Login Verified");
