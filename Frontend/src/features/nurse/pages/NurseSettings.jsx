@@ -5,7 +5,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { changePassword, logout, getSecurityPolicy, getMyTrustedDevices, revokeMyTrustedDevice } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
-import AdminConfirmModal from '../../admin/components/AdminConfirmModal';
+import NurseConfirmModal from '../component/common/NurseConfirmModal';
 
 export default function NurseSettings() {
   const navigate = useNavigate();
@@ -768,7 +768,7 @@ export default function NurseSettings() {
       </div>
 
       {/* Revoke Device Confirmation Modal */}
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={revokeModal.open}
         title="Revoke Trusted Device?"
         message="Revoke trust for this device? You will need to complete MFA again on your next login from it."
@@ -781,7 +781,7 @@ export default function NurseSettings() {
       />
 
       {/* Revoke Success Modal */}
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={revokeSuccessModal}
         title="Device Trust Revoked"
         message="Device trust has been successfully revoked."
@@ -794,7 +794,7 @@ export default function NurseSettings() {
       />
 
       {/* Revoke Error Modal */}
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={revokeErrorModal}
         title="Revocation Failed"
         message="Failed to revoke trusted device. Please try again."

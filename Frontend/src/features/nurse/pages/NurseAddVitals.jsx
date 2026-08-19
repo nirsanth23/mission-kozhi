@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
-import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import toast from "react-hot-toast";
 import { useNurseProfile } from "../context/NurseProfileContext";
 
@@ -171,7 +171,6 @@ export default function NurseAddVitals() {
     
     if (!isOutpatient && !clinicalChecks.allergyVerified) {
       const msg = "Please verify patient allergies before submitting.";
-      toast.error(msg);
       setFormError(msg);
       return;
     }
@@ -184,14 +183,12 @@ export default function NurseAddVitals() {
     const anyVitalFilled = Object.values(values).some(v => v.trim() !== "");
     if (!anyVitalFilled) {
       const msg = "Please enter at least one vital sign before saving.";
-      toast.error(msg);
       setFormError(msg);
       return;
     }
 
     if (!patientData.patientId) {
       const msg = "Patient ID is missing. Cannot save vitals.";
-      toast.error(msg);
       setFormError(msg);
       return;
     }
@@ -601,7 +598,7 @@ export default function NurseAddVitals() {
         </>
       )}
 
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={showCancelModal}
         onCancel={() => setShowCancelModal(false)}
         onConfirm={() => navigate('/nurse/vitals')}

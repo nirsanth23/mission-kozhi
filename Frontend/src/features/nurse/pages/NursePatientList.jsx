@@ -6,6 +6,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { getWardContextPatients } from "../../../services/nurseService";
+import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
 
 export default function NursePatientList() {
   const location = useLocation();
@@ -14,6 +15,8 @@ export default function NursePatientList() {
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const { currentPage, itemsPerPage, setCurrentPage, setItemsPerPage } = usePagination(patients, 10);
 
   // Extract query parameters
   const query = useMemo(() => new URLSearchParams(location.search), [location.search]);
@@ -90,7 +93,7 @@ export default function NursePatientList() {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-100">
-                {patients.map((p) => (
+                {paginateData(patients, currentPage, itemsPerPage).map((p) => (
                   <tr
                     key={p.id || p.patientId}
                     className="cursor-pointer hover:bg-[#F0F4FF] transition-colors"
@@ -123,6 +126,17 @@ export default function NursePatientList() {
                 )}
               </tbody>
             </table>
+          </div>
+        )}
+        {!loading && !error && patients.length > 0 && (
+          <div className="mt-4">
+            <Pagination
+              currentPage={currentPage}
+              totalItems={patients.length}
+              itemsPerPage={itemsPerPage}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setItemsPerPage}
+            />
           </div>
         )}
       </div>

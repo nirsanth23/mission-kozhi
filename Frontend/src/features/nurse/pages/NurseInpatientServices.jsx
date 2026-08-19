@@ -10,7 +10,8 @@ import { nurseInpatientService } from "../api/nurseInpatientService";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
-import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
+import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
 
 const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"];
 
@@ -28,7 +29,7 @@ export default function NurseInpatientServices() {
   const [billing, setBilling] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isBillingLoading, setIsBillingLoading] = useState(false);
-  const [statusMsg, setStatusMsg] = useState("");
+  const [formError, setFormError] = useState("");
   const [openStatusMenu, setOpenStatusMenu] = useState(null);
   const [confirmDischarge, setConfirmDischarge] = useState(null);
   const [readmitTarget, setReadmitTarget] = useState(null);
@@ -124,8 +125,9 @@ export default function NurseInpatientServices() {
   };
 
   const submitVisit = async () => {
-    if (!visitForm.patientId) return toast.error("Please select a patient first!");
-    if (!visitForm.activities.trim()) return toast.error("Please describe the activities performed for this visit.");
+    setFormError("");
+    if (!visitForm.patientId) return setFormError("Please select a patient first!");
+    if (!visitForm.activities.trim()) return setFormError("Please describe the activities performed for this visit.");
     try {
       const patient = inpatients.find(p => p.patientId === visitForm.patientId);
       await nurseInpatientService.addVisit({
@@ -137,21 +139,21 @@ export default function NurseInpatientServices() {
         activities: visitForm.activities,
         notes: visitForm.notes,
       });
-      setStatusMsg("✅ Nursing visit logged successfully!");
+      toast.success("Nursing visit logged successfully!");
       setVisitForm({ patientId: visitForm.patientId, visitType: "Routine Round", activities: "", notes: "" });
       loadBilling(visitForm.patientId);
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
-      setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error logging visit:", error);
-      setStatusMsg("❌ Failed to log visit.");
+      toast.error("Failed to log visit.");
     }
   };
 
   const submitService = async () => {
-    if (!serviceForm.patientId) return toast.error("Please select a patient first!");
+    setFormError("");
+    if (!serviceForm.patientId) return setFormError("Please select a patient first!");
     if (!serviceForm.selectedServices || serviceForm.selectedServices.length === 0) {
-      return toast.error("Please select at least one service type!");
+      return setFormError("Please select at least one service type!");
     }
     try {
       const patient = serviceForm.patientType === "INPATIENT"
@@ -175,14 +177,13 @@ export default function NurseInpatientServices() {
         patientType: serviceForm.patientType,
         status: "Pending",
       });
-      setStatusMsg(`✅ Services logged successfully for ${serviceForm.patientType}!`);
+      toast.success(`Services logged successfully for ${serviceForm.patientType}!`);
       setServiceForm({ ...serviceForm, selectedServices: [], quantity: 1, details: "" });
       if (serviceForm.patientType === "INPATIENT") loadBilling(serviceForm.patientId);
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
-      setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error logging services:", error);
-      setStatusMsg("❌ Failed to log services.");
+      toast.error("Failed to log services.");
     }
   };
 
@@ -197,10 +198,9 @@ export default function NurseInpatientServices() {
 
     try {
       await nurseInpatientService.dischargeInpatient(ip.id);
-      setStatusMsg("✅ Patient discharged successfully!");
+      toast.success("Patient discharged successfully!");
       loadData();
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
-      setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error discharging:", error);
       toast.error("Failed to discharge patient.");
@@ -210,10 +210,9 @@ export default function NurseInpatientServices() {
   const onUpdateDischargeDate = async (id, newDate) => {
     try {
       await nurseInpatientService.updateDischargeDate(id, newDate);
-      setStatusMsg("✅ Discharge date updated!");
+      toast.success("Discharge date updated!");
       setEditingDischargeDate(null);
       loadData();
-      setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error updating discharge date:", error);
       toast.error("Failed to update date.");
@@ -231,10 +230,9 @@ export default function NurseInpatientServices() {
 
     try {
       await nurseInpatientService.reAdmitInpatient(ip.id);
-      setStatusMsg("✅ Patient re-admitted successfully!");
+      toast.success("Patient re-admitted successfully!");
       loadData();
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
-      setTimeout(() => setStatusMsg(""), 3000);
     } catch (error) {
       console.error("Error re-admitting:", error);
       toast.error("Failed to re-admit patient.");
@@ -258,6 +256,13 @@ export default function NurseInpatientServices() {
     return !q || (p.patientId || "").toLowerCase().includes(q) || (p.patientName || "").toLowerCase().includes(q);
   });
 
+  const {
+    currentPage,
+    itemsPerPage,
+    setCurrentPage,
+    setItemsPerPage
+  } = usePagination(filteredPatients, 10);
+
   return (
     <NurseLayout>
       <div className="flex flex-col gap-6 font-sans">
@@ -275,10 +280,10 @@ export default function NurseInpatientServices() {
           </button>
         </div>
 
-        {/* Status Message */}
-        {statusMsg && (
-          <div className={`rounded-xl px-5 py-3 text-xs font-bold border ${statusMsg.includes("✅") ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-red-50 border-red-200 text-red-700"}`}>
-            {statusMsg}
+        {/* Form Error */}
+        {formError && (
+          <div className="rounded-xl px-5 py-3 text-xs font-bold border bg-red-50 border-red-200 text-red-700">
+            {formError}
           </div>
         )}
 
@@ -330,7 +335,7 @@ export default function NurseInpatientServices() {
                   </div>
                 ) : (
                   <div className="max-h-[500px] overflow-y-auto divide-y divide-gray-50">
-                    {filteredPatients.map(p => {
+                    {paginateData(filteredPatients, currentPage, itemsPerPage).map(p => {
                       const isSelected = selectedPatient?.patientId === p.patientId;
                       return (
                         <div
@@ -392,6 +397,17 @@ export default function NurseInpatientServices() {
                     {filteredPatients.length === 0 && (
                       <div className="py-12 text-center text-gray-400 font-semibold text-xs">No patients found.</div>
                     )}
+                  </div>
+                )}
+                {filteredPatients.length > 0 && !isLoading && (
+                  <div className="px-5 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+                    <Pagination
+                      currentPage={currentPage}
+                      totalItems={filteredPatients.length}
+                      itemsPerPage={itemsPerPage}
+                      onPageChange={setCurrentPage}
+                      onPageSizeChange={setItemsPerPage}
+                    />
                   </div>
                 )}
               </div>
@@ -670,7 +686,7 @@ export default function NurseInpatientServices() {
           </div>
         </div>
 
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={!!confirmDischarge}
         title="Confirm Discharge"
         message={`Are you sure you want to discharge ${confirmDischarge?.patientName}? This will free up the ward space and finalise nursing records.`}
@@ -690,7 +706,7 @@ export default function NurseInpatientServices() {
         onCancel={() => setConfirmDischarge(null)}
       />
 
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={!!readmitTarget}
         title="Re-admit Patient"
         message={`Are you sure you want to re-admit ${readmitTarget?.patientName} to the inpatient ward?`}

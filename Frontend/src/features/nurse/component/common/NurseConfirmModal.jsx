@@ -9,9 +9,11 @@ export default function NurseConfirmModal({
   cancelText = "Cancel",
   confirmColor = "bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20",
   iconType = "danger", // "danger", "success", "warning", "info"
+  hideCancel = false,
   showReason = false,
   reasonPlaceholder = "-- Select Reason --",
   reasons = [], // Array of { value, label }
+  isLoading = false,
   onConfirm,
   onCancel
 }) {
@@ -85,7 +87,8 @@ export default function NurseConfirmModal({
         <button
           type="button"
           onClick={onCancel}
-          className="absolute right-4 top-4 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+          disabled={isLoading}
+          className="absolute right-4 top-4 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           title="Close"
         >
           <X size={16} />
@@ -115,7 +118,8 @@ export default function NurseConfirmModal({
                   setReason(e.target.value);
                   setError("");
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px] cursor-pointer"
+                disabled={isLoading}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 required
               >
                 <option value="">{reasonPlaceholder}</option>
@@ -141,7 +145,8 @@ export default function NurseConfirmModal({
                   setCustomReason(e.target.value);
                   setError("");
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px]"
+                disabled={isLoading}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 h-[38px] disabled:opacity-50 disabled:cursor-not-allowed"
                 required
               />
             </div>
@@ -156,17 +161,24 @@ export default function NurseConfirmModal({
 
           {/* Action Buttons */}
           <div className="mt-6 flex items-center gap-3 w-full border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="flex-grow bg-white border border-slate-200 text-slate-600 py-2 rounded-xl text-xs font-bold shadow-sm hover:bg-slate-50 transition-colors cursor-pointer"
-            >
-              {cancelText}
-            </button>
+            {!hideCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                disabled={isLoading}
+                className="flex-grow bg-white border border-slate-200 text-slate-600 py-2 rounded-xl text-xs font-bold shadow-sm hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {cancelText}
+              </button>
+            )}
             <button
               type="submit"
-              className={`flex-grow text-white py-2 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer ${confirmColor}`}
+              disabled={isLoading}
+              className={`flex-grow text-white py-2 rounded-xl text-xs font-bold shadow-md transition-colors cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${confirmColor}`}
             >
+              {isLoading && (
+                <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              )}
               {confirmText}
             </button>
           </div>

@@ -6,7 +6,7 @@ import NurseLayout from '../component/layout/NurseLayout';
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import { ClipboardList, Clock, CheckCircle, ChevronRight, User, Stethoscope, FileText, Activity, DollarSign } from 'lucide-react';
 import toast from 'react-hot-toast';
-import AdminConfirmModal from '../../admin/components/AdminConfirmModal';
+import NurseConfirmModal from '../component/common/NurseConfirmModal';
 
 export default function NurseOutpatientDressing() {
   const navigate = useNavigate();
@@ -241,7 +241,7 @@ export default function NurseOutpatientDressing() {
         )}
       </div>
 
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={confirmModal.isOpen}
         onCancel={() => setConfirmModal({ isOpen: false, requestId: null })}
         onConfirm={() => handleAccept(confirmModal.requestId)}
@@ -252,7 +252,7 @@ export default function NurseOutpatientDressing() {
         confirmColor="bg-[#061E8A] hover:bg-[#041566] focus:ring-blue-500/20"
       />
 
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={confirmCompleteModal.isOpen}
         onCancel={() => setConfirmCompleteModal({ isOpen: false, request: null })}
         onConfirm={() => handleComplete(confirmCompleteModal.request)}
