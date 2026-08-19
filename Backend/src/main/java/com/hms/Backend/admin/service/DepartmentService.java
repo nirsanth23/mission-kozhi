@@ -16,6 +16,21 @@ import com.hms.Backend.admin.repository.BedRepository;
 import com.hms.Backend.admin.dto.DepartmentDashboardStats;
 import com.hms.Backend.admin.model.Bed;
 
+import com.hms.Backend.admin.repository.SurgeryRepository;
+import com.hms.Backend.doctor.repository.DressingRequestRepository;
+import com.hms.Backend.admin.repository.DoctorDutyOpdRepository;
+import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
+import com.hms.Backend.admin.repository.ConsultationRoomRepository;
+import com.hms.Backend.admin.model.ConsultationRoom;
+import com.hms.Backend.admin.model.Surgery;
+import com.hms.Backend.doctor.model.DressingRequest;
+import com.hms.Backend.admin.model.DoctorDutyOpd;
+import com.hms.Backend.admin.model.DoctorDutyConsultation;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import org.springframework.http.HttpStatus;
+
 @Service
 @ConditionalOnProperty(name = "admin.department.enabled", havingValue = "true", matchIfMissing = true)
 public class DepartmentService {
@@ -23,11 +38,24 @@ public class DepartmentService {
     private final DepartmentRepository departmentRepository;
     private final BedRepository bedRepository;
     private final com.hms.Backend.admin.repository.WardRepository wardRepository;
+    private final SurgeryRepository surgeryRepository;
+    private final DressingRequestRepository dressingRequestRepository;
+    private final DoctorDutyOpdRepository doctorDutyOpdRepository;
+    private final DoctorDutyConsultationRepository doctorDutyConsultationRepository;
+    private final ConsultationRoomRepository consultationRoomRepository;
 
-    public DepartmentService(DepartmentRepository departmentRepository, BedRepository bedRepository, com.hms.Backend.admin.repository.WardRepository wardRepository) {
+    public DepartmentService(DepartmentRepository departmentRepository, BedRepository bedRepository, com.hms.Backend.admin.repository.WardRepository wardRepository,
+                             SurgeryRepository surgeryRepository, DressingRequestRepository dressingRequestRepository,
+                             DoctorDutyOpdRepository doctorDutyOpdRepository, DoctorDutyConsultationRepository doctorDutyConsultationRepository,
+                             ConsultationRoomRepository consultationRoomRepository) {
         this.departmentRepository = departmentRepository;
         this.bedRepository = bedRepository;
         this.wardRepository = wardRepository;
+        this.surgeryRepository = surgeryRepository;
+        this.dressingRequestRepository = dressingRequestRepository;
+        this.doctorDutyOpdRepository = doctorDutyOpdRepository;
+        this.doctorDutyConsultationRepository = doctorDutyConsultationRepository;
+        this.consultationRoomRepository = consultationRoomRepository;
     }
 
     @Transactional(readOnly = true)
@@ -95,7 +123,11 @@ public class DepartmentService {
     @Transactional
     public Department updateStatus(Long id, String status) {
         Department department = findOrThrow(id);
-        department.setStatus(normalizeStatus(status));
+        String newStatus = normalizeStatus(status);
+        if ("inactive".equalsIgnoreCase(newStatus)) {
+            validateDeactivation(department);
+        }
+        department.setStatus(newStatus);
         return departmentRepository.save(department);
     }
 
@@ -136,6 +168,86 @@ public class DepartmentService {
             return "active";
         }
         return "inactive".equalsIgnoreCase(status) ? "inactive" : "active";
+    }
+
+    private void validateDeactivation(Department department) {
+        if ("Operation Theatre".equalsIgnoreCase(department.getType()) ||
+            (department.getName() != null && department.getName().toLowerCase().contains("theatre"))) {
+            List<Bed> childRooms = bedRepository.findByDepartmentId(department.getId());
+            for (Bed room : childRooms) {
+                String roomIdent = room.getWardUnit();
+                List<Surgery> surgeries = surgeryRepository.findByOtRoom(roomIdent);
+                if (surgeries == null || surgeries.isEmpty()) {
+                     surgeries = surgeryRepository.findByOtRoom("Room " + room.getBedNumber());
+                }
+                if (surgeries != null) {
+                    for (Surgery s : surgeries) {
+                        if ("Scheduled".equalsIgnoreCase(s.getStatus()) || "In Progress".equalsIgnoreCase(s.getStatus())) {
+                            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This Operation Theatre has an active or upcoming surgery and cannot be deactivated.");
+                        }
+                    }
+                }
+            }
+        } else if ("Dressing Room".equalsIgnoreCase(department.getType()) ||
+                   (department.getName() != null && department.getName().toLowerCase().contains("dressing"))) {
+            List<Bed> childRooms = bedRepository.findByDepartmentId(department.getId());
+            for (Bed room : childRooms) {
+                String roomIdent = room.getWardUnit();
+                List<DressingRequest> requests = dressingRequestRepository.findOutpatientRequestsByRoomAndStatuses(
+                        roomIdent, Arrays.asList("Pending", "In Progress"));
+                if (requests == null || requests.isEmpty()) {
+                    requests = dressingRequestRepository.findOutpatientRequestsByRoomAndStatuses(
+                            "Room " + room.getBedNumber(), Arrays.asList("Pending", "In Progress"));
+                }
+                if (requests != null && !requests.isEmpty()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This Dressing Room has an active operational dependency and cannot be deactivated.");
+                }
+            }
+        } else if ("OPD Room".equalsIgnoreCase(department.getType()) ||
+                   (department.getName() != null && department.getName().toLowerCase().contains("opd"))) {
+            List<Bed> childRooms = bedRepository.findByDepartmentId(department.getId());
+            List<DoctorDutyOpd> duties = doctorDutyOpdRepository.findAll();
+            for (Bed room : childRooms) {
+                String roomIdent = room.getWardUnit();
+                for (DoctorDutyOpd duty : duties) {
+                    if ((roomIdent != null && roomIdent.equalsIgnoreCase(duty.getUnitName())) ||
+                        ("Room " + room.getBedNumber()).equalsIgnoreCase(duty.getUnitName())) {
+
+                        boolean isActiveDuty = false;
+                        if (duty.getDutyDate() != null) {
+                            try {
+                                LocalDate dutyDate = LocalDate.parse(duty.getDutyDate(), DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+                                if (!dutyDate.isBefore(LocalDate.now())) {
+                                    isActiveDuty = true;
+                                }
+                            } catch (Exception e) {
+                                // Default to active if we can't parse it just in case
+                                isActiveDuty = true;
+                            }
+                        } else {
+                            isActiveDuty = true;
+                        }
+
+                        if (isActiveDuty) {
+                            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This OPD Room has a current or upcoming operational assignment and cannot be deactivated.");
+                        }
+                    }
+                }
+            }
+        } else if ("Consultation".equalsIgnoreCase(department.getType()) ||
+                   (department.getName() != null && department.getName().toLowerCase().contains("consultation"))) {
+            List<ConsultationRoom> childRooms = consultationRoomRepository.findByDepartmentId(department.getId());
+            List<DoctorDutyConsultation> duties = doctorDutyConsultationRepository.findAll();
+            for (ConsultationRoom room : childRooms) {
+                for (DoctorDutyConsultation duty : duties) {
+                    if (room.getRoomNumber() != null && room.getRoomNumber().equalsIgnoreCase(duty.getAssignedRoom())) {
+                        if (duty.getIsOff() == null || !duty.getIsOff()) {
+                            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This Consultation Room has a current or upcoming clinical assignment and cannot be deactivated.");
+                        }
+                    }
+                }
+            }
+        }
     }
     @Transactional(readOnly = true)
     public List<Bed> getRoomsForDepartment(Long departmentId) {

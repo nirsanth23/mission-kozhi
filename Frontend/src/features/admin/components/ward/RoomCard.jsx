@@ -50,18 +50,13 @@ const RoomCard = ({ room, onDelete, onReactivate }) => {
         {room.status === 'Occupied' ? (
           <div className="p-2.5 bg-blue-50/40 rounded-lg border border-blue-100/60">
             <p className="text-xs font-bold text-[#061E8A]">
-              Patient: {room.patientName || 'Occupied - patient details unavailable'}
+              OCCUPIED
             </p>
-            {room.patientId && (
-              <p className="text-[10px] font-medium text-slate-500 mt-0.5">
-                ID: {room.patientId}
-              </p>
-            )}
           </div>
         ) : (
           <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100">
             <p className="text-[11px] font-medium text-slate-400">
-              No active patient assigned
+              AVAILABLE FOR ALLOCATION
             </p>
           </div>
         )}

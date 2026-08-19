@@ -78,7 +78,7 @@ const AdminWard = () => {
       }));
 
       setWards(normalizedWards);
-      setDepartments((deptsRes.data || []).filter(d => d.status === "Active"));
+      setDepartments(deptsRes.data || []);
       
       let allRooms = [];
       try {
@@ -94,9 +94,7 @@ const AdminWard = () => {
         
         return {
           ...bed,
-          wardCategory: ward?.category,
-          patientName: patient?.patientName,
-          patientId: patient?.patientId
+          wardCategory: ward?.category
         };
       });
       setBeds(mergedBeds);
@@ -142,6 +140,7 @@ const AdminWard = () => {
         name: d.name,
         category: d.type,
         floor: d.floor,
+        status: d.status,
         isDepartment: true
       }));
     } else {
@@ -259,12 +258,12 @@ const AdminWard = () => {
 
     try {
       if (isDepartment) {
-        await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers });
+        await axios.patch(`${API_BASE_URL}/api/admin/settings/departments/${id}/status`, { status: 'Inactive' }, { headers });
       } else {
         await deleteWard(id);
       }
       if (selectedArea?.realId === id) setSelectedArea(null);
-      customSwal.success(`${isDepartment ? 'Department deleted' : entityName + ' deactivated'} successfully`);
+      customSwal.success(`${isDepartment ? 'Department' : entityName} deactivated successfully`);
       fetchInitialData();
     } catch (error) {
       customSwal.error(error.response?.data?.message || `Failed to deactivate ${isDepartment ? 'Department' : entityName}.`);
@@ -305,15 +304,18 @@ const AdminWard = () => {
   };
 
   const handleReactivateWard = (id, name, isDepartment) => {
-    if (isDepartment) return; // Departments not soft-deleted
-    setReactivateWardTarget({ id, name });
+    setReactivateWardTarget({ id, name, isDepartment });
   };
 
   const executeReactivateWard = async () => {
     if (!reactivateWardTarget) return;
     try {
-      await reactivateWard(reactivateWardTarget.id);
-      customSwal.success(`${entityName} "${reactivateWardTarget.name}" reactivated successfully`);
+      if (reactivateWardTarget.isDepartment) {
+        await axios.patch(`${API_BASE_URL}/api/admin/settings/departments/${reactivateWardTarget.id}/status`, { status: 'Active' }, { headers });
+      } else {
+        await reactivateWard(reactivateWardTarget.id);
+      }
+      customSwal.success(`${reactivateWardTarget.isDepartment ? 'Department' : entityName} "${reactivateWardTarget.name}" reactivated successfully`);
       setReactivateWardTarget(null);
       fetchInitialData();
     } catch (error) {
@@ -560,7 +562,7 @@ const AdminWard = () => {
                     required
                   >
                     <option value="">-- Select --</option>
-                    {filteredDepartments.map(dept => (
+                    {filteredDepartments.filter(d => d.status !== 'Inactive').map(dept => (
                       <option key={dept.id} value={dept.id}>
                         {dept.name} - {dept.code}
                       </option>
@@ -659,9 +661,9 @@ const AdminWard = () => {
       {/* Delete Ward/Department Confirmation Modal */}
       <AdminConfirmModal
         open={!!deleteWardTarget}
-        title={`${deleteWardTarget?.isDepartment ? 'Delete Department' : 'Deactivate ' + entityName}`}
-        message={`Are you sure you want to ${deleteWardTarget?.isDepartment ? 'permanently delete' : 'deactivate'} "${deleteWardTarget?.name}"? ${deleteWardTarget?.isDepartment ? 'All associated rooms and data will be affected.' : 'It will no longer accept new admissions.'}`}
-        confirmText={deleteWardTarget?.isDepartment ? 'Confirm Delete' : 'Confirm Deactivate'}
+        title={`${deleteWardTarget?.isDepartment ? 'Deactivate Department' : 'Deactivate ' + entityName}`}
+        message={`Are you sure you want to deactivate "${deleteWardTarget?.name}"? ${deleteWardTarget?.isDepartment ? 'All associated rooms will become operationally unavailable.' : 'It will no longer accept new admissions.'}`}
+        confirmText={'Confirm Deactivate'}
         cancelText="Cancel"
         confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
         iconType="danger"
