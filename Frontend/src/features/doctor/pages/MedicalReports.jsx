@@ -15,7 +15,7 @@ import {
   MoreVertical
 } from 'lucide-react';
 import Swal from '../utils/DoctorSwal';
-import { generatePagination } from '../../../utils/pagination';
+import { generatePagination } from '../../../utils/pagination.jsx';
 import cellAnomalyImage from '../../../assets/cell_anomaly.png';
 import facilityLoadBgImage from '../../../assets/facility_load_bg.png';
 

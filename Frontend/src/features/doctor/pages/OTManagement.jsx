@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import Swal from '../utils/DoctorSwal';
-import { generatePagination } from '../../../utils/pagination';
+import { generatePagination } from '../../../utils/pagination.jsx';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorPatients } from '../api/patientsApi';
 

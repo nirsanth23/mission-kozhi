@@ -16,7 +16,7 @@ import { getPrescriptionRows, derivePriority } from "../utils/prescriptionViewMo
 import { calculatePrescriptionBill } from "../utils/prescriptionBilling.js";
 import customSwal from "../../../utils/customSwal.js";
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
-import Pagination from "../../../utils/pagination";
+import Pagination from "../../../utils/pagination.jsx";
 
 function normalizeStatus(value) {
   if (!value || typeof value !== "string") return "";

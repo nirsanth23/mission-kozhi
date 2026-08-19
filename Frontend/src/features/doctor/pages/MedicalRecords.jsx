@@ -17,7 +17,7 @@ import {
   Bell 
 } from 'lucide-react';
 import Swal from '../utils/DoctorSwal';
-import { generatePagination } from '../../../utils/pagination';
+import { generatePagination } from '../../../utils/pagination.jsx';
 import { getDoctorPatients } from '../api/patientsApi';
 
 const MedicalRecords = () => {

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { paginateData } from "../../../utils/pagination";
+import { paginateData } from "../../../utils/pagination.jsx";
 
 export default function usePagination(items = [], initialPage = 1, initialPerPage = 10) {
   const [currentPage, setCurrentPage] = useState(initialPage);
