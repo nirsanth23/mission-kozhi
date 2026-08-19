@@ -4,12 +4,11 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").trim();
 const PROFILE_PATH = "/api/pharmacist/profile";
 const PREFERENCES_PATH = "/api/pharmacist/profile/preferences";
 
-// try multiple backend base URLs so the client works across local/staging/prod deployments.
+// Configured base first, then the same-origin relative path. The hardcoded localhost ports that used
+// to sit between them fired three connection-refused requests on every 404 in a deployed environment
+// before reaching the candidate that works.
 const API_BASE_CANDIDATES = [
   API_BASE_URL,
-  "http://localhost:8080",
-  "http://localhost:8082",
-  "http://localhost:8081",
   "",
 ].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
 

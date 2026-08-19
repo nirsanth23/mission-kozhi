@@ -9,7 +9,7 @@ const getAuthHeader = () => {
   }
 };
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081').trim();
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
 
 export const addClinicalNote = async (patientCode, noteData) => {
   const response = await axios.post(`${API_BASE_URL}/api/clinical-notes/patient/${patientCode}`, noteData, {

@@ -125,7 +125,10 @@ export const getAllRegisteredPatients = async () => {
 };
 
 export const updatePatientAllergies = async (patientCode, allergies) => {
-  const response = await axios.post(`${API_BASE_CANDIDATES[0] || 'http://localhost:8081'}/api/allergies/patient/${patientCode}`, { allergies }, {
+  // API_BASE_CANDIDATES[0] is '' when VITE_API_BASE_URL is unset, which is the correct same-origin
+  // relative path -- the previous `||` fallback treated that empty string as missing and sent the
+  // request to the user's own machine, breaking this call in any deployed environment.
+  const response = await axios.post(buildUrl(API_BASE_CANDIDATES[0], `/api/allergies/patient/${patientCode}`), { allergies }, {
     headers: getAuthHeader(),
   });
   return response.data;
