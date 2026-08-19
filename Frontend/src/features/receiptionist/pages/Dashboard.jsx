@@ -18,7 +18,6 @@ export default function Dashboard() {
     waitingCheckins: 0,
     doctorsAvailable: 0,
     pendingBilling: 0,
-    visitorInquiries: 0,
     consultationQueue: 0,
     billingQueue: 0,
     pharmacyQueue: 0
@@ -434,20 +433,12 @@ export default function Dashboard() {
         pharmacyQueueCount = prescriptions.length;
       }
 
-      // 6. Fetch Visitor Inquiries count
-      const visitorRes = await fetch("/api/visitor-inquiries/count", { headers: getAuthHeaders() });
-      let visitorCount = 0;
-      if (visitorRes.ok) {
-        visitorCount = await visitorRes.json();
-      }
-
       setCounts({
         appointments: todayApps.length,
         patients: todayPatientsCount,
         waitingCheckins: todayApps.filter(a => a.status === "Waiting").length,
         doctorsAvailable: totalDoctorsAvailable,
         pendingBilling: totalPendingBillings,
-        visitorInquiries: visitorCount,
         consultationQueue: todayApps.filter(a => a.status === "Checked In").length,
         billingQueue: totalPendingBillings,
         pharmacyQueue: pharmacyQueueCount
@@ -545,7 +536,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {/* 1. Total Patients Today */}
         <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
           <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">TOTAL PATIENTS TODAY</span>
@@ -624,12 +615,6 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
-        </div>
-
-        {/* 5. Visitor Inquiries */}
-        <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">VISITOR INQUIRIES</span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{counts.visitorInquiries}</span>
         </div>
       </div>
 
