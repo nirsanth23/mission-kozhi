@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Scissors, Clock, User, HeartPulse, Save, Plus, CheckCircle, AlertTriangle } from "lucide-react";
 import nurseService from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
-import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import toast from "react-hot-toast";
 
@@ -586,7 +586,7 @@ export default function IntraoperativeCare() {
       )}
 
       {/* Safety Check Warning Modal */}
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={showSafetyCheckModal}
         title="Safety Check Not Confirmed"
         message="The WHO Surgical Safety Checklist has not been confirmed. It is strongly recommended to confirm it before saving the intraoperative record. Do you want to proceed anyway?"

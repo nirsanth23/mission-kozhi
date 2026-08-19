@@ -7,7 +7,8 @@ import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import toast from 'react-hot-toast';
-import AdminConfirmModal from '../../admin/components/AdminConfirmModal';
+import NurseConfirmModal from '../component/common/NurseConfirmModal';
+import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
 
 export default function NurseServiceCharges() {
   const location = useLocation();
@@ -38,6 +39,9 @@ export default function NurseServiceCharges() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState('');
   const [confirmCartModal, setConfirmCartModal] = useState(false);
+
+  const { currentPage: recentChargesPage, itemsPerPage: recentChargesItemsPerPage, setCurrentPage: setRecentChargesPage, setItemsPerPage: setRecentChargesItemsPerPage } = usePagination(recentCharges, 5);
+  const { currentPage: historyPage, itemsPerPage: historyItemsPerPage, setCurrentPage: setHistoryPage, setItemsPerPage: setHistoryItemsPerPage } = usePagination(patientHistory, 4);
 
   // Sync active tab when role loads
   useEffect(() => {
@@ -169,12 +173,10 @@ export default function NurseServiceCharges() {
       toast.success('All service charges have been submitted and sent to Receptionist Billing.');
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
 
-      setSuccess('All service charges successfully recorded.');
       setCart([]);
       fetchInitialData();
     } catch (err) {
       console.error(err);
-      setError('Failed to submit service charges.');
       toast.error('Failed to submit service charges');
     } finally {
       setSubmitting(false);
@@ -541,7 +543,7 @@ export default function NurseServiceCharges() {
                         </td>
                       </tr>
                     ) : (
-                      recentCharges.map((charge) => (
+                      paginateData(recentCharges, recentChargesPage, recentChargesItemsPerPage).map((charge) => (
                         <tr key={charge.id} className="hover:bg-slate-50/50 transition-colors">
                           <td className="px-5 py-4 text-sm text-slate-600 font-medium">
                             <div className="flex items-center gap-1.5">
@@ -582,6 +584,17 @@ export default function NurseServiceCharges() {
                   </tbody>
                 </table>
               </div>
+              {recentCharges.length > 0 && (
+                <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+                  <Pagination
+                    currentPage={recentChargesPage}
+                    totalItems={recentCharges.length}
+                    itemsPerPage={recentChargesItemsPerPage}
+                    onPageChange={setRecentChargesPage}
+                    onPageSizeChange={setRecentChargesItemsPerPage}
+                  />
+                </div>
+              )}
             </div>
 
             {/* ================= SCOPED PATIENT HISTORY ================= */}
@@ -607,9 +620,10 @@ export default function NurseServiceCharges() {
                   ) : patientHistory.length === 0 ? (
                     <p className="text-sm text-slate-400 font-semibold italic text-center py-4">No past service charges found for this patient in your scope.</p>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {patientHistory.map((hist) => (
-                        <div key={hist.id} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 hover:bg-white hover:border-[#061E8A]/30 transition-all flex justify-between items-center shadow-xs">
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {paginateData(patientHistory, historyPage, historyItemsPerPage).map((hist) => (
+                          <div key={hist.id} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 hover:bg-white hover:border-[#061E8A]/30 transition-all flex justify-between items-center shadow-xs">
                           <div>
                             <h4 className="text-sm font-bold text-slate-800">{hist.serviceType}</h4>
                             <p className="text-xs text-slate-500 font-medium mt-0.5">
@@ -627,6 +641,18 @@ export default function NurseServiceCharges() {
                         </div>
                       ))}
                     </div>
+                    {patientHistory.length > 0 && (
+                      <div className="mt-4 border-t border-slate-100 pt-4">
+                        <Pagination
+                          currentPage={historyPage}
+                          totalItems={patientHistory.length}
+                          itemsPerPage={historyItemsPerPage}
+                          onPageChange={setHistoryPage}
+                          onPageSizeChange={setHistoryItemsPerPage}
+                        />
+                      </div>
+                    )}
+                    </>
                   )}
                 </div>
               </div>
@@ -636,7 +662,7 @@ export default function NurseServiceCharges() {
       </div>
 
       {/* Cart submit confirmation modal */}
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={confirmCartModal}
         title="Post Service Charges?"
         message={`You are about to post ${cart.length} service charge${cart.length !== 1 ? 's' : ''} totalling $${cart.reduce((s, i) => s + i.total, 0).toFixed(2)} to the patient billing system. This action cannot be undone.`}
