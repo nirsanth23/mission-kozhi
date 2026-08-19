@@ -322,9 +322,32 @@ function UploadReport() {
     if (template.resultType === 'NUMERIC' && !numericValue) newErrors.numericValue = 'Value is required';
     if (template.resultType === 'MULTIPLE_NUMERIC' && panelResults.some(p => !p.value)) newErrors.panel = 'All values are required';
     if (template.resultType === 'POSITIVE_NEGATIVE' && !template.positiveNegativeOptions?.length && !resultValue) newErrors.resultValue = 'Result is required';
-    if (template.resultType === 'POSITIVE_NEGATIVE' && template.positiveNegativeOptions?.length > 0 && Object.values(structuredFindings).some(v => !v)) newErrors.resultValue = 'All results are required';
-    if (template.resultType === 'FILE' && !diagnosisSummary) newErrors.diagnosisSummary = 'Diagnosis summary is required';
+    if (template.resultType === 'POSITIVE_NEGATIVE' && template.positiveNegativeOptions?.length > 0 && Object.values(structuredFindings).length !== template.positiveNegativeOptions.length) newErrors.resultValue = 'All results are required';
+    
+    if (template.resultType === 'FILE') {
+      if (!diagnosisSummary) newErrors.diagnosisSummary = 'Diagnosis summary is required';
+      if (attachments.length === 0 && !file) newErrors.file = 'File attachment is required';
+    }
+    
+    if (template.resultType === 'SENSITIVITY_TABLE' && !noGrowth) {
+      if (!organism) newErrors.organism = 'Organism name is required';
+      if (template.antibiotics?.some(ab => !sensitivity[ab])) newErrors.sensitivity = 'All antibiotic sensitivities must be filled';
+    }
+    
+    if (template.resultType === 'STRUCTURED_TEXT') {
+      if (template.testCode === 'STC012' && template.positiveNegativeOptions?.some(opt => !structuredFindings[opt])) newErrors.structuredFindings = 'All findings must be marked';
+      if (template.testCode === 'PAP020') {
+        if (!structuredFindings.bethesdaClass) newErrors.bethesdaClass = 'Bethesda Classification is required';
+        if (!structuredFindings.adequacy) newErrors.adequacy = 'Specimen Adequacy is required';
+      }
+    }
+
+    if (!['NUMERIC', 'MULTIPLE_NUMERIC', 'POSITIVE_NEGATIVE', 'FILE', 'SENSITIVITY_TABLE', 'STRUCTURED_TEXT'].includes(template.resultType)) {
+      if (!valueText) newErrors.valueText = 'Result text is required';
+    }
+
     setErrors(newErrors);
+
     return Object.keys(newErrors).length === 0;
   };
 

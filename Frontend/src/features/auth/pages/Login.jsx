@@ -1,5 +1,5 @@
 // src/pages/Login.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   User, 
@@ -49,6 +49,10 @@ export default function Login() {
   const [mfaError, setMfaError] = useState("");
   const [mfaLoading, setMfaLoading] = useState(false);
   const [timer, setTimer] = useState(600);
+  const mfaInputRef = useRef(null);
+
+  // Caps Lock state
+  const [capsLockOn, setCapsLockOn] = useState(false);
 
   // Slideshow State
   const [activeSlide, setActiveSlide] = useState(0);
@@ -60,6 +64,13 @@ export default function Login() {
     }, 6000);
     return () => clearInterval(timer);
   }, []);
+
+  // Auto-focus MFA input when it appears
+  useEffect(() => {
+    if (showMfa && mfaInputRef.current) {
+      mfaInputRef.current.focus();
+    }
+  }, [showMfa]);
 
   // MFA Countdown Timer
   useEffect(() => {
@@ -528,6 +539,7 @@ export default function Login() {
                         setGeneralError("");
                         setWarningMessage("");
                       }}
+                      onKeyUp={(e) => setCapsLockOn(e.getModifierState('CapsLock'))}
                       autoComplete="current-password"
                     />
                     <button
@@ -541,6 +553,12 @@ export default function Login() {
                   </div>
                   {passwordError && (
                     <p className="text-red-500 text-sm font-semibold mt-1.5">{passwordError}</p>
+                  )}
+                  {capsLockOn && !passwordError && (
+                    <div className="flex items-center gap-1.5 mt-1.5 text-amber-600">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      <p className="text-xs font-semibold">Caps Lock is on</p>
+                    </div>
                   )}
                 </div>
 
@@ -622,8 +640,12 @@ export default function Login() {
                       }}
                       autoComplete="one-time-code"
                       required
+                      ref={mfaInputRef}
                     />
                   </div>
+                  {mfaError && (
+                    <p className="sr-only">{mfaError}</p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between text-sm">

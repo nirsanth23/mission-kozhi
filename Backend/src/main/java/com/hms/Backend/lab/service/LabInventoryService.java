@@ -192,6 +192,12 @@ public class LabInventoryService {
                 }
 
                 if (toDeduct.compareTo(BigDecimal.ZERO) > 0) {
+                    boolean alreadyDeducted = labInventoryTransactionRepository.existsByItemIdAndRequestItemIdAndTransactionType(item.getId(), requestItemId, "AUTO_DEDUCTION");
+                    if (alreadyDeducted) {
+                        log.info("Auto-deduction: Already deducted for item {} and request {}", item.getId(), requestItemId);
+                        continue;
+                    }
+
                     item.setCurrentQuantity(before.subtract(toDeduct));
                     updateItemStatus(item);
                     labInventoryItemRepository.save(item);

@@ -463,25 +463,34 @@ public class LabPortalService {
                 testAmount = pricingOpt.get().getCharge();
             }
 
-            LabTestBilling billing = LabTestBilling.builder()
-                    .patientCode(item.getRequest().getPatientCode())
-                    .patientName(item.getRequest().getPatientName())
-                    .doctorName(item.getRequest().getDoctorName())
-                    .testCode(item.getTestCode())
-                    .testName(item.getTestName())
-                    .labCategory(getCurrentlyLoggedInTechnicianProfile().getAssignedLab())
-                    .technicianName(getCurrentlyLoggedInTechnicianProfile().getFullName())
-                    .amount(testAmount)
-                    .status("PENDING")
-                    .billingDate(LocalDateTime.now())
-                    .requestId(item.getId())
-                    .build();
+            Optional<LabTestBilling> existingBillingOpt = billingRepository.findByRequestId(item.getId());
+            LabTestBilling billing;
+            if (existingBillingOpt.isPresent()) {
+                billing = existingBillingOpt.get();
+                billing.setAmount(testAmount);
+                billing.setTestName(item.getTestName());
+                billing.setStatus("PENDING");
+            } else {
+                billing = LabTestBilling.builder()
+                        .patientCode(item.getRequest().getPatientCode())
+                        .patientName(item.getRequest().getPatientName())
+                        .doctorName(item.getRequest().getDoctorName())
+                        .testCode(item.getTestCode())
+                        .testName(item.getTestName())
+                        .labCategory(getCurrentlyLoggedInTechnicianProfile().getAssignedLab())
+                        .technicianName(getCurrentlyLoggedInTechnicianProfile().getFullName())
+                        .amount(testAmount)
+                        .status("PENDING")
+                        .billingDate(LocalDateTime.now())
+                        .requestId(item.getId())
+                        .build();
+            }
 
             billingRepository.save(billing);
-            log.info("Lab billing record created for patient {} - test {} ({})",
+            log.info("Lab billing record updated/created for patient {} - test {} ({})",
                     item.getRequest().getPatientName(), item.getTestName(), item.getTestCode());
         } catch (Exception e) {
-            log.error("Failed to create lab billing record for item {}: {}", item.getId(), e.getMessage());
+            log.error("Failed to update/create lab billing record for item {}: {}", item.getId(), e.getMessage());
         }
 
         // PDF is NOT generated here — it is generated on validateAndRelease
@@ -1254,6 +1263,7 @@ public class LabPortalService {
         });
 
         if (item.getAssignedTo() != null) {
+            dto.setAssignedTo(item.getAssignedTo());
             userRepository.findByUsername(item.getAssignedTo())
                     .ifPresent(u -> dto.setAssignedToName(u.getFullName()));
         }
@@ -1437,7 +1447,7 @@ public class LabPortalService {
                     .orderId("ORD-" + item.getId())
                     .testName(item.getTestName())
                     .testCode(item.getTestCode())
-                    .resultStatus("COMPLETED")
+                    .resultStatus(r.getResultStatus().name())
                     .submittedAt(r.getSubmittedAt())
                     .orderedAt(item.getRequest().getSentToLabAt())
                     .technicianName(r.getSubmittedBy());

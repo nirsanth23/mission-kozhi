@@ -12,4 +12,5 @@ public interface LabInventoryTransactionRepository extends JpaRepository<LabInve
     List<LabInventoryTransaction> findByLabCategoryAndPerformedAtBetween(String lab, LocalDateTime from, LocalDateTime to);
     List<LabInventoryTransaction> findByTestCodeAndPerformedAtBetween(String testCode, LocalDateTime from, LocalDateTime to);
     List<LabInventoryTransaction> findByTransactionTypeAndPerformedAtBetween(String type, LocalDateTime from, LocalDateTime to);
+    boolean existsByItemIdAndRequestItemIdAndTransactionType(Long itemId, Long requestItemId, String transactionType);
 }
