@@ -39,17 +39,19 @@ const Sidebar = ({ variant = "full" }) => {
   const { profile, loading, assignmentType, hasReliableContext } = useNurseProfile();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
+  const isIcuNurse = assignmentType === 'ICU_NURSE' || profile?.nurseCategory === 'ICU_NURSE';
+
   // Note: Added OT Schedule to default items for OT Nurses filtering
   const fullMenuItems = [
     { isHeader: true, label: "Main Operations" },
     { icon: LayoutGrid, label: "Dashboard", path: "/nurse" },
     { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
     { icon: UserPlus, label: "Ward Admission", path: "/nurse/ward-admission" },
-    { icon: BedDouble, label: "Ward & Beds", path: "/nurse/beds" },
+    { icon: BedDouble, label: isIcuNurse ? "ICU Beds" : "Ward & Beds", path: "/nurse/beds" },
     { icon: Scissors, label: "OT Schedule", path: "/nurse/ot-schedule" },
     { icon: HeartPulse, label: "Intraoperative Care", path: "/nurse/intraoperative-care" },
     { icon: History, label: "Surgery History", path: "/nurse/surgery-history" },
-    { icon: Users, label: "Patient Care", path: "/nurse/patients" },
+    { icon: Users, label: isIcuNurse ? "ICU Patients" : "Patient Care", path: "/nurse/patients" },
     { icon: FileText, label: "Daily Notes", path: "/nurse/daily-notes" },
     { icon: Calendar, label: "Schedule & Staff", path: "/nurse/schedule" },
     { icon: Users, label: "Administration Schedule", path: "/nurse/head-nurse/schedule" },

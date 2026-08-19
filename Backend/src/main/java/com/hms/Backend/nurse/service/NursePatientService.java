@@ -384,8 +384,42 @@ public class NursePatientService {
         }).collect(Collectors.toList());
     }
 
-    public boolean hasAccessToPatient(String nurseId, String patientId) {
-        return true;
+    public boolean canViewPatient(String nurseId, String patientId) {
+        if (nurseId == null || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) return true;
+        try {
+            com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
+            String role = context.getAssignmentType() != null ? context.getAssignmentType().toUpperCase() : "STAFF_NURSE";
+            
+            if ("HEAD_NURSE".equals(role)) return true;
+            
+            List<NursePatientResponseDto> scopedPatients = getPatientsForNurse(nurseId);
+            if (scopedPatients != null) {
+                return scopedPatients.stream().anyMatch(p -> p.getPatientId() != null && p.getPatientId().equals(patientId));
+            }
+        } catch (Exception e) {
+            System.err.println("Error validating patient read access: " + e.getMessage());
+        }
+        return false;
+    }
+
+    public boolean canModifyPatient(String authenticatedNurseId, String patientId) {
+        if (authenticatedNurseId == null) return false;
+        if (AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(authenticatedNurseId)) return false; // Admin has no bedside write access
+        
+        try {
+            com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(authenticatedNurseId);
+            String role = context.getAssignmentType() != null ? context.getAssignmentType().toUpperCase() : "STAFF_NURSE";
+            
+            if ("HEAD_NURSE".equals(role)) return false; // Head Nurse is read-only
+            
+            List<NursePatientResponseDto> scopedPatients = getPatientsForNurse(authenticatedNurseId);
+            if (scopedPatients != null) {
+                return scopedPatients.stream().anyMatch(p -> p.getPatientId() != null && p.getPatientId().equals(patientId));
+            }
+        } catch (Exception e) {
+            System.err.println("Error validating patient modify access: " + e.getMessage());
+        }
+        return false;
     }
 
     public List<Map<String, Object>> getBedsForNurse(String nurseId) {
