@@ -1046,32 +1046,10 @@ export default function AppointmentScheduling() {
                     </div>
                  </div>
               </div>
-
-              <div className="pt-5">
-                <label className="text-[10px] font-bold text-[#9CA3AF] uppercase mb-[10px] flex items-center gap-2 leading-[15px] tracking-[0px] font-['Inter',sans-serif]">
-                  <FileText size={14} /> NOTES (OPTIONAL)
-                </label>
-                <div className="relative">
-                  <textarea 
-                    className="w-full bg-[#F9FAFB] border border-gray-50 rounded-[20px] pt-4 px-5 pb-8 text-[13px] outline-none focus:border-[#061E8A]/10 transition placeholder:text-gray-300 resize-none font-['Inter',sans-serif]"
-                    rows="4"
-                    placeholder="Patient experiencing symptoms..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value.slice(0, 250))}
-                  ></textarea>
-                  <span className="absolute bottom-[16px] right-[20px] text-[9px] font-normal leading-[13.5px] tracking-[0px] text-[#9CA3AF] font-['Inter',sans-serif]">
-                    {notes.length}/250
-                  </span>
-                </div>
-              </div>
             </div>
           </div>
         </div>
       </div>
-
-      <p className="text-center text-[10px] text-gray-400 mt-6 flex items-center justify-center gap-1.5 uppercase font-bold tracking-widest">
-        <Info size={12} /> Your information is secure and will only be used for healthcare purposes.
-      </p>
     </div>
   );
 }

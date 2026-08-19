@@ -1371,10 +1371,11 @@ export default function AppointmentManagement() {
               </div>
             </div>
 
-             <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
-                  <th className="px-6 py-3">Appointment No</th>
+                  <th className="px-6 py-3">Appt. No</th>
+                  <th className="px-6 py-3">Appt. ID</th>
                   <th className="px-6 py-3">Patient Name</th>
                   <th className="px-6 py-3">Dr. In Charge</th>
                   <th className="px-6 py-3">Date</th>
@@ -1386,7 +1387,7 @@ export default function AppointmentManagement() {
               <tbody className="divide-y divide-[#F1F5F9]">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-16 text-center">
+                    <td colSpan={8} className="px-6 py-16 text-center">
                       <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-[#061E8A] border-t-transparent" />
                       <p className="mt-2 text-xs text-gray-400 font-medium">Loading appointments...</p>
                     </td>
@@ -1396,10 +1397,16 @@ export default function AppointmentManagement() {
                   const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
                   return (
                     <tr key={index} className="hover:bg-[#F8F9FD] transition">
-                      {/* Appointment No */}
+                      {/* Appt. No */}
                       <td className="px-6 py-4">
                         <p className="text-[12px] font-bold text-[#061E8A]">
                           {appt.status === "Cancelled" || !appNo || appNo === "—" ? "—" : `#${appNo}`}
+                        </p>
+                      </td>
+                      {/* Appt. ID */}
+                      <td className="px-6 py-4">
+                        <p className="text-[12px] font-bold text-[#061E8A]">
+                          {appt.appointmentId || appt.id || "—"}
                         </p>
                       </td>
                       {/* Patient Name */}
@@ -1504,7 +1511,7 @@ export default function AppointmentManagement() {
                   );
                 }) : (
                   <tr>
-                    <td colSpan={7} className="px-6 py-14 text-center text-gray-400 text-sm italic">
+                    <td colSpan={8} className="px-6 py-14 text-center text-gray-400 text-sm italic">
                       No appointments match the current filters.
                     </td>
                   </tr>
