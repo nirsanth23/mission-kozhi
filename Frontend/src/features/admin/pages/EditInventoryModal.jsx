@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { Edit2, Boxes, DollarSign, Tag, Truck, Info, X, Save, ArrowLeft } from "lucide-react";
 import { updateInventoryItem, updateAdminInventoryMedicine } from "../../../services/adminService";
 
@@ -51,25 +51,25 @@ export default function EditInventoryModal({
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editForm.name.trim()) {
-      toast.error("Item name is required.");
+      customSwal.error("Item name is required.");
       return;
     }
     if (!editForm.category.trim()) {
-      toast.error("Category is required.");
+      customSwal.error("Category is required.");
       return;
     }
     if (editForm.stock === "" || Number(editForm.stock) < 0) {
-      toast.error("Stock must be a positive number.");
+      customSwal.error("Stock must be a positive number.");
       return;
     }
     if (editForm.cost === "" || Number(editForm.cost) < 0) {
-      toast.error("Unit price must be a positive number.");
+      customSwal.error("Unit price must be a positive number.");
       return;
     }
 
     const today = new Date().toISOString().split("T")[0];
     if (editForm.expirationDate && editForm.expirationDate < today) {
-      toast.error("Expiration date cannot be in the past.");
+      customSwal.error("Expiration date cannot be in the past.");
       return;
     }
 
@@ -99,13 +99,13 @@ export default function EditInventoryModal({
         await updateInventoryItem(editingItem.id, updatedData);
       }
 
-      toast.success(`"${updatedData.name}" updated successfully.`);
+      customSwal.success(`"${updatedData.name}" updated successfully.`);
 
       onSave(updatedData);
       setEditingItem(null);
     } catch (err) {
       console.error("Failed to update item:", err);
-      toast.error("Failed to update database record.");
+      customSwal.error("Failed to update database record.");
     }
   };
 

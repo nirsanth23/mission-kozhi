@@ -27,7 +27,7 @@ import {
   Edit2,
   Trash2,
 } from "lucide-react";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { getAllBloodUnits, updateBloodUnit, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor, getAllBloodRequests, updateBloodRequestStatus } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
@@ -307,10 +307,11 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       setBloodRequests((prev) =>
         prev.map((req) => (req.id === row.dbId ? { ...req, status: "Rejected" } : req))
       );
-      toast.success("Blood transfer request rejected successfully.");
+      customSwal.success("Blood transfer request rejected successfully.");
+      fetchRequests();
     } catch (err) {
       console.error("Failed to reject request:", err);
-      toast.error("Failed to record rejection.");
+      customSwal.error("Failed to record rejection.");
     }
   };
 
@@ -326,7 +327,7 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
     const availableUnits = matchingAvailableUnits.reduce((acc, curr) => acc + (Number(curr.quantity) || 1), 0);
 
     if (availableUnits < reqQty) {
-      toast.error(`Insufficient blood units in inventory for ${rawGroup} (Available: ${availableUnits}, Requested: ${reqQty}).`);
+      customSwal.error(`Insufficient blood units in inventory for ${rawGroup} (Available: ${availableUnits}, Requested: ${reqQty}).`);
       handleRejectTransfer(row);
       return;
     }
@@ -371,10 +372,11 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       setBloodRequests((prev) =>
         prev.map((req) => (req.id === row.dbId ? { ...req, status: "Approved" } : req))
       );
-      toast.success(`Blood unit transfer for ${row.patient} accepted.`);
+      customSwal.success(`Blood unit transfer for ${row.patient} accepted.`);
+      fetchRequests();
     } catch (err) {
       console.error("Failed to accept request:", err);
-      toast.error("Failed to approve blood unit transfer.");
+      customSwal.error("Failed to approve blood unit transfer.");
     }
   };
 
@@ -684,11 +686,11 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
 
     try {
       await deleteBloodUnit(id, reason);
-      toast.success(`Unit ${unitId} soft-deleted and logged in Disposal registry.`);
+      customSwal.success(`Unit ${unitId} soft-deleted and logged in Disposal registry.`);
       if (fetchSamples) fetchSamples();
     } catch (err) {
       console.error(err);
-      toast.error("Failed to delete blood unit.");
+      customSwal.error("Failed to delete blood unit.");
     }
   };
 
@@ -1089,12 +1091,12 @@ function DonorManagementTab() {
       } else {
         await registerDonor(payload);
       }
-      toast.success(editingDonorId ? "Donor updated successfully" : "Donor registered successfully");
+      customSwal.success(editingDonorId ? "Donor updated successfully" : "Donor registered successfully");
       handleCloseModal();
       fetchDonors();
     } catch (err) {
       console.error(err);
-      toast.error(editingDonorId ? "Failed to update donor." : "Failed to register donor.");
+      customSwal.error(editingDonorId ? "Failed to update donor." : "Failed to register donor.");
     } finally {
       setIsSaving(false);
     }
@@ -1149,11 +1151,11 @@ function DonorManagementTab() {
 
     try {
       await deleteDonor(id);
-      toast.success(`Donor ${name} deleted successfully.`);
+      customSwal.success(`Donor ${name} deleted successfully.`);
       fetchDonors();
     } catch (err) {
       console.error(err);
-      toast.error("Failed to delete donor.");
+      customSwal.error("Failed to delete donor.");
     }
   };
 

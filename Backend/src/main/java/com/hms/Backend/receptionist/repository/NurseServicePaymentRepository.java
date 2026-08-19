@@ -11,4 +11,7 @@ public interface NurseServicePaymentRepository extends JpaRepository<NurseServic
 
     @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(n.amount), 0.0) FROM NurseServicePayment n")
     Double sumTotalAmount();
+
+    @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(n.amount), 0.0) FROM NurseServicePayment n WHERE n.date = :date")
+    Double sumAmountByDate(@org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
 }

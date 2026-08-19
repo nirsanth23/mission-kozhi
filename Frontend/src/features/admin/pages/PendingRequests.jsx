@@ -1,9 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import axios from "axios";
 import { getAllInventoryItems, getAdminInventoryMedicines, transferAdminInventoryMedicineToPharmacy, createStockMovement, getPendingNurseSupplyRequests, approveNurseSupplyRequest, rejectNurseSupplyRequest, getPendingPharmacySupplyRequests, approvePharmacySupplyRequest, rejectPharmacySupplyRequest } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
-import customSwal from "../../../utils/customSwal.js";
 
 import {
   ClipboardList,
@@ -446,7 +445,7 @@ export default function PendingRequests() {
     setRejectTarget(null);
 
     executeReject(request, reason);
-    toast.error(`Request #${request.id} rejected.`);
+    customSwal.error(`Request #${request.id} rejected.`);
   };
 
   // Priority color formatting helper
@@ -790,7 +789,7 @@ export default function PendingRequests() {
         onConfirm={() => {
           if (outOfStockTarget) {
             executeReject(outOfStockTarget.request, `Out of stock in Admin Inventory (Available: ${outOfStockTarget.availableStock}, Requested: ${outOfStockTarget.requestedQty})`);
-            toast.error(`Request #${outOfStockTarget.request.id} rejected due to insufficient stock.`);
+            customSwal.error(`Request #${outOfStockTarget.request.id} rejected due to insufficient stock.`);
             setOutOfStockTarget(null);
           }
         }}

@@ -11,7 +11,7 @@ import {
 } from "recharts";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import {
   Calendar,
   CalendarRange,
@@ -541,10 +541,10 @@ export default function ReportsAnalytics() {
 
       // Save PDF output
       doc.save(`Stock_Report_Ledger_${new Date().toISOString().split("T")[0]}.pdf`);
-      toast.success("Successfully downloaded the comprehensive inventory ledger report.");
+      customSwal.success("Successfully downloaded the comprehensive inventory ledger report.");
     } catch (err) {
-      console.error("Failed to generate PDF:", err);
-      toast.error("Could not compile PDF report.");
+      console.error("Failed to generate combined PDF:", err);
+      customSwal.error("Could not compile PDF report.");
     }
   };
 

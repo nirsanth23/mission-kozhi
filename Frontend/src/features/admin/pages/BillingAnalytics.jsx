@@ -3,12 +3,12 @@ import {
   DollarSign, ShieldCheck, FileText, TrendingUp, Search, Receipt,
   CheckCircle, AlertCircle, Clock, ChevronLeft, ChevronRight, Edit,
   FileDown, Percent, Shield, Plus, X, ArrowUpRight, ArrowDownRight,
-  Filter, Bell, Printer, User, Pill, UserCheck, Stethoscope
+  Filter, Bell, Printer, User, Pill, UserCheck, Stethoscope, Building
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import {
   getBillingDashboardStats,
   getBillingInvoices,
@@ -33,7 +33,9 @@ export default function BillingAnalytics() {
     outpatientTotalBilling: 0,
     outpatientConsultationBilling: 0,
     outpatientLabBilling: 0,
-    outpatientExtraServicesBilling: 0
+    outpatientExtraServicesBilling: 0,
+    inpatientTotalBilling: 0,
+    inpatientTodayBilling: 0
   });
   const [loading, setLoading] = useState(true);
 
@@ -90,13 +92,13 @@ export default function BillingAnalytics() {
         }
       }
 
-      // Outpatient Billings: Consultation + Lab + Extra Services from Receptionist
+      // Outpatient Billings: Today's Consultation + Lab + Extra Services from Receptionist
       let outpatientBilling = dashRes.data?.outpatientTotalBilling;
       let consultBilling = dashRes.data?.outpatientConsultationBilling;
       let labBilling = dashRes.data?.outpatientLabBilling;
       let extraBilling = dashRes.data?.outpatientExtraServicesBilling;
 
-      if (outpatientBilling === undefined || outpatientBilling === null || outpatientBilling === 0) {
+      if (outpatientBilling === undefined || outpatientBilling === null) {
         try {
           const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
           const authH = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
@@ -108,10 +110,27 @@ export default function BillingAnalytics() {
             fetch("/api/receptionist/nurse-service-payments", { headers: authH }).then(r => r.ok ? r.json() : []).catch(() => [])
           ]);
 
-          const cSum = (Array.isArray(consultRes) ? consultRes : []).reduce((acc, c) => acc + Number(c.amount || 0), 0);
-          const lSum = (Array.isArray(labRes) ? labRes : []).reduce((acc, l) => acc + Number(l.amount || 0), 0) +
-                        (Array.isArray(labPayRes) ? labPayRes : []).reduce((acc, l) => acc + Number(l.amount || 0), 0);
-          const eSum = (Array.isArray(extraRes) ? extraRes : []).reduce((acc, e) => acc + Number(e.amount || 0), 0);
+          const now = new Date();
+          const todayYear = now.getFullYear();
+          const todayMonth = String(now.getMonth() + 1).padStart(2, "0");
+          const todayDay = String(now.getDate()).padStart(2, "0");
+          const todayDateStr = `${todayYear}-${todayMonth}-${todayDay}`;
+
+          const isItemToday = (item) => {
+            if (!item) return false;
+            const itemDate = item.date || (item.createdAt ? item.createdAt.split("T")[0] : "");
+            return itemDate === todayDateStr;
+          };
+
+          const cToday = (Array.isArray(consultRes) ? consultRes : []).filter(isItemToday);
+          const lToday = (Array.isArray(labRes) ? labRes : []).filter(isItemToday);
+          const lpToday = (Array.isArray(labPayRes) ? labPayRes : []).filter(isItemToday);
+          const eToday = (Array.isArray(extraRes) ? extraRes : []).filter(isItemToday);
+
+          const cSum = cToday.reduce((acc, c) => acc + Number(c.amount || 0), 0);
+          const lSum = lToday.reduce((acc, l) => acc + Number(l.amount || 0), 0) +
+                        lpToday.reduce((acc, l) => acc + Number(l.amount || 0), 0);
+          const eSum = eToday.reduce((acc, e) => acc + Number(e.amount || 0), 0);
 
           consultBilling = cSum;
           labBilling = lSum;
@@ -119,6 +138,23 @@ export default function BillingAnalytics() {
           outpatientBilling = cSum + lSum + eSum;
         } catch (e) {
           outpatientBilling = 0;
+        }
+      }
+
+      // Inpatient Billings: Receptionist Inpatient Collections
+      let inpatientBilling = dashRes.data?.inpatientTotalBilling ?? dashRes.data?.inpatientTodayBilling;
+
+      if (inpatientBilling === undefined || inpatientBilling === null) {
+        try {
+          const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+          const authH = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+
+          const inpatRes = await fetch("/api/receptionist/inpatient-billing", { headers: authH }).then(r => r.ok ? r.json() : []).catch(() => []);
+          const inpatList = Array.isArray(inpatRes) ? inpatRes : [];
+          const inpatPaid = inpatList.filter(item => (item.status || "").toLowerCase() === "paid" || (item.status || "").toLowerCase() === "completed");
+          inpatientBilling = inpatPaid.reduce((sum, item) => sum + Number(item.totalAmount || 0), 0);
+        } catch (e) {
+          inpatientBilling = 0;
         }
       }
 
@@ -131,13 +167,15 @@ export default function BillingAnalytics() {
         outpatientTotalBilling: Number(outpatientBilling || 0),
         outpatientConsultationBilling: Number(consultBilling || 0),
         outpatientLabBilling: Number(labBilling || 0),
-        outpatientExtraServicesBilling: Number(extraBilling || 0)
+        outpatientExtraServicesBilling: Number(extraBilling || 0),
+        inpatientTotalBilling: Number(inpatientBilling || 0),
+        inpatientTodayBilling: Number(dashRes.data?.inpatientTodayBilling || inpatientBilling || 0)
       });
 
       setInvoices(invRes.data?.content || []);
       setTransactions(txnRes.data?.content || []);
     } catch (error) {
-      toast.error("Failed to load billing data");
+      customSwal.error("Failed to load billing data");
     } finally {
       setLoading(false);
     }
@@ -155,20 +193,6 @@ export default function BillingAnalytics() {
   const refundsProcessed = transactions.filter(t => t.type === 'REFUND' || t.type === 'Refund').length;
 
   // --- Handlers ---
-  const handleKPIFilter = (filterType) => {
-    switch (filterType) {
-      case 'Outpatient': setInvSearch("Consultation"); break;
-      case 'Outstanding': setInvStatusFilter("Pending"); break;
-      case 'Overdue': setInvStatusFilter("Overdue"); break;
-      case 'Refunds': setTxnSearch("Refund"); break;
-      case 'Pharmacy': setInvSearch("Pharmacy"); break;
-      case 'All': setInvStatusFilter("All"); setTxnSearch(""); setInvSearch(""); break;
-      default: break;
-    }
-    toast.success(`Filtered by ${filterType}`);
-    document.getElementById(filterType === 'Refunds' ? 'transactions-section' : 'invoices-section')?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   const openInvoiceDrawer = (inv) => {
     setSelectedInvoice(inv);
     setActiveModal('invoiceDetail');
@@ -176,13 +200,13 @@ export default function BillingAnalytics() {
 
   const handleCreateInvoiceSubmit = (e) => {
     e.preventDefault();
-    toast.success("New invoice created successfully!");
+    customSwal.success("New invoice created successfully!");
     setActiveModal(null);
   };
 
   const handleUpdateInvoice = (e) => {
     e.preventDefault();
-    toast.success("Invoice adjustments saved.");
+    customSwal.success("Invoice adjustments saved.");
   };
 
   const handleLockInvoice = () => {
@@ -198,10 +222,10 @@ export default function BillingAnalytics() {
 
     try {
       await lockInvoice(invoiceId);
-      toast.success(`Invoice ${selectedInvoice?.invoiceNumber || invoiceId} locked.`);
+      customSwal.success(`Invoice ${selectedInvoice?.invoiceNumber || invoiceId} locked.`);
       loadData();
     } catch (e) {
-      toast.error("Failed to lock invoice.");
+      customSwal.error("Failed to lock invoice.");
     }
   };
 
@@ -217,11 +241,11 @@ export default function BillingAnalytics() {
         method: form.get("method"),
         notes: form.get("notes")
       });
-      toast.success("Payment recorded successfully!");
+      customSwal.success("Payment recorded successfully!");
       setActiveModal(null);
       loadData();
     } catch (err) {
-      toast.error("Failed to record payment.");
+      customSwal.error("Failed to record payment.");
     }
   };
 
@@ -236,11 +260,11 @@ export default function BillingAnalytics() {
         amount: parseFloat(form.get("amount")),
         method: form.get("method")
       }, form.get("reason"));
-      toast.success("Refund processed successfully!");
+      customSwal.success("Refund processed successfully!");
       setActiveModal(null);
       loadData();
     } catch (err) {
-      toast.error("Failed to process refund.");
+      customSwal.error("Failed to process refund.");
     }
   };
 
@@ -250,7 +274,12 @@ export default function BillingAnalytics() {
     const search = invSearch.toLowerCase();
     const matchesSearch = !invSearch ||
       (inv.invoiceNumber && inv.invoiceNumber.toLowerCase().includes(search)) ||
-      (inv.patientName && inv.patientName.toLowerCase().includes(search));
+      (inv.patientName && inv.patientName.toLowerCase().includes(search)) ||
+      (inv.patientId && inv.patientId.toLowerCase().includes(search)) ||
+      (inv.items && inv.items.some(i => 
+        (i.itemName && i.itemName.toLowerCase().includes(search)) ||
+        (i.category && i.category.toLowerCase().includes(search))
+      ));
     return matchesStatus && matchesSearch;
   });
 
@@ -291,44 +320,46 @@ export default function BillingAnalytics() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
-        <div onClick={() => handleKPIFilter('All')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-emerald-500 cursor-pointer hover:shadow-sm transition-all group">
+        <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-emerald-500 transition-all">
           <div className="flex justify-between items-start">
             <div>
               <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Daily Collections</div>
               <div className="text-2xl font-black text-slate-800">${dailyCollections.toLocaleString()}</div>
             </div>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg group-hover:scale-105 transition-transform"><DollarSign size={20} /></div>
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><DollarSign size={20} /></div>
           </div>
           <div className="mt-3 text-[11px] font-semibold text-emerald-600 flex items-center gap-1"><ArrowUpRight size={13} /> +12% from yesterday</div>
         </div>
 
-        <div onClick={() => handleKPIFilter('Outpatient')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-blue-600 cursor-pointer hover:shadow-sm transition-all group">
+        <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-blue-600 transition-all">
           <div className="flex justify-between items-start">
             <div>
-              <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Outpatient Billings</div>
+              <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Outpatient Billings (Today)</div>
               <div className="text-2xl font-black text-slate-800">
                 ${(stats.outpatientTotalBilling ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover:scale-105 transition-transform"><UserCheck size={20} /></div>
+            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><UserCheck size={20} /></div>
           </div>
           <div className="mt-3 text-[11px] font-semibold text-blue-600 flex items-center gap-1">
-            <ArrowUpRight size={13} /> Consultation + Lab + Extra
+            <ArrowUpRight size={13} /> Today: Consult + Lab + Extra
           </div>
         </div>
 
-        <div onClick={() => handleKPIFilter('Overdue')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-amber-500 cursor-pointer hover:shadow-sm transition-all group">
+        <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-purple-600 transition-all">
           <div className="flex justify-between items-start">
             <div>
-              <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Inpatient Billings</div>
-              <div className="text-2xl font-black text-slate-800">{overdueCount}</div>
+              <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Inpatient Collections</div>
+              <div className="text-2xl font-black text-slate-800">
+                ${(stats.inpatientTotalBilling ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
-            <div className="p-2 bg-amber-50 text-amber-600 rounded-lg group-hover:scale-105 transition-transform"><FileText size={20} /></div>
+            <div className="p-2 bg-purple-50 text-purple-600 rounded-lg"><Building size={20} /></div>
           </div>
-          <div className="mt-3 text-[11px] font-semibold text-amber-600 flex items-center gap-1"><AlertCircle size={13} /> Action required</div>
+          <div className="mt-3 text-[11px] font-semibold text-purple-600 flex items-center gap-1"><ArrowUpRight size={13} /> Room + Nursing Collections</div>
         </div>
 
-        <div onClick={() => handleKPIFilter('Pharmacy')} className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-[#061E8A] cursor-pointer hover:shadow-sm transition-all group">
+        <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80 border-l-4 border-l-[#061E8A] transition-all">
           <div className="flex justify-between items-start">
             <div>
               <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Pharmacy Billings</div>
@@ -336,7 +367,7 @@ export default function BillingAnalytics() {
                 ${(stats.pharmacyTodayRevenue ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
-            <div className="p-2 bg-blue-50 text-[#061E8A] rounded-lg group-hover:scale-105 transition-transform"><Pill size={20} /></div>
+            <div className="p-2 bg-blue-50 text-[#061E8A] rounded-lg"><Pill size={20} /></div>
           </div>
           <div className="mt-3 text-[11px] font-semibold text-emerald-600 flex items-center gap-1"><ArrowUpRight size={13} /> Today's revenue</div>
         </div>
@@ -782,11 +813,11 @@ export default function BillingAnalytics() {
                   paymentName: selectedInvoice.patientName,
                   serviceDescription: "Invoice Payment"
                 });
-                toast.success("Payment confirmed!");
+                customSwal.success("Payment confirmed!");
                 setActiveModal(null);
                 loadData();
               } catch (err) {
-                toast.error("Failed to process payment.");
+                customSwal.error("Failed to process payment.");
               }
             }} className="space-y-3.5">
               <div>
@@ -825,11 +856,11 @@ export default function BillingAnalytics() {
                   paymentName: selectedInvoice.patientName,
                   serviceDescription: "Invoice Refund"
                 }, e.target.elements[2].value);
-                toast.success("Refund processed.");
+                customSwal.success("Refund processed.");
                 setActiveModal(null);
                 loadData();
               } catch (err) {
-                toast.error("Failed to process refund.");
+                customSwal.error("Failed to process refund.");
               }
             }} className="space-y-3.5">
               <div>

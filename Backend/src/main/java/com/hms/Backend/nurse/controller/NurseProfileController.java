@@ -38,4 +38,29 @@ public class NurseProfileController {
         profile.put("mfaEnabled", mfaService.checkMfaRequired(nurse.getNurseId(), "NURSE"));
         return profile;
     }
+
+    @org.springframework.web.bind.annotation.PutMapping
+    public org.springframework.http.ResponseEntity<?> updateProfile(@org.springframework.web.bind.annotation.RequestBody Map<String, Object> body) {
+        try {
+            Nurse updated = nurseProfileService.updateProfile(body);
+            Map<String, Object> profile = new HashMap<>();
+            profile.put("id", updated.getId());
+            profile.put("nurseId", updated.getNurseId());
+            profile.put("name", updated.getName());
+            profile.put("email", updated.getEmail());
+            profile.put("profilePic", updated.getProfilePic());
+            profile.put("wardNumber", updated.getWardNumber());
+            profile.put("status", updated.getStatus());
+            profile.put("nic", updated.getNic());
+            profile.put("phone", updated.getPhone());
+            profile.put("dob", updated.getDob());
+            profile.put("nurseType", updated.getNurseType());
+            profile.put("nurseCategory", updated.getNurseCategory());
+            profile.put("departmentName", updated.getDepartmentName());
+            profile.put("mfaEnabled", mfaService.checkMfaRequired(updated.getNurseId(), "NURSE"));
+            return org.springframework.http.ResponseEntity.ok(profile);
+        } catch (Exception e) {
+            return org.springframework.http.ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
 }

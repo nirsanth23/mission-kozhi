@@ -35,7 +35,7 @@ import {
   ChevronRight,
   Smartphone,
 } from "lucide-react";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 import { getCleanImageUrl } from "../../../utils/imageUtils";
@@ -273,11 +273,11 @@ const UserProfile = () => {
     try {
       const staffId = user?.[cfg.idKey] || user?.id || id;
       await revokeUserTrustedDevice(staffId, deviceId);
-      toast.success("Device trust has been revoked.");
+      customSwal.success("Device trust has been revoked.");
       loadDevices();
     } catch (err) {
       console.error("Failed to revoke user device:", err);
-      toast.error("Failed to revoke trusted device.");
+      customSwal.error("Failed to revoke trusted device.");
     }
   };
 
@@ -296,9 +296,9 @@ const UserProfile = () => {
       const next = isCurrentlyActive ? "Deactivated" : "Active";
       await updateUserStatus(id, next, role);
       setUser((u) => ({ ...u, status: next }));
-      toast.success(`User status updated to ${next}.`);
+      customSwal.success(`User status updated to ${next}.`);
     } catch (err) {
-      toast.error(err.message || "Failed to update user status.");
+      customSwal.error(err.message || "Failed to update user status.");
       setUser((u) => ({ ...u, status: u.status === "Active" ? "Deactivated" : "Active" }));
     } finally {
       setStatusLoading(false);
@@ -318,10 +318,10 @@ const UserProfile = () => {
       if (user) {
         setUser((u) => ({ ...u, mfaEnabled: updatedVal }));
       }
-      toast.success(`MFA has been ${updatedVal ? 'enabled' : 'disabled'} successfully.`);
+      customSwal.success(`MFA has been ${updatedVal ? 'enabled' : 'disabled'} successfully.`);
     } catch (err) {
       console.error("Failed to toggle MFA", err);
-      toast.error(err.response?.data?.error || err.message || 'Failed to update MFA status.');
+      customSwal.error(err.response?.data?.error || err.message || 'Failed to update MFA status.');
     } finally {
       setTogglingMfa(false);
     }
@@ -331,10 +331,10 @@ const UserProfile = () => {
     setIsResettingPassword(true);
     try {
       const response = await sendPasswordResetLink(id, role);
-      toast.success(response.message || 'Password reset link sent successfully.');
+      customSwal.success(response.message || 'Password reset link sent successfully.');
     } catch (error) {
       console.error("Password reset error:", error);
-      toast.error(error.response?.data?.error || 'Failed to send password reset link.');
+      customSwal.error(error.response?.data?.error || 'Failed to send password reset link.');
     } finally {
       setIsResettingPassword(false);
     }
@@ -374,7 +374,7 @@ const UserProfile = () => {
     setIsEditing(false);
     setNewProfilePic(null);
     setPreviewUrl(null);
-    toast.success("Profile saved successfully.");
+    customSwal.success("Profile saved successfully.");
   }
 
   async function handleSaveEdit() {
@@ -396,7 +396,7 @@ const UserProfile = () => {
           setEmailOtpModal({ open: true, email: editForm.email, otp: "", profilePicUrl });
           return;
         } catch (error) {
-          toast.error(error.response?.data?.error || 'Failed to send OTP to the new email address.');
+          customSwal.error(error.response?.data?.error || 'Failed to send OTP to the new email address.');
           return;
         }
       }
@@ -404,7 +404,7 @@ const UserProfile = () => {
       await finalizeSaveProfile(profilePicUrl);
     } catch (err) {
       console.error("Save failed:", err);
-      toast.error("Failed to save changes: " + (err.response?.data?.error || err.message));
+      customSwal.error("Failed to save changes: " + (err.response?.data?.error || err.message));
     } finally {
       setSavingEdit(false);
     }
@@ -412,7 +412,7 @@ const UserProfile = () => {
 
   async function handleVerifyOtpAndSave() {
     if (!emailOtpModal.otp || emailOtpModal.otp.trim().length !== 6) {
-      toast.error("Please enter the 6-digit OTP.");
+      customSwal.error("Please enter the 6-digit OTP.");
       return;
     }
     setSavingEdit(true);
@@ -422,7 +422,7 @@ const UserProfile = () => {
       setEmailOtpModal({ open: false, email: "", otp: "", profilePicUrl: "" });
       await finalizeSaveProfile(picUrl);
     } catch (error) {
-      toast.error(error.response?.data?.error || "Invalid OTP");
+      customSwal.error(error.response?.data?.error || "Invalid OTP");
     } finally {
       setSavingEdit(false);
     }

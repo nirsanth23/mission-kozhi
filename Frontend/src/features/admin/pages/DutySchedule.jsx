@@ -17,7 +17,7 @@ import {
   AlertTriangle,
   Clock,
 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 
 import { sendUnitWeekNotification } from "../../../services/adminService";
 
@@ -185,7 +185,7 @@ const isPastSlot = (dateInput, timeStr = null) => {
 };
 
 const showPastWarning = () => {
-  toast.error("You cannot schedule or modify duty assignments for past dates or times.");
+  customSwal.error("You cannot schedule or modify duty assignments for past dates or times.");
 };
 
 const getSectionShortLabel = (title) => {
@@ -746,13 +746,13 @@ export default function DutySchedule() {
         (mainCategory === "Outpatient (OPD)" || mainCategory === "CONSULTATION_NURSE") ? "Doctor Consultation" : ""
       );
       if (isHeadNurse) {
-        toast.success(`Schedule notifications sent successfully to all staffs assigned in ${cleanUnitName}!`);
+        customSwal.success(`Schedule notifications sent successfully to all staffs assigned in ${cleanUnitName}!`);
       } else {
-        toast.success(`Weekly schedule notifications sent successfully to all staff assigned in ${cleanUnitName}!`);
+        customSwal.success(`Weekly schedule notifications sent successfully to all staff assigned in ${cleanUnitName}!`);
       }
     } catch (err) {
       console.error("Error sending notifications", err);
-      toast.error("Failed to send notifications. Make sure you saved the schedule first.");
+      customSwal.error("Failed to send notifications. Make sure you saved the schedule first.");
     }
   };
 
@@ -1628,13 +1628,13 @@ export default function DutySchedule() {
       }
       return updated;
     });
-    toast.success(`${staffDisplay} removed from shift.`);
+    customSwal.success(`${staffDisplay} removed from shift.`);
   };
   
     const handleAssignMultiple = async (staffId) => {
       if (!assignMultipleModal || !staffId) return;
       if (!selectedShiftForAssign) {
-        toast.error("Please select a shift to assign");
+        customSwal.error("Please select a shift to assign");
         return;
       }
       const { sectionIndex, dayIndex } = assignMultipleModal;
@@ -1722,7 +1722,6 @@ export default function DutySchedule() {
 
     return (
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
-      <Toaster position="top-right" />
       
       {/* Header */}
       <div className="mb-6 px-6 pt-2">

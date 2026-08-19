@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FlaskConical, Pencil, Trash2, Plus, ChevronRight, AlertCircle, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
-import toast from 'react-hot-toast';
+import customSwal from '../../../utils/customSwal.js';
 
 const STATUS_ACTIVE = "#2EB67D";
 const STATUS_INACTIVE = "#E89929";
@@ -356,15 +356,15 @@ export default function LabTestManagement() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        toast.error(errorData.message || "Failed to create lab test.");
+        customSwal.error(errorData.message || "Failed to create lab test.");
         return;
       }
 
-      toast.success("Lab test created successfully.");
+      customSwal.success("Lab test created successfully.");
       setAddModalOpen(false);
       fetchTests();
     } catch {
-      toast.error("Error occurred. Please verify backend connectivity.");
+      customSwal.error("Error occurred. Please verify backend connectivity.");
     }
   };
 
@@ -391,15 +391,15 @@ export default function LabTestManagement() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        toast.error(errorData.message || "Failed to update lab test.");
+        customSwal.error(errorData.message || "Failed to update lab test.");
         return;
       }
 
-      toast.success("Lab test updated successfully.");
+      customSwal.success("Lab test updated successfully.");
       setEditModalItem(null);
       fetchTests();
     } catch {
-      toast.error("Error occurred. Please verify backend connectivity.");
+      customSwal.error("Error occurred. Please verify backend connectivity.");
     }
   };
 
@@ -413,11 +413,11 @@ export default function LabTestManagement() {
       });
 
       if (!response.ok) throw new Error("Failed to delete test");
-      toast.success("Lab test deleted successfully.");
+      customSwal.success("Lab test deleted successfully.");
       setDeleteConfirmItem(null);
       fetchTests();
     } catch (e) {
-      toast.error(e.message || "Failed to delete test.");
+      customSwal.error(e.message || "Failed to delete test.");
     }
   };
 

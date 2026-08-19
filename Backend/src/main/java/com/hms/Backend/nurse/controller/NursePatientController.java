@@ -418,26 +418,6 @@ public class NursePatientController {
         }
     }
 
-    @PutMapping("/profile")
-    public ResponseEntity<?> updateProfile(@RequestBody Map<String, String> body) {
-        String nurseId = body.get("nurseId");
-        if (nurseId == null || nurseId.isEmpty()) {
-            return ResponseEntity.badRequest().body("nurseId is required");
-        }
-
-        Optional<Nurse> nurseOpt = nurseRepository.findByNurseId(nurseId);
-        if (nurseOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Nurse nurse = nurseOpt.get();
-        if (body.containsKey("name")) nurse.setName(body.get("name"));
-        if (body.containsKey("phone")) nurse.setPhone(body.get("phone"));
-        if (body.containsKey("email")) nurse.setEmail(body.get("email"));
-        if (body.containsKey("wardNumber")) nurse.setWardNumber(body.get("wardNumber"));
-
-        return ResponseEntity.ok(nurseRepository.save(nurse));
-    }
 
     @GetMapping("/inpatient/visits/patient/{patientId}")
     public ResponseEntity<List<NurseInpatientVisit>> getVisitsByPatient(@PathVariable String patientId) {

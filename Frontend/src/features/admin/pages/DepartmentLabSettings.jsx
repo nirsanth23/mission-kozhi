@@ -16,7 +16,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import customSwal from '../../../utils/customSwal.js';
 import AdminConfirmModal from '../components/AdminConfirmModal';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
@@ -115,9 +115,9 @@ function DepartmentLabSettings() {
         totalDepartments: Math.max(0, prev.totalDepartments - 1)
       }));
 
-      toast.success(`Department "${name}" deleted.`);
-    } catch {
-      toast.error('Could not delete department.');
+      customSwal.success(`Department "${name}" deleted.`);
+    } catch (err) {
+      customSwal.error('Could not delete department.');
     }
   };
 

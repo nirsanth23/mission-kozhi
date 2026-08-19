@@ -14,7 +14,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import customSwal from '../../../utils/customSwal.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -101,7 +101,7 @@ export default function AddDepartment() {
                 headOfDepartment: dept.headOfDepartmentId || ''
               });
             } else {
-              toast.error('Department not found.');
+              customSwal.error('Department not found.');
               navigate('/admin/settings/department-lab');
             }
           }
@@ -148,7 +148,7 @@ export default function AddDepartment() {
 
   const handleSave = async () => {
     if (!formData.name || !formData.code) {
-      toast.error('Department Name and Code are required.');
+      customSwal.error('Department Name and Code are required.');
       return;
     }
 
@@ -169,11 +169,11 @@ export default function AddDepartment() {
       
       await axios[method](url, payload, { headers: getHeaders() });
       
-      toast.success(isEditMode ? 'Department updated successfully.' : 'Department created successfully.');
-      navigate('/admin/settings/department-lab');
-    } catch (error) {
-      console.error('Error saving department', error);
-      toast.error('An error occurred while saving the department.');
+      customSwal.success(isEditMode ? 'Department updated successfully.' : 'Department created successfully.');
+      navigate('/admin/department-lab-settings');
+    } catch (err) {
+      console.error('Error saving department:', err);
+      customSwal.error('An error occurred while saving the department.');
     } finally {
       setSaving(false);
     }
