@@ -1,10 +1,9 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, Link } from "react-router-dom";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer, getPendingNurseSupplyRequests, getStockMovements } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
-import customSwal from "../../../utils/customSwal.js";
 
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
@@ -188,29 +187,28 @@ export default function InventoryControl() {
     e.preventDefault();
     const { itemId, toDepartment, quantity } = movementForm;
     if (!itemId || !toDepartment || !quantity) {
-      toast.error("Please fill in all the details for stock transfer.");
+      customSwal.error("Please fill in all the details for stock transfer.");
       return;
     }
 
     const selectedItem = combinedMovementItems.find(item => item.id === itemId);
     if (!selectedItem) {
-      toast.error("Selected inventory item not found.");
+      customSwal.error("Selected inventory item not found.");
       return;
     }
 
     const qtyNum = Number(quantity);
     if (qtyNum <= 0) {
-      toast.error("Transfer quantity must be greater than zero.");
+      customSwal.error("Transfer quantity must be greater than zero.");
       return;
     }
 
     if (qtyNum > selectedItem.stock) {
-      toast.error(`Cannot transfer ${qtyNum} units. Only ${selectedItem.stock} units of "${selectedItem.name}" are available.`);
+      customSwal.error(`Cannot transfer ${qtyNum} units. Only ${selectedItem.stock} units of "${selectedItem.name}" are available.`);
       return;
     }
 
     try {
-      const qtyNum = Number(quantity);
       const isWardTransfer = toDepartment && toDepartment !== "Pharmacy" && toDepartment !== "Pharmacist";
 
       if (isWardTransfer) {
@@ -322,7 +320,7 @@ export default function InventoryControl() {
       fetchMedicines?.();
     } catch (err) {
       console.error("Failed to perform stock transfer:", err);
-      toast.error("An error occurred while trying to process the stock transfer.");
+      customSwal.error("An error occurred while trying to process the stock transfer.");
     }
   };
 
@@ -371,7 +369,7 @@ export default function InventoryControl() {
       setInventoryItems([...mappedItems, ...mappedMeds]);
     } catch (err) {
       console.error("Failed to load inventory:", err);
-      toast.error("Failed to fetch inventory from the server.");
+      customSwal.error("Failed to fetch inventory from the server.");
     } finally {
       setLoading(false);
     }
@@ -496,10 +494,10 @@ export default function InventoryControl() {
       if (viewingItem && viewingItem.id === id) {
         setViewingItem(null);
       }
-      toast.success(`Item "${name}" removed from records.`);
+      customSwal.success(`Item "${name}" removed from records.`);
     } catch (err) {
       console.error("Failed to delete item:", err);
-      toast.error("Failed to remove the item from the server.");
+      customSwal.error("Failed to remove the item from the server.");
     }
   };
 

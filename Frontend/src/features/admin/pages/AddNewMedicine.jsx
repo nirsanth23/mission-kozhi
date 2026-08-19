@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, Save, X, Pill, DollarSign, Activity, Truck, Info } from "lucide-react";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import { parseValidatedPrice, isValidPriceInput } from "../../pharmacist/utils/medicinePriceValidation";
 import { parseValidatedStock, isValidStockInput } from "../../pharmacist/utils/medicineStockValidation";
@@ -228,12 +228,12 @@ export default function AddNewMedicine() {
     try {
       setIsSaving(true);
       await createAdminInventoryMedicine(adminMedicinePayload);
-      toast.success(`"${adminMedicinePayload.name}" has been added to inventory.`);
+      customSwal.success(`"${adminMedicinePayload.name}" has been added to inventory.`);
       navigate("/admin/inventory-control");
     } catch (err) {
       const apiMessage = err?.response?.data?.message || err?.response?.data?.error;
-      setError(apiMessage || "Failed to add medicine. Please try again.");
-      toast.error(apiMessage || "Failed to add medicine.");
+      setError(apiMessage || "Failed to add medicine.");
+      customSwal.error(apiMessage || "Failed to add medicine.");
     } finally {
       setIsSaving(false);
     }

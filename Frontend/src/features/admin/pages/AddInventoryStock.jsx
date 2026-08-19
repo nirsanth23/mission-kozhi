@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { 
   ArrowLeft, 
   Boxes, 
@@ -180,11 +180,11 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
       };
 
       await createInventoryItem(newStockItem);
-      toast.success(`"${newStockItem.name}" registered successfully.`);
-      navigate(fixedCategory ? "/admin/laundry" : "/admin/inventory-control");
+      customSwal.success(`"${newStockItem.name}" registered successfully.`);
+      navigate("/admin/inventory-control");
     } catch (err) {
       console.error(err);
-      toast.error('Failed to write stock item to backend database.');
+      customSwal.error('Failed to write stock item to backend database.');
     } finally {
       setIsSaving(false);
     }

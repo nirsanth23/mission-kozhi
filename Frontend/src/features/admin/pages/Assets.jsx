@@ -18,7 +18,7 @@ import {
   Percent,
   CheckCircle2,
 } from "lucide-react";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { getAllAssets, createAsset, updateAsset, deleteAsset } from "../../../services/adminService";
 import ConfirmDisposalModal from "../../pharmacist/components/ConfirmDisposalModal.jsx";
 import AdminConfirmModal from "../components/AdminConfirmModal";
@@ -223,7 +223,7 @@ export default function Assets() {
     const asset = restoreTarget;
     const newCurrentValue = parseFloat(restoreValue);
     if (isNaN(newCurrentValue) || newCurrentValue < 0) {
-      toast.error("Please enter a valid positive number for asset value.");
+      customSwal.error("Please enter a valid positive number for asset value.");
       return;
     }
     setRestoreTarget(null);
@@ -253,11 +253,11 @@ export default function Assets() {
       };
       setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-      toast.success(`${asset.name} is now Operational.`);
+      customSwal.success(`${asset.name} is now Operational.`);
       fetchAssets();
     } catch (err) {
       console.error("Failed to update asset status:", err);
-      toast.error("Failed to restore asset to service.");
+      customSwal.error("Failed to restore asset to service.");
     }
   };
 
@@ -291,31 +291,31 @@ export default function Assets() {
       };
       setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-      toast.success(`${asset.name} sent to Maintenance.`);
+      customSwal.success(`${asset.name} sent to Maintenance.`);
       fetchAssets();
     } catch (err) {
       console.error("Failed to send asset to maintenance:", err);
-      toast.error("Failed to update maintenance status.");
+      customSwal.error("Failed to update maintenance status.");
     }
   };
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.location.trim() || !form.purchaseValue) {
-      toast.error("Please fill out all required fields.");
+      customSwal.error("Please fill out all required fields.");
       return;
     }
 
     const purchaseVal = parseFloat(form.purchaseValue);
     if (isNaN(purchaseVal) || purchaseVal < 0) {
-      toast.error("Purchase value cannot be negative.");
+      customSwal.error("Purchase value cannot be negative.");
       return;
     }
 
     if (form.currentValue) {
       const currentVal = parseFloat(form.currentValue);
       if (isNaN(currentVal) || currentVal < 0) {
-        toast.error("Current value cannot be negative.");
+        customSwal.error("Current value cannot be negative.");
         return;
       }
     }
@@ -346,7 +346,7 @@ export default function Assets() {
         };
         setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-        toast.success("Asset updated successfully.");
+        customSwal.success("Asset updated successfully.");
       } else {
         // Add
         await createAsset(payload);
@@ -358,13 +358,13 @@ export default function Assets() {
         };
         setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-        toast.success("Asset registered successfully.");
+        customSwal.success("Asset registered successfully.");
       }
       fetchAssets();
       setIsModalOpen(false);
     } catch (err) {
       console.error("Failed to save asset:", err);
-      toast.error("Failed to save asset to database.");
+      customSwal.error("Failed to save asset to database.");
     }
   };
 
@@ -1244,11 +1244,11 @@ export default function Assets() {
             };
             setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
 
-            toast.success(`${disposalTarget.name} disposed successfully.`);
+            customSwal.success(`${disposalTarget.name} disposed successfully.`);
             fetchAssets();
           } catch (err) {
             console.error("Failed to delete asset:", err);
-            toast.error("Failed to delete asset from database.");
+            customSwal.error("Failed to delete asset from database.");
           } finally {
             setDisposalTarget(null);
           }

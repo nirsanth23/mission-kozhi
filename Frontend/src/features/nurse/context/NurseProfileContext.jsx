@@ -4,13 +4,28 @@ import { getNurseProfile } from '../api/nurseProfileApi';
 // Provide nurse profile data so nurse UI components can render user-specific details consistently.
 const NurseProfileContext = createContext();
 
+const defaultProfileContext = {
+  profile: {
+    name: 'Nurse',
+    role: 'Nurse',
+    imageUrl: null,
+    wardNumber: 'N/A'
+  },
+  loading: false,
+  nurseContext: null,
+  assignmentType: 'GENERAL_NURSE',
+  permissions: [],
+  features: [],
+  contextLoading: false,
+  contextError: null,
+  hasReliableContext: false,
+  updateProfile: () => {},
+};
+
 // Consumer hook ensures components access the provider safely.
 export const useNurseProfile = () => {
   const context = useContext(NurseProfileContext);
-  if (!context) {
-    throw new Error('useNurseProfile must be used within a NurseProfileProvider');
-  }
-  return context;
+  return context || defaultProfileContext;
 };
 
 export const NurseProfileProvider = ({ children }) => {
@@ -104,10 +119,16 @@ export const NurseProfileProvider = ({ children }) => {
       }
     };
 
+    const handleProfileUpdated = () => {
+      fetchProfile();
+    };
+
+    window.addEventListener('nurseProfileUpdated', handleProfileUpdated);
     window.addEventListener('focus', handleFocusOrVisible);
     document.addEventListener('visibilitychange', handleFocusOrVisible);
 
     return () => {
+      window.removeEventListener('nurseProfileUpdated', handleProfileUpdated);
       window.removeEventListener('focus', handleFocusOrVisible);
       document.removeEventListener('visibilitychange', handleFocusOrVisible);
     };

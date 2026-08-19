@@ -7,7 +7,7 @@ import {
 import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend
 } from "recharts";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import {
   getInsuranceClaimsDashboard,
   getInsuranceClaims,
@@ -77,7 +77,7 @@ export default function InsuranceClaims() {
       });
       setClaims(mappedClaims);
     } catch (error) {
-      toast.error("Failed to load insurance claims data");
+      customSwal.error("Failed to load insurance claims data");
       console.error(error);
     }
   };
@@ -105,7 +105,7 @@ export default function InsuranceClaims() {
     setIsRefreshing(true);
     await loadData();
     setIsRefreshing(false);
-    toast.success("Claims refreshed from gateway.");
+    customSwal.success("Claims refreshed from gateway.");
   };
 
   const handleKPIFilter = (type) => {
@@ -117,7 +117,7 @@ export default function InsuranceClaims() {
       case 'NeedsReview': setStatusFilter('All'); setEligibilityFilter('Needs Review'); break;
       default: break;
     }
-    toast.success(`Filtered view to ${type}`);
+    customSwal.success(`Filtered view to ${type}`);
     document.getElementById('claims-queue').scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -130,11 +130,11 @@ export default function InsuranceClaims() {
         approvedAmount: selectedClaim.totalAmount,
         reviewNotes: "Approved via dashboard"
       });
-      toast.success("Claim approved!");
+      customSwal.success("Claim approved!");
       setActiveModal(null);
       loadData();
     } catch (err) {
-      toast.error("Failed to approve claim.");
+      customSwal.error("Failed to approve claim.");
       console.error(err);
     }
   };
@@ -149,11 +149,11 @@ export default function InsuranceClaims() {
         rejectionReason: reason,
         reviewNotes: "Rejected via dashboard"
       });
-      toast.success("Claim rejected.");
+      customSwal.success("Claim rejected.");
       setActiveModal(null);
       loadData();
     } catch (err) {
-      toast.error("Failed to reject claim.");
+      customSwal.error("Failed to reject claim.");
       console.error(err);
     }
   };
@@ -162,27 +162,27 @@ export default function InsuranceClaims() {
     if(!selectedClaim) return;
     try {
       await submitInsuranceClaim(selectedClaim.id);
-      toast.success("Claim submitted successfully.");
+      customSwal.success("Claim submitted successfully.");
       loadData();
-    } catch(err) { toast.error("Failed to submit claim."); console.error(err); }
+    } catch(err) { customSwal.error("Failed to submit claim."); console.error(err); }
   };
 
   const processReview = async () => {
     if(!selectedClaim) return;
     try {
       await reviewInsuranceClaim(selectedClaim.id, { reviewNotes: "Review started" });
-      toast.success("Claim marked for review.");
+      customSwal.success("Claim marked for review.");
       loadData();
-    } catch(err) { toast.error("Failed to mark review."); console.error(err); }
+    } catch(err) { customSwal.error("Failed to mark review."); console.error(err); }
   };
 
   const processSettle = async () => {
     if(!selectedClaim) return;
     try {
       await settleInsuranceClaim(selectedClaim.id);
-      toast.success("Claim settled.");
+      customSwal.success("Claim settled.");
       loadData();
-    } catch(err) { toast.error("Failed to settle claim."); console.error(err); }
+    } catch(err) { customSwal.error("Failed to settle claim."); console.error(err); }
   };
 
   const processCancel = async () => {
@@ -190,9 +190,9 @@ export default function InsuranceClaims() {
     if(!window.confirm("Are you sure you want to cancel this claim?")) return;
     try {
       await cancelInsuranceClaim(selectedClaim.id);
-      toast.success("Claim cancelled.");
+      customSwal.success("Claim cancelled.");
       loadData();
-    } catch(err) { toast.error("Failed to cancel claim."); console.error(err); }
+    } catch(err) { customSwal.error("Failed to cancel claim."); console.error(err); }
   };
 
   const handlePrint = () => {
@@ -653,7 +653,7 @@ export default function InsuranceClaims() {
              </div>
              <div className="p-4 bg-gray-50 flex gap-3">
                <button onClick={handlePrint} className="flex-1 py-2 bg-white border border-gray-300 text-gray-700 font-bold rounded-lg hover:bg-gray-100 flex items-center justify-center gap-2"><Printer size={16}/> Print</button>
-               <button onClick={() => {toast.success("Report downloaded as PDF"); setActiveModal(null);}} className="flex-1 py-2 bg-[#153483] text-white font-bold rounded-lg hover:bg-[#0A1B44] flex items-center justify-center gap-2"><Download size={16}/> Download PDF</button>
+               <button onClick={() => {customSwal.success("Report downloaded as PDF"); setActiveModal(null);}} className="flex-1 py-2 bg-[#153483] text-white font-bold rounded-lg hover:bg-[#0A1B44] flex items-center justify-center gap-2"><Download size={16}/> Download PDF</button>
              </div>
           </div>
         </div>
@@ -673,7 +673,7 @@ export default function InsuranceClaims() {
                <div className="flex justify-between"><span className="text-gray-500">Ins. Covered</span><span className="font-mono text-blue-600">${selectedClaim.insurancePayable.toFixed(2)}</span></div>
                <div className="flex justify-between pt-2 border-t font-bold"><span className="text-gray-800">Patient Payable</span><span className="font-mono text-red-600">${selectedClaim.patientPayable.toFixed(2)}</span></div>
             </div>
-            <button onClick={() => {toast.success("Navigating to Billing module..."); setActiveModal(null);}} className="w-full mt-6 py-2.5 bg-gray-100 text-[#153483] font-bold rounded-lg hover:bg-gray-200 flex justify-center items-center gap-2"><Eye size={16}/> Open in Billing Module</button>
+            <button onClick={() => {customSwal.success("Navigating to Billing module..."); setActiveModal(null);}} className="w-full mt-6 py-2.5 bg-gray-100 text-[#153483] font-bold rounded-lg hover:bg-gray-200 flex justify-center items-center gap-2"><Eye size={16}/> Open in Billing Module</button>
           </div>
         </div>
       )}

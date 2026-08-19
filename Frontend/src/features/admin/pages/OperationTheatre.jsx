@@ -16,7 +16,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import customSwal from '../../../utils/customSwal.js';
 import AdminConfirmModal from '../components/AdminConfirmModal';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
@@ -341,7 +341,7 @@ export default function OperationTheatre() {
               Check for conflicting resource schedules automatically.
             </p>
             <button
-              onClick={() => toast("Surgery scheduling wizard will be available in next phase.", { icon: "ℹ️" })}
+              onClick={() => customSwal.info("Surgery scheduling wizard will be available in next phase.")}
               className="w-full mt-4 bg-white text-[#0F2E6B] rounded-xl py-3 text-[13px] font-bold flex items-center justify-center gap-2 hover:bg-blue-50 transition active:scale-[0.98] cursor-pointer"
             >
               <CirclePlus size={16} />

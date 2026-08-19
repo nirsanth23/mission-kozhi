@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FlaskConical, Bed, ScanLine, Stethoscope, ArrowRight, Pencil, Trash2, Plus, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import toast from 'react-hot-toast';
+import customSwal from '../../../utils/customSwal.js';
 
 /* ── small helpers ── */
 const STATUS_ACTIVE   = "#2EB67D";
@@ -828,7 +828,7 @@ export default function ServiceLabPricing() {
       });
 
       if (!res.ok) {
-        toast.error("Failed to save pricing changes.");
+        customSwal.error("Failed to save pricing changes.");
         return false;
       }
 
@@ -838,10 +838,10 @@ export default function ServiceLabPricing() {
       setPricingData((prev) =>
         prev.map((s, i) => (i === sectionIndex ? { ...s, ...mappedSection } : s))
       );
-      toast.success("Pricing changes saved successfully.");
+      customSwal.success("Pricing changes saved successfully.");
       return true;
     } catch {
-      toast.error("Cannot connect to backend. Please check server.");
+      customSwal.error("Cannot connect to backend. Please check server.");
       return false;
     }
   };
@@ -864,7 +864,7 @@ export default function ServiceLabPricing() {
       });
 
       if (!res.ok) {
-        toast.error("Failed to save section.");
+        customSwal.error("Failed to save section.");
         return;
       }
 
@@ -886,9 +886,9 @@ export default function ServiceLabPricing() {
           },
         ];
       });
-      toast.success("Section added successfully.");
+      customSwal.success("Section added successfully.");
     } catch {
-      toast.error("Cannot connect to backend. Please check server.");
+      customSwal.error("Cannot connect to backend. Please check server.");
       return;
     }
 
@@ -919,7 +919,7 @@ export default function ServiceLabPricing() {
       (s, i) => i !== editSectionIndex && s.title.toLowerCase() === trimmedTitle.toLowerCase()
     );
     if (isDuplicate) {
-      toast.error("Section title already exists.");
+      customSwal.error("Section title already exists.");
       return;
     }
 
@@ -934,7 +934,7 @@ export default function ServiceLabPricing() {
       });
 
       if (!res.ok) {
-        toast.error("Failed to update section title.");
+        customSwal.error("Failed to update section title.");
         return;
       }
 
@@ -949,11 +949,11 @@ export default function ServiceLabPricing() {
             : s
         )
       );
-      toast.success("Section title updated successfully.");
+      customSwal.success("Section title updated successfully.");
       setEditSectionIndex(null);
       setEditSectionTitle("");
     } catch {
-      toast.error("Cannot connect to backend. Please check server.");
+      customSwal.error("Cannot connect to backend. Please check server.");
     }
   };
 
@@ -975,7 +975,7 @@ export default function ServiceLabPricing() {
       });
 
       if (!res.ok && res.status !== 404) {
-        toast.error("Failed to delete section.");
+        customSwal.error("Failed to delete section.");
         return;
       }
 
@@ -988,10 +988,10 @@ export default function ServiceLabPricing() {
         return prev;
       });
 
-      toast.success("Section deleted successfully.");
+      customSwal.success("Section deleted successfully.");
       setDeleteSectionIndex(null);
     } catch {
-      toast.error("Cannot connect to backend. Please check server.");
+      customSwal.error("Cannot connect to backend. Please check server.");
     }
   };
 

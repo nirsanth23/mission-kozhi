@@ -8,7 +8,7 @@ import {
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import {
   getBillingDashboardStats,
   getBillingInvoices,
@@ -137,7 +137,7 @@ export default function BillingAnalytics() {
       setInvoices(invRes.data?.content || []);
       setTransactions(txnRes.data?.content || []);
     } catch (error) {
-      toast.error("Failed to load billing data");
+      customSwal.error("Failed to load billing data");
     } finally {
       setLoading(false);
     }
@@ -165,7 +165,7 @@ export default function BillingAnalytics() {
       case 'All': setInvStatusFilter("All"); setTxnSearch(""); setInvSearch(""); break;
       default: break;
     }
-    toast.success(`Filtered by ${filterType}`);
+    customSwal.success(`Filtered by ${filterType}`);
     document.getElementById(filterType === 'Refunds' ? 'transactions-section' : 'invoices-section')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -176,13 +176,13 @@ export default function BillingAnalytics() {
 
   const handleCreateInvoiceSubmit = (e) => {
     e.preventDefault();
-    toast.success("New invoice created successfully!");
+    customSwal.success("New invoice created successfully!");
     setActiveModal(null);
   };
 
   const handleUpdateInvoice = (e) => {
     e.preventDefault();
-    toast.success("Invoice adjustments saved.");
+    customSwal.success("Invoice adjustments saved.");
   };
 
   const handleLockInvoice = () => {
@@ -198,10 +198,10 @@ export default function BillingAnalytics() {
 
     try {
       await lockInvoice(invoiceId);
-      toast.success(`Invoice ${selectedInvoice?.invoiceNumber || invoiceId} locked.`);
+      customSwal.success(`Invoice ${selectedInvoice?.invoiceNumber || invoiceId} locked.`);
       loadData();
     } catch (e) {
-      toast.error("Failed to lock invoice.");
+      customSwal.error("Failed to lock invoice.");
     }
   };
 
@@ -217,11 +217,11 @@ export default function BillingAnalytics() {
         method: form.get("method"),
         notes: form.get("notes")
       });
-      toast.success("Payment recorded successfully!");
+      customSwal.success("Payment recorded successfully!");
       setActiveModal(null);
       loadData();
     } catch (err) {
-      toast.error("Failed to record payment.");
+      customSwal.error("Failed to record payment.");
     }
   };
 
@@ -236,11 +236,11 @@ export default function BillingAnalytics() {
         amount: parseFloat(form.get("amount")),
         method: form.get("method")
       }, form.get("reason"));
-      toast.success("Refund processed successfully!");
+      customSwal.success("Refund processed successfully!");
       setActiveModal(null);
       loadData();
     } catch (err) {
-      toast.error("Failed to process refund.");
+      customSwal.error("Failed to process refund.");
     }
   };
 
@@ -782,11 +782,11 @@ export default function BillingAnalytics() {
                   paymentName: selectedInvoice.patientName,
                   serviceDescription: "Invoice Payment"
                 });
-                toast.success("Payment confirmed!");
+                customSwal.success("Payment confirmed!");
                 setActiveModal(null);
                 loadData();
               } catch (err) {
-                toast.error("Failed to process payment.");
+                customSwal.error("Failed to process payment.");
               }
             }} className="space-y-3.5">
               <div>
@@ -825,11 +825,11 @@ export default function BillingAnalytics() {
                   paymentName: selectedInvoice.patientName,
                   serviceDescription: "Invoice Refund"
                 }, e.target.elements[2].value);
-                toast.success("Refund processed.");
+                customSwal.success("Refund processed.");
                 setActiveModal(null);
                 loadData();
               } catch (err) {
-                toast.error("Failed to process refund.");
+                customSwal.error("Failed to process refund.");
               }
             }} className="space-y-3.5">
               <div>

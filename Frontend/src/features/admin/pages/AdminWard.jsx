@@ -14,7 +14,7 @@ import {
 import WardSidebar from "../components/ward/WardSidebar";
 import RoomCard from "../components/ward/RoomCard";
 import AdminConfirmModal from "../components/AdminConfirmModal";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 
 // Services
 import { getAllBeds, getAllWards, createWard, createBed, deleteWard, reactivateWard, reactivateBed, getNextRoomNumber } from "../../../services/adminService";
@@ -184,7 +184,7 @@ const AdminWard = () => {
   const handleCreateWard = async (e) => {
     e.preventDefault();
     if (!newWardForm.departmentId) {
-       toast.error("Please select a department");
+       customSwal.error("Please select a department");
        return;
     }
     try {
@@ -204,10 +204,10 @@ const AdminWard = () => {
         description: "",
         clinicalAreaType: ""
       });
-      toast.success(`${entityName} created successfully`);
+      customSwal.success(`${entityName} created successfully`);
     } catch (error) {
       const errorMsg = error.response?.data?.message || error.message || "Unknown error";
-      toast.error(`Failed to create ${entityName}: ${errorMsg}`);
+      customSwal.error(`Failed to create ${entityName}: ${errorMsg}`);
     }
   };
 
@@ -215,7 +215,7 @@ const AdminWard = () => {
     e.preventDefault();
     const roomNum = parseInt(newBedForm.bedNumber);
     if (!roomNum || roomNum <= 0) {
-      toast.error(`Please enter a valid ${roomEntityName} number`);
+      customSwal.error(`Please enter a valid ${roomEntityName} number`);
       return;
     }
     try {
@@ -242,9 +242,9 @@ const AdminWard = () => {
       await fetchInitialData();
       setShowAddBedModal(false);
       setNewBedForm({ bedNumber: "", roomCategory: "Inpatient", floor: "1" });
-      toast.success(`${roomEntityName} created successfully`);
+      customSwal.success(`${roomEntityName} created successfully`);
     } catch (error) {
-      toast.error(`Failed to create ${roomEntityName}`);
+      customSwal.error(`Failed to create ${roomEntityName}`);
     }
   };
 
@@ -264,10 +264,10 @@ const AdminWard = () => {
         await deleteWard(id);
       }
       if (selectedArea?.realId === id) setSelectedArea(null);
-      toast.success(`${isDepartment ? 'Department deleted' : entityName + ' deactivated'} successfully`);
+      customSwal.success(`${isDepartment ? 'Department deleted' : entityName + ' deactivated'} successfully`);
       fetchInitialData();
     } catch (error) {
-      toast.error(error.response?.data?.message || `Failed to deactivate ${isDepartment ? 'Department' : entityName}.`);
+      customSwal.error(error.response?.data?.message || `Failed to deactivate ${isDepartment ? 'Department' : entityName}.`);
     }
   };
 
@@ -297,10 +297,10 @@ const AdminWard = () => {
       } else {
         await axios.delete(`${API_BASE_URL}/api/admin/beds/${roomId}`, { headers });
       }
-      toast.success(`${roomLabel} deactivated successfully`);
+      customSwal.success(`${roomLabel} deactivated successfully`);
       fetchInitialData();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to deactivate room. It might be occupied.");
+      customSwal.error(error.response?.data?.message || "Failed to deactivate room. It might be occupied.");
     }
   };
 
@@ -313,11 +313,11 @@ const AdminWard = () => {
     if (!reactivateWardTarget) return;
     try {
       await reactivateWard(reactivateWardTarget.id);
-      toast.success(`${entityName} "${reactivateWardTarget.name}" reactivated successfully`);
+      customSwal.success(`${entityName} "${reactivateWardTarget.name}" reactivated successfully`);
       setReactivateWardTarget(null);
       fetchInitialData();
     } catch (error) {
-      toast.error(`Failed to reactivate ${entityName}.`);
+      customSwal.error(`Failed to reactivate ${entityName}.`);
     }
   };
 
@@ -347,15 +347,15 @@ const AdminWard = () => {
       } else {
         await reactivateBed(roomId);
       }
-      toast.success(`${roomLabel} reactivated successfully`);
+      customSwal.success(`${roomLabel} reactivated successfully`);
       fetchInitialData();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to reactivate room.");
+      customSwal.error(error.response?.data?.message || "Failed to reactivate room.");
     }
   };
 
   const handleOpenAddRoomModal = async () => {
-    if (!selectedArea) return toast.error(`Select a ${entityName} first`);
+    if (!selectedArea) return customSwal.error(`Select a ${entityName} first`);
     try {
       const defaultFloor = selectedArea.floor || "1";
       const res = await axios.get(`${API_BASE_URL}/api/admin/settings/next-room-number?floor=${defaultFloor}`, { headers });

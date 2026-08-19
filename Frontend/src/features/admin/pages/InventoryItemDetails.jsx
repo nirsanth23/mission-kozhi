@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import {
   Pencil,
   ShoppingCart,
@@ -259,19 +259,21 @@ export default function InventoryItemDetails({
 
   const handleOrderSubmit = async (e) => {
     e.preventDefault();
-    if (!orderForm.quantity || Number(orderForm.quantity) <= 0) {
-      toast.error("Quantity must be greater than 0.");
+    const quantityVal = Number(orderForm.quantity);
+    const expiry = orderForm.expiryDate;
+
+    if (!quantityVal || isNaN(quantityVal) || quantityVal <= 0) {
+      customSwal.error("Quantity must be greater than 0.");
+      return;
+    }
+
+    if (expiry && new Date(expiry) < new Date().setHours(0,0,0,0)) {
+      customSwal.error("Expiry date cannot be in the past.");
       return;
     }
 
     const today = new Date().toISOString().split("T")[0];
-    if (orderForm.expiryDate && orderForm.expiryDate < today) {
-      toast.error("Expiry date cannot be in the past.");
-      return;
-    }
-
     try {
-      const quantityVal = Number(orderForm.quantity);
       const updatedStock = currentStock + quantityVal;
       const calculatedStatus = updatedStock === 0 ? "CRITICAL" : (updatedStock < 100 ? "LOW STOCK" : "Active");
 
@@ -309,7 +311,7 @@ export default function InventoryItemDetails({
         };
       }
 
-      toast.success(`Successfully added ${quantityVal} units to "${viewingItem.name}".`);
+      customSwal.success(`Successfully added ${quantityVal} units to "${viewingItem.name}".`);
 
       setBatches(prev => [
         {
@@ -328,8 +330,8 @@ export default function InventoryItemDetails({
       setShowOrderModal(false);
       setOrderForm({ quantity: "", expiryDate: "", manufacturingDate: "" });
     } catch (err) {
-      console.error("Failed to append stock batch:", err);
-      toast.error("Failed to update database record.");
+      console.error(err);
+      customSwal.error("Failed to update database record.");
     }
   };
 
@@ -346,13 +348,13 @@ export default function InventoryItemDetails({
   const handleEditBatchSubmit = async (e) => {
     e.preventDefault();
     if (!editBatchForm.quantity || Number(editBatchForm.quantity) <= 0) {
-      toast.error("Quantity must be greater than 0.");
+      customSwal.error("Quantity must be greater than 0.");
       return;
     }
 
     const today = new Date().toISOString().split("T")[0];
     if (editBatchForm.expiryDate && editBatchForm.expiryDate < today) {
-      toast.error("Expiry date cannot be in the past.");
+      customSwal.error("Expiry date cannot be in the past.");
       return;
     }
 
@@ -385,8 +387,6 @@ export default function InventoryItemDetails({
         await updateInventoryItem(viewingItem.id, updatedData);
       }
 
-      toast.success(`Batch ${editingBatch.batchId} updated successfully.`);
-
       setBatches(prev =>
         prev.map(b => b.id === editingBatch.id ? {
           ...b,
@@ -398,11 +398,11 @@ export default function InventoryItemDetails({
 
       setViewingItem(updatedData);
       if (onUpdate) onUpdate(updatedData);
+      customSwal.success(`Batch ${editingBatch.batchId} updated successfully.`);
       setShowEditBatchModal(false);
-      setEditingBatch(null);
     } catch (err) {
-      console.error("Failed to update batch:", err);
-      toast.error("Failed to update database record.");
+      console.error(err);
+      customSwal.error("Failed to update database record.");
     }
   };
 
@@ -439,10 +439,10 @@ export default function InventoryItemDetails({
       setViewingItem(updatedData);
       if (onUpdate) onUpdate(updatedData);
 
-      toast.success(`Batch ${batchToDelete.batchId} deleted. Stock balance updated to ${totalStock} units.`);
+      customSwal.success(`Batch ${batchToDelete.batchId} deleted. Stock balance updated to ${totalStock} units.`);
     } catch (err) {
-      console.error("Failed to delete batch:", err);
-      toast.error("Failed to delete batch from database.");
+      console.error(err);
+      customSwal.error("Failed to delete batch from database.");
     }
   };
 
@@ -503,10 +503,10 @@ export default function InventoryItemDetails({
       setViewingItem(updatedData);
       if (onUpdate) onUpdate(updatedData);
 
-      toast.success(`${returnQty} units returned and stored back to ${targetBatchId}. Total active stock: ${totalStock} units.`);
+      customSwal.success(`${returnQty} units returned and stored back to ${targetBatchId}. Total active stock: ${totalStock} units.`);
     } catch (err) {
-      console.error("Failed to merge return batch:", err);
-      toast.error("Failed to mark as returned and merge stock.");
+      console.error(err);
+      customSwal.error("Failed to mark as returned and merge stock.");
     }
   };
 
