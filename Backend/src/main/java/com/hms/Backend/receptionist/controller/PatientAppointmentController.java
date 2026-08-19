@@ -55,6 +55,12 @@ public class PatientAppointmentController {
         return new ResponseEntity<>(updated, HttpStatus.OK);
     }
 
+    @PatchMapping("/{id}/undo-checkin")
+    public ResponseEntity<PatientAppointment> undoCheckInPatient(@PathVariable String id) {
+        PatientAppointment updated = appointmentService.undoCheckInPatient(id);
+        return new ResponseEntity<>(updated, HttpStatus.OK);
+    }
+
     @GetMapping("/{id}/fees")
     public ResponseEntity<java.util.Map<String, Double>> getFees(@PathVariable String id) {
         return ResponseEntity.ok(appointmentService.getFeesForAppointment(id));

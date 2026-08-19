@@ -272,6 +272,25 @@ public class PatientAppointmentService {
             return savedAppt;
         }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
     }
+
+    @org.springframework.transaction.annotation.Transactional
+    public PatientAppointment undoCheckInPatient(String id) {
+        return appointmentRepository.findById(id).map(appointment -> {
+            appointment.setStatus("Scheduled");
+            PatientAppointment savedAppt = appointmentRepository.save(appointment);
+            
+            try {
+                Optional<ConsultationBilling> billingOpt = billingRepository.findByAppointmentId(savedAppt.getAppointmentId());
+                if (billingOpt.isPresent()) {
+                    ConsultationBilling billing = billingOpt.get();
+                    billing.setStatus("Pending");
+                    billingRepository.save(billing);
+                }
+            } catch (Exception ignored) {}
+            
+            return savedAppt;
+        }).orElseThrow(() -> new RuntimeException("Appointment not found with id " + id));
+    }
     
     public java.util.Map<String, Double> getFeesForAppointment(String id) {
         return appointmentRepository.findById(id).map(savedAppt -> {

@@ -4,7 +4,7 @@ import {
   Calendar, ChevronRight, ChevronLeft, User, Search,
   QrCode, Clock, Building2, Users, Printer, MessageSquare,
   CheckCircle2, RefreshCw, AlertCircle, BadgeCheck, FileText,
-  CreditCard, ChevronDown, FileDown
+  CreditCard, ChevronDown, FileDown, RotateCcw
 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
@@ -61,6 +61,7 @@ export default function PatientCheckIn() {
   const [todayRows, setTodayRows]       = useState([]);
   const [loadingToday, setLoadingToday] = useState(true);
   const [checkingIn, setCheckingIn]     = useState(false);
+  const [isUndoing, setIsUndoing]       = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [fees, setFees] = useState({ doctorFee: 0, hospitalFee: 0, total: 0 });
   const [tokenNo, setTokenNo]           = useState(null);
@@ -543,6 +544,42 @@ export default function PatientCheckIn() {
     finally { setCheckingIn(false); }
   };
 
+  // ── Undo Check-In ───────────────────────────────────────────────────
+  const handleUndoCheckIn = async () => {
+    if (!found) return;
+    setIsUndoing(true);
+    try {
+      const res = await fetch(`/api/appointments/${found.dbId}/undo-checkin`, {
+        method: "PATCH",
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        setTokenNo(null);
+        setFound(prev => ({ ...prev, status: "Scheduled", paymentStatus: "Paid" }));
+        fetchToday();
+        Swal.fire({ title: "Check-In Reverted", text: "Patient check-in status reverted to Scheduled.", icon: "success", timer: 1800, showConfirmButton: false });
+      } else {
+        const res2 = await fetch(`/api/appointments/${found.dbId}/status`, {
+          method: "PATCH",
+          headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "Scheduled" })
+        });
+        if (res2.ok) {
+          setTokenNo(null);
+          setFound(prev => ({ ...prev, status: "Scheduled", paymentStatus: "Paid" }));
+          fetchToday();
+          Swal.fire({ title: "Check-In Reverted", text: "Patient check-in status reverted.", icon: "success", timer: 1800, showConfirmButton: false });
+        } else {
+          Swal.fire({ title: "Error", text: "Failed to undo check-in", icon: "error" });
+        }
+      }
+    } catch {
+      Swal.fire({ title: "Error", text: "Network error", icon: "error" });
+    } finally {
+      setIsUndoing(false);
+    }
+  };
+
   // ── Print Token (2-Sided PDF) ───────────────────────────────────────
   const handlePrintInvoice = () => {
     if (!found) return;
@@ -1009,12 +1046,24 @@ export default function PatientCheckIn() {
               </div>
 
               {/* Action Buttons */}
-              <div className="ci-verify-actions">
+              <div className="ci-verify-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {found.status === "Checked In" && (
+                  <button
+                    type="button"
+                    title="Undo Check-In"
+                    onClick={handleUndoCheckIn}
+                    disabled={isUndoing}
+                    className="flex items-center justify-center bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer border border-slate-300 shadow-sm disabled:opacity-50"
+                    style={{ width: '38px', height: '38px', borderRadius: '8px', flexShrink: 0 }}
+                  >
+                    <RotateCcw size={16} className={isUndoing ? "animate-spin text-[#061E8A]" : "text-slate-600"} />
+                  </button>
+                )}
                 <button
                   className="ci-checkin-btn flex items-center justify-center gap-2"
                   onClick={handleCheckIn}
-                  disabled={checkingIn || found.status === "Checked In" || found.paymentStatus !== "Paid"}
-                  style={{ opacity: (checkingIn || found.status === "Checked In" || found.paymentStatus !== "Paid") ? 0.6 : 1, cursor: (checkingIn || found.status === "Checked In" || found.paymentStatus !== "Paid") ? "not-allowed" : "pointer" }}
+                  disabled={checkingIn || isUndoing || found.status === "Checked In" || found.paymentStatus !== "Paid"}
+                  style={{ opacity: (checkingIn || isUndoing || found.status === "Checked In" || found.paymentStatus !== "Paid") ? 0.6 : 1, cursor: (checkingIn || isUndoing || found.status === "Checked In" || found.paymentStatus !== "Paid") ? "not-allowed" : "pointer" }}
                 >
                   <CheckCircle2 size={15} />
                   {found.status === "Checked In" 
@@ -1431,22 +1480,22 @@ export default function PatientCheckIn() {
         .ci-search-row { display: flex; gap: 12px; }
         .ci-search-wrap {
           flex: 1; display: flex; align-items: center; gap: 10px;
-          border: 1.5px solid #D1D5DB; border-radius: 8px; padding: 0 16px; height: 46px;
+          border: 1.5px solid #D1D5DB; border-radius: 8px; padding: 0 14px; height: 38px;
           background: #fff; transition: border-color 0.2s;
         }
         .ci-search-wrap:focus-within { border-color: #061E8A; box-shadow: 0 0 0 3px rgba(6,30,138,0.07); }
         .ci-search-input {
-          flex: 1; border: none; outline: none; font-size: 13.5px;
+          flex: 1; border: none; outline: none; font-size: 13px;
           color: #111827; background: transparent; font-family: 'Inter', sans-serif;
         }
         .ci-search-input::placeholder { color: #9CA3AF; text-transform: none; }
         .ci-verify-btn {
-          display: flex; align-items: center; gap: 8px;
-          padding: 0 22px; height: 46px; border: none; border-radius: 8px;
-          background: #061E8A; color: #fff; font-size: 13.5px; font-weight: 700;
+          display: flex; align-items: center; gap: 6px;
+          padding: 0 18px; height: 38px; border: none; border-radius: 8px;
+          background: #061E8A; color: #fff; font-size: 13px; font-weight: 700;
           cursor: pointer; font-family: 'Inter', sans-serif;
           transition: opacity 0.2s; white-space: nowrap;
-          box-shadow: 0 4px 12px rgba(6,30,138,0.2);
+          box-shadow: 0 2px 8px rgba(6,30,138,0.2);
         }
         .ci-verify-btn:hover { opacity: 0.88; }
         .ci-verify-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -1537,20 +1586,20 @@ export default function PatientCheckIn() {
         /* Verify Actions */
         .ci-verify-actions { display: flex; gap: 12px; margin-top: 16px; border-top: 1px solid #F3F4F6; padding-top: 16px; justify-content: flex-end; }
         .ci-change-btn {
-          display: flex; align-items: center; gap: 8px;
-          padding: 10px 24px; border: 1px solid #E5E7EB; border-radius: 8px;
-          background: #fff; color: #061E8A; font-size: 13.5px; font-weight: 700;
+          display: flex; align-items: center; gap: 6px;
+          padding: 0 18px; border: 1px solid #E5E7EB; border-radius: 8px;
+          background: #fff; color: #061E8A; font-size: 13px; font-weight: 700;
           cursor: pointer; font-family: 'Inter', sans-serif; transition: background 0.2s;
-          height: 50px; box-sizing: border-box;
+          height: 38px; box-sizing: border-box;
         }
         .ci-change-btn:hover { background: #F9FAFB; }
         .ci-checkin-btn {
-          display: flex; align-items: center; gap: 8px;
-          padding: 10px 24px; border: none; border-radius: 8px;
-          background: #061E8A; color: #fff; font-size: 13.5px; font-weight: 700;
+          display: flex; align-items: center; gap: 6px;
+          padding: 0 18px; border: none; border-radius: 8px;
+          background: #061E8A; color: #fff; font-size: 13px; font-weight: 700;
           cursor: pointer; font-family: 'Inter', sans-serif;
-          box-shadow: 0 4px 14px rgba(6,30,138,0.25); transition: opacity 0.2s;
-          height: 50px; box-sizing: border-box;
+          box-shadow: 0 2px 8px rgba(6,30,138,0.2); transition: opacity 0.2s;
+          height: 38px; box-sizing: border-box;
         }
         .ci-checkin-btn:hover { opacity: 0.88; }
         .ci-checkin-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -1687,10 +1736,10 @@ export default function PatientCheckIn() {
 
         .ci-print-btn {
           display: flex; align-items: center; justify-content: center; gap: 8px;
-          width: 100%; padding: 12px; border: none; border-radius: 10px;
-          background: #061E8A; color: #fff; font-size: 13.5px; font-weight: 700;
+          width: 100%; height: 38px; padding: 0 16px; border: none; border-radius: 8px;
+          background: #061E8A; color: #fff; font-size: 13px; font-weight: 700;
           cursor: pointer; font-family: 'Inter', sans-serif; margin-top: 18px; margin-bottom: 8px;
-          box-shadow: 0 4px 12px rgba(6,30,138,0.2); transition: opacity 0.2s;
+          box-shadow: 0 2px 8px rgba(6,30,138,0.2); transition: opacity 0.2s;
         }
         .ci-print-btn:hover { opacity: 0.88; }
         .ci-print-btn:disabled { opacity: 0.4; cursor: not-allowed; }
