@@ -8,6 +8,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ReceptionistRepository extends JpaRepository<Receptionist, Long> {
 
+  // Find all assigned receptionist IDs
+  @Query("SELECT r.receptionistId FROM Receptionist r WHERE r.receptionistId IS NOT NULL")
+  java.util.List<String> findAllReceptionistIds();
+
   // Find the most recently assigned receptionist ID
   @Query(value = "SELECT receptionist_id FROM receptionists ORDER BY id DESC LIMIT 1", nativeQuery = true)
   String findLastReceptionistId();

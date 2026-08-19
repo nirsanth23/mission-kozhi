@@ -17,9 +17,7 @@ import org.springframework.stereotype.Service;
 import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 
 import java.security.SecureRandom;
-import java.util.Base64;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
 @Service
 public class UserRegistrationService {
@@ -121,7 +119,7 @@ public class UserRegistrationService {
           doctor.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null)
           doctor.setNicImage(request.getNicImage());
-        newId = generateNextId("HMS-DOC-", doctorRepository.findLastDoctorId());
+        newId = generateNextAvailableId("HMS-DOC-", doctorRepository.findAllDoctorIds());
         doctor.setDoctorId(newId);
         doctorRepository.save(doctor);
         break;
@@ -148,7 +146,7 @@ public class UserRegistrationService {
         nurse.setDepartmentName(request.getDepartmentName());
         nurse.setWardNumber(null); // ward must be null during registration
 
-        newId = generateNextId("HMS-NUR-", nurseRepository.findLastNurseId());
+        newId = generateNextAvailableId("HMS-NUR-", nurseRepository.findAllNurseIds());
         nurse.setNurseId(newId);
         nurseRepository.save(nurse);
         break;
@@ -166,7 +164,7 @@ public class UserRegistrationService {
           pharmacist.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null)
           pharmacist.setNicImage(request.getNicImage());
-        newId = generateNextId("HMS-PHR-", pharmacistRepository.findLastPharmacistId());
+        newId = generateNextAvailableId("HMS-PHR-", pharmacistRepository.findAllPharmacistIds());
         pharmacist.setPharmacistId(newId);
         pharmacistRepository.save(pharmacist);
         break;
@@ -184,7 +182,7 @@ public class UserRegistrationService {
           labTech.setProfilePic(request.getProfilePic());
         if (request.getNicImage() != null)
           labTech.setNicImage(request.getNicImage());
-        newId = generateNextId("HMS-LAB-", labTechnicianRepository.findLastLabTechId());
+        newId = generateNextAvailableId("HMS-LAB-", labTechnicianRepository.findAllLabTechIds());
         labTech.setLabTechId(newId);
         labTechnicianRepository.save(labTech);
         break;
@@ -202,7 +200,7 @@ public class UserRegistrationService {
         if (request.getNicImage() != null)
           receptionist.setNicImage(request.getNicImage());
 
-        newId = generateNextId("HMS-REC-", receptionistRepository.findLastReceptionistId());
+        newId = generateNextAvailableId("HMS-REC-", receptionistRepository.findAllReceptionistIds());
         receptionist.setReceptionistId(newId);
         receptionistRepository.save(receptionist);
         break;
@@ -226,7 +224,31 @@ public class UserRegistrationService {
     return response;
   }
 
-  // Generate next sequential custom ID
+  // Generate next available sequential custom ID without collisions
+  private String generateNextAvailableId(String prefix, List<String> existingIds) {
+    int max = 0;
+    Set<String> set = new HashSet<>();
+    if (existingIds != null) {
+      for (String id : existingIds) {
+        if (id != null && id.startsWith(prefix)) {
+          set.add(id.trim());
+          try {
+            int num = Integer.parseInt(id.substring(prefix.length()).trim());
+            if (num > max) max = num;
+          } catch (Exception ignored) {}
+        }
+      }
+    }
+    int candidateNum = max + 1;
+    String candidate = prefix + String.format("%03d", candidateNum);
+    while (set.contains(candidate) || (userRepository != null && userRepository.findByUsername(candidate).isPresent())) {
+      candidateNum++;
+      candidate = prefix + String.format("%03d", candidateNum);
+    }
+    return candidate;
+  }
+
+  // Generate next sequential custom ID (legacy fallback)
   private String generateNextId(String prefix, String lastId) {
     if (lastId == null || lastId.isEmpty()) {
       return prefix + "001";

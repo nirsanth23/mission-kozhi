@@ -8,6 +8,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface NurseRepository extends JpaRepository<Nurse, Long> {
 
+  // Find all assigned nurse IDs
+  @Query("SELECT n.nurseId FROM Nurse n WHERE n.nurseId IS NOT NULL")
+  java.util.List<String> findAllNurseIds();
+
   // Find the most recently assigned nurse ID
   @Query(value = "SELECT nurse_id FROM nurses ORDER BY id DESC LIMIT 1", nativeQuery = true)
   String findLastNurseId();
