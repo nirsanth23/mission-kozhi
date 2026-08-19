@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import logoImage from "../../../assets/healing_nest_logo.png";
+import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 
 export default function SplashScreen() {
   const navigate = useNavigate();
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState(0); // 0: enter, 1: visible, 2: exit
+  const { logo, name } = useHospitalLogo();
 
   // Animate progress bar from 0 to 100 over ~3.8s
   useEffect(() => {
@@ -148,8 +149,8 @@ export default function SplashScreen() {
             }}
           >
             <img
-              src={logoImage}
-              alt="Healing Nest Care Logo"
+              src={logo}
+              alt={`${name} Logo`}
               className="w-24 h-24 object-contain drop-shadow-[0_4px_12px_rgba(56,189,248,0.3)]"
             />
           </div>
@@ -170,7 +171,7 @@ export default function SplashScreen() {
               animation: "splashShimmer 3s linear infinite",
             }}
           >
-            HealingNestCare
+            {name}
           </h1>
           <p className="text-sm md:text-base text-slate-400 font-medium tracking-widest uppercase">
             Hospital Management Software

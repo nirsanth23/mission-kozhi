@@ -33,10 +33,10 @@ public class Nurse {
   @Column(nullable = false, unique = true)
   private String email;
 
-  @Column(name = "profile_pic")
+  @Column(name = "profile_pic", columnDefinition = "TEXT")
   private String profilePic;
 
-  @Column(name = "nic_image")
+  @Column(name = "nic_image", columnDefinition = "TEXT")
   private String nicImage;
 
   @Column(nullable = false)

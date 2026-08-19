@@ -234,7 +234,7 @@ public class NursePatientController {
         
         // WHY: Access control is enforced here to prevent nurses from viewing vitals 
         // of patients who are not currently assigned to their shift/unit.
-        if (!nursePatientService.hasAccessToPatient(nurseId, patientId)) {
+        if (!nursePatientService.canViewPatient(nurseId, patientId)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return ResponseEntity.ok(nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(patientId));
@@ -253,6 +253,11 @@ public class NursePatientController {
         // 1. Audit trail
         if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
             vitals.setNurseId(principal.getName());
+            if (!nursePatientService.canModifyPatient(principal.getName(), vitals.getPatientId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Access denied."));
+            }
+        } else {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Unauthenticated."));
         }
 
         // 2. Validation (Optional fields but if provided, must be in range)
@@ -320,8 +325,22 @@ public class NursePatientController {
     }
 
     @PatchMapping("/vitals/patient/{patientId}/status")
-    public ResponseEntity<?> updatePatientStatus(@PathVariable String patientId, @RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> updatePatientStatus(@PathVariable String patientId, @RequestBody Map<String, String> payload, Principal principal) {
+        if (principal == null || principal.getName() == null || principal.getName().trim().isEmpty()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Unauthenticated."));
+        }
+        if (!nursePatientService.canModifyPatient(principal.getName(), patientId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Access denied."));
+        }
+
         String newStatus = payload.get("status");
+        if (newStatus == null) return ResponseEntity.badRequest().body(Map.of("message", "Missing status."));
+        
+        List<String> allowedStatuses = java.util.Arrays.asList("Critical", "Urgent", "Stable", "Normal", "Not Assessed");
+        if (!allowedStatuses.contains(newStatus)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid clinical status. Cannot change admission state."));
+        }
+
         List<NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(patientId);
         if (!vitalsList.isEmpty()) {
             NurseVitals latestVitals = vitalsList.get(0);
@@ -348,7 +367,7 @@ public class NursePatientController {
         
         // WHY: Notes contain sensitive clinical data; access is restricted to 
         // assigned personnel only to maintain patient confidentiality (HIPAA-like standard).
-        if (!nursePatientService.hasAccessToPatient(nurseId, patientId)) {
+        if (!nursePatientService.canViewPatient(nurseId, patientId)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return ResponseEntity.ok(nurseDailyNoteRepository.findByPatientIdOrderByCreatedAtDesc(patientId));
@@ -358,9 +377,14 @@ public class NursePatientController {
     public ResponseEntity<NurseDailyNote> addNote(@RequestBody NurseDailyNote note, Principal principal) {
         if (principal != null && principal.getName() != null && !principal.getName().trim().isEmpty()) {
             nurseContextService.requireActiveDuty(principal.getName());
-        }
-        if (note == null || note.getPatientId() == null) {
-            return ResponseEntity.badRequest().build();
+            if (note == null || note.getPatientId() == null) {
+                return ResponseEntity.badRequest().build();
+            }
+            if (!nursePatientService.canModifyPatient(principal.getName(), note.getPatientId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+        } else {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(nurseDailyNoteRepository.save(note));
     }
@@ -394,26 +418,6 @@ public class NursePatientController {
         }
     }
 
-    @PutMapping("/profile")
-    public ResponseEntity<?> updateProfile(@RequestBody Map<String, String> body) {
-        String nurseId = body.get("nurseId");
-        if (nurseId == null || nurseId.isEmpty()) {
-            return ResponseEntity.badRequest().body("nurseId is required");
-        }
-
-        Optional<Nurse> nurseOpt = nurseRepository.findByNurseId(nurseId);
-        if (nurseOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Nurse nurse = nurseOpt.get();
-        if (body.containsKey("name")) nurse.setName(body.get("name"));
-        if (body.containsKey("phone")) nurse.setPhone(body.get("phone"));
-        if (body.containsKey("email")) nurse.setEmail(body.get("email"));
-        if (body.containsKey("wardNumber")) nurse.setWardNumber(body.get("wardNumber"));
-
-        return ResponseEntity.ok(nurseRepository.save(nurse));
-    }
 
     @GetMapping("/inpatient/visits/patient/{patientId}")
     public ResponseEntity<List<NurseInpatientVisit>> getVisitsByPatient(@PathVariable String patientId) {

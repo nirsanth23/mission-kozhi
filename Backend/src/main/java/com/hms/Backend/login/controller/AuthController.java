@@ -11,7 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-
+import com.hms.Backend.login.dto.FirstLoginPasswordChangeRequest;
 import java.util.Map;
 
 @RestController
@@ -103,6 +103,16 @@ public class AuthController {
         String newPassword = payload.get("newPassword");
         Map<String, String> result = staffPasswordResetService.resetPassword(token, newPassword);
         return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/first-login-change-password")
+    public ResponseEntity<?> firstLoginChangePassword(@Valid @RequestBody FirstLoginPasswordChangeRequest request) {
+        try {
+            Object response = authService.firstLoginChangePassword(request);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(401).body(Map.of("message", e.getMessage()));
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

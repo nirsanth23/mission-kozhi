@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { formatDoctorDisplayName } from '../utils/doctorName';
 import Swal from '../utils/DoctorSwal';
-import { generatePagination } from '../../../utils/pagination';
+import { generatePagination } from '../../../utils/pagination.jsx';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorRoster } from '../api/inpatientApi';
 

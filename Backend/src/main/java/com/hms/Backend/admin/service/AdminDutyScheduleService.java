@@ -1486,12 +1486,15 @@ public class AdminDutyScheduleService {
         if (isConsultationNurse) return;
         
         String label = shift.getShiftLabel().trim();
-        if (label.equalsIgnoreCase("Day Shift") || label.equalsIgnoreCase("Morning Shift")) {
+        if (label.equalsIgnoreCase("Day Shift") || label.equalsIgnoreCase("Morning Shift") || label.toLowerCase().contains("day")) {
             shift.setStartTime("12:00 AM");
             shift.setEndTime("12:00 PM");
-        } else if (label.equalsIgnoreCase("Night Shift")) {
+        } else if (label.equalsIgnoreCase("Night Shift") || label.equalsIgnoreCase("Evening Shift") || label.toLowerCase().contains("night")) {
             shift.setStartTime("12:00 PM");
             shift.setEndTime("12:00 AM");
+        } else if (shift.getStartTime() == null || shift.getStartTime().trim().isEmpty() || shift.getEndTime() == null || shift.getEndTime().trim().isEmpty()) {
+            shift.setStartTime("12:00 AM");
+            shift.setEndTime("12:00 PM");
         }
     }
 }

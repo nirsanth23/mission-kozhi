@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getAllUsers } from "../../../services/adminService";
+import { getCleanImageUrl } from "../../../utils/imageUtils";
 
 const ITEMS_PER_PAGE = 11;
 
@@ -395,7 +396,7 @@ export default function UserRoleManagement() {
                     <div className="flex items-center gap-2">
                       {user.profilePic ? (
                         <img
-                          src={user.profilePic}
+                          src={getCleanImageUrl(user.profilePic)}
                           alt={user.name}
                           className="w-8 h-8 rounded-full object-cover border border-gray-100 shadow-sm flex-shrink-0"
                         />

@@ -11,6 +11,10 @@ import com.hms.Backend.admin.model.Pharmacist;
 @Repository
 public interface PharmacistRepository extends JpaRepository<Pharmacist, Long> {
 
+  // Find all assigned pharmacist IDs
+  @Query("SELECT p.pharmacistId FROM Pharmacist p WHERE p.pharmacistId IS NOT NULL")
+  java.util.List<String> findAllPharmacistIds();
+
   // Find the most recently assigned pharmacist ID
   @Query(value = "SELECT pharmacist_id FROM pharmacists ORDER BY id DESC LIMIT 1", nativeQuery = true)
   String findLastPharmacistId();
@@ -23,6 +27,9 @@ public interface PharmacistRepository extends JpaRepository<Pharmacist, Long> {
 
   // Check if a phone number is already in use
   boolean existsByPhone(String phone);
+
+  // Check if a license number is already in use
+  boolean existsByLicenseNumber(String licenseNumber);
 
   // Find pharmacist by custom ID
   Optional<Pharmacist> findByPharmacistId(String pharmacistId);

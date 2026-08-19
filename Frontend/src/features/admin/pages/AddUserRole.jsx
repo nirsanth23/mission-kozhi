@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { UserPlus, Upload, X, CheckCircle2, Loader2, ChevronRight } from "lucide-react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import * as adminService from "../../../services/adminService";
 import Swal from 'sweetalert2';
 
@@ -208,7 +208,7 @@ const AddUserRole = () => {
       }));
     } catch (err) {
       console.error("Upload failed", err);
-      toast.error('Upload failed: File size too large or invalid format');
+      customSwal.error('Upload failed: File size too large or invalid format');
     } finally {
       setUploading(prev => ({ ...prev, [type]: false }));
     }
@@ -251,6 +251,26 @@ const AddUserRole = () => {
       }
     }
 
+    if (role === "Doctor") {
+      const sanitizedDocLicense = (formData.licenseNumber || "").trim().toUpperCase().replace(/\s+/g, "");
+      const docLicenseRegex = /^([A-Z]{1,3}[-/]?)?\d{3,6}$/;
+      if (!sanitizedDocLicense) {
+        newErrors.licenseNumber = "Medical License Number is required";
+      } else if (!docLicenseRegex.test(sanitizedDocLicense)) {
+        newErrors.licenseNumber = "Invalid license format. Must be 3-6 digits (e.g., 12345 or MD/12345)";
+      }
+    }
+
+    if (role === "Pharmacist") {
+      const sanitizedPhrLicense = (formData.licenseNumber || "").trim().toUpperCase().replace(/\s+/g, "");
+      const phrLicenseRegex = /^(SLMC\/PH\/|PH\/|PHC-|[A-Z]{1,3}[-/]?)?\d{3,6}$/;
+      if (!sanitizedPhrLicense) {
+        newErrors.licenseNumber = "Pharmacy License Number is required";
+      } else if (!phrLicenseRegex.test(sanitizedPhrLicense)) {
+        newErrors.licenseNumber = "Invalid license format. Must be 3-6 digits or with prefix (e.g., 4321, PH/4321, or SLMC/PH/4321)";
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -268,13 +288,13 @@ const AddUserRole = () => {
       setOtpState(prev => ({ ...prev, sent: true, code: "" }));
       setResendTimer(60);
       setExpiryTimer(300);
-      toast.success('OTP sent! Please check your email for the code.');
+      customSwal.success('OTP sent! Please check your email for the code.');
     } catch (err) {
       console.error("Failed to send OTP", err);
       if (err.response?.data?.error) {
         setErrors((prev) => ({ ...prev, email: err.response.data.error }));
       } else {
-        toast.error('Failed to connect to mail server');
+        customSwal.error('Failed to connect to mail server');
       }
     } finally {
       setLoading(false);
@@ -283,7 +303,7 @@ const AddUserRole = () => {
 
   const handleVerifyOtp = async () => {
     if (!otpState.code || otpState.code.length !== 6) {
-      toast.error('Please enter the full 6-digit code');
+      customSwal.error('Please enter the full 6-digit code');
       return;
     }
 
@@ -297,7 +317,7 @@ const AddUserRole = () => {
       }
     } catch (err) {
       console.error("OTP verification failed", err);
-      toast.error('Invalid verification code');
+      customSwal.error('Invalid verification code');
     } finally {
       setOtpState(prev => ({ ...prev, verifying: false }));
     }
@@ -308,7 +328,7 @@ const AddUserRole = () => {
 
     if (!validateForm()) return;
     if (!otpState.verified) {
-      toast.error('Please verify your email to continue');
+      customSwal.error('Please verify your email to continue');
       return;
     }
 
@@ -321,12 +341,12 @@ const AddUserRole = () => {
         payload.wardCode = null;
       }
       const response = await adminService.registerUser(payload);
-      toast.success(response.message || `Staff registered successfully (ID: ${response.generatedId})`);
+      customSwal.success(response.message || `Staff registered successfully (ID: ${response.generatedId})`);
 
       navigate(`/admin/management/users?role=${role}`);
     } catch (err) {
       console.error("Failed to register user", err);
-      toast.error(err.response?.data?.error || 'Registration failed');
+      customSwal.error(err.response?.data?.error || 'Registration failed');
     } finally {
       setLoading(false);
     }
@@ -682,9 +702,12 @@ const AddUserRole = () => {
                       value={formData.licenseNumber}
                       onChange={handleInputChange}
                       required
-                      placeholder="e.g. SLMC-12345"
-                      className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
+                      placeholder="e.g. 12345 or MD/12345"
+                      className={`w-full px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${
+                        errors.licenseNumber ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
+                      }`}
                     />
+                    {errors.licenseNumber && <p className="text-red-500 text-[12px] mt-1">{errors.licenseNumber}</p>}
                   </div>
                 </div>
               </>
@@ -772,9 +795,12 @@ const AddUserRole = () => {
                       value={formData.licenseNumber}
                       onChange={handleInputChange}
                       required
-                      placeholder="e.g. PHC-76543"
-                      className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
+                      placeholder="e.g. 4321, PH/4321, or SLMC/PH/4321"
+                      className={`w-full px-4 py-2.5 border rounded-[10px] text-[14px] focus:outline-none focus:ring-2 ${
+                        errors.licenseNumber ? "border-red-500 focus:ring-red-200" : "border-gray-300 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
+                      }`}
                     />
+                    {errors.licenseNumber && <p className="text-red-500 text-[12px] mt-1">{errors.licenseNumber}</p>}
                   </div>
                 </div>
               </>

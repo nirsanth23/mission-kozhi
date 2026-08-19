@@ -31,6 +31,7 @@ import {
 import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 import ConfirmDisposalModal from "../components/ConfirmDisposalModal.jsx";
 import customSwal from "../../../utils/customSwal.js";
+import Pagination from "../../../utils/pagination.jsx";
 import { usePendingRequests, findPendingRequestForMedicine, useApprovedRequests, findApprovedRequestForMedicine } from "../utils/pendingRequestsHelper.js";
 
 // ─── Tabs Config ──────────────────────────────────────────────────────────────
@@ -241,51 +242,19 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
           </tbody>
         </table>
         {filteredMedicines.length > 0 && (
-          <div className="px-6 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50 text-[10px] font-black tracking-wider text-slate-400 uppercase">
-            <span>
-              SHOWING {Math.min((currentPage - 1) * rowsPerPage + 1, filteredMedicines.length)} TO {Math.min(currentPage * rowsPerPage, filteredMedicines.length)} OF {filteredMedicines.length} ITEMS
-            </span>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-1">
-                <button
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm text-slate-600 cursor-pointer"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all cursor-pointer ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button
-                  disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-                  className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm text-slate-600 cursor-pointer"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <span>Rows:</span>
-                <select
-                  value={rowsPerPage}
-                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                  className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm cursor-pointer"
-                >
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                </select>
-              </div>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredMedicines.length}
+            itemsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(newSize) => {
+              setRowsPerPage(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[5, 10, 25, 50]}
+            itemName="medicines"
+          />
         )}
       </div>
 
@@ -491,42 +460,19 @@ function MedicineGroupsTab({ groups, medicines }) {
         </table>
 
         {filteredRows.length > 0 && (
-          <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50">
-            <span className="text-[11px] font-bold text-slate-400 uppercase">
-              Showing {(currentPage - 1) * rowsPerPage + 1} to {Math.min(currentPage * rowsPerPage, filteredRows.length)} of {filteredRows.length} categories
-            </span>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-1">
-                <button disabled={currentPage === 1} onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))} className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))} className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <span>Rows per page:</span>
-                <select
-                  value={rowsPerPage}
-                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                  className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm"
-                >
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                </select>
-              </div>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredRows.length}
+            itemsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(newSize) => {
+              setRowsPerPage(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[5, 10, 25, 50]}
+            itemName="categories"
+          />
         )}
       </div>
 
@@ -707,34 +653,19 @@ function LowStockTab({ medicines }) {
         </table>
 
         {rows.length > 0 && (
-          <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50">
-            <span className="text-[11px] font-bold text-slate-400 uppercase">
-              Showing {(currentPage - 1) * rowsPerPage + 1} to {Math.min(currentPage * rowsPerPage, rows.length)} of {rows.length} shortages
-            </span>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-1">
-                <button disabled={currentPage === 1} onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))} className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button key={page} onClick={() => setCurrentPage(page)} className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}>
-                    {page}
-                  </button>
-                ))}
-                <button disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))} className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <span>Rows per page:</span>
-                <select value={rowsPerPage} onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }} className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm">
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                </select>
-              </div>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={rows.length}
+            itemsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(newSize) => {
+              setRowsPerPage(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[5, 10, 25, 50]}
+            itemName="shortages"
+          />
         )}
       </div>
     </div>
@@ -904,34 +835,19 @@ function ExpiredTab({ medicines }) {
         </table>
 
         {rows.length > 0 && (
-          <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50">
-            <span className="text-[11px] font-bold text-slate-400 uppercase">
-              Showing {(currentPage - 1) * rowsPerPage + 1} to {Math.min(currentPage * rowsPerPage, rows.length)} of {rows.length} items
-            </span>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-1">
-                <button disabled={currentPage === 1} onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))} className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button key={page} onClick={() => setCurrentPage(page)} className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}>
-                    {page}
-                  </button>
-                ))}
-                <button disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))} className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <span>Rows per page:</span>
-                <select value={rowsPerPage} onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }} className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm">
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                </select>
-              </div>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={rows.length}
+            itemsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(newSize) => {
+              setRowsPerPage(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[5, 10, 25, 50]}
+            itemName="items"
+          />
         )}
       </div>
     </div>
@@ -1360,42 +1276,19 @@ function SuppliersTab() {
         </table>
 
         {filtered.length > 0 && (
-          <div className="px-8 py-4 flex flex-col sm:flex-row justify-between items-center bg-slate-50/30 gap-4 border-t border-slate-50">
-            <span className="text-[11px] font-bold text-slate-400 uppercase">
-              Showing {(currentPage - 1) * rowsPerPage + 1} to {Math.min(currentPage * rowsPerPage, filtered.length)} of {filtered.length} suppliers
-            </span>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-1">
-                <button disabled={currentPage === 1} onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))} className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
-                  <ChevronLeft size={14} />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all ${currentPage === page ? "bg-[#061E8A] text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"}`}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))} className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                <span>Rows per page:</span>
-                <select
-                  value={rowsPerPage}
-                  onChange={(e) => { setRowsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                  className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm"
-                >
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                </select>
-              </div>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            itemsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={(newSize) => {
+              setRowsPerPage(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[5, 10, 25, 50]}
+            itemName="suppliers"
+          />
         )}
       </div>
 

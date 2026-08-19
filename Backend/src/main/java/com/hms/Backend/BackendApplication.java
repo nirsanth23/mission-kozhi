@@ -22,6 +22,12 @@ public class BackendApplication {
 			try {
 				jdbcTemplate.execute("ALTER TABLE doctors ALTER COLUMN profile_pic TYPE TEXT");
 				jdbcTemplate.execute("ALTER TABLE doctors ALTER COLUMN nic_image TYPE TEXT");
+				jdbcTemplate.execute("ALTER TABLE nurses ALTER COLUMN profile_pic TYPE TEXT");
+				jdbcTemplate.execute("ALTER TABLE nurses ALTER COLUMN nic_image TYPE TEXT");
+				jdbcTemplate.execute("ALTER TABLE receptionists ALTER COLUMN profile_pic TYPE TEXT");
+				jdbcTemplate.execute("ALTER TABLE receptionists ALTER COLUMN nic_image TYPE TEXT");
+				jdbcTemplate.execute("ALTER TABLE pharmacists ALTER COLUMN profile_pic TYPE TEXT");
+				jdbcTemplate.execute("ALTER TABLE lab_technicians ALTER COLUMN profile_pic TYPE TEXT");
 				System.out.println("Successfully altered column types to TEXT for profile pictures");
 			} catch (Exception e) {
 				System.out.println("Could not alter columns (they might already be TEXT): " + e.getMessage());

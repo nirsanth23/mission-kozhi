@@ -182,4 +182,44 @@ class UserValidationServiceTests {
         assertThrows(IllegalArgumentException.class,
                 () -> service.validatePhoneNotTaken("0772222222"));
     }
+
+    // ─── validateLicenseNumber ──────────────────────────────────────────────
+
+    @Test
+    void testSanitizeLicenseNumber() {
+        assertEquals("PH/4321", service.sanitizeLicenseNumber("  ph / 4321 "));
+        assertEquals("SLMC/PH/4321", service.sanitizeLicenseNumber("slmc/ph/4321"));
+        assertEquals("MD12345", service.sanitizeLicenseNumber("  md12345 "));
+    }
+
+    @Test
+    void testValidateLicenseNumber_Doctor_ValidFormat_Passes() {
+        when(doctorRepository.existsByLicenseNumber("MD/12345")).thenReturn(false);
+        when(pharmacistRepository.existsByLicenseNumber("MD/12345")).thenReturn(false);
+
+        assertDoesNotThrow(() -> service.validateLicenseNumber(" md/12345 ", "Doctor"));
+    }
+
+    @Test
+    void testValidateLicenseNumber_Pharmacist_ValidFormat_Passes() {
+        when(doctorRepository.existsByLicenseNumber("SLMC/PH/4321")).thenReturn(false);
+        when(pharmacistRepository.existsByLicenseNumber("SLMC/PH/4321")).thenReturn(false);
+
+        assertDoesNotThrow(() -> service.validateLicenseNumber(" slmc/ph/4321 ", "Pharmacist"));
+    }
+
+    @Test
+    void testValidateLicenseNumber_InvalidFormat_Throws() {
+        assertThrows(IllegalArgumentException.class, () -> service.validateLicenseNumber("INVALID!!!", "Doctor"));
+        assertThrows(IllegalArgumentException.class, () -> service.validateLicenseNumber("INVALID!!!", "Pharmacist"));
+    }
+
+    @Test
+    void testValidateLicenseNumber_DuplicateInDatabase_Throws() {
+        when(pharmacistRepository.existsByLicenseNumber("PHC-0000")).thenReturn(true);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.validateLicenseNumber("PHC-0000", "Pharmacist"));
+        assertTrue(ex.getMessage().contains("already registered"));
+    }
 }

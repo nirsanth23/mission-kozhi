@@ -310,21 +310,6 @@ export default function AdminSidebar() {
             <span>Ambulance</span>
           </NavLink>
 
-          {/* Operation Theatre */}
-          <NavLink
-            to="/admin/operation-theatre"
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                isActive
-                  ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
-                  : "hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            <Activity size={16} />
-            <span>Operation Theatre</span>
-          </NavLink>
-
           {/* Blood Bank */}
           <NavLink
             to="/admin/blood-bank"

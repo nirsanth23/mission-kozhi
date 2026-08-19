@@ -130,7 +130,7 @@ export default function ReportDetails() {
         return sum;
       }
       const qty = parseQuantity(item.qty);
-      const med = (medicines || []).find((m) => m.name === item.medicine);
+      const med = (medicines || []).find((m) => m.name?.trim().toLowerCase() === item.medicine?.trim().toLowerCase());
 
       let sellingPrice = Number(item.unitPrice || med?.price || 0);
       if (Number.isNaN(sellingPrice)) {
@@ -149,7 +149,7 @@ export default function ReportDetails() {
         return sum;
       }
       const qty = parseQuantity(item.qty);
-      const med = (medicines || []).find((m) => m.name === item.medicine);
+      const med = (medicines || []).find((m) => m.name?.trim().toLowerCase() === item.medicine?.trim().toLowerCase());
 
       let sellingPrice = Number(item.unitPrice || med?.price || 0);
       if (Number.isNaN(sellingPrice)) {
@@ -219,7 +219,7 @@ export default function ReportDetails() {
   }, [filteredHistory, getRevenueForItems, getProfitForItems]);
 
 
-  // Group transactions by selected date range and aggregate Spent and Selling amounts.
+  // Group transactions by selected date range and aggregate COGS and Gross Revenue amounts.
   const chartData = useMemo(() => {
     const today = new Date();
 
@@ -229,7 +229,7 @@ export default function ReportDetails() {
           return;
         }
 
-        const med = medicines.find((m) => m.name === item.medicine);
+        const med = medicines.find((m) => m.name?.trim().toLowerCase() === item.medicine?.trim().toLowerCase());
         const qty = parseQuantity(item.qty);
 
         let sellingPrice = 0;
@@ -250,8 +250,8 @@ export default function ReportDetails() {
           contractPrice = sellingPrice;
         }
 
-        targetObj["Spent Amount"] += contractPrice * qty;
-        targetObj["Selling Amount"] += sellingPrice * qty;
+        targetObj["Cost of Goods Sold (COGS)"] += contractPrice * qty;
+        targetObj["Gross Revenue"] += sellingPrice * qty;
       });
     };
 
@@ -272,8 +272,8 @@ export default function ReportDetails() {
           start: startOfWeek,
           end: endOfWeek,
           name: `${startOfWeek.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
-          "Spent Amount": 0,
-          "Selling Amount": 0,
+          "Cost of Goods Sold (COGS)": 0,
+          "Gross Revenue": 0,
         });
       }
 
@@ -295,8 +295,8 @@ export default function ReportDetails() {
 
       return weeks.map((w) => ({
         name: w.name,
-        "Spent Amount": Number((w["Spent Amount"] || 0).toFixed(2)),
-        "Selling Amount": Number((w["Selling Amount"] || 0).toFixed(2)),
+        "Cost of Goods Sold (COGS)": Number((w["Cost of Goods Sold (COGS)"] || 0).toFixed(2)),
+        "Gross Revenue": Number((w["Gross Revenue"] || 0).toFixed(2)),
       }));
     }
 
@@ -314,8 +314,8 @@ export default function ReportDetails() {
             month: "short",
             year: "2-digit",
           }),
-          "Spent Amount": 0,
-          "Selling Amount": 0,
+          "Cost of Goods Sold (COGS)": 0,
+          "Gross Revenue": 0,
         });
       }
 
@@ -335,8 +335,8 @@ export default function ReportDetails() {
 
       return months.map((m) => ({
         name: m.name,
-        "Spent Amount": Number((m["Spent Amount"] || 0).toFixed(2)),
-        "Selling Amount": Number((m["Selling Amount"] || 0).toFixed(2)),
+        "Cost of Goods Sold (COGS)": Number((m["Cost of Goods Sold (COGS)"] || 0).toFixed(2)),
+        "Gross Revenue": Number((m["Gross Revenue"] || 0).toFixed(2)),
       }));
     }
 
@@ -355,8 +355,8 @@ export default function ReportDetails() {
           day: "numeric",
           month: "short",
         }),
-        "Spent Amount": 0,
-        "Selling Amount": 0,
+        "Cost of Goods Sold (COGS)": 0,
+        "Gross Revenue": 0,
       });
     }
 
@@ -377,8 +377,8 @@ export default function ReportDetails() {
 
     return last15Days.map((day) => ({
       name: day.name,
-      "Spent Amount": Number((day["Spent Amount"] || 0).toFixed(2)),
-      "Selling Amount": Number((day["Selling Amount"] || 0).toFixed(2)),
+      "Cost of Goods Sold (COGS)": Number((day["Cost of Goods Sold (COGS)"] || 0).toFixed(2)),
+      "Gross Revenue": Number((day["Gross Revenue"] || 0).toFixed(2)),
     }));
   }, [filteredHistory, medicines, selectedMedicine, dateRange]);
 
@@ -630,11 +630,11 @@ export default function ReportDetails() {
             <div className="flex items-center gap-5 mb-4">
               <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
                 <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#F97316" }} />
-                Spent Amount
+                Cost of Goods Sold (COGS)
               </span>
               <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
                 <span className="inline-block w-3 h-3 rounded-sm" style={{ background: "#061E8A" }} />
-                Selling Amount
+                Gross Revenue
               </span>
             </div>
             <div className="w-full flex-1 min-h-[300px]">
@@ -671,8 +671,8 @@ export default function ReportDetails() {
                     }}
                     labelStyle={{ color: "#061E8A", fontWeight: "800", marginBottom: "4px" }}
                   />
-                  <Bar dataKey="Spent Amount" fill="#F97316" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
-                  <Bar dataKey="Selling Amount" fill="#061E8A" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
+                  <Bar dataKey="Cost of Goods Sold (COGS)" fill="#F97316" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
+                  <Bar dataKey="Gross Revenue" fill="#061E8A" radius={[4, 4, 0, 0]} maxBarSize={18} minPointSize={3} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -189,14 +189,14 @@ export default function DoctorDutyFee() {
       if (res.ok) {
         setNewRoomNumber("");
         fetchRooms();
-        toast.success("Room created successfully");
+        customSwal.success("Room created successfully");
       } else {
         const err = await res.json();
-        toast.error(err.message || "Failed to create room");
+        customSwal.error(err.message || "Failed to create room");
       }
     } catch (err) {
       console.error(err);
-      toast.error("Failed to create room");
+      customSwal.error("Failed to create room");
     }
   };
 
@@ -216,14 +216,14 @@ export default function DoctorDutyFee() {
       });
       if (res.ok) {
         fetchRooms();
-        toast.success("Room deleted successfully");
+        customSwal.success("Room deleted successfully");
       } else {
         const err = await res.json();
-        toast.error(err.message || "Failed to delete room");
+        customSwal.error(err.message || "Failed to delete room");
       }
     } catch (err) {
       console.error(err);
-      toast.error("Failed to delete room");
+      customSwal.error("Failed to delete room");
     }
   };
 
@@ -239,7 +239,7 @@ export default function DoctorDutyFee() {
   const handleShiftRoom = async (roomNumber) => {
     setCurrentRoom(roomNumber);
     setIsManageRoomsModalOpen(false);
-    toast.success(roomNumber ? "Room assigned successfully" : "Room unassigned successfully");
+    customSwal.success(roomNumber ? "Room assigned successfully" : "Room unassigned successfully");
   };
 
   // Calculate the Start of the Current Week (Monday)
@@ -762,7 +762,7 @@ export default function DoctorDutyFee() {
     };
 
     await upsertDoctorConfig(normalizedFees, nextSchedule);
-    toast.success("Time slot removed successfully");
+    customSwal.success("Time slot removed successfully");
   };
 
   const isPastSlot = (dateInput, timeStr = null) => {
@@ -815,7 +815,7 @@ export default function DoctorDutyFee() {
   };
 
   const showPastWarning = () => {
-    toast.error("You cannot schedule or modify duty fee assignments for past dates or past times.");
+    customSwal.error("You cannot schedule or modify duty fee assignments for past dates or past times.");
   };
 
   // Handle Marking a Slot as 'Off Duty' for a specific date (Slot Override).
@@ -946,7 +946,7 @@ export default function DoctorDutyFee() {
       return;
 
     if (newSlotFrom < "06:00" || newSlotTo > "22:00") {
-      toast.error("Time range must be between 06:00 AM (06:00) and 10:00 PM (22:00)");
+      customSwal.error("Time range must be between 06:00 AM (06:00) and 10:00 PM (22:00)");
       return;
     }
 
@@ -958,7 +958,7 @@ export default function DoctorDutyFee() {
     const currentDaySlots = schedule[dayIndex]?.slots || [];
     const isDuplicate = currentDaySlots.some((s, idx) => idx !== slotIndex && s.from === fromStr && s.to === toStr);
     if (isDuplicate) {
-      toast.error("This time range slot already exists for this day!");
+      customSwal.error("This time range slot already exists for this day!");
       return;
     }
 
@@ -1942,7 +1942,7 @@ function WardDutyView({
       } catch (e) {}
       return updatedWard;
     });
-    toast.success(`${targetName} removed from shift assignment.`);
+    customSwal.success(`${targetName} removed from shift assignment.`);
   };
 
   const handleSaveWard = async (wardKey, wardName) => {
@@ -1998,11 +1998,11 @@ function WardDutyView({
       }
     } catch (e) {}
     setWardEditingIndex(null);
-    toast.success(`${unitType} doctor assignments updated successfully.`);
+    customSwal.success(`${unitType} doctor assignments updated successfully.`);
   };
 
   const handleNotifyWard = (wardName) => {
-    toast.success(`Weekly schedule notification sent for ${wardName}.`);
+    customSwal.success(`Weekly schedule notification sent for ${wardName}.`);
   };
 
   const filteredDoctors = generalDoctors.filter(d =>

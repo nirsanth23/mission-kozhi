@@ -24,4 +24,6 @@ public class AdminBillingDashboardDto {
     private Double outpatientConsultationBilling;
     private Double outpatientLabBilling;
     private Double outpatientExtraServicesBilling;
+    private Double inpatientTotalBilling;
+    private Double inpatientTodayBilling;
 }

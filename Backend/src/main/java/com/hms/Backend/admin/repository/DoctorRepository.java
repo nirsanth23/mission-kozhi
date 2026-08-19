@@ -31,6 +31,10 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
   @Query("SELECT DISTINCT d.specialization FROM Doctor d")
   List<String> findDistinctSpecializations();
 
+  // Find all assigned doctor IDs
+  @Query("SELECT d.doctorId FROM Doctor d WHERE d.doctorId IS NOT NULL")
+  List<String> findAllDoctorIds();
+
   // Find the most recently assigned doctor ID
   @Query(value = "SELECT doctor_id FROM doctors ORDER BY id DESC LIMIT 1", nativeQuery = true)
   String findLastDoctorId();
@@ -43,4 +47,7 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
   // Check if a phone number is already in use
   boolean existsByPhone(String phone);
+
+  // Check if a license number is already in use
+  boolean existsByLicenseNumber(String licenseNumber);
 }

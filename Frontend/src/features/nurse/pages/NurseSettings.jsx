@@ -167,11 +167,14 @@ export default function NurseSettings() {
       setSaveMessage('');
 
       await nurseService.put(`/profile`, {
-        nurseId: formData.id,
+        id: formData.id,
+        nurseId: formData.nurseId || formData.id,
         name: formData.name,
         phone: formData.phone,
         email: formData.email,
         wardNumber: formData.department,
+        profilePic: formData.profileImage,
+        imageUrl: formData.profileImage
       });
 
       // Update local profile context
@@ -180,7 +183,8 @@ export default function NurseSettings() {
         phone: formData.phone,
         email: formData.email,
         wardNumber: formData.department,
-        imageUrl: formData.profileImage
+        imageUrl: formData.profileImage,
+        profilePic: formData.profileImage
       });
 
       setSaveMessage('Profile updated successfully!');

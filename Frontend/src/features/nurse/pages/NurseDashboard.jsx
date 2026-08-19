@@ -13,6 +13,7 @@ import HeadNurseDashboard from "./HeadNurseDashboard";
 import NurseDressingDashboard from "./NurseDressingDashboard";
 import NurseOTDashboard from "./NurseOTDashboard";
 import NurseOutpatientDashboard from "./NurseOutpatientDashboard";
+import NurseIcuDashboard from "./NurseIcuDashboard";
 
 export default function NurseDashboard() {
   const navigate = useNavigate();
@@ -22,6 +23,7 @@ export default function NurseDashboard() {
   const isDressingNurse = assignmentType === 'DRESSING_NURSE';
   const isOTNurse = profile?.nurseCategory === 'OT_NURSE' || profile?.nurseType === 'OT_NURSE' || profile?.role === 'OT_NURSE';
   const isOutpatientNurse = assignmentType === 'OUTPATIENT_NURSE' || assignmentType === 'CONSULTATION_NURSE';
+  const isIcuNurse = assignmentType === 'ICU_NURSE' || profile?.nurseCategory === 'ICU_NURSE';
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -45,7 +47,7 @@ export default function NurseDashboard() {
   };
 
   useEffect(() => {
-    if (isHeadNurse || isDressingNurse) return;
+    if (isHeadNurse || isDressingNurse || isIcuNurse) return;
     
     const fetchDashboardData = async () => {
       try {
@@ -63,7 +65,7 @@ export default function NurseDashboard() {
     };
 
     fetchDashboardData();
-  }, [isHeadNurse, isDressingNurse, isOTNurse, profile]);
+  }, [isHeadNurse, isDressingNurse, isOTNurse, isIcuNurse, profile]);
 
   if (isHeadNurse) {
     return <HeadNurseDashboard />;
@@ -79,6 +81,10 @@ export default function NurseDashboard() {
 
   if (isOutpatientNurse) {
     return <NurseOutpatientDashboard />;
+  }
+
+  if (isIcuNurse) {
+    return <NurseIcuDashboard />;
   }
 
   const formatName = (name) => {

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 import {
@@ -295,7 +295,7 @@ export default function SupplierManagement() {
     }
 
     if (!form.name || !form.email || !finalCategory) {
-      toast.error("Please fill in Name, Email, and Categories Supplied.");
+      customSwal.error("Please fill in Name, Email, and Categories Supplied.");
       return;
     }
 
@@ -303,7 +303,7 @@ export default function SupplierManagement() {
       const valRes = validatePhoneNumber(form.phone);
       if (!valRes.valid) {
         setError(valRes.message);
-        toast.error(valRes.message);
+        customSwal.error(valRes.message);
         return;
       }
     }
@@ -311,16 +311,16 @@ export default function SupplierManagement() {
     try {
       if (editingSupplier) {
         await updateSupplier(editingSupplier.id, form);
-        toast.success(`Successfully updated supplier "${form.name}".`);
+        customSwal.success(`Successfully updated supplier "${form.name}".`);
       } else {
         await createSupplier(form);
-        toast.success(`Successfully added supplier "${form.name}".`);
+        customSwal.success(`Successfully added supplier "${form.name}".`);
       }
       setIsModalOpen(false);
       fetchSuppliers();
     } catch (err) {
       console.error("Failed to save supplier:", err);
-      toast.error("An error occurred while trying to save the supplier details.");
+      customSwal.error("An error occurred while trying to save the supplier details.");
     }
   };
 
@@ -337,12 +337,12 @@ export default function SupplierManagement() {
     try {
       if (supplier.id) {
         await deleteSupplier(supplier.id);
-        toast.success(`Supplier "${supplier.name}" removed successfully.`);
+        customSwal.success(`Supplier "${supplier.name}" removed successfully.`);
         fetchSuppliers();
       }
     } catch (err) {
       console.error("Failed to delete supplier:", err);
-      toast.error("Failed to remove the supplier from the server.");
+      customSwal.error("Failed to remove the supplier from the server.");
     }
   };
 
@@ -755,12 +755,12 @@ export default function SupplierManagement() {
 
     try {
       await approveSupplierRequest(req.id);
-      toast.success(`Supplier "${req.name}" is now active in the directory.`);
+      customSwal.success(`Supplier "${req.name}" is now active in the directory.`);
       fetchSuppliers();
       fetchSupplierRequests?.();
     } catch (e) {
       console.error("Failed to approve supplier:", e);
-      toast.error("Failed to approve supplier request.");
+      customSwal.error("Failed to approve supplier request.");
     }
   };
 
@@ -775,11 +775,11 @@ export default function SupplierManagement() {
 
     try {
       await rejectSupplierRequest(req.id);
-      toast.success(`Supplier request for "${req.name}" rejected.`);
+      customSwal.success(`Supplier request for "${req.name}" rejected.`);
       fetchSupplierRequests?.();
     } catch (e) {
       console.error("Failed to reject supplier request:", e);
-      toast.error("Failed to reject supplier request.");
+      customSwal.error("Failed to reject supplier request.");
     }
   };
 

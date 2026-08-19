@@ -26,7 +26,10 @@ import java.util.Optional;
 public class HeadNurseService {
 
     private static final java.time.ZoneId HOSPITAL_ZONE = java.time.ZoneId.of("Asia/Colombo");
-    private static final java.time.format.DateTimeFormatter TIME_FORMATTER = java.time.format.DateTimeFormatter.ofPattern("hh:mm a", java.util.Locale.ENGLISH);
+    private static final java.time.format.DateTimeFormatter TIME_FORMATTER = new java.time.format.DateTimeFormatterBuilder()
+            .parseCaseInsensitive()
+            .appendPattern("[hh:mm a][h:mm a][hh:mma][h:mma][HH:mm:ss][H:mm:ss][HH:mm][H:mm]")
+            .toFormatter(java.util.Locale.ENGLISH);
 
     LocalDate hospitalToday() {
         return LocalDate.now(HOSPITAL_ZONE);

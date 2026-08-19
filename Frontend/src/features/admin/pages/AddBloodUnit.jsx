@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import toast from "react-hot-toast";
+import customSwal from "../../../utils/customSwal.js";
 import { ArrowLeft, Save, X, Info, Droplet, Beaker, ClipboardList, Thermometer, Calendar, UserPlus, Plus } from "lucide-react";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { createBloodUnit, getBloodUnitById, updateBloodUnit, getAllDonors, getAllBloodUnits, registerDonor } from "../../../services/adminService";
@@ -392,10 +392,11 @@ export default function AddBloodUnit() {
       setErrors((prev) => ({ ...prev, donorId: null, donorName: null }));
 
       setShowRegisterDonorModal(false);
-      toast.success(`Donor ${createdDonor.name} (${createdDonor.donorId}) registered & selected!`);
+      customSwal.success(`Donor ${createdDonor.name} (${createdDonor.donorId}) registered & selected!`);
+      setShowNewDonorModal(false);
     } catch (err) {
-      console.error("Failed to register donor:", err);
-      toast.error('Failed to register donor.');
+      console.error(err);
+      customSwal.error('Failed to register donor.');
     } finally {
       setIsRegisteringDonor(false);
     }
@@ -429,7 +430,7 @@ export default function AddBloodUnit() {
           setTimeout(() => setInitialLoadDone(true), 50);
         } catch (err) {
           console.error(err);
-          toast.error("Failed to load blood unit details.");
+          customSwal.error("Failed to load blood unit details.");
           navigate("/admin/blood-bank");
         }
       };
@@ -658,11 +659,11 @@ export default function AddBloodUnit() {
         await createBloodUnit(bloodUnitPayload);
       }
 
-      toast.success(`Blood Unit ${form.unitId} (${form.bloodGroup}) ${isEdit ? 'updated' : 'registered'} successfully.`);
+      customSwal.success(`Blood Unit ${form.unitId} (${form.bloodGroup}) ${isEdit ? 'updated' : 'registered'} successfully.`);
       navigate("/admin/blood-bank");
     } catch (err) {
       console.error(err);
-      toast.error(isEdit ? 'Failed to update blood unit.' : 'Failed to register blood unit.');
+      customSwal.error(isEdit ? 'Failed to update blood unit.' : 'Failed to register blood unit.');
     } finally {
       setIsSaving(false);
     }

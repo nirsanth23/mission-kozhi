@@ -36,6 +36,10 @@ export async function login(username, password, remember) {
       return { ok: true, mfaRequired: true, username: data.username, codeExpiryMinutes: data.codeExpiryMinutes };
     }
 
+    if (data.requiresPasswordChange) {
+      return { ok: true, requiresPasswordChange: true, tempToken: data.tempToken, username: data.username };
+    }
+
     const session = {
       token: data.token,
       username: data.username,
@@ -70,6 +74,10 @@ export async function verifyMfa(username, code, rememberDevice, deviceLabel) {
       return { ok: false, message: data.message || "Invalid verification code" };
     }
 
+    if (data.requiresPasswordChange) {
+      return { ok: true, requiresPasswordChange: true, tempToken: data.tempToken, username: data.username };
+    }
+
     const session = {
       token: data.token,
       username: data.username,
@@ -91,6 +99,42 @@ export async function verifyMfa(username, code, rememberDevice, deviceLabel) {
   } catch (err) {
     console.error(err);
     return { ok: false, message: "Cannot connect to server. Please ensure the backend is running." };
+  }
+}
+
+export async function firstLoginChangePassword(tempToken, newPassword, rememberDevice = false, deviceLabel = "") {
+  try {
+    const res = await fetch(`${API_URL}/first-login-change-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tempToken, newPassword, rememberDevice, deviceLabel }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      return { ok: false, message: data.message || "Failed to update password." };
+    }
+
+    const session = {
+      token: data.token,
+      username: data.username,
+      role: data.role,
+      fullName: data.fullName,
+    };
+
+    localStorage.removeItem("hms_session");
+    sessionStorage.removeItem("hms_session");
+    localStorage.setItem("hms_session", JSON.stringify(session));
+
+    if (data.deviceToken) {
+      localStorage.setItem("hms_device_token", data.deviceToken);
+    }
+
+    return { ok: true, session };
+  } catch (err) {
+    console.error(err);
+    return { ok: false, message: "Cannot connect to server. Please try again." };
   }
 }
 
