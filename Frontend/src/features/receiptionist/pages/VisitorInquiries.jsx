@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 import { jsPDF } from "jspdf";
+import Pagination from "../../../utils/pagination.jsx";
 
 const DEPARTMENT_CONTACTS = [
   { name: "Clinical Department", phone: "+94 11 234 5678" },
@@ -55,7 +56,31 @@ export default function VisitorInquiries() {
   const [visitorHistory, setVisitorHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historySearch, setHistorySearch] = useState("");
+  const [historyCurrentPage, setHistoryCurrentPage] = useState(1);
+  const [historyRowsPerPage, setHistoryRowsPerPage] = useState(10);
   const [showAllDepartments, setShowAllDepartments] = useState(false);
+
+  useEffect(() => {
+    setHistoryCurrentPage(1);
+  }, [historySearch]);
+
+  const filteredVisitorHistory = React.useMemo(() => {
+    return visitorHistory.filter(v =>
+      !historySearch ||
+      v.visitorFullName?.toLowerCase().includes(historySearch.toLowerCase()) ||
+      v.personOrDepartmentToMeet?.toLowerCase().includes(historySearch.toLowerCase()) ||
+      v.patientId?.toLowerCase().includes(historySearch.toLowerCase()) ||
+      v.patientName?.toLowerCase().includes(historySearch.toLowerCase()) ||
+      v.contactNumber?.includes(historySearch) ||
+      v.idNumber?.includes(historySearch)
+    );
+  }, [visitorHistory, historySearch]);
+
+  const totalHistoryPages = Math.ceil(filteredVisitorHistory.length / historyRowsPerPage) || 1;
+  const paginatedVisitorHistory = React.useMemo(() => {
+    const start = (historyCurrentPage - 1) * historyRowsPerPage;
+    return filteredVisitorHistory.slice(start, start + historyRowsPerPage);
+  }, [filteredVisitorHistory, historyCurrentPage, historyRowsPerPage]);
 
   useEffect(() => {
     const fetchPatients = async () => {
@@ -897,50 +922,52 @@ export default function VisitorInquiries() {
                     </div>
                   </td>
                 </tr>
-              ) : (() => {
-                const filtered = visitorHistory.filter(v =>
-                  !historySearch ||
-                  v.visitorFullName?.toLowerCase().includes(historySearch.toLowerCase()) ||
-                  v.personOrDepartmentToMeet?.toLowerCase().includes(historySearch.toLowerCase()) ||
-                  v.patientId?.toLowerCase().includes(historySearch.toLowerCase()) ||
-                  v.patientName?.toLowerCase().includes(historySearch.toLowerCase()) ||
-                  v.contactNumber?.includes(historySearch) ||
-                  v.idNumber?.includes(historySearch)
-                );
-                return filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="vh-empty-cell">
-                      <div className="vh-empty-state">
-                        <FileText size={36} className="vh-empty-icon" />
-                        <p className="vh-empty-title">No visitor records found</p>
-                        <p className="vh-empty-sub">Saved inquiries will appear here</p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((v, i) => {
-                    const dt = v.createdAt ? new Date(v.createdAt) : (v.scheduledTime ? new Date(v.scheduledTime) : null);
-                    const dateTimeStr = dt
-                      ? dt.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })
-                      : "—";
-                    return (
-                      <tr key={v.id || i} className="vh-tr">
-                        <td className="vh-td"><span className="vh-name-text">{v.visitorFullName || "—"}</span></td>
-                        <td className="vh-td vh-td-contact">{v.idNumber || "—"}</td>
-                        <td className="vh-td vh-td-contact">{v.contactNumber || "—"}</td>
-                        <td className="vh-td vh-td-center">{v.patientId || "—"}</td>
-                        <td className="vh-td vh-td-person">{v.patientName || v.personOrDepartmentToMeet || "—"}</td>
-                        <td className="vh-td vh-td-center">{v.wardNo || "—"}</td>
-                        <td className="vh-td vh-td-center">{v.bedNo || "—"}</td>
-                        <td className="vh-td" style={{whiteSpace: "nowrap", fontSize: 11}}>{dateTimeStr}</td>
-                      </tr>
-                    );
-                  })
-                );
-              })()}
+              ) : paginatedVisitorHistory.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="vh-empty-cell">
+                    <div className="vh-empty-state">
+                      <FileText size={36} className="vh-empty-icon" />
+                      <p className="vh-empty-title">No visitor records found</p>
+                      <p className="vh-empty-sub">Saved inquiries will appear here</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                paginatedVisitorHistory.map((v, i) => {
+                  const dt = v.createdAt ? new Date(v.createdAt) : (v.scheduledTime ? new Date(v.scheduledTime) : null);
+                  const dateTimeStr = dt
+                    ? dt.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })
+                    : "—";
+                  return (
+                    <tr key={v.id || i} className="vh-tr">
+                      <td className="vh-td"><span className="vh-name-text">{v.visitorFullName || "—"}</span></td>
+                      <td className="vh-td vh-td-contact">{v.idNumber || "—"}</td>
+                      <td className="vh-td vh-td-contact">{v.contactNumber || "—"}</td>
+                      <td className="vh-td vh-td-center">{v.patientId || "—"}</td>
+                      <td className="vh-td vh-td-person">{v.patientName || v.personOrDepartmentToMeet || "—"}</td>
+                      <td className="vh-td vh-td-center">{v.wardNo || "—"}</td>
+                      <td className="vh-td vh-td-center">{v.bedNo || "—"}</td>
+                      <td className="vh-td" style={{whiteSpace: "nowrap", fontSize: 11}}>{dateTimeStr}</td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
+
+        {/* Visitor History Pagination */}
+        <Pagination
+          currentPage={historyCurrentPage}
+          totalPages={totalHistoryPages}
+          totalItems={filteredVisitorHistory.length}
+          rowsPerPage={historyRowsPerPage}
+          onPageChange={(p) => setHistoryCurrentPage(p)}
+          onRowsPerPageChange={(size) => { setHistoryRowsPerPage(size); setHistoryCurrentPage(1); }}
+          rowsPerPageOptions={[5, 10, 20, 50]}
+          itemLabel="VISITORS"
+          className="rounded-b-2xl border-t border-slate-100"
+        />
       </div>
 
       {/* ───── Styles ───── */}

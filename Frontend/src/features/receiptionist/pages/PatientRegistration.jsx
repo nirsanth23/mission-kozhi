@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { 
   getAuthHeaders 
 } from "../services/receptionistService";
+import Pagination from "../../../utils/pagination.jsx";
 import { 
   Activity, 
   CheckCircle, 
@@ -2115,56 +2116,18 @@ export default function PatientRegistration() {
               </table>
             </div>
 
-            {/* Pagination Footer matching Pharmacy Inventory */}
-            {filteredRegisteredPatients.length > 0 && (
-              <div className="px-4 py-2.5 flex flex-col sm:flex-row justify-between items-center bg-slate-50/50 gap-4 border border-slate-200 rounded-xl shrink-0">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  SHOWING {(regCurrentPage - 1) * regRowsPerPage + 1} TO {Math.min(regCurrentPage * regRowsPerPage, filteredRegisteredPatients.length)} OF {filteredRegisteredPatients.length} ITEMS
-                </span>
-                <div className="flex items-center gap-6">
-                  <div className="flex items-center gap-1">
-                    <button 
-                      disabled={regCurrentPage === 1} 
-                      onClick={() => setRegCurrentPage((p) => Math.max(p - 1, 1))} 
-                      className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm hover:bg-slate-50 transition cursor-pointer"
-                    >
-                      <ChevronLeft size={14} />
-                    </button>
-                    {Array.from({ length: totalRegPages }, (_, i) => i + 1).map((page) => (
-                      <button 
-                        key={page} 
-                        onClick={() => setRegCurrentPage(page)} 
-                        className={`h-7 w-7 flex items-center justify-center font-bold text-xs rounded transition-all cursor-pointer ${
-                          regCurrentPage === page ? "bg-[#061E8A] text-white shadow-sm" : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 shadow-sm"
-                        }`}
-                      >
-                        {page}
-                      </button>
-                    ))}
-                    <button 
-                      disabled={regCurrentPage === totalRegPages} 
-                      onClick={() => setRegCurrentPage((p) => Math.min(p + 1, totalRegPages))} 
-                      className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm hover:bg-slate-50 transition cursor-pointer"
-                    >
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                    <span>ROWS:</span>
-                    <select 
-                      value={regRowsPerPage} 
-                      onChange={(e) => { setRegRowsPerPage(Number(e.target.value)); setRegCurrentPage(1); }} 
-                      className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm cursor-pointer"
-                    >
-                      <option value={5}>5</option>
-                      <option value={10}>10</option>
-                      <option value={20}>20</option>
-                      <option value={50}>50</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-            )}
+            {/* Pagination Footer matching standard */}
+            <Pagination
+              currentPage={regCurrentPage}
+              totalPages={totalRegPages}
+              totalItems={filteredRegisteredPatients.length}
+              rowsPerPage={regRowsPerPage}
+              onPageChange={(p) => setRegCurrentPage(p)}
+              onRowsPerPageChange={(size) => { setRegRowsPerPage(size); setRegCurrentPage(1); }}
+              rowsPerPageOptions={[5, 10, 20, 50]}
+              itemLabel="PATIENTS"
+              className="rounded-xl border border-slate-200 shrink-0"
+            />
           </div>
         </div>
       )}

@@ -11,6 +11,7 @@ import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "sweetalert2";
+import Pagination from "../../../utils/pagination.jsx";
 
 const STATUS_STYLES = {
   "Scheduled": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", border: "border-[#FED7AA]", dot: "bg-[#FB923C]", label: "SCHEDULED", pillBg: "bg-[#F97316]/10", pillText: "text-[#C2410C]" },
@@ -201,7 +202,7 @@ export default function AppointmentManagement() {
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const filterDropdownRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const [dashboard, setDashboard] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -213,6 +214,8 @@ export default function AppointmentManagement() {
   const [opdListModalOpen, setOpdListModalOpen] = useState(false);
   const [opdAppointmentsList, setOpdAppointmentsList] = useState([]);
   const [opdSearchQuery, setOpdSearchQuery] = useState("");
+  const [opdCurrentPage, setOpdCurrentPage] = useState(1);
+  const [opdRowsPerPage, setOpdRowsPerPage] = useState(10);
   const [patientsList, setPatientsList] = useState([]);
   const [doctorsList, setDoctorsList] = useState([]);
 
@@ -987,6 +990,12 @@ export default function AppointmentManagement() {
     });
   }, [opdAppointmentsList, opdSearchQuery]);
 
+  const totalOpdPages = Math.ceil(filteredOpdAppointments.length / opdRowsPerPage) || 1;
+  const paginatedOpdAppointments = useMemo(() => {
+    const start = (opdCurrentPage - 1) * opdRowsPerPage;
+    return filteredOpdAppointments.slice(start, start + opdRowsPerPage);
+  }, [filteredOpdAppointments, opdCurrentPage, opdRowsPerPage]);
+
   const formatDisplayDate = (dateStr) => {
     if (!dateStr) return "";
     const d = new Date(dateStr.replace(/-/g, "/"));
@@ -1520,44 +1529,16 @@ export default function AppointmentManagement() {
             </table>
 
             {/* Pagination */}
-            {filteredAppointments.length > 0 && (
-              <div className="px-6 py-4 border-t border-[#F1F5F9] bg-[#F8FAFC] flex items-center justify-between">
-                <span className="text-[12px] text-[#64748B]">
-                  Showing <span className="font-bold text-[#0F172A]">{(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, filteredAppointments.length)}</span> of {filteredAppointments.length} entries
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] flex items-center justify-center text-[#64748B] hover:bg-white disabled:opacity-40 transition"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  {Array.from({ length: Math.min(totalPages, 5) }).map((_, i) => {
-                    const page = i + 1;
-                    return (
-                      <button
-                        key={page}
-                        onClick={() => setCurrentPage(page)}
-                        className={`w-8 h-8 rounded-lg border text-[12px] font-semibold transition ${currentPage === page
-                            ? "bg-[#061E8A] text-white border-[#061E8A]"
-                            : "bg-white border-[#E2E8F0] text-[#64748B] hover:bg-gray-50"
-                          }`}
-                      >
-                        {page}
-                      </button>
-                    );
-                  })}
-                  <button
-                    onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] flex items-center justify-center text-[#64748B] hover:bg-white disabled:opacity-40 transition"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              </div>
-            )}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredAppointments.length}
+              rowsPerPage={itemsPerPage}
+              onPageChange={(p) => setCurrentPage(p)}
+              onRowsPerPageChange={(size) => { setItemsPerPage(size); setCurrentPage(1); }}
+              rowsPerPageOptions={[5, 10, 20, 50]}
+              itemLabel="APPOINTMENTS"
+            />
           </div>
         </div>
       </div>
@@ -1614,14 +1595,14 @@ export default function AppointmentManagement() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
-                  {filteredOpdAppointments.length === 0 ? (
+                  {paginatedOpdAppointments.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-slate-400 font-medium">
                         No matching OPD appointments found.
                       </td>
                     </tr>
                   ) : (
-                    filteredOpdAppointments.map((item, idx) => {
+                    paginatedOpdAppointments.map((item, idx) => {
                       const pId = item.patientId || item.patient?.patientId || `HMS-PAT-${item.id || idx+1}`;
                       const pName = item.patientName || item.patient?.name || "Patient";
                       const dName = item.doctorName ? (item.doctorName.startsWith("Dr.") ? item.doctorName : `Dr. ${item.doctorName}`) : "—";
@@ -1656,6 +1637,19 @@ export default function AppointmentManagement() {
                 </tbody>
               </table>
             </div>
+
+            {/* OPD Modal Pagination */}
+            <Pagination
+              currentPage={opdCurrentPage}
+              totalPages={totalOpdPages}
+              totalItems={filteredOpdAppointments.length}
+              rowsPerPage={opdRowsPerPage}
+              onPageChange={(p) => setOpdCurrentPage(p)}
+              onRowsPerPageChange={(size) => { setOpdRowsPerPage(size); setOpdCurrentPage(1); }}
+              rowsPerPageOptions={[5, 10, 20, 50]}
+              itemLabel="OPD APPOINTMENTS"
+              className="rounded-xl border border-slate-200 mb-2"
+            />
 
             {/* Modal Footer */}
             <div className="flex items-center justify-end pt-3 border-t border-slate-100 shrink-0">
