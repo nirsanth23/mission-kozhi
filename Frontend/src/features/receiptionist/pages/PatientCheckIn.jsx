@@ -1084,9 +1084,6 @@ export default function PatientCheckIn() {
           <div className="ci-card">
             <div className="ci-arrivals-header">
               <h2 className="ci-card-title" style={{ margin: 0 }}>Today's Arrivals</h2>
-              <button className="ci-view-all-btn" onClick={fetchToday}>
-                View all arrivals
-              </button>
             </div>
 
             <div className="ci-table-wrap">

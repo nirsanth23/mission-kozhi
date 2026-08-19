@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import customSwal from "../../../utils/customSwal.js";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 import { Pagination } from "../../../utils/pagination.jsx";
+import { createReceptionistNotification } from "../../receiptionist/services/receptionistNotificationService.js";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DOCTOR_DUTY_FEE_API_BASE_URL = `${API_HOST}/api/admin/doctor-duty-fee`;
@@ -775,6 +776,21 @@ export default function DoctorDutyFee() {
 
     await upsertDoctorConfig(normalizedFees, nextSchedule);
     customSwal.success("Time slot removed successfully");
+
+    // Send notification to Receptionist
+    try {
+      const dayName = schedule[dayIndex]?.day || "Day";
+      const docName = selectedDoctor?.name || "Doctor";
+      createReceptionistNotification({
+        title: `Doctor Slot Removed: Dr. ${docName}`,
+        message: `Dr. ${docName} (${selectedDoctor?.specialization || "General"}) - ${dayName} consultation duty slot was removed.`,
+        type: "DOCTOR_SCHEDULE",
+        link: "/receptionist/doctor-schedule"
+      });
+      window.dispatchEvent(new Event("receptionist_notifications_updated"));
+    } catch (err) {
+      console.warn("Failed to notify receptionist on slot removal", err);
+    }
   };
 
   const isPastSlot = (dateInput, timeStr = null) => {
@@ -1004,7 +1020,50 @@ export default function DoctorDutyFee() {
     setSchedule(nextSchedule);
     try {
       await upsertDoctorConfig(savedFees, nextSchedule);
-    } catch (e) {}
+
+      // Send notification to Receptionist with detailed change tracking
+      const dayName = schedule[dayIndex]?.day || "Day";
+      const docName = selectedDoctor?.name || "Doctor";
+      const spec = selectedDoctor?.specialization || "General";
+      const oldSlot = slotIndex !== undefined ? currentDaySlots[slotIndex] : null;
+      const oldTimeStr = oldSlot ? `${oldSlot.from} - ${oldSlot.to}` : "";
+      const newTimeStr = `${fromStr} - ${toStr}`;
+      const oldSlotsNum = oldSlot ? Number(oldSlot.maxSlots || 10) : null;
+      const newSlotsNum = mSlots;
+
+      const isTimeChanged = oldSlot && (oldSlot.from !== fromStr || oldSlot.to !== toStr);
+      const isSlotsChanged = oldSlot && (oldSlotsNum !== newSlotsNum);
+
+      let notifTitle = "";
+      let notifMsg = "";
+
+      if (isTimeChanged && isSlotsChanged) {
+        notifTitle = `Doctor Schedule Time & Slots Updated: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} shift time changed from ${oldTimeStr} to ${newTimeStr}, and slots changed from ${oldSlotsNum} to ${newSlotsNum}.`;
+      } else if (isTimeChanged) {
+        notifTitle = `Doctor Schedule Time Updated: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} shift time changed from ${oldTimeStr} to ${newTimeStr} (${newSlotsNum} slots).`;
+      } else if (isSlotsChanged) {
+        notifTitle = `Doctor Schedule Slots Updated: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} shift slots changed from ${oldSlotsNum} to ${newSlotsNum} (${newTimeStr}).`;
+      } else if (!oldSlot) {
+        notifTitle = `Doctor Schedule Added: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} consultation duty slot added for ${newTimeStr} (${newSlotsNum} slots).`;
+      } else {
+        notifTitle = `Doctor Schedule Updated: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} consultation duty slot set to ${newTimeStr} (${newSlotsNum} slots).`;
+      }
+
+      createReceptionistNotification({
+        title: notifTitle,
+        message: notifMsg,
+        type: "DOCTOR_SCHEDULE",
+        link: "/receptionist/doctor-schedule"
+      });
+      window.dispatchEvent(new Event("receptionist_notifications_updated"));
+    } catch (e) {
+      console.warn("Failed to notify receptionist on slot save", e);
+    }
 
     setAddSlotModal(null);
     setNewSlotFrom("");
