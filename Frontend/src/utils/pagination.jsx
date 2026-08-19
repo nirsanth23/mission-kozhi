@@ -29,48 +29,6 @@ export const generatePagination = (currentPage, totalPages) => {
 };
 
 /**
- * Reusable Table Pagination Component matching the Hospital Management System standard design.
- * 
- * Props:
- * - currentPage (number): Currently active page (1-based)
- * - totalPages (number): Total number of pages
- * - totalItems (number): Total number of items across all pages
- * - rowsPerPage (number): Items per page (e.g., 5, 10, 20, 50)
- * - onPageChange (function): Callback when page changes (newPage) => void
- * - onRowsPerPageChange (function): Callback when rowsPerPage changes (newRowsPerPage) => void
- * - rowsPerPageOptions (array): Options for rows per page dropdown, defaults to [5, 10, 20, 50]
- * - itemLabel (string): Singular/plural label, defaults to "ITEMS"
- * - className (string): Extra container CSS classes
- * - showRowsPerPage (boolean): Whether to display rows per page dropdown, defaults to true
- */
-export default function Pagination({
-  currentPage = 1,
-  totalPages = 1,
-  totalItems = 0,
-  rowsPerPage = 10,
-  onPageChange,
-  onRowsPerPageChange,
-  rowsPerPageOptions = [5, 10, 20, 50],
-  itemLabel = "ITEMS",
-  className = "",
-  showRowsPerPage = true,
-}) {
-  if (!totalItems || totalItems <= 0) return null;
-
-  const safeCurrentPage = Math.max(1, Math.min(currentPage, totalPages || 1));
-  const pages = generatePagination(safeCurrentPage, totalPages || 1);
-
-  const startItem = (safeCurrentPage - 1) * rowsPerPage + 1;
-  const endItem = Math.min(safeCurrentPage * rowsPerPage, totalItems);
-
-  const handlePageClick = (page) => {
-    if (page === "..." || page === safeCurrentPage) return;
-    if (onPageChange) onPageChange(page);
-  };
-
-  const handlePrev = () => {
-    if (safeCurrentPage > 1 && onPageChange) {
-      onPageChange(safeCurrentPage - 1);
  * Standard page size options for tables across portals.
  */
 export const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
@@ -93,8 +51,8 @@ export const paginateData = (data = [], currentPage = 1, itemsPerPage = 10) => {
  * Custom React hook to manage pagination state effortlessly across portals.
  *
  * @param {Array} data - The dataset to paginate
- * @param {number} initialItemsPerPage - Default rows per page (default: 10)
- * @param {number} initialPage - Default starting page (default: 1)
+ * @param {number} initialParam1 - Default rows per page (default: 10)
+ * @param {number} initialParam2 - Default starting page (default: 1)
  */
 export const usePagination = (data = [], initialParam1 = 10, initialParam2 = 1) => {
   let initialItemsPerPage = 10;
@@ -159,46 +117,51 @@ export const usePagination = (data = [], initialParam1 = 10, initialParam2 = 1) 
 };
 
 /**
- * Universal, reusable Pagination component with "Rows per page" selector.
- *
- * @param {Object} props
- * @param {number} props.currentPage - Current active page
- * @param {number} props.totalPages - Total number of pages
- * @param {number} [props.totalItems] - Total count of items
- * @param {number} props.itemsPerPage - Current rows per page
- * @param {Function} props.onPageChange - Callback when page changes (newPage) => void
- * @param {Function} [props.onItemsPerPageChange] - Callback when rows-per-page changes (newSize) => void
- * @param {number[]} [props.pageSizeOptions] - Array of options for rows per page (default: [5, 10, 20, 50])
- * @param {string} [props.itemName] - Label for items (e.g. "patients", "rows", "records")
- * @param {boolean} [props.showRowsPerPage] - Whether to show the rows-per-page selector (default: true)
- * @param {string} [props.className] - Additional wrapper CSS classes
+ * Universal, reusable Pagination component supporting both Receptionist and universal design tokens.
  */
-export const Pagination = ({
+export function Pagination({
   currentPage = 1,
   totalPages = 1,
-  totalItems,
-  itemsPerPage = 10,
+  totalItems = 0,
+  rowsPerPage,
+  itemsPerPage,
   onPageChange,
+  onRowsPerPageChange,
   onItemsPerPageChange,
-  pageSizeOptions = [5, 10, 20, 50],
-  itemName = 'entries',
+  rowsPerPageOptions,
+  pageSizeOptions,
+  itemLabel,
+  itemName,
   showRowsPerPage = true,
   className = '',
-}) => {
-  const safeTotalPages = Math.max(1, totalPages);
-  const pages = generatePagination(currentPage, safeTotalPages);
+}) {
+  if (!totalItems || totalItems <= 0) return null;
 
-  const startItem = totalItems !== undefined && totalItems > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0;
-  const endItem = totalItems !== undefined ? Math.min(currentPage * itemsPerPage, totalItems) : 0;
+  const currentRowsPerPage = rowsPerPage || itemsPerPage || 10;
+  const handleRowsChange = onRowsPerPageChange || onItemsPerPageChange;
+  const options = rowsPerPageOptions || pageSizeOptions || [5, 10, 20, 50];
+  const label = itemLabel || (itemName ? itemName.toUpperCase() : "ITEMS");
+
+  const safeTotalPages = Math.max(1, totalPages);
+  const safeCurrentPage = Math.max(1, Math.min(currentPage, safeTotalPages));
+  const pages = generatePagination(safeCurrentPage, safeTotalPages);
+
+  const startItem = (safeCurrentPage - 1) * currentRowsPerPage + 1;
+  const endItem = Math.min(safeCurrentPage * currentRowsPerPage, totalItems);
+
+  const handlePageClick = (page) => {
+    if (page === "..." || page === safeCurrentPage) return;
+    if (onPageChange) onPageChange(page);
+  };
 
   const handlePrev = () => {
-    if (currentPage > 1 && onPageChange) {
-      onPageChange(currentPage - 1);
+    if (safeCurrentPage > 1 && onPageChange) {
+      onPageChange(safeCurrentPage - 1);
     }
   };
 
   const handleNext = () => {
-    if (safeCurrentPage < totalPages && onPageChange) {
+    if (safeCurrentPage < safeTotalPages && onPageChange) {
       onPageChange(safeCurrentPage + 1);
     }
   };
@@ -209,7 +172,7 @@ export const Pagination = ({
     >
       {/* Left: Showing Range Info */}
       <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-        SHOWING {startItem} TO {endItem} OF {totalItems} {itemLabel}
+        SHOWING {startItem} TO {endItem} OF {totalItems} {label}
       </span>
 
       {/* Right: Controls */}
@@ -260,7 +223,7 @@ export const Pagination = ({
           {/* Next Button */}
           <button
             type="button"
-            disabled={safeCurrentPage === totalPages}
+            disabled={safeCurrentPage === safeTotalPages}
             onClick={handleNext}
             className="p-1.5 border border-slate-200 bg-white rounded disabled:opacity-40 disabled:cursor-not-allowed shadow-sm hover:bg-slate-50 transition cursor-pointer text-slate-600 flex items-center justify-center"
             title="Next Page"
@@ -270,18 +233,18 @@ export const Pagination = ({
         </div>
 
         {/* Rows Per Page Dropdown */}
-        {showRowsPerPage && onRowsPerPageChange && (
+        {showRowsPerPage && handleRowsChange && (
           <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
             <span>ROWS:</span>
             <select
-              value={rowsPerPage}
+              value={currentRowsPerPage}
               onChange={(e) => {
                 const newSize = Number(e.target.value);
-                onRowsPerPageChange(newSize);
+                handleRowsChange(newSize);
               }}
               className="bg-white border border-slate-200 rounded px-1.5 py-1 outline-none text-slate-700 shadow-sm cursor-pointer text-xs font-semibold"
             >
-              {rowsPerPageOptions.map((opt) => (
+              {options.map((opt) => (
                 <option key={opt} value={opt}>
                   {opt}
                 </option>
@@ -293,64 +256,5 @@ export const Pagination = ({
     </div>
   );
 }
-
-export { Pagination };
-
-      {/* Right: Page Navigation Buttons */}
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={handlePrev}
-          disabled={currentPage <= 1}
-          aria-label="Previous Page"
-          className="w-7 h-7 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors outline-none cursor-pointer bg-white"
-        >
-          <ChevronLeft size={16} />
-        </button>
-
-        {pages.map((page, idx) => {
-          if (page === '...') {
-            return (
-              <span
-                key={`dots-${idx}`}
-                className="w-7 h-7 flex items-center justify-center text-gray-400 text-[12px] font-bold"
-              >
-                ...
-              </span>
-            );
-          }
-
-          const isActive = currentPage === page;
-
-          return (
-            <button
-              type="button"
-              key={`page-${page}`}
-              onClick={() => onPageChange && onPageChange(page)}
-              className={`w-7 h-7 rounded-lg text-[12px] font-bold transition-all outline-none cursor-pointer flex items-center justify-center
-                ${
-                  isActive
-                    ? 'bg-white border-2 border-[#061E8A] text-[#061E8A] shadow-xs'
-                    : 'border border-gray-200 text-gray-600 hover:bg-gray-50 bg-white'
-                }`}
-            >
-              {page}
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={handleNext}
-          disabled={currentPage >= safeTotalPages}
-          aria-label="Next Page"
-          className="w-7 h-7 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors outline-none cursor-pointer bg-white"
-        >
-          <ChevronRight size={16} />
-        </button>
-      </div>
-    </div>
-  );
-};
 
 export default Pagination;
