@@ -218,8 +218,12 @@ public class LabPortalController {
             if (path.startsWith("signatures/")) {
                 filePath = Paths.get(baseUploadDir).resolve(path);
             } else {
-                // Files are stored in uploads/lab/ directory
-                filePath = Paths.get(baseUploadDir).resolve("lab").resolve(path);
+                // Try lab-reports first (for generated PDFs)
+                filePath = Paths.get(baseUploadDir).resolve("lab-reports").resolve(path);
+                if (!java.nio.file.Files.exists(filePath)) {
+                    // Fallback to lab directory (for uploaded files)
+                    filePath = Paths.get(baseUploadDir).resolve("lab").resolve(path);
+                }
             }
             Resource resource = new UrlResource(filePath.toUri());
 

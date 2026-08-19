@@ -3,7 +3,7 @@ import { Search, Filter, Loader2, ArrowRight, Beaker, CheckCircle2, ClipboardLis
 import { useNavigate, Link } from 'react-router-dom';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import Swal from 'sweetalert2';
-import { getLabRequests, takeTest } from '../services/labService';
+import { getLabRequests, takeTest, getLabProfile } from '../services/labService';
 
 const LabTests = () => {
   const navigate = useNavigate();
@@ -17,6 +17,7 @@ const LabTests = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [profile, setProfile] = useState(null);
   const PAGE_SIZE = 15;
 
   const fetchTests = async () => {
@@ -41,7 +42,16 @@ const LabTests = () => {
   };
 
   useEffect(() => {
-    fetchTests();
+    const fetchProfileAndTests = async () => {
+      try {
+        const prof = await getLabProfile();
+        setProfile(prof);
+      } catch (err) {
+        console.error("Failed to load profile:", err);
+      }
+      fetchTests();
+    };
+    fetchProfileAndTests();
     const interval = setInterval(() => {
       fetchTests();
     }, 10000);
@@ -512,7 +522,7 @@ const LabTests = () => {
                               <span className="text-emerald-600 font-bold text-xs px-2 py-1 bg-emerald-50 rounded uppercase tracking-widest">Available</span>
                             ) : (
                               <span className="text-blue-500 text-[11px] font-bold">
-                                Locked: {test.assignedToName?.split(' ')[0] || "Self"}
+                                Locked: {profile && (test.assignedTo === profile.labTechId || test.assignedTo === profile.emailAddress) ? "You" : (test.assignedToName?.split(' ')[0] || "Other Person")}
                               </span>
                             )}
                           </div>
@@ -537,7 +547,7 @@ const LabTests = () => {
                                 onClick={() => navigate(`/lab/requests/${test.itemId}`)}
                                 className="text-gray-400 text-[11px] font-bold border border-gray-100 px-4 py-2 rounded-xl hover:bg-gray-50 transition flex items-center gap-1.5"
                               >
-                                Manage <ArrowRight size={14} />
+                                {profile && (test.assignedTo === profile.labTechId || test.assignedTo === profile.emailAddress) ? "Manage" : "View"} <ArrowRight size={14} />
                               </button>
                             )}
                           </div>

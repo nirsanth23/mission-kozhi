@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Loader2, PlayCircle, MonitorStop, RefreshCcw, Cpu, FileText } from 'lucide-react';
 import Swal from 'sweetalert2';
-import { getLabRequests, sendToMachine } from '../services/labService';
+import { getLabRequests, sendToMachine, getLabProfile } from '../services/labService';
 
 function TestProcessing() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -15,11 +15,18 @@ function TestProcessing() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [collected, processing] = await Promise.all([
+      const [collected, processing, profile] = await Promise.all([
         getLabRequests('SAMPLE_COLLECTED'),
-        getLabRequests('PROCESSING')
+        getLabRequests('PROCESSING'),
+        getLabProfile().catch(() => null)
       ]);
-      setActiveTests([...collected, ...processing]);
+      const combined = [...collected, ...processing];
+      if (profile) {
+        const filtered = combined.filter(t => t.assignedTo === profile.labTechId || t.assignedTo === profile.emailAddress);
+        setActiveTests(filtered);
+      } else {
+        setActiveTests(combined);
+      }
     } catch (error) {
       console.error("Error fetching processing tests:", error);
     } finally {
