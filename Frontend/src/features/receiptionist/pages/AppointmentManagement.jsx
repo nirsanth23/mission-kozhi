@@ -10,7 +10,7 @@ import { getAuthHeaders } from "../services/receptionistService";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 import Pagination from "../../../utils/pagination.jsx";
 
 const STATUS_STYLES = {
@@ -485,30 +485,6 @@ export default function AppointmentManagement() {
         body: JSON.stringify(payload)
       });
 
-      // Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
-      const billingPayload = {
-        patientName: opdForm.patientName,
-        doctorName: "OPD",
-        appointmentId: opdForm.patientId || "OPD-" + opdForm.appointmentNo,
-        date: todayStr,
-        amount: parseFloat(opdForm.totalAmount) || 2000.00,
-        method: opdForm.paymentMethod || "Cash",
-        status: opdForm.paymentStatus || "Paid"
-      };
-
-      try {
-        await fetch("/api/receptionist/consultation-billing", {
-          method: "POST",
-          headers: {
-            ...getAuthHeaders(),
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(billingPayload)
-        });
-      } catch (bErr) {
-        console.error("Error saving consultation billing transaction for OPD:", bErr);
-      }
-
       if (res.ok) {
         const newRecord = await res.json();
         setOpdAppointmentsList(prev => [newRecord, ...prev]);
@@ -517,9 +493,33 @@ export default function AppointmentManagement() {
         setOpdRoomModalOpen(false);
         fetchDashboard();
 
+        // Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
+        const billingPayload = {
+          patientName: opdForm.patientName,
+          doctorName: "OPD",
+          appointmentId: newRecord.appointmentId || opdForm.patientId || "OPD-" + opdForm.appointmentNo,
+          date: todayStr,
+          amount: parseFloat(opdForm.totalAmount) || 2000.00,
+          method: opdForm.paymentMethod || "Cash",
+          status: opdForm.paymentStatus || "Paid"
+        };
+
+        try {
+          await fetch("/api/receptionist/consultation-billing", {
+            method: "POST",
+            headers: {
+              ...getAuthHeaders(),
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(billingPayload)
+          });
+        } catch (bErr) {
+          console.error("Error saving consultation billing transaction for OPD:", bErr);
+        }
+
         Swal.fire({
           title: "OPD Room Assigned & Appointment Saved!",
-          text: `OPD Appointment #${opdForm.appointmentNo} assigned to ${assignedRoom} for ${opdForm.patientName}.`,
+          text: `OPD Appointment #${opdForm.appointmentNo} (${newRecord.appointmentId || ""}) assigned to ${assignedRoom} for ${opdForm.patientName}.`,
           icon: "success",
           timer: 2500,
           showConfirmButton: false
@@ -1276,19 +1276,19 @@ export default function AppointmentManagement() {
 
           {/* All Appointments Table */}
           <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-[#F1F5F9] flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="p-6 border-b border-[#F1F5F9] relative flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               {/* Left: Title & Count */}
               <div className="flex items-center gap-3">
                 <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
-                  {appointmentTypeTab === "Consultation" ? "All Appointments" : "OPD Appointments"}
+                  {appointmentTypeTab === "Consultation" ? "Consultation Appointments" : "OPD Appointments"}
                 </h2>
                 <span className="px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#061E8A]/10 text-[#061E8A]">
                   {appointmentTypeTab === "Consultation" ? filteredAppointments.length : mainFilteredOpdAppointments.length}
                 </span>
               </div>
 
-              {/* Middle: Consultation / OPD Tabs */}
-              <div className="flex bg-gray-100 rounded-[8px] p-1 border border-[#C5C5D4] w-max">
+              {/* Middle: Consultation / OPD Tabs (Fixed in Center) */}
+              <div className="md:absolute md:left-1/2 md:-translate-x-1/2 flex bg-gray-100 rounded-[8px] p-1 border border-[#C5C5D4] w-max">
                 <button
                   type="button"
                   onClick={() => {
@@ -1621,6 +1621,7 @@ export default function AppointmentManagement() {
                 <thead>
                   <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
                     <th className="px-6 py-3">Appt. No</th>
+                    <th className="px-6 py-3">Appt. ID</th>
                     <th className="px-6 py-3">Patient Name</th>
                     <th className="px-6 py-3">Patient ID</th>
                     <th className="px-6 py-3">Date</th>
@@ -1630,7 +1631,7 @@ export default function AppointmentManagement() {
                 <tbody className="divide-y divide-[#F1F5F9]">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={5} className="px-6 py-16 text-center">
+                      <td colSpan={6} className="px-6 py-16 text-center">
                         <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-[#061E8A] border-t-transparent" />
                         <p className="mt-2 text-xs text-gray-400 font-medium">Loading OPD appointments...</p>
                       </td>
@@ -1638,6 +1639,7 @@ export default function AppointmentManagement() {
                   ) : mainPagedOpdAppointments.length > 0 ? mainPagedOpdAppointments.map((item, index) => {
                     const rawNo = item.appointmentNo || `${index + 1}`;
                     const appNo = String(rawNo).startsWith("#") ? rawNo : `#${rawNo}`;
+                    const apptId = item.appointmentId || (item.id ? `API${item.id}` : `API${index + 1}`);
                     const pName = item.patientName || item.patient?.name || "Patient";
                     const pId = item.patientId || item.patient?.patientId || `HMS-PAT-${item.id || index + 1}`;
                     const appDate = item.date || item.appointmentDate || (item.createdAt ? String(item.createdAt).slice(0, 10) : getTodayString());
@@ -1648,6 +1650,10 @@ export default function AppointmentManagement() {
                         {/* Appt. No */}
                         <td className="px-6 py-4">
                           <p className="text-[12px] font-bold text-[#061E8A]">{appNo}</p>
+                        </td>
+                        {/* Appt. ID */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-bold text-[#061E8A]">{apptId}</p>
                         </td>
                         {/* Patient Name */}
                         <td className="px-6 py-4">
@@ -1669,7 +1675,7 @@ export default function AppointmentManagement() {
                     );
                   }) : (
                     <tr>
-                      <td colSpan={5} className="px-6 py-14 text-center text-gray-400 text-sm italic">
+                      <td colSpan={6} className="px-6 py-14 text-center text-gray-400 text-sm italic">
                         No OPD appointments match the current filters.
                       </td>
                     </tr>

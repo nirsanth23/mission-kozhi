@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getAuthHeaders } from "../services/receptionistService";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 
 const getLocalDateString = (date) => {
   if (!date) return "";

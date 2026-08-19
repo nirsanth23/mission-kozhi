@@ -6,7 +6,7 @@ import {
   MoreVertical, Filter, ListFilter, Download, AlertTriangle, ArrowRight, MoreHorizontal
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 import Pagination from "../../../utils/pagination.jsx";
 
 export default function Dashboard() {

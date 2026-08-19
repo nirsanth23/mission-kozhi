@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, MapPin, AlertCircle, Clock, CheckCircle2, XCircle, MoreVertical, Send, Car, ChevronDown, Edit, Trash, Filter } from 'lucide-react';
-import Swal from 'sweetalert2';
+import Swal from '../../../utils/customSwal.js';
 import { getAuthHeaders as getRecAuthHeaders } from '../services/receptionistService';
 import Pagination from '../../../utils/pagination.jsx';
 

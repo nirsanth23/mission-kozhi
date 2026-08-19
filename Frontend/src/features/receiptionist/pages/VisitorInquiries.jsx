@@ -6,7 +6,7 @@ import {
   Search, Building2, ChevronDown, UserPlus, IdCard, PhoneCall,
   X, CheckCircle
 } from "lucide-react";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 import { jsPDF } from "jspdf";
 import Pagination from "../../../utils/pagination.jsx";
 

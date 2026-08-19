@@ -19,6 +19,9 @@ public class OpdAppointment {
     @Column(name = "patient_id", length = 100)
     private String patientId;
 
+    @Column(name = "appointment_id", length = 50)
+    private String appointmentId;
+
     @Column(name = "patient_name", nullable = false, length = 150)
     private String patientName;
 

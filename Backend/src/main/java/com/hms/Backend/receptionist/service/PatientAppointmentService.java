@@ -39,20 +39,36 @@ public class PatientAppointmentService {
     @Autowired
     private AdminServiceOtherPricingRepository otherPricingRepository;
 
+    @Autowired(required = false)
+    private com.hms.Backend.receptionist.repository.OpdAppointmentRepository opdAppointmentRepository;
+
     public String getNextAppointmentId() {
+        int maxApptNum = 0;
         Optional<PatientAppointment> lastAppt = appointmentRepository.findLastAppointmentByNumericId();
         if (lastAppt.isPresent() && lastAppt.get().getAppointmentId() != null) {
             String lastId = lastAppt.get().getAppointmentId();
             if (lastId.startsWith("API")) {
                 try {
-                    int num = Integer.parseInt(lastId.substring(3));
-                    return "API" + (num + 1);
-                } catch (NumberFormatException e) {
-                    return "API1";
-                }
+                    maxApptNum = Math.max(maxApptNum, Integer.parseInt(lastId.substring(3)));
+                } catch (NumberFormatException ignored) {}
             }
         }
-        return "API1";
+
+        if (opdAppointmentRepository != null) {
+            try {
+                Optional<com.hms.Backend.receptionist.model.OpdAppointment> lastOpd = opdAppointmentRepository.findLastAppointmentByNumericId();
+                if (lastOpd.isPresent() && lastOpd.get().getAppointmentId() != null) {
+                    String lastId = lastOpd.get().getAppointmentId();
+                    if (lastId.startsWith("API")) {
+                        try {
+                            maxApptNum = Math.max(maxApptNum, Integer.parseInt(lastId.substring(3)));
+                        } catch (NumberFormatException ignored) {}
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        return "API" + (maxApptNum + 1);
     }
 
     public String generateNextInvoiceId() {
@@ -116,17 +132,22 @@ public class PatientAppointmentService {
             }
             String cleanDoc = cleanDoctorName(appointment.getDoctorName());
             String normTime = normalizeTime(appointment.getAppointmentTime());
-            List<PatientAppointment> existing = appointmentRepository.findByAppointmentDate(appointment.getAppointmentDate());
-            int maxQueue = 0;
-            for (PatientAppointment pa : existing) {
-                if (pa.getAppointmentId() != null && pa.getAppointmentId().equals(appointment.getAppointmentId())) continue;
-                if ("Cancelled".equalsIgnoreCase(pa.getStatus()) || "Rescheduled".equalsIgnoreCase(pa.getStatus())) continue;
-                
-                String paDoc = cleanDoctorName(pa.getDoctorName());
-                String paTime = normalizeTime(pa.getAppointmentTime());
-                if (paDoc.equalsIgnoreCase(cleanDoc) && paTime.equals(normTime)) {
-                    if (pa.getQueueNumber() != null && pa.getQueueNumber() > maxQueue) {
-                        maxQueue = pa.getQueueNumber();
+            Integer repoMax = appointmentRepository.findMaxQueueNumber(appointment.getDoctorName(), appointment.getAppointmentDate(), appointment.getAppointmentTime());
+            int maxQueue = (repoMax != null && repoMax > 0) ? repoMax : 0;
+            if (maxQueue == 0) {
+                List<PatientAppointment> existing = appointmentRepository.findByAppointmentDate(appointment.getAppointmentDate());
+                if (existing != null) {
+                    for (PatientAppointment pa : existing) {
+                        if (pa.getAppointmentId() != null && pa.getAppointmentId().equals(appointment.getAppointmentId())) continue;
+                        if ("Cancelled".equalsIgnoreCase(pa.getStatus()) || "Rescheduled".equalsIgnoreCase(pa.getStatus())) continue;
+                        
+                        String paDoc = cleanDoctorName(pa.getDoctorName());
+                        String paTime = normalizeTime(pa.getAppointmentTime());
+                        if (paDoc.equalsIgnoreCase(cleanDoc) && paTime.equals(normTime)) {
+                            if (pa.getQueueNumber() != null && pa.getQueueNumber() > maxQueue) {
+                                maxQueue = pa.getQueueNumber();
+                            }
+                        }
                     }
                 }
             }
