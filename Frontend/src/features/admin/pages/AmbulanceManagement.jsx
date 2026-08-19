@@ -15,6 +15,7 @@ import {
   uploadFile
 } from "../services/ambulanceService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import { createReceptionistNotification } from "../../receiptionist/services/receptionistNotificationService.js";
 
 const validateAndFormatPhone = (phone) => {
   if (!phone) return null;

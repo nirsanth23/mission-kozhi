@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import {
   CreditCard, Plus, CheckCircle, Clock, AlertCircle, ArrowRight,
   TrendingUp, Download, ListFilter, Building, ShieldCheck, ArrowUpRight, BarChart3, X, HelpCircle, Search,
@@ -12,6 +13,7 @@ import LabExtraServicesBilling from "./LabExtraServicesBilling";
 import InpatientBilling from "./InpatientBilling";
 
 export default function Billing() {
+  const location = useLocation();
   const [metrics, setMetrics] = useState({
     totalCollected: 0.0,
     outpatientCollections: 0.0,
@@ -21,8 +23,20 @@ export default function Billing() {
   });
 
   const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "lab" || params.get("tab") === "lab-extra") {
+      return "Lab & Extra Services";
+    }
     return sessionStorage.getItem("billingActiveTab") || "Consultation";
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("tab") === "lab" || params.get("tab") === "lab-extra") {
+      setActiveTab("Lab & Extra Services");
+      sessionStorage.setItem("billingActiveTab", "Lab & Extra Services");
+    }
+  }, [location.search]);
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 

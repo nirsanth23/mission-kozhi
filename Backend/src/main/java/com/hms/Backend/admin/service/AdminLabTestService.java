@@ -132,21 +132,32 @@ public class AdminLabTestService {
         pricing.setResultType(test.getResultType());
         pricing.setParameterSchema(test.getParameterSchema());
         
-        // Resolve or create section
-        AdminServiceLabNursePricingSection section = getOrCreateSection(test.getLabCategory());
-        pricing.setSection(section);
+        // Preserve existing section if already linked, otherwise find/create
+        if (pricing.getSection() == null) {
+            AdminServiceLabNursePricingSection section = findOrCreateSection(test.getLabCategory());
+            pricing.setSection(section);
+        }
 
         pricingRepository.save(pricing);
     }
 
-    private AdminServiceLabNursePricingSection getOrCreateSection(LabCategory category) {
-        String sectionKey = category.name().toLowerCase();
-        String sectionTitle = category.name().charAt(0) + category.name().substring(1).toLowerCase();
+    private AdminServiceLabNursePricingSection findOrCreateSection(LabCategory category) {
+        if (category == null) category = LabCategory.BIOCHEMISTRY;
+        String catName = category.name().toLowerCase();
 
-        AdminServiceLabNursePricingSection section = sectionRepository
-                .findBySectionKeyIgnoreCase(sectionKey)
-                .orElseGet(AdminServiceLabNursePricingSection::new);
+        List<AdminServiceLabNursePricingSection> allSections = sectionRepository.findAll();
+        for (AdminServiceLabNursePricingSection s : allSections) {
+            String sk = s.getSectionKey() != null ? s.getSectionKey().toLowerCase() : "";
+            String st = s.getSectionTitle() != null ? s.getSectionTitle().toLowerCase() : "";
+            if (sk.contains(catName) || st.contains(catName)) {
+                return s;
+            }
+        }
 
+        String sectionKey = catName + "-lab";
+        String sectionTitle = category.name().charAt(0) + category.name().substring(1).toLowerCase() + " Lab";
+
+        AdminServiceLabNursePricingSection section = new AdminServiceLabNursePricingSection();
         section.setSectionKey(sectionKey);
         section.setSectionTitle(sectionTitle);
         section.setCategory(com.hms.Backend.admin.model.enums.PricingCategory.LAB);
