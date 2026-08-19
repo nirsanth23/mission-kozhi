@@ -364,6 +364,12 @@ export const getDepartments = async () => {
 
 export const getAllUsers = async () => {
   const response = await adminAxios.get(`${API_BASE}/staff-directory/all-users`);
+  if (Array.isArray(response.data)) {
+    return response.data.map((u) => ({
+      ...u,
+      profilePic: u.profilePic ? u.profilePic.replace(/^http:\/\/(localhost|127\.0\.0\.1):(8080|8081)/i, "") : u.profilePic
+    }));
+  }
   return response.data;
 };
 

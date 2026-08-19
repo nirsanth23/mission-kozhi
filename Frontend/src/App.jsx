@@ -4,6 +4,7 @@ import Login from "./features/auth/pages/Login";
 import SplashScreen from "./features/auth/components/SplashScreen";
 import StaffForgotPassword from "./features/auth/pages/StaffForgotPassword";
 import StaffResetPassword from "./features/auth/pages/StaffResetPassword";
+import FirstLoginSetup from "./features/auth/pages/FirstLoginSetup";
 
 // Feature routes
 import LabRoutes from "./features/lab/routes";
@@ -28,6 +29,7 @@ function App() {
             {/* Staff Forgot / Reset Password */}
             <Route path="/forgot-password" element={<StaffForgotPassword />} />
             <Route path="/reset-password" element={<StaffResetPassword />} />
+            <Route path="/first-login-setup" element={<FirstLoginSetup />} />
 
             {/* Feature Routes */}
             {LabRoutes()}

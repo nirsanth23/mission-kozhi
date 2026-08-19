@@ -38,6 +38,7 @@ import {
 import toast from "react-hot-toast";
 import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import { getCleanImageUrl } from "../../../utils/imageUtils";
 
 // ── Role config (only used for role badge label + icon + id key) ──────────────
 const ROLE_CONFIG = {
@@ -494,7 +495,7 @@ const UserProfile = () => {
 
             {(previewUrl || user?.profilePic) ? (
               <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-lg ring-4 ring-white/20 flex-shrink-0 relative">
-                <img src={previewUrl || user.profilePic} alt={user.name} className="w-full h-full object-cover" />
+                <img src={previewUrl || getCleanImageUrl(user?.profilePic)} alt={user?.name || "User"} className="w-full h-full object-cover" />
                 {isEditing && (
                   <div
                     onClick={() => fileInputRef.current.click()}

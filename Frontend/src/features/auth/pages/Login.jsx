@@ -103,6 +103,19 @@ export default function Login() {
       return;
     }
 
+    if (result.requiresPasswordChange) {
+      navigate('/first-login-setup', {
+        state: {
+          tempToken: result.tempToken,
+          username: result.username,
+          rememberDevice: rememberDevice,
+          deviceLabel: deviceLabel
+        },
+        replace: true
+      });
+      return;
+    }
+
     const roleKey = result.session.role ? result.session.role.trim().toUpperCase() : "";
     const destination = ROLE_HOME[roleKey];
     if (!destination) {
@@ -156,6 +169,18 @@ export default function Login() {
           setWarningMessage(`⚠️ Warning: ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before your account is locked for 15 minutes.`);
         }
       }
+      return;
+    }
+
+    if (result.requiresPasswordChange) {
+      navigate('/first-login-setup', {
+        state: {
+          tempToken: result.tempToken,
+          username: result.username,
+          rememberDevice: remember
+        },
+        replace: true
+      });
       return;
     }
 
@@ -485,7 +510,7 @@ export default function Login() {
                     <button
                       type="button"
                       onClick={() => navigate("/forgot-password")}
-                      className="text-xs font-semibold text-[#0a1e56] hover:text-sky-600 hover:underline transition-colors cursor-pointer"
+                      className="text-xs font-semibold text-[#0a1e56] hover:text-sky-600 transition-colors cursor-pointer"
                     >
                       Forgot Password?
                     </button>
@@ -544,15 +569,15 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-4 bg-[#0a1e56] text-white rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-[#06153c] hover:shadow-xl hover:shadow-indigo-900/10 active:scale-[0.98] transition-all duration-200 disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
+                  className="w-full py-4 bg-[#0a1e56] text-white rounded-2xl font-bold flex flex-col items-center justify-center gap-1 hover:bg-[#06153c] hover:shadow-xl hover:shadow-indigo-900/10 active:scale-[0.98] transition-all duration-200 disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
                 >
                   {loading ? (
                     <span>Signing in...</span>
                   ) : (
-                    <>
+                    <div className="flex items-center justify-center gap-2">
                       <span>Login</span>
                       <ArrowRight className="h-5 w-5" />
-                    </>
+                    </div>
                   )}
                 </button>
               </form>
@@ -627,7 +652,8 @@ export default function Login() {
 
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.preventDefault();
                     setShowMfa(false);
                     setMfaCode("");
                     setMfaError("");

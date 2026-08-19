@@ -43,4 +43,7 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
   // Check if a phone number is already in use
   boolean existsByPhone(String phone);
+
+  // Check if a license number is already in use
+  boolean existsByLicenseNumber(String licenseNumber);
 }
