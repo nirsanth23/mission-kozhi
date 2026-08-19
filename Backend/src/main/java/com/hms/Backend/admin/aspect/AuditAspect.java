@@ -311,9 +311,6 @@ public class AuditAspect {
                 if (arg instanceof com.hms.Backend.receptionist.model.InsuranceClaim claim) {
                     return String.format("Submitted medical insurance claim for Patient ID: %s (Company: %s, Total Bill: %s)", claim.getPatientId(), claim.getInsuranceCompany(), claim.getTotalBill().toString());
                 }
-                if (arg instanceof com.hms.Backend.receptionist.model.VisitorInquiry inquiry) {
-                    return String.format("Logged visitor inquiry check-in for visitor: %s (To meet: %s)", inquiry.getVisitorFullName(), inquiry.getPersonOrDepartmentToMeet());
-                }
                 if (arg instanceof com.hms.Backend.receptionist.model.DoctorSchedule sched) {
                     return String.format("Updated availability schedule for Doctor ID: %s (Date: %s, Status: %s)", sched.getDoctorId(), sched.getAvailabilityDate().toString(), sched.getStatus());
                 }
