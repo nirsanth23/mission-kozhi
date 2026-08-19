@@ -7,11 +7,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/lab/notifications")
+@PreAuthorize("hasRole('LAB_TECHNICIAN')")
 public class LabNotificationController {
 
     @Autowired

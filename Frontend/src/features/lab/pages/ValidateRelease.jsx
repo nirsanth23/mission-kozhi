@@ -6,7 +6,7 @@ import {
   RotateCcw, ArrowUpDown, ClipboardList, Clock, Zap, ArrowRight,
   ChevronLeft, X, Edit, MessageSquare
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import customSwal from '../../../utils/customSwal';
 import {
   getPendingValidation,
   validateAndRelease,
@@ -84,7 +84,7 @@ function ValidateRelease() {
           setResultDraft(result);
         } catch (error) {
           console.error('Error fetching details:', error);
-          Swal.fire({
+          customSwal.fire({
             icon: 'error',
             title: 'Error',
             text: 'Could not load the test details for validation.',
@@ -171,7 +171,7 @@ function ValidateRelease() {
 
   const handleValidateAndRelease = async () => {
     if (!allChecked) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'warning',
         title: 'Checklist Incomplete',
         text: 'Please verify and check all items in the release checklist first.',
@@ -180,10 +180,24 @@ function ValidateRelease() {
       return;
     }
 
+    const { isConfirmed } = await customSwal.fire({
+      title: 'Confirm Release',
+      text: 'This will generate the final report and email it to the patient. This cannot be undone. Continue?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#061E8A',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Continue'
+    });
+
+    if (!isConfirmed) {
+      return;
+    }
+
     try {
       setActionLoading(true);
       await validateAndRelease(itemId, validatorNotes);
-      Swal.fire({
+      customSwal.fire({
         icon: 'success',
         title: 'Report Released!',
         text: 'Laboratory report validated, generated, and patient email triggered.',
@@ -191,7 +205,7 @@ function ValidateRelease() {
       });
       navigate('/lab/validate-release');
     } catch (error) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Validation Failed',
         text: error.response?.data?.message || 'Could not validate and release the report.',
@@ -203,7 +217,7 @@ function ValidateRelease() {
   };
 
   const handleReturnForCorrection = async () => {
-    const { value: notes } = await Swal.fire({
+    const { value: notes } = await customSwal.fire({
       title: 'Return for Correction',
       input: 'textarea',
       inputLabel: 'Reason for return/correction notes',
@@ -227,7 +241,7 @@ function ValidateRelease() {
         setActionLoading(true);
         // We will append the return reason as validator notes to returnForCorrection
         await returnForCorrection(itemId, notes);
-        Swal.fire({
+        customSwal.fire({
           icon: 'info',
           title: 'Returned',
           text: 'The test result has been returned to the submitter as a draft.',
@@ -235,7 +249,7 @@ function ValidateRelease() {
         });
         navigate('/lab/validate-release');
       } catch (error) {
-        Swal.fire({
+        customSwal.fire({
           icon: 'error',
           title: 'Operation Failed',
           text: error.response?.data?.message || 'Could not return the result.',

@@ -74,9 +74,6 @@ const formatCollectedTime = (item) => {
   return item.collectedAt ? new Date(item.collectedAt).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) : 'Today';
 };
 
-// ─── Mock Previous History (placeholder until backend supports it) ─────────
-const MOCK_HISTORY = []; // Empty — backend not ready, will show empty state
-
 // ─── Main Component ─────────────────────────────────────────────────────────
 
 function UploadReport() {

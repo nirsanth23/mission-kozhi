@@ -390,7 +390,6 @@ const UserProfile = () => {
 
       // 1.5. If email changed, require OTP verification
       if (editForm.email !== user.email) {
-        setSavingEdit(false);
         try {
           await sendOtp(editForm.email);
           setEmailOtpModal({ open: true, email: editForm.email, otp: "", profilePicUrl });
