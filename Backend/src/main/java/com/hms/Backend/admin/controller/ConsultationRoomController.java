@@ -134,10 +134,10 @@ public class ConsultationRoomController {
     public ResponseEntity<?> deleteRoom(@PathVariable Long id) {
         return roomRepository.findById(id).map(room -> {
             List<DoctorDutyConsultation> duties = dutyRepository.findAll();
-            boolean isOccupied = duties.stream().anyMatch(d -> room.getRoomNumber().equals(d.getAssignedRoom()));
+            boolean isOccupied = duties.stream().anyMatch(d -> room.getRoomNumber().equals(d.getAssignedRoom()) && (d.getIsOff() == null || !d.getIsOff()));
             
             if (isOccupied || room.getDoctorId() != null) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Cannot deactivate an occupied room"));
+                return ResponseEntity.badRequest().body(Map.of("message", "This Consultation Room has a current or upcoming clinical assignment and cannot be deactivated."));
             }
 
             room.setStatus("Inactive");

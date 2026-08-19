@@ -11,4 +11,5 @@ public interface ConsultationRoomRepository extends JpaRepository<ConsultationRo
     Optional<ConsultationRoom> findByRoomNumber(String roomNumber);
     boolean existsByRoomNumber(String roomNumber);
     Optional<ConsultationRoom> findByDoctorId(String doctorId);
+    java.util.List<ConsultationRoom> findByDepartmentId(Long departmentId);
 }
