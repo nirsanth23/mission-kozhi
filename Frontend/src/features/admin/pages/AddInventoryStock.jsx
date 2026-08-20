@@ -20,6 +20,7 @@ import {
 import { createInventoryItem, getAllInventoryItems } from "../../../services/adminService";
 import { markReadByKeyword } from "../services/adminNotificationService";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry }) {
   console.log("AddInventoryStock component mounting/rendering!");
@@ -204,9 +205,23 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
   const inputErrorCls = "w-full rounded-lg border border-red-500 bg-red-50 px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-red-200 transition-all font-semibold text-red-950";
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300 p-6 font-sans">
 
       {/* Navigation Breadcrumb */}
+      <Breadcrumbs
+        items={
+          fixedCategory
+            ? [
+                { label: "Laundry Service", to: "/admin/laundry" },
+                { label: "Add Linen Stock" }
+              ]
+            : [
+                { label: "Inventory", to: "/admin/inventory-control" },
+                { label: "Add Stock Item" }
+              ]
+        }
+      />
+
       <div className="flex items-center justify-between">
         <div>
           <button
@@ -326,9 +341,9 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
               </div>
 
               <div>
-                <label className={labelCls}>Unit Cost ($) *</label>
+                <label className={labelCls}>Unit Cost (Rs) *</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">$</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">Rs</span>
                   <input
                     type="number"
                     step="0.01"
@@ -336,7 +351,7 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
                     placeholder="0.00"
                     value={form.cost}
                     onChange={update("cost")}
-                    className={errors.cost ? `${inputErrorCls} pl-7` : `${inputCls} pl-7`}
+                    className={errors.cost ? `${inputErrorCls} pl-9` : `${inputCls} pl-9`}
                   />
                 </div>
                 {errors.cost && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.cost}</p>}

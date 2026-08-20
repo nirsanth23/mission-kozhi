@@ -147,7 +147,7 @@ export default function OperationTheatre() {
   }
 
   return (
-    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] px-1 py-1 overflow-y-auto">
+    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] p-6 overflow-y-auto">
 
       {/* ── Header ── */}
       <header>

@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 import customSwal from "../../../utils/customSwal.js";
 import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer, getPendingNurseSupplyRequests, getStockMovements } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
@@ -575,11 +576,17 @@ export default function InventoryControl() {
 
   return (
     <>
-      <div className="space-y-6 animate-in fade-in duration-300">
+      <div className="space-y-6 animate-in fade-in duration-300 p-6 font-sans">
 
       {/* Title Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
+          <Breadcrumbs
+            items={[
+              { label: "Inventory", to: "/admin/inventory-control" },
+              { label: "Inventory Control" }
+            ]}
+          />
           <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Inventory Control Module</h1>
         </div>
         <div className="flex items-center gap-3">
@@ -750,7 +757,7 @@ export default function InventoryControl() {
                             <span className={`w-1.5 h-1.5 rounded-full ${isLow ? "bg-[#D84B4B]" : "bg-transparent"}`}></span>
                           </div>
                         </td>
-                        <td className="py-4 px-6 font-bold text-gray-600">${costVal.toFixed(2)}</td>
+                        <td className="py-4 px-6 font-bold text-gray-600">Rs {costVal.toFixed(2)}</td>
                         <td className="py-4 px-6">
                           <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${status === "Active"
                             ? "bg-[#0D7A5F] text-white"
@@ -805,7 +812,7 @@ export default function InventoryControl() {
                         <span className={`w-1.5 h-1.5 rounded-full ${item.isLow ? "bg-[#D84B4B]" : "bg-transparent"}`}></span>
                       </div>
                     </td>
-                    <td className="py-4 px-6 font-bold text-gray-600">${item.cost.toFixed(2)}</td>
+                    <td className="py-4 px-6 font-bold text-gray-600">Rs {item.cost.toFixed(2)}</td>
                     <td className="py-4 px-6">
                       <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${item.status === "Active"
                         ? "bg-[#0D7A5F] text-white"

@@ -34,6 +34,7 @@ import {
 } from "../../../services/adminService";
 import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const formatDate = (value) => {
   if (!value) return "N/A";
@@ -523,20 +524,17 @@ export default function InventoryItemDetails({
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 animate-in fade-in duration-300 font-sans">
+    <div className="bg-[#F2F4F7] min-h-screen p-6 animate-in fade-in duration-300 font-sans">
 
       {/* BREADCRUMB HEADER NAV TRACK */}
-      <div className="text-xs font-bold text-slate-400 mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span
-            className="cursor-pointer hover:text-slate-600 transition-colors"
-            onClick={() => setViewingItem(null)}
-          >
-            Inventory Control
-          </span>
-          <span>/</span>
-          <span className="text-[#061E8A]">{viewingItem.name}</span>
-        </div>
+      <div className="mb-4 flex items-center justify-between">
+        <Breadcrumbs
+          className="mb-0"
+          items={[
+            { label: "Inventory", to: "/admin/inventory-control" },
+            { label: viewingItem.name }
+          ]}
+        />
 
         <button
           type="button"
@@ -601,7 +599,7 @@ export default function InventoryItemDetails({
         />
         <StatCard
           label="UNIT COST"
-          value={`LKR ${formatCurrency(viewingItem.cost)}`}
+          value={`Rs ${formatCurrency(viewingItem.cost)}`}
           unit=""
           subtext="VALUATION COST"
           icon={<DollarSign className="text-slate-300" />}
@@ -794,7 +792,7 @@ export default function InventoryItemDetails({
               </div>
             </div>
             <div className="space-y-2.5 text-[11px] font-bold text-slate-500 mb-5 border-b border-slate-50 pb-4">
-              <div className="flex justify-between"><span>Valuation Unit Cost</span><span className="font-extrabold text-slate-800">LKR {formatCurrency(viewingItem.cost)}</span></div>
+              <div className="flex justify-between"><span>Valuation Unit Cost</span><span className="font-extrabold text-slate-800">Rs {formatCurrency(viewingItem.cost)}</span></div>
               <div className="flex justify-between"><span>Location Aisle</span><span className="font-extrabold text-slate-800">{viewingItem.storageLocation || "Rack A-12"}</span></div>
             </div>
           </div>

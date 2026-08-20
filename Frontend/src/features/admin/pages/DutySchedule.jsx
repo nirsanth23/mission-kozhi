@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { validateDutyOverlap } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 import {
   Check,
@@ -1721,17 +1722,18 @@ export default function DutySchedule() {
     };
 
     return (
-    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
+    <div className="w-full min-h-full font-sans p-6 space-y-6">
       
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
+        <Breadcrumbs
+          items={[
+            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Staff Duty Rosters" }
+          ]}
+        />
         <div className="flex items-start justify-between">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-              <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-              <ChevronRight size={14} className="text-[#CBD5E1]" />
-              <span className="text-[#061E8A]">DUTY SCHEDULE</span>
-            </div>
             <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
               Duty Schedule
             </h1>

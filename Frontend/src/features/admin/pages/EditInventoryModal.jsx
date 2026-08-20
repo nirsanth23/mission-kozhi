@@ -251,16 +251,16 @@ export default function EditInventoryModal({
               </div>
 
               <div>
-                <label className={labelCls}>Unit Cost ($) *</label>
+                <label className={labelCls}>Unit Cost (Rs) *</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">$</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">Rs</span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={editForm.cost}
                     onChange={(e) => setEditForm(p => ({ ...p, cost: e.target.value }))}
-                    className={`${inputCls} pl-7`}
+                    className={`${inputCls} pl-9`}
                     required
                   />
                 </div>

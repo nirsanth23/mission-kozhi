@@ -388,18 +388,18 @@ const AdminWard = () => {
   if (loading) return <div className="p-8 text-center text-xs font-bold text-slate-400">Loading Clinical Areas...</div>;
 
   return (
-    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-[#F8FAFC]/50 p-2 flex flex-col gap-5">
+    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-[#F8FAFC]/50 p-6 flex flex-col gap-6">
       
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-800 tracking-tight">Clinical Area Management</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Manage inpatient wards, ICU units, and clinical service rooms</p>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Clinical Area Management</h1>
+          <p className="text-xs text-slate-500 mt-1">Manage inpatient wards, ICU units, and clinical service rooms</p>
         </div>
         <div className="flex gap-3">
           <button 
             onClick={handleOpenAddRoomModal}
-            className="flex items-center gap-2 px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-md shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <Plus size={15} /> Add {roomEntityName}
           </button>

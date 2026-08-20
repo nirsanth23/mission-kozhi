@@ -307,7 +307,7 @@ export default function SystemAuditLogs() {
   const PIE_COLORS = ["#0055ff", "#10b981", "#7e22ce", "#ec4899", "#f59e0b", "#06b6d4"];
 
   return (
-    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="flex flex-col h-full -mt-2 animate-in fade-in slide-in-from-bottom-2 duration-500 text-slate-800">
+    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="flex flex-col h-full p-6 animate-in fade-in slide-in-from-bottom-2 duration-500 text-slate-800">
       
       {/* Header section */}
       <div className="flex items-center justify-between mb-5 select-none">

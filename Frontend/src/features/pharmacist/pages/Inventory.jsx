@@ -141,7 +141,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
         <InventoryStatCard
           label="INVENTORY VALUE"
           value={`${(inventoryValue / 1000).toFixed(1)}k`}
-          trend="LKR Total"
+          trend="Rs Total"
         />
       </div>
 
@@ -218,7 +218,7 @@ function MedicinesTab({ medicines, groups, isLoading, loadError }) {
                     stock={medicine.activeStock ?? 0}
                     total={batches.reduce((sum, b) => sum + (b.quantity ?? 0), 0)}
                     status={status}
-                    price={`${unitPrice.toFixed(2)} LKR`}
+                    price={`Rs ${unitPrice.toFixed(2)}`}
                     expiry={
                       earliestExpiry
                         ? earliestExpiry.toLocaleDateString("en-GB", {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
+import Breadcrumbs from "../components/Breadcrumbs";
 import {
   ArrowLeft,
   Mail,
@@ -465,15 +466,13 @@ const UserProfile = () => {
   return (
     <div className="min-h-full pb-10 max-w-5xl mx-auto">
       {/* Breadcrumb Navigation */}
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-400 mb-5 select-none">
-        <Link to="/admin/management/users" className="hover:text-[#0A1B44] transition-colors cursor-pointer">
-          User & Role Management
-        </Link>
-        <ChevronRight size={12} className="text-slate-350" />
-        <span className="text-slate-650">Staff Profile</span>
-        <ChevronRight size={12} className="text-slate-350" />
-        <span className="text-[#0A1B44] font-bold">{user?.name}</span>
-      </div>
+      <Breadcrumbs
+        items={[
+          { label: "User & Role Management", to: "/admin/management/users" },
+          { label: "Staff Profile", to: "/admin/management/users" },
+          { label: user?.name || "Staff Profile" }
+        ]}
+      />
 
       {/* ── Hero card with Corporate Blue Gradient Banner ─────────────────── */}
       <div className="bg-gradient-to-r from-[#0A1B44] to-[#162f6b] rounded-2xl shadow-md mb-6 overflow-hidden relative border border-[#0A1B44]/20">

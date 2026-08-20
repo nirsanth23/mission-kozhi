@@ -9,7 +9,7 @@ const formatLabel = (slug) =>
 const PlaceholderPage = ({ title }) => {
   return (
     <section className="rounded-2xl border border-[#dbe3ea] bg-white p-8 shadow-sm">
-      <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
+      <h1 className="text-2xl font-bold text-[#061E8A]">{title}</h1>
       <p className="mt-2 text-sm text-gray-600">
         This module is reserved. Your teammate can plug in the final implementation here.
       </p>

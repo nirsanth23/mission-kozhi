@@ -209,23 +209,23 @@ export default function InsuranceClaims() {
   });
 
   return (
-    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-gray-50/30 p-2 print:bg-white print:p-0 flex flex-col gap-6">
+    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-gray-50/30 p-6 print:bg-white print:p-0 flex flex-col gap-6">
       
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 print:hidden">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 print:hidden">
         <div>
-          <h1 className="text-3xl font-bold text-[#0A1B44] tracking-tight">Insurance & Claim Management</h1>
-          <p className="text-sm text-gray-500 mt-1">Review, validate, approve, reject, and track insurance claims.</p>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight tracking-tight">Insurance & Claim Management</h1>
+          <p className="text-xs text-slate-500 mt-1">Review, validate, approve, reject, and track insurance claims.</p>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={() => handleKPIFilter('Pending')} className="px-4 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors flex items-center gap-2">
-            <FileSearch size={18} /> Review Pending Claims
+          <button onClick={() => handleKPIFilter('Pending')} className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 transition-all flex items-center gap-2 cursor-pointer shadow-sm">
+            <FileSearch size={15} /> Review Pending Claims
           </button>
-          <button onClick={() => setActiveModal('exportReport')} className="px-4 py-2.5 bg-white border border-gray-200 text-[#153483] rounded-lg font-semibold hover:bg-blue-50 transition-colors flex items-center gap-2">
-            <Download size={18} /> Export Claim Report
+          <button onClick={() => setActiveModal('exportReport')} className="px-4 py-2 bg-white border border-gray-200 text-[#061E8A] rounded-xl text-xs font-bold hover:bg-blue-50 transition-all flex items-center gap-2 cursor-pointer shadow-sm">
+            <Download size={15} /> Export Claim Report
           </button>
-          <button onClick={handleRefresh} className={`px-4 py-2.5 bg-[#153483] text-white rounded-lg font-semibold hover:bg-[#0A1B44] transition-colors flex items-center gap-2 shadow-md ${isRefreshing ? 'opacity-70 cursor-not-allowed' : ''}`}>
-            <RefreshCw size={18} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'Syncing...' : 'Refresh Claims'}
+          <button onClick={handleRefresh} className={`px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-lg shadow-[#061E8A]/15 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${isRefreshing ? 'opacity-70 cursor-not-allowed' : ''}`}>
+            <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'Syncing...' : 'Refresh Claims'}
           </button>
         </div>
       </div>
@@ -253,12 +253,12 @@ export default function InsuranceClaims() {
         <div onClick={() => handleKPIFilter('All')} className="col-span-1 bg-[#0A1B44] text-white p-4 rounded-xl shadow-sm cursor-pointer hover:shadow-md transition-shadow group relative overflow-hidden">
           <div className="absolute top-0 right-0 p-3 opacity-20"><Building size={40}/></div>
           <div className="text-xs text-blue-200 font-bold uppercase tracking-wider mb-1 relative z-10">Total Value</div>
-          <div className="text-xl font-black relative z-10">${(totalClaimValue / 1000).toFixed(1)}k</div>
+          <div className="text-xl font-black relative z-10">Rs {(totalClaimValue / 1000).toFixed(1)}k</div>
         </div>
         <div onClick={() => handleKPIFilter('All')} className="col-span-1 bg-blue-600 text-white p-4 rounded-xl shadow-sm cursor-pointer hover:shadow-md transition-shadow group relative overflow-hidden">
           <div className="absolute top-0 right-0 p-3 opacity-20"><Activity size={40}/></div>
           <div className="text-xs text-blue-200 font-bold uppercase tracking-wider mb-1 relative z-10">Ins. Receivable</div>
-          <div className="text-xl font-black relative z-10">${(insuranceReceivable / 1000).toFixed(1)}k</div>
+          <div className="text-xl font-black relative z-10">Rs {(insuranceReceivable / 1000).toFixed(1)}k</div>
         </div>
         <div onClick={() => handleKPIFilter('NeedsReview')} className="col-span-1 bg-white p-4 rounded-xl shadow-sm border border-gray-100 border-l-4 border-l-yellow-400 cursor-pointer hover:shadow-md transition-shadow group">
           <div className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Needs Review</div>
@@ -367,8 +367,8 @@ export default function InsuranceClaims() {
                         <div className="text-xs text-gray-600 mt-0.5">{c.providerName}</div>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="font-bold text-gray-900">${c.totalAmount.toFixed(2)}</div>
-                        <div className="text-[10px] text-gray-500 font-semibold mt-0.5">Ins: <span className="text-blue-600">${c.insurancePayable.toFixed(2)}</span></div>
+                        <div className="font-bold text-gray-900">Rs {c.totalAmount.toFixed(2)}</div>
+                        <div className="text-[10px] text-gray-500 font-semibold mt-0.5">Ins: <span className="text-blue-600">Rs {c.insurancePayable.toFixed(2)}</span></div>
                       </td>
                       <td className="px-4 py-3">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
@@ -452,15 +452,15 @@ export default function InsuranceClaims() {
                    <div className="space-y-1 text-sm">
                      <div className="flex justify-between">
                        <span className="text-gray-500">Gross Bill</span>
-                       <span className="font-mono font-bold text-gray-900">${selectedClaim.totalAmount.toFixed(2)}</span>
+                       <span className="font-mono font-bold text-gray-900">Rs {selectedClaim.totalAmount.toFixed(2)}</span>
                      </div>
                      <div className="flex justify-between bg-blue-50/50 text-blue-800 p-1 rounded font-semibold">
                        <span>Ins. Payable</span>
-                       <span className="font-mono">${selectedClaim.insurancePayable.toFixed(2)}</span>
+                       <span className="font-mono">Rs {selectedClaim.insurancePayable.toFixed(2)}</span>
                      </div>
                      <div className="flex justify-between text-gray-500 p-1">
                        <span>Patient Payable</span>
-                       <span className="font-mono">${selectedClaim.patientPayable.toFixed(2)}</span>
+                       <span className="font-mono">Rs {selectedClaim.patientPayable.toFixed(2)}</span>
                      </div>
                    </div>
                 </div>
@@ -586,7 +586,7 @@ export default function InsuranceClaims() {
               <p className="text-sm text-gray-700 mb-2">You are about to approve claim <strong>{selectedClaim.claimNumber}</strong> for patient <strong>{selectedClaim.patientName}</strong>.</p>
               <div className="flex justify-between items-center text-sm font-bold text-green-800">
                 <span>Authorized Amount:</span>
-                <span className="font-mono text-lg">${selectedClaim.insurancePayable.toFixed(2)}</span>
+                <span className="font-mono text-lg">Rs {selectedClaim.insurancePayable.toFixed(2)}</span>
               </div>
             </div>
             <div className="flex gap-3">
@@ -647,8 +647,8 @@ export default function InsuranceClaims() {
                   <div className="flex justify-between py-2 border-b border-gray-100"><span className="text-gray-600">Pending Approvals</span><span className="font-bold text-orange-600">{pendingCount}</span></div>
                   <div className="flex justify-between py-2 border-b border-gray-100"><span className="text-gray-600">Approved</span><span className="font-bold text-green-600">{approvedCount}</span></div>
                   <div className="flex justify-between py-2 border-b border-gray-100"><span className="text-gray-600">Rejected</span><span className="font-bold text-red-600">{rejectedCount}</span></div>
-                  <div className="flex justify-between py-2 border-b border-gray-100"><span className="text-gray-600">Total Claim Value</span><span className="font-bold font-mono">${totalClaimValue.toFixed(2)}</span></div>
-                  <div className="flex justify-between py-2 border-b-2 border-gray-900"><span className="text-gray-800 font-bold">Total Insurance Receivable</span><span className="font-black font-mono">${insuranceReceivable.toFixed(2)}</span></div>
+                  <div className="flex justify-between py-2 border-b border-gray-100"><span className="text-gray-600">Total Claim Value</span><span className="font-bold font-mono">Rs {totalClaimValue.toFixed(2)}</span></div>
+                  <div className="flex justify-between py-2 border-b-2 border-gray-900"><span className="text-gray-800 font-bold">Total Insurance Receivable</span><span className="font-black font-mono">Rs {insuranceReceivable.toFixed(2)}</span></div>
                 </div>
              </div>
              <div className="p-4 bg-gray-50 flex gap-3">
@@ -668,10 +668,10 @@ export default function InsuranceClaims() {
             <div className="space-y-3 text-sm">
                <div className="flex justify-between"><span className="text-gray-500">Invoice ID</span><span className="font-mono font-bold text-gray-900">INV-{selectedClaim.invoiceId}</span></div>
                <div className="flex justify-between"><span className="text-gray-500">Service</span><span className="font-semibold text-gray-900">{selectedClaim.service}</span></div>
-               <div className="flex justify-between"><span className="text-gray-500">Gross Total</span><span className="font-mono text-gray-900">${selectedClaim.totalAmount.toFixed(2)}</span></div>
-               <div className="flex justify-between"><span className="text-gray-500">Discount/Waiver</span><span className="font-mono text-green-600">-$0.00</span></div>
-               <div className="flex justify-between"><span className="text-gray-500">Ins. Covered</span><span className="font-mono text-blue-600">${selectedClaim.insurancePayable.toFixed(2)}</span></div>
-               <div className="flex justify-between pt-2 border-t font-bold"><span className="text-gray-800">Patient Payable</span><span className="font-mono text-red-600">${selectedClaim.patientPayable.toFixed(2)}</span></div>
+               <div className="flex justify-between"><span className="text-gray-500">Gross Total</span><span className="font-mono text-gray-900">Rs {selectedClaim.totalAmount.toFixed(2)}</span></div>
+               <div className="flex justify-between"><span className="text-gray-500">Discount/Waiver</span><span className="font-mono text-green-600">-Rs 0.00</span></div>
+               <div className="flex justify-between"><span className="text-gray-500">Ins. Covered</span><span className="font-mono text-blue-600">Rs {selectedClaim.insurancePayable.toFixed(2)}</span></div>
+               <div className="flex justify-between pt-2 border-t font-bold"><span className="text-gray-800">Patient Payable</span><span className="font-mono text-red-600">Rs {selectedClaim.patientPayable.toFixed(2)}</span></div>
             </div>
             <button onClick={() => {customSwal.success("Navigating to Billing module..."); setActiveModal(null);}} className="w-full mt-6 py-2.5 bg-gray-100 text-[#153483] font-bold rounded-lg hover:bg-gray-200 flex justify-center items-center gap-2"><Eye size={16}/> Open in Billing Module</button>
           </div>

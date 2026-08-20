@@ -301,7 +301,7 @@ export default function Assets() {
 
       await addAssetLog(
         "MAINTENANCE",
-        `Asset ${asset.name} was returned to active service with a value of $${newCurrentValue} by ${getAdminName()}.`,
+        `Asset ${asset.name} was returned to active service with a value of Rs ${newCurrentValue} by ${getAdminName()}.`,
         asset.assetId || String(asset.id),
         asset.name,
         "MNT"
@@ -433,8 +433,8 @@ export default function Assets() {
       a.name,
       a.category,
       a.purchaseDate,
-      `$${Number(a.purchaseValue).toFixed(2)}`,
-      `$${Number(a.currentValue !== undefined && a.currentValue !== null ? a.currentValue : a.purchaseValue).toFixed(2)}`,
+      `Rs ${Number(a.purchaseValue).toFixed(2)}`,
+      `Rs ${Number(a.currentValue !== undefined && a.currentValue !== null ? a.currentValue : a.purchaseValue).toFixed(2)}`,
       a.location,
       a.subLocation || "",
       a.badge || ""
@@ -616,7 +616,7 @@ export default function Assets() {
   const inputCls = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm outline-none focus:border-[#061E8A] focus:bg-white transition-all font-semibold text-slate-800";
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 p-6 font-sans">
 
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -807,12 +807,12 @@ export default function Assets() {
 
                     {/* Purchase Value */}
                     <td className="py-4 px-6 font-semibold text-slate-500">
-                      ${Number(row.purchaseValue).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      Rs {Number(row.purchaseValue).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
 
                     {/* Current Value */}
                     <td className="py-4 px-6 font-extrabold text-slate-800">
-                      ${Number(row.currentValue !== undefined && row.currentValue !== null ? row.currentValue : row.purchaseValue).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      Rs {Number(row.currentValue !== undefined && row.currentValue !== null ? row.currentValue : row.purchaseValue).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
 
                     {/* Location */}

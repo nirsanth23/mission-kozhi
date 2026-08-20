@@ -17,6 +17,7 @@ import {
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getAllUsers } from "../../../services/adminService";
 import { getCleanImageUrl } from "../../../utils/imageUtils";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const ITEMS_PER_PAGE = 11;
 
@@ -257,8 +258,13 @@ export default function UserRoleManagement() {
   };
 
   return (
-    <div className="flex flex-col h-full -mt-2">
+    <div className="flex flex-col h-full p-6">
       {/* Header section */}
+      <Breadcrumbs
+        items={[
+          { label: "User & Role Management" }
+        ]}
+      />
       <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="text-[25px] font-bold text-[#061E8A]">User management</h1>

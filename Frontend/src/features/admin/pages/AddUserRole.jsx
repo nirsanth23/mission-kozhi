@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import customSwal from "../../../utils/customSwal.js";
 import * as adminService from "../../../services/adminService";
 import Swal from 'sweetalert2';
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const AddUserRole = () => {
   const navigate = useNavigate();
@@ -353,17 +354,16 @@ const AddUserRole = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4">
+    <div className="max-w-4xl mx-auto space-y-6 p-6 font-sans">
       {/* Aligned Breadcrumbs and Title */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <div className="flex items-center gap-2 text-[13px] font-semibold text-gray-400">
-            <Link to="/admin/management/users" className="hover:text-[#0A1B44] transition-colors cursor-pointer">
-              User & Role Management
-            </Link>
-            <ChevronRight size={12} className="text-gray-300" />
-            <span className="text-gray-600">Add User Role</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "User & Role Management", to: "/admin/management/users" },
+              { label: "Add New Staff Member" }
+            ]}
+          />
           <h1 className="text-2xl font-bold text-[#061E8A] mt-1">Add New User Role</h1>
           <p className="text-[13px] text-gray-500 mt-1">Register a new staff member into the system</p>
         </div>

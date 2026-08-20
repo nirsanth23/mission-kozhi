@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import customSwal from '../../../utils/customSwal.js';
+import Breadcrumbs from "../components/Breadcrumbs";
 import {
   getDoctors, addDoctor, updateDoctor, deleteDoctor,
 } from "../services/doctorService";
@@ -70,11 +71,17 @@ const DoctorList = () => {
   const paginated = doctors.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
   return (
-    <div className="flex flex-col h-full -mt-2">
+    <div className="flex flex-col h-full p-6">
       {/* Page Header section */}
+      <Breadcrumbs
+        items={[
+          { label: "User & Role Management", to: "/admin/management/users" },
+          { label: "Doctors" }
+        ]}
+      />
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">List Doctors</h1>
+          <h1 className="text-2xl font-bold text-[#061E8A]">List Doctors</h1>
           <p className="text-sm text-gray-500 mt-1">
             Showing the latest updated doctors. Check now
           </p>

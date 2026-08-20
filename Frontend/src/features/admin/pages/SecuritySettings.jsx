@@ -3,6 +3,7 @@ import { Shield, Save, CheckCircle2, AlertCircle, Loader2, ChevronLeft, Unlock, 
 import { useNavigate } from 'react-router-dom';
 import { getSecurityPolicy, updateSecurityPolicy } from '../../auth/services/authService';
 import { getLockedAccounts, unlockAccount } from '../../../services/adminService';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 /* -- Inject Poppins -- */
 if (!document.getElementById("poppins-font")) {
@@ -113,18 +114,17 @@ function SecuritySettings() {
   }
 
   return (
-    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full animate-in fade-in slide-in-from-bottom-2 duration-500 pb-12">
+    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full p-6 animate-in fade-in slide-in-from-bottom-2 duration-500 pb-12">
 
       {/* Top Header Section */}
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
         <div>
-          <nav className="flex items-center gap-2 mb-2 text-xs font-bold tracking-widest text-slate-400 uppercase">
-            <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate('/admin/settings')}>
-              SETTINGS
-            </span>
-            <span className="text-slate-300">&gt;</span>
-            <span className="text-[#061E8A]">SECURITY SETTINGS</span>
-          </nav>
+          <Breadcrumbs
+            items={[
+              { label: "Settings", to: "/admin/settings/hospital-profile" },
+              { label: "Security & Permissions" }
+            ]}
+          />
           <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">Security Settings</h1>
           <p className="text-[14px] text-[#64748B] font-medium mt-1">Configure system-wide password policies and security rules.</p>
         </div>

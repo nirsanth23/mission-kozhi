@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { getAllInventoryItems, getAdminInventoryMedicines, getStockMovements } from "../../../services/adminService";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 
 // INITIAL_LEDGER_ENTRIES is kept empty to delete all mock stock movement entries
@@ -334,7 +335,7 @@ export default function ReportsAnalytics() {
     }
 
     return {
-      totalValue: `$${totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      totalValue: `Rs ${totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       activeBatches: activeBatchesCount.toLocaleString(),
       movementIndex: movementIndex.toFixed(2),
       movementTrend: trendText,
@@ -580,7 +581,7 @@ export default function ReportsAnalytics() {
 
       doc.setTextColor(71, 85, 105);
       doc.setFont("helvetica", "normal");
-      doc.text("$128,450.00", 60, 135);
+      doc.text("Rs 128,450.00", 60, 135);
       doc.text("1,402 Batches", 240, 135);
       doc.text("0.92 Index", 410, 135);
 
@@ -622,15 +623,16 @@ export default function ReportsAnalytics() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 p-6 font-sans">
       {/* Header toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
-            <span>Inventory</span>
-            <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#061E8A]">Stock Reports & Analytics</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "Inventory", to: "/admin/inventory-control" },
+              { label: "Stock Reports & Analytics" }
+            ]}
+          />
           <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
             Stock Reports & Analytics
           </h1>

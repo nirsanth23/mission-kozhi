@@ -4,6 +4,7 @@ import axios from "axios";
 import { getAllInventoryItems, getAdminInventoryMedicines, transferAdminInventoryMedicineToPharmacy, createStockMovement, getPendingNurseSupplyRequests, approveNurseSupplyRequest, rejectNurseSupplyRequest, getPendingPharmacySupplyRequests, approvePharmacySupplyRequest, rejectPharmacySupplyRequest } from "../../../services/adminService";
 import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 import {
   ClipboardList,
@@ -501,14 +502,15 @@ export default function PendingRequests() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 p-6 font-sans">
       {/* Header section */}
       <div>
-        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
-          <span>Inventory</span>
-          <span className="text-[9px] text-slate-300">&#9658;</span>
-          <span className="text-[#061E8A]">Pending Approvals</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Inventory", to: "/admin/inventory-control" },
+            { label: "Department Supply Requests" }
+          ]}
+        />
         <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
           Pending Approvals
         </h1>
