@@ -67,31 +67,6 @@ export default function NurseIcuDashboard() {
           <div className="text-center text-slate-500 py-12">Loading ICU data...</div>
         ) : (
           <>
-            {/* Critical Alerts Banner */}
-            {stats?.criticalAlerts?.length > 0 && (
-              <div className="bg-rose-50 border-l-4 border-rose-500 p-6 rounded-2xl">
-                <div className="flex items-start gap-4">
-                  <AlertCircle className="text-rose-500 mt-1" size={24} />
-                  <div>
-                    <h3 className="text-rose-800 font-bold text-lg">Critical Alerts ({stats.criticalAlerts.length})</h3>
-                    <ul className="mt-2 space-y-1">
-                      {stats.criticalAlerts.slice(0, 3).map((alert, idx) => (
-                        <li key={idx} className="text-rose-700 text-sm font-medium flex items-center gap-2">
-                          <span className="w-1.5 h-1.5 bg-rose-400 rounded-full"></span>
-                          {alert.message || alert}
-                        </li>
-                      ))}
-                      {stats.criticalAlerts.length > 3 && (
-                        <li className="text-rose-600 text-sm font-semibold mt-2">
-                          + {stats.criticalAlerts.length - 3} more critical alerts...
-                        </li>
-                      )}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* ================= STATISTICS CARDS ================= */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <NurseStatCard 
