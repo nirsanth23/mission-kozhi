@@ -4,7 +4,9 @@ import nurseService, { getDailyNotes, createDailyNote } from "../../../services/
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
 import NurseConfirmModal from "../component/common/NurseConfirmModal";
-import { FileText, Save, Clock, AlertCircle, Eye, Loader2 } from "lucide-react";
+import NursePageHeader from "../components/common/NursePageHeader";
+import NurseEmptyState from "../components/common/NurseEmptyState";
+import { FileText, Save, Clock, AlertCircle, Eye, Loader2, Edit3 } from "lucide-react";
 import toast from "react-hot-toast";
 import DOMPurify from "dompurify";
 import { useNurseProfile } from "../context/NurseProfileContext";
@@ -137,37 +139,39 @@ export default function NurseDailyNotes() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 font-sans max-w-7xl mx-auto">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-1">Ward Log & Handover</h1>
-            <p className="text-gray-500 text-sm font-medium">Record shift handovers, incidents, and general ward observations.</p>
-          </div>
-          <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
-            <Clock size={18} className="text-[#061E8A]" />
-            <div>
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Current Time</p>
-              <p className="text-sm font-bold text-gray-800">{currentTime.toLocaleTimeString()} <span className="text-gray-500 text-xs font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
+      <div className="flex flex-col gap-6 max-w-7xl mx-auto">
+        
+        <NursePageHeader 
+          title="Ward Log & Handover"
+          subtitle="Record shift handovers, incidents, and general ward observations."
+          action={
+            <div className="bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-200 flex items-center gap-3">
+              <Clock size={18} className="text-[#061E8A]" />
+              <div>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Current Time</p>
+                <p className="text-sm font-bold text-slate-800">{currentTime.toLocaleTimeString()} <span className="text-slate-500 text-xs font-medium ml-1">{currentTime.toLocaleDateString()}</span></p>
+              </div>
             </div>
-          </div>
-        </div>
+          }
+        />
 
         {formError && (
-          <div className="rounded-xl px-5 py-3 text-xs font-bold border bg-red-50 border-red-200 text-red-700">
+          <div className="rounded-xl px-5 py-3 text-xs font-bold border bg-rose-50 border-rose-200 text-rose-700 flex items-center gap-2">
+            <AlertCircle size={16} />
             {formError}
           </div>
         )}
 
         {/* Editor Section */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 relative">
+        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 relative">
           {/* Form Meta */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
             <div>
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1.5">Note Category</label>
+              <label className="text-[10px] font-bold text-slate-700 uppercase tracking-wider block mb-2">Note Category</label>
               <select
                 value={category}
                 onChange={(e) => { setCategory(e.target.value); setIsDirty(true); }}
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 bg-gray-50 outline-none focus:border-[#061E8A] focus:bg-white transition text-sm font-bold text-gray-700 h-11"
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 bg-slate-50 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 focus:bg-white transition-all text-sm font-semibold text-slate-700 h-12"
               >
                 <option value="Shift Handover">Shift Handover</option>
                 <option value="Ward Incident">Ward Incident</option>
@@ -178,14 +182,14 @@ export default function NurseDailyNotes() {
             </div>
 
             <div>
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1.5">Priority Level</label>
+              <label className="text-[10px] font-bold text-slate-700 uppercase tracking-wider block mb-2">Priority Level</label>
               <select
                 value={priority}
                 onChange={(e) => { setPriority(e.target.value); setIsDirty(true); }}
-                className={`h-11 w-full border border-gray-200 rounded-xl px-4 py-3 outline-none transition text-sm font-bold ${
-                  priority === 'High' ? 'bg-orange-50 text-orange-700 focus:border-orange-500' :
-                  priority === 'Critical' ? 'bg-red-50 text-red-700 focus:border-red-500' :
-                  'bg-gray-50 text-gray-700 focus:border-[#061E8A] focus:bg-white'
+                className={`h-12 w-full border rounded-xl px-4 py-3 outline-none transition-all text-sm font-semibold focus:ring-2 ${
+                  priority === 'High' ? 'bg-amber-50 text-amber-800 border-amber-200 focus:border-amber-500 focus:ring-amber-500/20' :
+                  priority === 'Critical' ? 'bg-rose-50 text-rose-800 border-rose-200 focus:border-rose-500 focus:ring-rose-500/20' :
+                  'bg-slate-50 text-slate-700 border-slate-200 focus:border-[#061E8A] focus:ring-[#061E8A]/20 focus:bg-white'
                 }`}
               >
                 <option value="Normal">Normal</option>
@@ -195,30 +199,30 @@ export default function NurseDailyNotes() {
             </div>
 
             <div>
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1.5">Assigned Ward</label>
-              <div className="w-full border border-gray-100 rounded-xl px-4 py-3 bg-gray-100 text-gray-500 text-sm font-bold flex items-center cursor-not-allowed">
+              <label className="text-[10px] font-bold text-slate-700 uppercase tracking-wider block mb-2">Assigned Ward</label>
+              <div className="w-full border border-slate-100 rounded-xl px-4 py-3 bg-slate-100 text-slate-500 text-sm font-bold flex items-center h-12 cursor-not-allowed">
                 {assignedWardCode || "General Duty"}
               </div>
             </div>
           </div>
 
           {/* Rich Text Editor */}
-          <div className="border border-gray-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-[#061E8A]/20 transition-all">
+          <div className="border border-slate-200 rounded-2xl overflow-hidden focus-within:ring-2 focus-within:ring-[#061E8A]/20 transition-all shadow-sm">
             {/* Toolbar */}
-            <div className="bg-[#F5F8FF] border-b border-gray-200 p-2.5 flex flex-wrap gap-4 items-center text-gray-600 px-5 select-none">
-              <div className="flex gap-3 border-r border-gray-200 pr-3">
-                <button onClick={() => applyStyle('bold')} className="font-bold hover:text-[#061E8A] transition text-sm">B</button>
-                <button onClick={() => applyStyle('italic')} className="italic font-serif hover:text-[#061E8A] transition text-sm">I</button>
-                <button onClick={() => applyStyle('underline')} className="underline hover:text-[#061E8A] transition text-sm">U</button>
+            <div className="bg-slate-50 border-b border-slate-200 p-3 flex flex-wrap gap-4 items-center text-slate-600 px-5 select-none">
+              <div className="flex gap-3 border-r border-slate-200 pr-4">
+                <button onClick={() => applyStyle('bold')} className="font-bold hover:text-[#061E8A] hover:bg-slate-200 px-2 py-1 rounded transition-colors text-sm">B</button>
+                <button onClick={() => applyStyle('italic')} className="italic font-serif hover:text-[#061E8A] hover:bg-slate-200 px-2 py-1 rounded transition-colors text-sm">I</button>
+                <button onClick={() => applyStyle('underline')} className="underline hover:text-[#061E8A] hover:bg-slate-200 px-2 py-1 rounded transition-colors text-sm">U</button>
               </div>
-              <div className="flex gap-3 border-r border-gray-200 pr-3">
-                <button onClick={() => applyStyle('justifyLeft')} className="hover:text-[#061E8A] text-xs font-bold">Left</button>
-                <button onClick={() => applyStyle('justifyCenter')} className="hover:text-[#061E8A] text-xs font-bold">Center</button>
-                <button onClick={() => applyStyle('justifyRight')} className="hover:text-[#061E8A] text-xs font-bold">Right</button>
+              <div className="flex gap-3 border-r border-slate-200 pr-4">
+                <button onClick={() => applyStyle('justifyLeft')} className="hover:text-[#061E8A] hover:bg-slate-200 px-2 py-1 rounded transition-colors text-xs font-bold uppercase tracking-wider">Left</button>
+                <button onClick={() => applyStyle('justifyCenter')} className="hover:text-[#061E8A] hover:bg-slate-200 px-2 py-1 rounded transition-colors text-xs font-bold uppercase tracking-wider">Center</button>
+                <button onClick={() => applyStyle('justifyRight')} className="hover:text-[#061E8A] hover:bg-slate-200 px-2 py-1 rounded transition-colors text-xs font-bold uppercase tracking-wider">Right</button>
               </div>
               <div className="flex gap-3">
-                <button onClick={() => applyStyle('insertUnorderedList')} className="hover:text-[#061E8A] text-xs font-bold">List</button>
-                <button onClick={() => applyStyle('insertOrderedList')} className="hover:text-[#061E8A] text-xs font-bold">1. List</button>
+                <button onClick={() => applyStyle('insertUnorderedList')} className="hover:text-[#061E8A] hover:bg-slate-200 px-2 py-1 rounded transition-colors text-xs font-bold uppercase tracking-wider">• List</button>
+                <button onClick={() => applyStyle('insertOrderedList')} className="hover:text-[#061E8A] hover:bg-slate-200 px-2 py-1 rounded transition-colors text-xs font-bold uppercase tracking-wider">1. List</button>
               </div>
             </div>
 
@@ -226,27 +230,27 @@ export default function NurseDailyNotes() {
               ref={editorRef}
               contentEditable
               onInput={() => setIsDirty(true)}
-              className="w-full min-h-[200px] p-6 outline-none text-gray-800 bg-white leading-relaxed text-sm"
+              className="w-full min-h-[250px] p-6 outline-none text-slate-800 bg-white leading-relaxed text-sm"
               style={{ wordBreak: 'break-word' }}
               placeholder="Write your ward observation or handover notes here..."
             />
 
-            <div className="p-4 border-t border-gray-200 bg-[#FAFBFF] flex justify-end items-center gap-4">
-              {isDirty && <span className="text-xs text-orange-500 font-bold">Unsaved changes</span>}
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end items-center gap-4">
+              {isDirty && <span className="text-[10px] text-amber-600 font-bold uppercase tracking-wider">Unsaved changes</span>}
               <button
                 onClick={() => {
                   if (isDirty) setShowConfirm(true);
                   else handleConfirmClear();
                 }}
                 disabled={isSaving}
-                className="bg-white text-gray-600 px-6 py-3 rounded-xl font-bold border border-gray-200 hover:bg-gray-50 disabled:opacity-70 disabled:cursor-not-allowed transition-all text-sm"
+                className="bg-white text-slate-600 px-6 py-2.5 rounded-xl font-bold border border-slate-200 hover:bg-slate-100 disabled:opacity-70 disabled:cursor-not-allowed transition-colors text-sm"
               >
                 Clear
               </button>
               <button
                 onClick={handleSave}
                 disabled={isSaving}
-                className="bg-[#061E8A] text-white px-8 py-3 rounded-xl font-bold shadow-md shadow-[#061E8A]/20 hover:bg-[#04155f] disabled:opacity-70 disabled:cursor-not-allowed hover:-translate-y-0.5 transition-all flex items-center gap-2 text-sm"
+                className="bg-[#061E8A] text-white px-8 py-2.5 rounded-xl font-bold shadow-sm hover:bg-[#04155f] disabled:opacity-70 disabled:cursor-not-allowed transition-colors flex items-center gap-2 text-sm"
               >
                 {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 {isSaving ? "Saving..." : "Save Log Entry"}
@@ -256,25 +260,25 @@ export default function NurseDailyNotes() {
         </div>
 
         {/* History Table */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mt-2">
-          <div className="bg-[#F5F8FF] px-6 py-4 flex items-center justify-between border-b border-gray-100">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mt-4">
+          <div className="bg-slate-50 px-6 py-4 flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 gap-4">
             <div className="flex items-center gap-3">
-              <FileText size={18} className="text-[#061E8A]" />
-              <h3 className="font-bold text-[#061E8A] text-sm uppercase tracking-wider">Ward Log History</h3>
+              <FileText size={20} className="text-[#061E8A]" />
+              <h3 className="font-bold text-slate-800 text-lg">Ward Log History</h3>
             </div>
             
             {/* Filters */}
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <input
                 type="date"
                 value={filterDate}
                 onChange={(e) => setFilterDate(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold text-gray-600 outline-none focus:border-[#061E8A]"
+                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all"
               />
               <select
                 value={filterCategory}
                 onChange={(e) => setFilterCategory(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold text-gray-600 outline-none focus:border-[#061E8A]"
+                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all"
               >
                 <option value="All">All Categories</option>
                 <option value="Shift Handover">Shift Handover</option>
@@ -286,7 +290,7 @@ export default function NurseDailyNotes() {
               <select
                 value={filterPriority}
                 onChange={(e) => setFilterPriority(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold text-gray-600 outline-none focus:border-[#061E8A]"
+                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all"
               >
                 <option value="All">All Priorities</option>
                 <option value="Normal">Normal</option>
@@ -300,7 +304,7 @@ export default function NurseDailyNotes() {
                     setFilterPriority("All");
                     setFilterDate("");
                   }}
-                  className="text-xs font-bold text-[#061E8A] hover:underline px-2"
+                  className="text-[10px] font-bold text-[#061E8A] hover:bg-[#EAF6FF] px-3 py-2 rounded-xl uppercase tracking-wider transition-colors"
                 >
                   Clear Filters
                 </button>
@@ -310,7 +314,7 @@ export default function NurseDailyNotes() {
 
           <div className="overflow-x-auto">
             <div className="min-w-[950px]">
-              <div className="px-6 py-3 grid grid-cols-[160px_160px_100px_120px_1fr_100px] gap-4 text-[10px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50 bg-gray-50/50">
+              <div className="px-6 py-4 grid grid-cols-[160px_160px_100px_120px_1fr_100px] gap-4 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200 bg-white">
                 <div>Date & Time</div>
                 <div>Category</div>
                 <div>Priority</div>
@@ -319,47 +323,45 @@ export default function NurseDailyNotes() {
                 <div className="text-center">Action</div>
               </div>
 
-              <div className="max-h-[500px] overflow-y-auto">
+              <div className="max-h-[500px] overflow-y-auto bg-white divide-y divide-slate-100">
                 {filteredHistory.length > 0 ? filteredHistory.map((item) => (
-                  <div key={item.id} className="px-6 py-4 grid grid-cols-[160px_160px_100px_120px_1fr_100px] gap-4 items-center border-b border-gray-50 last:border-0 hover:bg-[#FAFBFF] transition text-sm">
-                    <div className="text-xs text-gray-600 font-medium">{item.date}</div>
+                  <div key={item.id} className="px-6 py-4 grid grid-cols-[160px_160px_100px_120px_1fr_100px] gap-4 items-center hover:bg-slate-50 transition-colors text-sm">
+                    <div className="text-xs text-slate-600 font-semibold">{item.date}</div>
 
                     <div>
-                      <span className="text-xs font-bold text-gray-800">{item.category}</span>
+                      <span className="text-xs font-bold text-slate-900">{item.category}</span>
                     </div>
 
                     <div>
-                      <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider border ${
-                        item.priority === 'High' ? 'bg-orange-50 text-orange-600 border-orange-200' :
-                        item.priority === 'Critical' ? 'bg-red-50 text-red-600 border-red-200' :
-                        'bg-blue-50 text-blue-600 border-blue-200'
+                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
+                        item.priority === 'High' ? 'bg-amber-100 text-amber-800' :
+                        item.priority === 'Critical' ? 'bg-rose-100 text-rose-800' :
+                        'bg-slate-100 text-slate-700'
                       }`}>
                         {item.priority}
                       </span>
                     </div>
 
                     <div>
-                      <div className="text-xs font-bold text-gray-700 truncate">{item.nurse}</div>
+                      <div className="text-xs font-bold text-slate-700 truncate">{item.nurse}</div>
                     </div>
 
-                    <div className="text-xs font-medium text-gray-500 truncate pr-4">
+                    <div className="text-xs font-medium text-slate-500 truncate pr-4">
                       {item.snippet}
                     </div>
                     
                     <div className="flex justify-center">
                        <button
                           onClick={() => setViewModal({ open: true, record: item })}
-                          className="px-3 py-1.5 rounded-md text-xs font-bold border border-gray-200 text-[#061E8A] hover:bg-gray-50 transition flex items-center gap-1.5 shadow-sm"
+                          className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 text-[#061E8A] bg-white hover:bg-slate-50 transition-colors flex items-center gap-1.5 shadow-sm"
                         >
                           <Eye size={14} /> Details
                         </button>
                     </div>
                   </div>
                 )) : (
-                  <div className="px-6 py-12 text-center flex flex-col items-center justify-center text-gray-400">
-                    <AlertCircle size={32} className="mb-3 text-gray-300" />
-                    <p className="text-sm font-medium">No ward logs found.</p>
-                    <p className="text-xs mt-1">Logs recorded will appear here in real-time.</p>
+                  <div className="py-12">
+                     <NurseEmptyState icon={Edit3} title="No Ward Logs" description="Logs recorded will appear here in real-time." />
                   </div>
                 )}
               </div>
@@ -374,38 +376,38 @@ export default function NurseDailyNotes() {
           onClose={() => setViewModal({ open: false, record: null })}
         >
           {viewModal.record && (
-             <div className="flex flex-col">
-               <div className="grid grid-cols-2 gap-4 p-5 bg-[#F5F8FF] border-b border-gray-200 text-sm">
+             <div className="flex flex-col bg-white rounded-b-2xl">
+               <div className="grid grid-cols-2 gap-6 p-6 bg-slate-50 border-b border-slate-200 text-sm">
                   <div>
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1">Author</span>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Author</span>
                     <span className="font-bold text-[#061E8A]">{viewModal.record.nurse}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1">Date & Time</span>
-                    <span className="font-bold text-gray-700">{viewModal.record.date}</span>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Date & Time</span>
+                    <span className="font-bold text-slate-800">{viewModal.record.date}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1">Category</span>
-                    <span className="font-bold text-gray-700">{viewModal.record.category}</span>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Category</span>
+                    <span className="font-bold text-slate-800">{viewModal.record.category}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block mb-1">Priority</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border inline-block ${
-                      viewModal.record.priority === 'High' ? 'bg-orange-50 text-orange-600 border-orange-200' :
-                      viewModal.record.priority === 'Critical' ? 'bg-red-50 text-red-600 border-red-200' :
-                      'bg-blue-50 text-blue-600 border-blue-200'
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Priority</span>
+                    <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-block ${
+                      viewModal.record.priority === 'High' ? 'bg-amber-100 text-amber-800' :
+                      viewModal.record.priority === 'Critical' ? 'bg-rose-100 text-rose-800' :
+                      'bg-slate-100 text-slate-700'
                     }`}>
                       {viewModal.record.priority}
                     </span>
                   </div>
                </div>
                <div 
-                 className="p-6 text-gray-800 leading-loose text-sm min-h-[150px] bg-white" 
+                 className="p-8 text-slate-800 leading-loose text-sm min-h-[200px]" 
                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(viewModal.record.fullNote) }} 
                />
-               <div className="p-4 flex justify-end bg-gray-50 border-t border-gray-200 rounded-b-xl">
+               <div className="p-5 flex justify-end bg-slate-50 border-t border-slate-200 rounded-b-2xl">
                  <button
-                   className="px-6 py-2.5 bg-[#061E8A] text-white rounded-xl font-bold shadow hover:bg-[#04155f] transition text-sm"
+                   className="px-6 py-2.5 bg-[#061E8A] text-white rounded-xl font-bold shadow-sm hover:bg-[#04155f] transition-colors text-sm"
                    onClick={() => setViewModal({ open: false, record: null })}
                  >
                    Close
@@ -423,6 +425,7 @@ export default function NurseDailyNotes() {
           confirmText="Clear"
           cancelText="Continue Editing"
           iconType="warning"
+          confirmColor="bg-rose-600 hover:bg-rose-700 focus:ring-rose-500/20 text-white"
           onConfirm={handleConfirmClear}
           onCancel={handleCancelClear}
         />
