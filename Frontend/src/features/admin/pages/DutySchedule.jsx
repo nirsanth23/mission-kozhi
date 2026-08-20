@@ -392,9 +392,7 @@ export default function DutySchedule() {
                 <button 
                   type="button"
                   onClick={() => {
-                    const currentDays = getWeekDays(weekOffset);
-                    const slotDate = currentDays[dayIndex]?.fullDate;
-                    if (isPastSlot(slotDate)) {
+                    if (isPastDutySlot(dayIndex)) {
                       showPastWarning();
                       return;
                     }
@@ -970,6 +968,30 @@ export default function DutySchedule() {
     return visibleDays;
   }, [visibleDays, isHeadNurse]);
 
+  const isPastDutySlot = (dayIndex, shiftTime = null) => {
+    if (isHeadNurse) {
+      const baseDate = visibleDays[3]?.fullDate || visibleDays[0]?.fullDate || new Date();
+      const year = baseDate.getFullYear();
+      const month = baseDate.getMonth();
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      if (dayIndex === 0) {
+        // Slot 1: 1st - 15th. Assigning is permitted up to and including the 15th.
+        const slotEnd = new Date(year, month, 15);
+        return today > slotEnd;
+      } else {
+        // Slot 2: 16th - End of month (e.g. 31st). Assigning is permitted up to and including the last day of the month.
+        const slotEnd = new Date(year, month + 1, 0);
+        return today > slotEnd;
+      }
+    }
+
+    const currentDays = getWeekDays(weekOffset);
+    const slotDate = currentDays[dayIndex]?.fullDate;
+    return isPastSlot(slotDate, shiftTime);
+  };
+
   useEffect(() => {
     if (!isNurseDoctorOPD || !selectedDoctor.name || !selectedDoctor.specialization) {
       setOverrides({});
@@ -1108,10 +1130,8 @@ export default function DutySchedule() {
   };
 
   const handleOpenAddModal = (sectionIndex, dayIndex, targetShift = "", shiftIndex = -1) => {
-    const currentDays = getWeekDays(weekOffset);
-    const slotDate = currentDays[dayIndex]?.fullDate;
     const shiftTime = shiftIndex >= 0 ? sections[sectionIndex]?.shifts[shiftIndex]?.time : "";
-    if (isPastSlot(slotDate, shiftTime)) {
+    if (isPastDutySlot(dayIndex, shiftTime)) {
       showPastWarning();
       return;
     }
@@ -1368,6 +1388,21 @@ export default function DutySchedule() {
       const shiftTime = sections[sectionIndex].shifts[shiftIndex].time || "";
       const currentShiftLabel = selectedShift || sections[sectionIndex].shifts[shiftIndex].label || "";
       
+      if (isHeadNurse) {
+        const currentShifts = sections[sectionIndex]?.shifts || [];
+        const otherShiftWithNurse = currentShifts.find(s => 
+          s.label !== currentShiftLabel && 
+          (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, staffIdUpper))
+        );
+
+        if (otherShiftWithNurse) {
+          customSwal.error(
+            `This nurse is already assigned to "${otherShiftWithNurse.label}" for this period. A Head Nurse cannot be assigned to both Day and Night shifts in the same period.`
+          );
+          return;
+        }
+      }
+
       const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, staffIdUpper, currentShiftLabel, shiftTime);
       if (isBlocked) {
         return;
@@ -1618,10 +1653,8 @@ export default function DutySchedule() {
   };
 
   const handleRemoveStaff = (sectionIndex, shiftIndex, dayIndex, staffIndex) => {
-    const currentDays = getWeekDays(weekOffset);
-    const slotDate = currentDays[dayIndex]?.fullDate;
     const shiftTime = sections[sectionIndex]?.shifts[shiftIndex]?.time;
-    if (isPastSlot(slotDate, shiftTime)) {
+    if (isPastDutySlot(dayIndex, shiftTime)) {
       showPastWarning();
       return;
     }
@@ -1656,6 +1689,22 @@ export default function DutySchedule() {
       }
       const { sectionIndex, dayIndex } = assignMultipleModal;
       const tidiedStaffId = staffId.trim().toUpperCase();
+
+      if (isHeadNurse) {
+        const currentShifts = sections[sectionIndex]?.shifts || [];
+        const otherShiftWithNurse = currentShifts.find(s => 
+          s.label !== selectedShiftForAssign && 
+          (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, tidiedStaffId))
+        );
+
+        if (otherShiftWithNurse) {
+          customSwal.error(
+            `This nurse is already assigned to "${otherShiftWithNurse.label}" for this period. A Head Nurse cannot be assigned to both Day and Night shifts in the same period.`
+          );
+          return;
+        }
+      }
+
       const shiftTime = sections[sectionIndex]?.shifts?.find(s => s.label === selectedShiftForAssign)?.time || "";
       
       const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, tidiedStaffId, selectedShiftForAssign, shiftTime);
@@ -2190,21 +2239,68 @@ export default function DutySchedule() {
                       const currentAssigned = (sectionIndex !== undefined && shiftIndex !== undefined && shiftIndex !== -1 && sections[sectionIndex]?.shifts?.[shiftIndex]?.staffByDay?.[dayIndex]) || [];
                       
                       return availableStaff
-                        .filter(staff => {
-                          const sId = typeof staff === "object" ? staff.id : staff;
-                          return !currentAssigned.some(assigned => isSameNurse(assigned, sId));
-                        })
                         .map((staff) => {
                           const sId = typeof staff === "object" ? staff.id : staff;
                           const sName = typeof staff === "object" ? (staff.name || staff.fullName || sId) : sId;
+                          
+                          const isAlreadyInCurrent = currentAssigned.some(assigned => isSameNurse(assigned, sId));
+                          
+                          let isAssignedToOtherShift = false;
+                          let otherShiftLabel = "";
+                          if (isHeadNurse && addStaffModal) {
+                            const { sectionIndex, dayIndex } = addStaffModal;
+                            const currentShifts = sections[sectionIndex]?.shifts || [];
+                            const currentShiftLabel = selectedShift || sections[sectionIndex]?.shifts?.[shiftIndex]?.label;
+                            const otherShift = currentShifts.find(s => 
+                              s.label !== currentShiftLabel && 
+                              (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, sId))
+                            );
+                            if (otherShift) {
+                              isAssignedToOtherShift = true;
+                              otherShiftLabel = otherShift.label;
+                            }
+                          }
+
                           return (
-                            <option key={sId} value={sId}>
+                            <option 
+                              key={sId} 
+                              value={sId} 
+                              disabled={isAlreadyInCurrent || isAssignedToOtherShift}
+                              style={{ color: (isAlreadyInCurrent || isAssignedToOtherShift) ? "#DC2626" : undefined }}
+                            >
                               {sName && sName !== sId ? `${sName} (${sId})` : sId}
+                              {isAlreadyInCurrent ? " - Already assigned" : isAssignedToOtherShift ? ` - Already in ${otherShiftLabel}` : ""}
                             </option>
                           );
                         });
                     })()}
                   </select>
+                  {(() => {
+                    if (isHeadNurse && addStaffModal && newStaffId) {
+                      const { sectionIndex, dayIndex, shiftIndex: modalShiftIndex } = addStaffModal;
+                      let shiftIndex = modalShiftIndex;
+                      if (shiftIndex === undefined || shiftIndex === -1) {
+                        shiftIndex = sections[sectionIndex]?.shifts?.findIndex(
+                          (shift) => shift.label === selectedShift
+                        );
+                      }
+                      const currentShiftLabel = selectedShift || sections[sectionIndex]?.shifts?.[shiftIndex]?.label;
+                      const currentShifts = sections[sectionIndex]?.shifts || [];
+                      const otherShift = currentShifts.find(s => 
+                        s.label !== currentShiftLabel && 
+                        (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, newStaffId))
+                      );
+                      if (otherShift) {
+                        return (
+                          <p className="text-[12px] font-semibold text-red-600 mt-1.5 ml-1 flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-600 inline-block"></span>
+                            Already in {otherShift.label}
+                          </p>
+                        );
+                      }
+                    }
+                    return null;
+                  })()}
                 </div>
                 {!isNurseDoctorOPD && (
                   <div>
@@ -2474,13 +2570,54 @@ export default function DutySchedule() {
                     {filteredStaffForAssign.map((staff) => {
                       const sId = typeof staff === "object" ? staff.id : staff;
                       const sName = typeof staff === "object" ? (staff.name || staff.fullName || sId) : sId;
+                      
+                      let isAssignedToOtherShift = false;
+                      let otherShiftLabel = "";
+                      if (isHeadNurse && assignMultipleModal) {
+                        const { sectionIndex, dayIndex } = assignMultipleModal;
+                        const currentShifts = sections[sectionIndex]?.shifts || [];
+                        const otherShift = currentShifts.find(s => 
+                          s.label !== selectedShiftForAssign && 
+                          (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, sId))
+                        );
+                        if (otherShift) {
+                          isAssignedToOtherShift = true;
+                          otherShiftLabel = otherShift.label;
+                        }
+                      }
+
                       return (
-                        <option key={sId} value={sId}>
+                        <option 
+                          key={sId} 
+                          value={sId} 
+                          disabled={isAssignedToOtherShift}
+                          style={{ color: isAssignedToOtherShift ? "#DC2626" : undefined }}
+                        >
                           {sName && sName !== sId ? `${sName} (${sId})` : sId}
+                          {isAssignedToOtherShift ? ` - Already in ${otherShiftLabel}` : ""}
                         </option>
                       );
                     })}
                   </select>
+                  {(() => {
+                    if (isHeadNurse && assignMultipleModal && multipleStaffInput) {
+                      const { sectionIndex, dayIndex } = assignMultipleModal;
+                      const currentShifts = sections[sectionIndex]?.shifts || [];
+                      const otherShift = currentShifts.find(s => 
+                        s.label !== selectedShiftForAssign && 
+                        (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, multipleStaffInput))
+                      );
+                      if (otherShift) {
+                        return (
+                          <p className="text-[12px] font-semibold text-red-600 mt-1.5 ml-1 flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-600 inline-block"></span>
+                            Already in {otherShift.label}
+                          </p>
+                        );
+                      }
+                    }
+                    return null;
+                  })()}
                 </div>
                 
                 {selectedStaff !== "Doctors" && (
