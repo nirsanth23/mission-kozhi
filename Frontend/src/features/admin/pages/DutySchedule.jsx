@@ -1754,11 +1754,6 @@ export default function DutySchedule() {
       <div className="mb-6 px-6 pt-2">
         <div className="flex items-start justify-between">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-              <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-              <ChevronRight size={14} className="text-[#CBD5E1]" />
-              <span className="text-[#061E8A]">STAFF DUTY</span>
-            </div>
             <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
               Staff Duty
             </h1>

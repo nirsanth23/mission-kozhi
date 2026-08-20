@@ -37,12 +37,18 @@ import { getAllBloodRequests } from "../../../services/adminService";
 export default function AdminSidebar() {
   const location = useLocation();
 
-  // Collapsible state for submenus
   const [userMenuOpen, setUserMenuOpen] = useState(
     location.pathname.startsWith("/admin/management") || location.pathname === "/admin/add-user"
   );
+  const [dutyScheduleMenuOpen, setDutyScheduleMenuOpen] = useState(
+    location.pathname === "/admin/settings/doctordutyfee" ||
+    location.pathname === "/admin/settings/dutyschedule" ||
+    location.pathname.startsWith("/admin/duty-schedule")
+  );
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(
-    location.pathname.startsWith("/admin/settings")
+    location.pathname.startsWith("/admin/settings") &&
+    location.pathname !== "/admin/settings/doctordutyfee" &&
+    location.pathname !== "/admin/settings/dutyschedule"
   );
   const [inventoryMenuOpen, setInventoryMenuOpen] = useState(
     location.pathname.startsWith("/admin/inventory-control")
@@ -107,11 +113,14 @@ export default function AdminSidebar() {
     { icon: Users, label: "Pharmacists", path: "/admin/management/users?role=Pharmacist" },
   ];
 
+  const dutyScheduleSubItems = [
+    { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
+    { icon: CalendarRange, label: "Staff Duty", path: "/admin/settings/dutyschedule" }
+  ];
+
   const settingsSubItems = [
     { icon: Building2, label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
     { icon: Network, label: "Department Management", path: "/admin/settings/department-lab" },
-    { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
-    { icon: CalendarRange, label: "Staff Duty", path: "/admin/settings/dutyschedule" },
     { icon: Layers, label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },
     { icon: FlaskConical, label: "Lab Test Management", path: "/admin/settings/lab-tests" },
     { icon: Lock, label: "Security Settings", path: "/admin/settings/security" }
@@ -125,7 +134,12 @@ export default function AdminSidebar() {
   ];
 
   const isUserSectionActive = location.pathname.startsWith("/admin/management") || location.pathname === "/admin/add-user";
-  const isSettingsSectionActive = location.pathname.startsWith("/admin/settings");
+  const isDutyScheduleActive =
+    location.pathname === "/admin/settings/doctordutyfee" ||
+    location.pathname === "/admin/settings/dutyschedule" ||
+    location.pathname.startsWith("/admin/duty-schedule");
+  const isSettingsSectionActive =
+    location.pathname.startsWith("/admin/settings") && !isDutyScheduleActive;
   const isInventorySectionActive = location.pathname.startsWith("/admin/inventory-control");
 
   return (
@@ -391,6 +405,50 @@ export default function AdminSidebar() {
             <Trash2 size={16} />
             <span>Disposal Management</span>
           </NavLink>
+
+          {/* Duty Schedule Collapsible Dropdown */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setDutyScheduleMenuOpen(!dutyScheduleMenuOpen)}
+              className={`flex items-center justify-between w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isDutyScheduleActive
+                  ? "text-white"
+                  : "hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <CalendarRange size={16} className={isDutyScheduleActive ? "text-[#4FC3F7]" : ""} />
+                <span>Duty Schedule</span>
+              </div>
+              {dutyScheduleMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
+
+            {dutyScheduleMenuOpen && (
+              <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
+                {dutyScheduleSubItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.label}>
+                      <NavLink
+                        to={item.path}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                            isActive
+                              ? "bg-white/10 text-white font-bold"
+                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                          }`
+                        }
+                      >
+                        <Icon size={12} />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
 
           {/* Settings Collapsible Dropdown */}
           <div>

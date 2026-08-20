@@ -1079,11 +1079,6 @@ export default function DoctorDutyFee() {
     <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-          <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#061E8A]">DOCTOR DUTY & FEE SETTINGS</span>
-        </div>
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
