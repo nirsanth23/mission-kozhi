@@ -86,5 +86,8 @@ public class PharmacySupplyRequest {
         if (this.priority == null || this.priority.trim().isEmpty()) {
             this.priority = "ROUTINE";
         }
+        if (this.requestId == null || this.requestId.trim().isEmpty()) {
+            this.requestId = "TEMP-" + System.nanoTime();
+        }
     }
 }

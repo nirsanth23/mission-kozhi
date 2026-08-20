@@ -64,17 +64,43 @@ public class PharmacySupplyRequestService {
         return requestRepository.findFirstByMedicineIdAndStatusOrderByRequestedAtDesc(medicineId, "PENDING");
     }
 
+    @jakarta.annotation.PostConstruct
+    public void normalizeExistingRequestIds() {
+        try {
+            List<PharmacySupplyRequest> all = requestRepository.findAll();
+            for (PharmacySupplyRequest req : all) {
+                if (req.getId() != null) {
+                    String expectedId = String.format("PR-%04d", req.getId());
+                    if (req.getRequestId() == null || !req.getRequestId().equals(expectedId)) {
+                        req.setRequestId(expectedId);
+                        requestRepository.save(req);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Error normalizing existing pharmacy supply request IDs: " + e.getMessage());
+        }
+    }
+
     @Transactional
     public PharmacySupplyRequest createRequest(PharmacySupplyRequest request) {
-        if (request.getRequestId() == null || request.getRequestId().trim().isEmpty()) {
-            request.setRequestId("PR-" + (1000 + new Random().nextInt(9000)));
-        }
         if (request.getRequestedAt() == null) {
             request.setRequestedAt(LocalDateTime.now());
         }
         request.setStatus("PENDING");
 
+        if (request.getRequestId() == null || request.getRequestId().trim().isEmpty()) {
+            request.setRequestId("TEMP-" + System.nanoTime());
+        }
+
+        // Save first to get auto-generated primary key ID
         PharmacySupplyRequest saved = requestRepository.save(request);
+
+        // Format requestId exactly matching primary key ID (e.g. PR-0001, PR-0002)
+        if (saved.getId() != null) {
+            saved.setRequestId(String.format("PR-%04d", saved.getId()));
+            saved = requestRepository.save(saved);
+        }
 
         // Notify Admin Portal
         try {

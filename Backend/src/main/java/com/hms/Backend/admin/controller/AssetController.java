@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hms.Backend.admin.annotation.Auditable;
 import com.hms.Backend.admin.model.Asset;
+import com.hms.Backend.admin.model.AssetLog;
 import com.hms.Backend.admin.service.AssetService;
 
 @RestController
@@ -24,6 +25,16 @@ public class AssetController {
 
     public AssetController(AssetService assetService) {
         this.assetService = assetService;
+    }
+
+    @GetMapping("/logs")
+    public List<AssetLog> getAllAssetLogs() {
+        return assetService.getAllAssetLogs();
+    }
+
+    @PostMapping("/logs")
+    public AssetLog createAssetLog(@RequestBody AssetLog log) {
+        return assetService.createAssetLog(log);
     }
 
     @GetMapping

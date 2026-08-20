@@ -20,6 +20,7 @@ public class PrescriptionDto {
     private String priority;
     private String notes;
     private BigDecimal billedAmount;
+    private String paymentMethod;
     private LocalDateTime sentToPharmacyAt;
     private LocalDateTime updatedAt;
     private List<PrescriptionItemDto> items;

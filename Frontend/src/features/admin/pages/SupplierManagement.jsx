@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import customSwal from "../../../utils/customSwal.js";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
+import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 import {
   Search,
@@ -200,12 +201,37 @@ export default function SupplierManagement() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
-  // Load suppliers on mount
+  // Load suppliers on mount and poll in background
   useEffect(() => {
-    fetchSuppliers();
+    fetchSuppliers?.();
     fetchSupplierRequests?.();
+
+    const interval = setInterval(() => {
+      fetchSuppliers?.();
+      fetchSupplierRequests?.();
+    }, 4000);
+
+    const handleSync = () => {
+      fetchSuppliers?.();
+      fetchSupplierRequests?.();
+    };
+
+    window.addEventListener("focus", handleSync);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchSuppliers?.();
+        fetchSupplierRequests?.();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleSync);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [fetchSuppliers, fetchSupplierRequests]);
 
   // Get list of unique categories for the filter dropdown
@@ -403,7 +429,7 @@ export default function SupplierManagement() {
   const paginatedSuppliers = useMemo(() => {
     const startIdx = (currentPage - 1) * itemsPerPage;
     return filteredSuppliers.slice(startIdx, startIdx + itemsPerPage);
-  }, [filteredSuppliers, currentPage]);
+  }, [filteredSuppliers, currentPage, itemsPerPage]);
 
   useEffect(() => {
     // Reset to page 1 if search/filter changes the dataset size significantly
@@ -755,6 +781,10 @@ export default function SupplierManagement() {
 
     try {
       await approveSupplierRequest(req.id);
+      if (req?.name) {
+        markReadByKeyword(req.name);
+        markReadByKeyword("Supplier");
+      }
       customSwal.success(`Supplier "${req.name}" is now active in the directory.`);
       fetchSuppliers();
       fetchSupplierRequests?.();
@@ -775,6 +805,10 @@ export default function SupplierManagement() {
 
     try {
       await rejectSupplierRequest(req.id);
+      if (req?.name) {
+        markReadByKeyword(req.name);
+        markReadByKeyword("Supplier");
+      }
       customSwal.success(`Supplier request for "${req.name}" rejected.`);
       fetchSupplierRequests?.();
     } catch (e) {
@@ -816,8 +850,8 @@ export default function SupplierManagement() {
         </div>
       </div>
 
-      {/* Metrics Row: 4 cards matching Figma values */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+      {/* Metrics Row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <SupplierStatCard
           label="Total Suppliers"
           value={metrics.total}
@@ -838,12 +872,6 @@ export default function SupplierManagement() {
           trend="Requires action"
           trendColor={metrics.pending > 0 ? "text-orange-500 font-bold animate-pulse" : ""}
           isOrangeBorder={metrics.pending > 0}
-        />
-        <SupplierStatCard
-          label="Last Procurement Value"
-          value="$1.2M"
-          trend="Updated today"
-          isBlueBorder
         />
       </div>
 
@@ -1012,11 +1040,29 @@ export default function SupplierManagement() {
         </div>
 
         {/* Table Pagination */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
-          <p className="text-[11px] text-gray-400 font-bold select-none">
-            Showing {Math.min(totalItems, (currentPage - 1) * itemsPerPage + 1)}-
-            {Math.min(totalItems, currentPage * itemsPerPage)} of {totalItems} suppliers
-          </p>
+        <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-100 bg-white gap-3">
+          <div className="flex items-center gap-3">
+            <p className="text-[11px] text-gray-400 font-bold select-none">
+              Showing {Math.min(totalItems, (currentPage - 1) * itemsPerPage + 1)}-
+              {Math.min(totalItems, currentPage * itemsPerPage)} of {totalItems} suppliers
+            </p>
+            <div className="flex items-center gap-1.5 pl-2 border-l border-gray-200 text-xs">
+              <span className="text-gray-400 font-bold text-[11px]">Rows:</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="border border-gray-200 rounded-lg px-2 py-0.5 font-bold text-gray-700 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
+          </div>
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}

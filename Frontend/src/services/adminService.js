@@ -335,6 +335,16 @@ export const getAllAssets = async () => {
   return response.data;
 };
 
+export const getAllAssetLogs = async () => {
+  const response = await adminAxios.get(`${API_BASE}/assets/logs`);
+  return response.data;
+};
+
+export const createAssetLog = async (data) => {
+  const response = await adminAxios.post(`${API_BASE}/assets/logs`, data);
+  return response.data;
+};
+
 export const createAsset = async (data) => {
   const response = await adminAxios.post(`${API_BASE}/assets`, data);
   return response.data;

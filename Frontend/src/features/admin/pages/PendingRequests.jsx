@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import customSwal from "../../../utils/customSwal.js";
 import axios from "axios";
 import { getAllInventoryItems, getAdminInventoryMedicines, transferAdminInventoryMedicineToPharmacy, createStockMovement, getPendingNurseSupplyRequests, approveNurseSupplyRequest, rejectNurseSupplyRequest, getPendingPharmacySupplyRequests, approvePharmacySupplyRequest, rejectPharmacySupplyRequest } from "../../../services/adminService";
+import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
 import {
@@ -97,10 +98,11 @@ export default function PendingRequests() {
           hour12: true
         }) : "Recently";
 
+        const formattedReqId = req.requestId || (req.id ? `PR-${String(req.id).padStart(4, "0")}` : `PR-${req.id}`);
         return {
-          id: req.requestId || `PR-${req.id}`,
+          id: formattedReqId,
           dbId: req.id,
-          requestId: req.requestId,
+          requestId: formattedReqId,
           priority: req.priority || "ROUTINE",
           department: "Pharmacy",
           requester: req.requesterName || "Pharmacist Portal",
@@ -157,14 +159,28 @@ export default function PendingRequests() {
 
   useEffect(() => {
     loadRequests();
+
+    const interval = setInterval(() => {
+      loadRequests();
+    }, 4000);
     
     // Auto-update list when a new request is added from another tab
     window.addEventListener("storage", loadRequests);
     window.addEventListener("hms_request_updated", loadRequests);
+    window.addEventListener("focus", loadRequests);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        loadRequests();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     
     return () => {
+      clearInterval(interval);
       window.removeEventListener("storage", loadRequests);
       window.removeEventListener("hms_request_updated", loadRequests);
+      window.removeEventListener("focus", loadRequests);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
 
@@ -256,6 +272,12 @@ export default function PendingRequests() {
     }
     const next = requests.filter((r) => r.id !== request.id);
     updateRequestsState(next);
+
+    // Clear matching admin notification
+    if (request.id || request.requestId || request.medicineName) {
+      markReadByKeyword(request.id || request.requestId || request.medicineName);
+      markReadByKeyword("Stock Request");
+    }
 
     // Only send pharmacy notification if this request was strictly from the pharmacy portal
     const isPharmacyRequest = request.isDbPharmacyRequest || (!request.isDbRequest && request.department === "Pharmacy");
@@ -420,6 +442,12 @@ export default function PendingRequests() {
       } catch (e) {
         console.error("Failed to save approved notification:", e);
       }
+    }
+
+    // Clear matching admin notification
+    if (request.id || request.requestId || request.medicineName) {
+      markReadByKeyword(request.id || request.requestId || request.medicineName);
+      markReadByKeyword("Stock Request");
     }
 
     const medDisplayName = adminMed?.name || request.medicineName || (request.items && request.items[0]?.name) || "Medicine";

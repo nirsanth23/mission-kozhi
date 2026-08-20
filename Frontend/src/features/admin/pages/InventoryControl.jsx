@@ -429,18 +429,32 @@ export default function InventoryControl() {
       loadLiveStats();
     };
 
+    const interval = setInterval(() => {
+      loadLiveStats();
+    }, 4000);
+
     window.addEventListener("storage", handleSync);
     window.addEventListener("hms_request_updated", handleSync);
     window.addEventListener("stock_movements_updated", handleSync);
     window.addEventListener("admin_notifications_updated", handleSync);
     window.addEventListener("pharmacist-notifications-sync", handleSync);
+    window.addEventListener("focus", handleSync);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        loadLiveStats();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
+      clearInterval(interval);
       window.removeEventListener("storage", handleSync);
       window.removeEventListener("hms_request_updated", handleSync);
       window.removeEventListener("stock_movements_updated", handleSync);
       window.removeEventListener("admin_notifications_updated", handleSync);
       window.removeEventListener("pharmacist-notifications-sync", handleSync);
+      window.removeEventListener("focus", handleSync);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [fetchMedicines]);
 
@@ -748,20 +762,13 @@ export default function InventoryControl() {
                           </span>
                         </td>
                         <td className="py-4 px-6">
-                          <div className="flex items-center justify-center gap-3">
+                          <div className="flex items-center justify-center">
                             <button
                               onClick={() => setViewingItem(itemData)}
                               className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
                               title="View Details"
                             >
                               <Eye size={13} />
-                            </button>
-                            <button
-                              onClick={() => handleOpenMovementModal(itemData)}
-                              className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
-                              title="Stock Movement / Transfer"
-                            >
-                              <TrendingUp size={14} />
                             </button>
                           </div>
                         </td>

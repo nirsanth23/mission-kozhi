@@ -76,7 +76,7 @@ function DepartmentLabSettings() {
   
   // Local state for pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8; // changed from 6 to 8
+  const [itemsPerPage, setItemsPerPage] = useState(8);
 
   const fetchData = async () => {
     try {
@@ -391,10 +391,28 @@ function DepartmentLabSettings() {
 
         {/* Pagination Row */}
         {!loading && filteredDepartments.length > 0 && (
-          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-            <span className="text-[13px] font-semibold text-slate-400">
-              Showing {startIndex + 1}-{Math.min(startIndex + itemsPerPage, filteredDepartments.length)} of {filteredDepartments.length} departments
-            </span>
+          <div className="flex flex-col sm:flex-row items-center justify-between pt-2 border-t border-slate-100 gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] font-semibold text-slate-400">
+                Showing {startIndex + 1}-{Math.min(startIndex + itemsPerPage, filteredDepartments.length)} of {filteredDepartments.length} departments
+              </span>
+              <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200 text-xs">
+                <span className="text-slate-400 font-semibold text-[11px]">Rows:</span>
+                <select
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="border border-slate-200 rounded-lg px-2 py-0.5 font-bold text-slate-700 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
+                >
+                  <option value={5}>5</option>
+                  <option value={8}>8</option>
+                  <option value={15}>15</option>
+                  <option value={30}>30</option>
+                </select>
+              </div>
+            </div>
             <div className="flex items-center gap-2">
               <button
                 disabled={currentPage === 1}

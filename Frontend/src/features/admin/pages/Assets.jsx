@@ -20,7 +20,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import customSwal from "../../../utils/customSwal.js";
-import { getAllAssets, createAsset, updateAsset, deleteAsset } from "../../../services/adminService";
+import { getAllAssets, createAsset, updateAsset, deleteAsset, getAllAssetLogs, createAssetLog } from "../../../services/adminService";
 import ConfirmDisposalModal from "../../pharmacist/components/ConfirmDisposalModal.jsx";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
@@ -85,10 +85,7 @@ export default function Assets() {
     return "Admin";
   };
 
-  const [logs, setLogs] = useState(() => {
-    const saved = localStorage.getItem("hms_asset_logs");
-    return saved ? JSON.parse(saved) : INITIAL_LOGS;
-  });
+  const [logs, setLogs] = useState([]);
 
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("All"); // All, Clinical Equipment, Furniture, Facility Asset, IT Hardware
@@ -135,20 +132,75 @@ export default function Assets() {
       setAssets(data);
     } catch (err) {
       console.error("Failed to load assets from backend:", err);
-      // Fallback in case of server offline or initial setup issues
       setAssets([]);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchAssets();
-  }, []);
+  // Fetch asset logs from backend database
+  const fetchLogs = async () => {
+    try {
+      const data = await getAllAssetLogs();
+      if (Array.isArray(data) && data.length > 0) {
+        const formatted = data.map((l) => ({
+          id: l.logId || `LOG-${l.id}`,
+          message: l.message,
+          time: l.timeDisplay || "Recently",
+          createdAt: l.createdAt
+        }));
+        setLogs(formatted);
+      } else {
+        setLogs(INITIAL_LOGS);
+      }
+    } catch (err) {
+      console.error("Failed to load asset logs from backend:", err);
+      setLogs(INITIAL_LOGS);
+    }
+  };
+
+  const addAssetLog = async (actionType, message, assetId = "", assetName = "", logIdSuffix = "AST") => {
+    const randomId = `LOG-${Math.floor(1000 + Math.random() * 9000)}-${logIdSuffix}`;
+    const adminUser = getAdminName();
+    const logPayload = {
+      logId: randomId,
+      assetId: assetId || "",
+      assetName: assetName || "",
+      actionType: actionType || "ACTIVITY",
+      message: message,
+      performedBy: adminUser,
+      timeDisplay: "Just now",
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const savedLog = await createAssetLog(logPayload);
+      setLogs((prev) => [
+        {
+          id: savedLog.logId || randomId,
+          message: savedLog.message,
+          time: savedLog.timeDisplay || "Just now",
+          createdAt: savedLog.createdAt
+        },
+        ...prev.filter(l => l.id !== (savedLog.logId || randomId)).slice(0, 49)
+      ]);
+    } catch (e) {
+      console.error("Failed to save asset log to DB:", e);
+      setLogs((prev) => [
+        {
+          id: randomId,
+          message: message,
+          time: "Just now"
+        },
+        ...prev.slice(0, 49)
+      ]);
+    }
+  };
 
   useEffect(() => {
-    localStorage.setItem("hms_asset_logs", JSON.stringify(logs));
-  }, [logs]);
+    fetchAssets();
+    fetchLogs();
+  }, []);
 
   // Handle open modal for adding asset
   const handleAddClick = () => {
@@ -247,12 +299,13 @@ export default function Assets() {
 
       await updateAsset(asset.id, payload);
 
-      const newLog = {
-        id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
-        message: `Asset ${asset.name} was returned to active service with a value of $${newCurrentValue} by ${getAdminName()}.`,
-        time: "Just now"
-      };
-      setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+      await addAssetLog(
+        "MAINTENANCE",
+        `Asset ${asset.name} was returned to active service with a value of $${newCurrentValue} by ${getAdminName()}.`,
+        asset.assetId || String(asset.id),
+        asset.name,
+        "MNT"
+      );
 
       customSwal.success(`${asset.name} is now Operational.`);
       fetchAssets();
@@ -285,12 +338,13 @@ export default function Assets() {
 
       await updateAsset(asset.id, payload);
 
-      const newLog = {
-        id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-MNT`,
-        message: `Asset ${asset.name} was checked in for maintenance (Reason: ${reason || "Routine Check"}) by ${getAdminName()}.`,
-        time: "Just now"
-      };
-      setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+      await addAssetLog(
+        "MAINTENANCE",
+        `Asset ${asset.name} was checked in for maintenance (Reason: ${reason || "Routine Check"}) by ${getAdminName()}.`,
+        asset.assetId || String(asset.id),
+        asset.name,
+        "MNT"
+      );
 
       customSwal.success(`${asset.name} sent to Maintenance.`);
       fetchAssets();
@@ -340,24 +394,26 @@ export default function Assets() {
         // Edit
         await updateAsset(editingAsset.id, payload);
 
-        const newLog = {
-          id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-EDT`,
-          message: `Asset ${payload.name} was updated by ${getAdminName()}.`,
-          time: "Just now"
-        };
-        setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+        await addAssetLog(
+          "UPDATED",
+          `Asset ${payload.name} was updated by ${getAdminName()}.`,
+          payload.assetId || String(editingAsset.id),
+          payload.name,
+          "EDT"
+        );
 
         customSwal.success("Asset updated successfully.");
       } else {
         // Add
-        await createAsset(payload);
+        const created = await createAsset(payload);
 
-        const newLog = {
-          id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-ADD`,
-          message: `New asset ${payload.name} logged under ${payload.location} by ${getAdminName()}.`,
-          time: "Just now"
-        };
-        setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+        await addAssetLog(
+          "CREATED",
+          `New asset ${payload.name} logged under ${payload.location} by ${getAdminName()}.`,
+          created?.assetId || payload.assetId || "",
+          payload.name,
+          "ADD"
+        );
 
         customSwal.success("Asset registered successfully.");
       }
@@ -1237,13 +1293,14 @@ export default function Assets() {
           try {
             await deleteAsset(disposalTarget.id, reason);
 
-            // Add delete entry to activity logs
-            const newLog = {
-              id: `LOG-${Math.floor(1000 + Math.random() * 9000)}-DEL`,
-              message: `Asset ${disposalTarget.name} was decommissioned and soft-deleted (reason: ${reason}) by ${getAdminName()}.`,
-              time: "Just now"
-            };
-            setLogs((prev) => [newLog, ...prev.slice(0, 49)]);
+            // Add delete entry to database activity logs
+            await addAssetLog(
+              "DELETED",
+              `Asset ${disposalTarget.name} was decommissioned and soft-deleted (reason: ${reason}) by ${getAdminName()}.`,
+              disposalTarget.assetId || String(disposalTarget.id),
+              disposalTarget.name,
+              "DEL"
+            );
 
             customSwal.success(`${disposalTarget.name} disposed successfully.`);
             fetchAssets();

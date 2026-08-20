@@ -425,7 +425,7 @@ export default function ReportsAnalytics() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   // Filtered ledger entries
   const filteredEntries = useMemo(() => {
@@ -455,7 +455,7 @@ export default function ReportsAnalytics() {
   const paginatedEntries = useMemo(() => {
     const startIdx = (currentPage - 1) * itemsPerPage;
     return filteredEntries.slice(startIdx, startIdx + itemsPerPage);
-  }, [filteredEntries, currentPage]);
+  }, [filteredEntries, currentPage, itemsPerPage]);
 
   const totalPages = Math.max(1, Math.ceil(filteredEntries.length / itemsPerPage));
 
@@ -956,12 +956,30 @@ export default function ReportsAnalytics() {
         </div>
 
         {/* Ledger Pagination */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
-          <p className="text-[11px] text-gray-400 font-bold select-none">
-            Showing {Math.min(filteredEntries.length, (currentPage - 1) * itemsPerPage + 1)}-
-            {Math.min(filteredEntries.length, currentPage * itemsPerPage)} of {filteredEntries.length}{" "}
-            movements in ledger
-          </p>
+        <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-100 bg-white gap-3">
+          <div className="flex items-center gap-3">
+            <p className="text-[11px] text-gray-400 font-bold select-none">
+              Showing {Math.min(filteredEntries.length, (currentPage - 1) * itemsPerPage + 1)}-
+              {Math.min(filteredEntries.length, currentPage * itemsPerPage)} of {filteredEntries.length}{" "}
+              movements in ledger
+            </p>
+            <div className="flex items-center gap-1.5 pl-2 border-l border-gray-200 text-xs">
+              <span className="text-gray-400 font-bold text-[11px]">Rows:</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="border border-gray-200 rounded-lg px-2 py-0.5 font-bold text-gray-700 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
+          </div>
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
