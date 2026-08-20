@@ -1074,7 +1074,7 @@ export default function DoctorDutyFee() {
   return (
     <div className="w-full min-h-full font-sans p-6 space-y-6">
       {/* Header */}
-      <div className="mb-6 px-6 pt-2">
+      <div className="mb-6">
         <Breadcrumbs
           items={[
             { label: "Settings", to: "/admin/settings/hospital-profile" },
@@ -1109,7 +1109,7 @@ export default function DoctorDutyFee() {
       </div>
 
       {/* Navigation and Actions Row */}
-      <div className="px-6 mb-5">
+      <div className="mb-5">
         <div className="flex items-center justify-between">
           {/* Navigation Group (Left) */}
           {activeView !== "consultation" ? (
@@ -1230,7 +1230,7 @@ export default function DoctorDutyFee() {
 
       {/* Doctor Selection */}
       {/* SECTION 1: DOCTOR SELECTION DROPDOWN */}
-      <div className="px-6 mb-4">
+      <div className="mb-4">
         <div className="w-full rounded-2xl bg-white px-6 py-5 shadow-sm border border-slate-200">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
@@ -1334,7 +1334,7 @@ export default function DoctorDutyFee() {
 
       {/* Main Content */}
       {/* MAIN CONTAINER FOR FEES AND SCHEDULE */}
-      <div className="grid grid-cols-[220px_1fr] gap-10 px-6 pb-6 items-stretch">
+      <div className="grid grid-cols-[220px_1fr] gap-10 pb-6 items-stretch">
         {/* SECTION 2: FEE CONFIGURATION (CONSULTATION, FOLLOW-UP, EMERGENCY) */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 flex flex-col justify-between h-full">
           <div>
@@ -2153,7 +2153,7 @@ function WardDutyView({
     : filteredWards.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
-    <div className="px-6 flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {paginatedWards.map((ward, pageIdx) => {
         const wi = (currentPage - 1) * itemsPerPage + pageIdx;
         const wardKey = String(ward.name || ward.roomNumber || ward.id);
