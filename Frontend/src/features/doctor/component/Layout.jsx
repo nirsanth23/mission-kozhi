@@ -286,10 +286,35 @@ const Layout = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const [selectedDutyModal, setSelectedDutyModal] = useState(null);
+
   const fetchNotifications = async () => {
     try {
-      const data = await getIncomingReferrals();
-      setNotifications(data || []);
+      const referrals = await getIncomingReferrals() || [];
+      const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+      const docName = session?.fullName || session?.name || session?.username || '';
+      const docId = session?.doctorId || session?.id || '';
+
+      let dutyNotifs = [];
+      try {
+        const token = session?.token || localStorage.getItem('hms_token');
+        const res = await fetch(`/api/doctor/notifications?doctorName=${encodeURIComponent(docName)}&doctorId=${encodeURIComponent(docId)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        if (res.ok) {
+          dutyNotifs = await res.json() || [];
+        }
+      } catch (err) {
+        console.warn('Failed to fetch doctor duty notifications:', err);
+      }
+
+      const formattedDutyNotifs = dutyNotifs.map(n => ({
+        ...n,
+        isDutyNotif: true,
+        seenByReceiver: Boolean(n.read),
+      }));
+
+      setNotifications([...referrals, ...formattedDutyNotifs]);
     } catch (e) {
       console.error('Failed to fetch notifications:', e);
     }
@@ -297,12 +322,30 @@ const Layout = () => {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 60000); // Poll every minute
+    const interval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(interval);
   }, []);
 
   const handleNotificationClick = async (notification) => {
     setShowNotificationsDropdown(false);
+    if (notification.isDutyNotif) {
+      if (!notification.read) {
+        try {
+          const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session') || '{}');
+          const token = session?.token || localStorage.getItem('hms_token');
+          await fetch(`/api/doctor/notifications/${notification.id}/read`, {
+            method: 'PATCH',
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
+          });
+          fetchNotifications();
+        } catch (e) {
+          console.error('Failed to mark notification as read', e);
+        }
+      }
+      setSelectedDutyModal(notification);
+      return;
+    }
+
     if (!notification.seenByReceiver) {
       try {
         await markReferralSeen(notification.id);
@@ -459,20 +502,33 @@ const Layout = () => {
                     <div className="flex flex-col">
                       {notifications.map((notif) => (
                         <button
-                          key={notif.id}
+                          key={notif.isDutyNotif ? `duty_${notif.id}` : `ref_${notif.id}`}
                           onClick={() => handleNotificationClick(notif)}
                           className={`w-full text-left px-5 py-4 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors cursor-pointer outline-none ${!notif.seenByReceiver ? 'bg-blue-50/50' : 'opacity-80'}`}
                         >
                           <div className="flex items-start gap-3">
                             <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${!notif.seenByReceiver ? 'bg-blue-500' : 'bg-transparent'}`}></div>
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-semibold text-gray-900 leading-tight">
-                                Referral: {notif.patientName}
-                              </p>
-                              <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                                Referred by {formatDoctorDisplayName(notif.referredByDoctorName)}
-                                {notif.notes && <span> - "{notif.notes}"</span>}
-                              </p>
+                              {notif.isDutyNotif ? (
+                                <>
+                                  <p className="text-sm font-bold text-[#061E8A] leading-tight">
+                                    {notif.title || "Weekly Duty Schedule"}
+                                  </p>
+                                  <p className="text-xs text-gray-600 mt-1 whitespace-pre-line line-clamp-2 font-mono">
+                                    {notif.message}
+                                  </p>
+                                </>
+                              ) : (
+                                <>
+                                  <p className="text-sm font-semibold text-gray-900 leading-tight">
+                                    Referral: {notif.patientName}
+                                  </p>
+                                  <p className="text-xs text-gray-500 mt-1 line-clamp-2">
+                                    Referred by {formatDoctorDisplayName(notif.referredByDoctorName)}
+                                    {notif.notes && <span> - "{notif.notes}"</span>}
+                                  </p>
+                                </>
+                              )}
                             </div>
                           </div>
                         </button>
@@ -590,6 +646,34 @@ const Layout = () => {
           <Outlet />
         </main>
       </div>
+
+      {/* Duty Notification Detail Modal */}
+      {selectedDutyModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl border border-gray-100 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <h3 className="font-bold text-[#061E8A] text-lg">{selectedDutyModal.title}</h3>
+              <button
+                onClick={() => setSelectedDutyModal(null)}
+                className="text-gray-400 hover:text-gray-600 p-1 rounded-lg cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="text-sm text-gray-700 whitespace-pre-line bg-gray-50 p-4 rounded-xl font-mono leading-relaxed border border-gray-100 max-h-[300px] overflow-y-auto">
+              {selectedDutyModal.message}
+            </div>
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={() => setSelectedDutyModal(null)}
+                className="px-5 py-2 bg-[#061E8A] text-white rounded-xl text-sm font-semibold hover:bg-blue-900 transition-colors cursor-pointer shadow-md"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

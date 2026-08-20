@@ -253,6 +253,17 @@ export default function DutySchedule() {
   const [newRoomNameInput, setNewRoomNameInput] = useState("");
   const [_saveStatus, setSaveStatus] = useState(null); // null | 'saving' | 'saved' | 'error'
   const [assignMultipleModal, setAssignMultipleModal] = useState(null); // { sectionIndex, dayIndex }
+  const [unsentUnits, setUnsentUnits] = useState({}); // { [unitTitle]: true }
+
+  const markUnitUnsent = (titleOrIndex) => {
+    let title = titleOrIndex;
+    if (typeof titleOrIndex === "number" && sections[titleOrIndex]) {
+      title = sections[titleOrIndex].title;
+    }
+    if (title) {
+      setUnsentUnits(prev => ({ ...prev, [title]: true }));
+    }
+  };
   const [selectedShiftForAssign, setSelectedShiftForAssign] = useState("");
   const [multipleStaffInput, setMultipleStaffInput] = useState("");
   const [overrides, setOverrides] = useState({});
@@ -752,6 +763,12 @@ export default function DutySchedule() {
 
   const handleNotifyUnitWeek = async (unitName) => {
     try {
+      // 1. Auto-save current sections state to backend database first so notifications use latest assignments
+      await upsertSchedule(selectedStaff, weekStartKey, sections);
+      if (editingSectionIndex !== null) {
+        setEditingSectionIndex(null);
+      }
+
       const cleanUnitName = dynamicSectionEntityLabel === "Section" 
         ? unitName.replace(/\s*\(Section\s*\d+\)$/i, "") 
         : unitName;
@@ -762,6 +779,15 @@ export default function DutySchedule() {
         mainCategory === "CONSULTATION_NURSE" ? "Outpatient (OPD)" : mainCategory,
         (mainCategory === "Outpatient (OPD)" || mainCategory === "CONSULTATION_NURSE") ? "Doctor Consultation" : ""
       );
+
+      // Clear jumping animation for this unit once successfully sent
+      setUnsentUnits(prev => {
+        const next = { ...prev };
+        delete next[unitName];
+        delete next[cleanUnitName];
+        return next;
+      });
+
       if (isHeadNurse) {
         customSwal.success(`Schedule notifications sent successfully to all staffs assigned in ${cleanUnitName}!`);
       } else {
@@ -1420,6 +1446,7 @@ export default function DutySchedule() {
   };
 
   const applyStaffSave = (sectionIndex, shiftIndex, dayIndex, staffIdUpper) => {
+    markUnitUnsent(sectionIndex);
     setSections((prev) => {
       const updated = JSON.parse(JSON.stringify(prev));
       const currentStaff = updated[sectionIndex]?.shifts?.[shiftIndex]?.staffByDay?.[dayIndex];
@@ -1675,6 +1702,7 @@ export default function DutySchedule() {
     if (!removeStaffTarget) return;
     const { sectionIndex, shiftIndex, dayIndex, staffIndex, staffDisplay } = removeStaffTarget;
     setRemoveStaffTarget(null);
+    markUnitUnsent(sectionIndex);
     setSections((prev) => {
       const updated = [...prev];
       const currentStaff = updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex];
@@ -1709,6 +1737,7 @@ export default function DutySchedule() {
     };
 
     const applyAssignMultiple = (sectionIndex, dayIndex, tidiedStaffId) => {
+      markUnitUnsent(sectionIndex);
       setSections(prev => {
         const updated = JSON.parse(JSON.stringify(prev));
         const section = updated[sectionIndex];
@@ -2046,16 +2075,29 @@ export default function DutySchedule() {
               <div className="mt-7 flex items-center gap-2">
                 {filteredSections.length > 0 && (
                   <>
-                    {selectedStaff === "Nurses" && (
-                      <button
-                        type="button"
-                        onClick={() => handleNotifyUnitWeek(filteredSections[0].title)}
-                        className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                        title={`Notify assigned ${selectedStaff.toLowerCase()} for the week`}
-                      >
-                        <Send size={18} strokeWidth={2} />
-                      </button>
-                    )}
+                    {selectedStaff === "Nurses" && (() => {
+                      const isUnitUnsent = Boolean(unsentUnits[filteredSections[0].title]);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleNotifyUnitWeek(filteredSections[0].title)}
+                          className={`relative p-2 rounded-xl transition-all cursor-pointer ${
+                            isUnitUnsent
+                              ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 ring-2 ring-blue-400/50 hover:brightness-110"
+                              : "text-blue-500 hover:bg-blue-100/70"
+                          }`}
+                          title={isUnitUnsent ? "Schedule changed! Click to send notification to staff" : `Notify assigned ${selectedStaff.toLowerCase()} for the week`}
+                        >
+                          <Send size={18} strokeWidth={2} className={isUnitUnsent ? "animate-send-flight" : ""} />
+                          {isUnitUnsent && (
+                            <span className="absolute -top-1 -right-1 flex h-3 w-3 pointer-events-none">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-white"></span>
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })()}
                     <button 
                       type="button" 
                       onClick={() => handleToggleEdit(sections.findIndex(s => s.title === filteredSections[0].title))}
@@ -2161,18 +2203,55 @@ export default function DutySchedule() {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex gap-2">
-                                {!isDeactivated && selectedStaff === "Nurses" && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleNotifyUnitWeek(section.title)}
-                                    className="p-1.5 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer text-blue-500"
-                                    aria-label={`Send Notifications for ${section.title}`}
-                                    title="Send weekly schedule notification"
-                                  >
-                                    <Send size={18} />
-                                  </button>
-                                )}
+                              <div className="flex gap-2 items-center">
+                                {!isDeactivated && selectedStaff === "Nurses" && (() => {
+                                  const isUnitUnsent = Boolean(unsentUnits[section.title]);
+                                  return (
+                                    <>
+                                      <style>{`
+                                        @keyframes sendFlightWobble {
+                                          0%, 100% {
+                                            transform: translate(0, 0) rotate(0deg) scale(1);
+                                          }
+                                          20% {
+                                            transform: translate(2px, -3px) rotate(14deg) scale(1.12);
+                                          }
+                                          40% {
+                                            transform: translate(-2px, -1px) rotate(-10deg) scale(1.06);
+                                          }
+                                          60% {
+                                            transform: translate(3px, -4px) rotate(12deg) scale(1.14);
+                                          }
+                                          80% {
+                                            transform: translate(-1px, -2px) rotate(-6deg) scale(1.08);
+                                          }
+                                        }
+                                        .animate-send-flight {
+                                          animation: sendFlightWobble 1.6s ease-in-out infinite;
+                                        }
+                                      `}</style>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleNotifyUnitWeek(section.title)}
+                                        className={`relative p-2 rounded-xl transition-all cursor-pointer ${
+                                          isUnitUnsent
+                                            ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 ring-2 ring-blue-400/50 hover:brightness-110"
+                                            : "text-blue-500 hover:bg-blue-100/70"
+                                        }`}
+                                        aria-label={`Send Notifications for ${section.title}`}
+                                        title={isUnitUnsent ? "Schedule changed! Click to send notification to staff" : "Send weekly schedule notification"}
+                                      >
+                                        <Send size={18} className={isUnitUnsent ? "animate-send-flight" : ""} />
+                                        {isUnitUnsent && (
+                                          <span className="absolute -top-1 -right-1 flex h-3 w-3 pointer-events-none">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                                            <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-white"></span>
+                                          </span>
+                                        )}
+                                      </button>
+                                    </>
+                                  );
+                                })()}
                                 {!isDeactivated && (
                                   <button
                                     type="button"

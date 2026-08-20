@@ -29,8 +29,11 @@ public class DoctorNotificationController {
 
     @GetMapping
     // Retrieves a complete list of notifications from the system
-    public List<DoctorNotificationDto> getNotifications() {
-        return doctorNotificationService.getNotifications();
+    public List<DoctorNotificationDto> getNotifications(
+        @org.springframework.web.bind.annotation.RequestParam(required = false) String doctorName,
+        @org.springframework.web.bind.annotation.RequestParam(required = false) String doctorId
+    ) {
+        return doctorNotificationService.getNotifications(doctorName, doctorId);
     }
 
     @PostMapping

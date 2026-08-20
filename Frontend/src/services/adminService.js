@@ -412,6 +412,28 @@ export const sendUnitWeekNotification = async (staffType, unitName, weekStart, m
   return response;
 };
 
+export const sendDoctorConsultationNotification = async (doctorName, specialization, weekStart) => {
+  const response = await adminAxios.post('/api/admin/doctor-duty-fee/notify-consultation', null, {
+    params: {
+      doctorName,
+      specialization,
+      weekStart
+    }
+  });
+  return response.data;
+};
+
+export const sendDoctorUnitNotification = async (category, unitName, weekStart) => {
+  const response = await adminAxios.post('/api/admin/doctor-duty-fee/notify-unit', null, {
+    params: {
+      category,
+      unitName,
+      weekStart
+    }
+  });
+  return response.data;
+};
+
 export const getStockMovements = async () => {
   const response = await adminAxios.get(`${API_BASE}/stock-movements`);
   return response.data;
