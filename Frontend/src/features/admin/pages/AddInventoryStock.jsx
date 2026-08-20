@@ -149,6 +149,7 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
     if (!form.batchId.trim()) newErrors.batchId = "Batch ID is required.";
     if (form.stock === "" || Number(form.stock) < 0) newErrors.stock = "Stock must be a positive number.";
     if (form.cost === "" || Number(form.cost) < 0) newErrors.cost = "Unit cost must be a positive number.";
+    if (!form.supplier || !form.supplier.trim()) newErrors.supplier = "Please select a supplier.";
 
     const today = new Date().toISOString().split("T")[0];
     if (form.expirationDate && form.expirationDate < today) {
@@ -396,14 +397,14 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
 
             <div className="space-y-4">
               <div>
-                <label className={labelCls}>Preferred Vendor</label>
+                <label className={labelCls}>Preferred Vendor <span className="text-red-500">*</span></label>
                 <div className="relative">
                   <select
-                    className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer bg-white`}
+                    className={`${errors.supplier ? inputErrorCls : inputCls} pr-10 h-[42px] appearance-none cursor-pointer bg-white font-semibold`}
                     value={form.supplier || ""}
                     onChange={update("supplier")}
                   >
-                    <option value="">Select Supplier</option>
+                    <option value="">Select Supplier *</option>
                     {activeSuppliers.map(s => (
                       <option key={s.id} value={s.name}>
                         {s.name} ({s.category})
@@ -414,6 +415,7 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
                     <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" /></svg>
                   </div>
                 </div>
+                {errors.supplier && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.supplier}</p>}
               </div>
 
               <button

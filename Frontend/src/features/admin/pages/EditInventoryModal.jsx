@@ -66,6 +66,10 @@ export default function EditInventoryModal({
       customSwal.error("Unit price must be a positive number.");
       return;
     }
+    if (!editForm.supplier || !editForm.supplier.trim()) {
+      customSwal.error("Please select a supplier.");
+      return;
+    }
 
     const today = new Date().toISOString().split("T")[0];
     if (editForm.expirationDate && editForm.expirationDate < today) {
@@ -308,14 +312,14 @@ export default function EditInventoryModal({
             </div>
 
             <div>
-              <label className={labelCls}>Preferred Vendor</label>
+              <label className={labelCls}>Preferred Vendor <span className="text-red-500">*</span></label>
               <div className="relative">
                 <select
                   className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer bg-white`}
                   value={editForm.supplier}
                   onChange={(e) => setEditForm(p => ({ ...p, supplier: e.target.value }))}
                 >
-                  <option value="">Select Supplier</option>
+                  <option value="">Select Supplier *</option>
                   {activeSuppliers.map(s => (
                     <option key={s.id} value={s.name}>
                       {s.name} ({s.category})

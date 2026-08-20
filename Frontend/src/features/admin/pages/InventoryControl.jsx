@@ -243,7 +243,7 @@ export default function InventoryControl() {
             item: selectedItem.name,
             category: selectedItem.category || "Consumables",
             batchNo: selectedItem.batchNo || selectedItem.rawItem?.batchId || (selectedItem.sku ? `${selectedItem.sku}-B1` : "N/A"),
-            type: "OUT",
+            type: getTransferMovementType(selectedItem.category),
             qty: -Math.abs(qtyNum),
             sourceTarget: `${toDepartment || "Pharmacy"}`,
             user: "Admin (Stock Transfer)"

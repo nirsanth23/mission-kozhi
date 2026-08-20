@@ -150,6 +150,11 @@ export default function AddNewMedicine() {
       return;
     }
 
+    if (!form.supplier || !form.supplier.trim()) {
+      setError("Please select a preferred vendor / supplier.");
+      return;
+    }
+
     const stockResult = parseValidatedStock(form.stock, {
       fieldLabel: "Stock",
       allowZero: true,
@@ -412,14 +417,14 @@ export default function AddNewMedicine() {
             
             <div className="space-y-4">
               <div>
-                <label className={labelCls}>Preferred Vendor</label>
+                <label className={labelCls}>Preferred Vendor <span className="text-red-500">*</span></label>
                 <div className="relative">
                   <select 
                     className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer`} 
                     value={form.supplier || ""} 
                     onChange={update("supplier")}
                   >
-                    <option value="">Select Supplier</option>
+                    <option value="">Select Supplier *</option>
                     {activeSuppliers.map(s => (
                       <option key={s.id} value={s.name}>
                         {s.name} ({s.category})

@@ -6,9 +6,10 @@ import {
   getMyNurseSupplyRequests,
   getNurseStockMovements,
   getNurseInventory,
-  returnNurseEquipment
+  returnNurseEquipment,
+  keepNurseEquipment
 } from '../../../services/nurseService';
-import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, RotateCcw } from 'lucide-react';
+import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, RotateCcw, BookmarkCheck } from 'lucide-react';
 import NurseLayout from '../component/layout/NurseLayout';
 import { useModal } from '../../../components/ModalProvider';
 import { useNurseProfile } from '../context/NurseProfileContext';
@@ -88,7 +89,8 @@ const NurseSupplyRequest = () => {
         .forEach(item => {
           const itemName = String(item.itemName || '').trim();
           const category = normalizeSupplyCategory(item.category);
-          const key = `${itemName.toLowerCase()}::${String(category || '').toLowerCase()}`;
+          const isKept = String(item.status || '').toLowerCase().includes('kept');
+          const key = `${itemName.toLowerCase()}::${String(category || '').toLowerCase()}::${isKept ? 'kept' : 'returnable'}`;
           const currentStock = Number(item.currentStock) || 0;
 
           if (!inventoryMap[key]) {
@@ -101,6 +103,7 @@ const NurseSupplyRequest = () => {
               category,
               unit: "Units",
               status: item.status,
+              isKept,
               location: item.location,
               sourceRows: []
             };
@@ -204,14 +207,6 @@ const NurseSupplyRequest = () => {
       return new Date(b.lastApprovedAt || 0) - new Date(a.lastApprovedAt || 0);
     });
   }, [approvedInventory]);
-
-  const returnableEquipmentItems = useMemo(() => {
-    return sortedApprovedInventory.filter(item =>
-      normalizeSupplyCategory(item.category) === 'Equipment' &&
-      (Number(item.totalQty) || 0) > 0 &&
-      item.nurseInventoryId
-    );
-  }, [sortedApprovedInventory]);
 
   const paginatedRequests = useMemo(() => {
     const startIndex = (requestsPage - 1) * itemsPerPage;
@@ -404,6 +399,64 @@ const NurseSupplyRequest = () => {
     }
   };
 
+  const handleKeepEquipment = async (item) => {
+    if (normalizeSupplyCategory(item.category) !== 'Equipment') {
+      setError('Only equipment can be kept in the nurse room.');
+      return;
+    }
+
+    const availableQty = Number(item.totalQty) || 0;
+    if (availableQty <= 0) {
+      setError('No equipment stock available to keep.');
+      return;
+    }
+
+    const value = await modal.prompt({
+      title: 'Keep Equipment in Room',
+      message: `Enter quantity of ${item.itemName} to store and keep in your room/ward. This will mark the equipment as dispatched (OUT) in the central stock ledger. Available: ${availableQty}`,
+      defaultValue: '1',
+      confirmText: 'Keep in Room'
+    });
+
+    if (value === null) return;
+    const qty = Number(value);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setError('Quantity must be greater than zero.');
+      return;
+    }
+    if (qty > availableQty) {
+      setError(`Cannot keep more than available stock (${availableQty}).`);
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      let remainingQty = qty;
+      const sources = item.sourceRows?.length
+        ? item.sourceRows
+        : [{ nurseInventoryId: item.nurseInventoryId, totalQty: availableQty }];
+
+      for (const source of sources) {
+        if (remainingQty <= 0) break;
+        const keepQty = Math.min(Number(source.totalQty) || 0, remainingQty);
+        if (keepQty <= 0) continue;
+        await keepNurseEquipment(source.nurseInventoryId, keepQty);
+        remainingQty -= keepQty;
+      }
+
+      setSuccess(`${qty} ${item.itemName} kept in room and marked as OUT in central stock ledger.`);
+      toast.success(`${qty} ${item.itemName} stored in room (marked OUT in ledger).`);
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
+      await fetchData();
+    } catch (err) {
+      setError(err.response?.data || 'Failed to keep equipment.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (loadingContext) {
     return (
       <NurseLayout>
@@ -449,45 +502,6 @@ const NurseSupplyRequest = () => {
         {success && (
           <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
             {success}
-          </div>
-        )}
-
-        {returnableEquipmentItems.length > 0 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200 bg-emerald-50 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                  <RotateCcw className="w-4 h-4 text-emerald-600" />
-                  Returnable Equipment
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">Equipment received from admin that can be returned to the main store.</p>
-              </div>
-              <span className="px-3 py-1 rounded-full bg-white text-emerald-700 text-xs font-bold border border-emerald-100">
-                {returnableEquipmentItems.length} item{returnableEquipmentItems.length === 1 ? '' : 's'}
-              </span>
-            </div>
-            <div className="divide-y divide-gray-100">
-              {returnableEquipmentItems.slice(0, 4).map(item => (
-                <div key={item.nurseInventoryId} className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-gray-800">{item.itemName}</div>
-                    <div className="text-xs text-gray-500 mt-1">
-                      Available: <span className="font-bold text-[#061E8A]">{item.totalQty} {item.unit || 'Units'}</span>
-                      {item.location ? ` | ${item.location}` : ''}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleReturnEquipment(item)}
-                    disabled={loading}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
-                  >
-                    <RotateCcw size={13} />
-                    Return
-                  </button>
-                </div>
-              ))}
-            </div>
           </div>
         )}
 
@@ -778,39 +792,87 @@ const NurseSupplyRequest = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {paginatedInventory.map((item) => (
-                        <tr key={`${item.category}-${item.itemName}`} className="hover:bg-gray-50 transition-colors">
-                          <td className="p-4 text-sm font-bold text-gray-800">
-                            {item.itemName}
-                          </td>
-                          <td className="p-4">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
-                              {item.category || 'General'}
-                            </span>
-                          </td>
-                          <td className="p-4 text-sm font-black text-[#061E8A]">
-                            {item.totalQty} {item.unit || 'Units'}
-                          </td>
-                          <td className="p-4 text-xs text-gray-500">
-                            {item.lastApprovedAt ? new Date(item.lastApprovedAt).toLocaleString() : 'N/A'}
-                          </td>
-                          <td className="p-4 text-right">
-                            {normalizeSupplyCategory(item.category) === 'Equipment' ? (
-                              <button
-                                type="button"
-                                onClick={() => handleReturnEquipment(item)}
-                                disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
-                              >
-                                <RotateCcw size={13} />
-                                Return
-                              </button>
-                            ) : (
-                              <span className="text-[10px] font-semibold text-gray-400">Not returnable</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+                      {paginatedInventory.map((item) => {
+                        const isKeptItem = item.isKept || String(item.status || '').toLowerCase().includes('kept');
+                        const isEquipment = normalizeSupplyCategory(item.category) === 'Equipment';
+
+                        return (
+                          <tr key={`${item.category}-${item.itemName}-${isKeptItem ? 'kept' : 'active'}`} className="hover:bg-gray-50 transition-colors">
+                            <td className="p-4 text-sm font-bold text-gray-800">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span>{item.itemName}</span>
+                                {isKeptItem ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    <BookmarkCheck size={11} className="text-emerald-600" />
+                                    Kept in OPD Room
+                                  </span>
+                                ) : isEquipment ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
+                                    Returnable
+                                  </span>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td className="p-4">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
+                                {item.category || 'General'}
+                              </span>
+                            </td>
+                            <td className="p-4 text-sm font-black">
+                              {isKeptItem ? (
+                                <div>
+                                  <span className="text-emerald-700 font-extrabold">{item.totalQty} {item.unit || 'Units'}</span>
+                                  <span className="text-[10px] font-semibold text-emerald-600 block">Stored Permanently</span>
+                                </div>
+                              ) : (
+                                <div>
+                                  <span className="text-[#061E8A] font-extrabold">{item.totalQty} {item.unit || 'Units'}</span>
+                                  {isEquipment && (
+                                    <span className="text-[10px] font-semibold text-blue-500 block">Returnable / In Rotation</span>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-4 text-xs text-gray-500">
+                              {item.lastApprovedAt ? new Date(item.lastApprovedAt).toLocaleString() : 'N/A'}
+                            </td>
+                            <td className="p-4 text-right">
+                              {isEquipment ? (
+                                isKeptItem ? (
+                                  <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100 select-none">
+                                    Stored
+                                  </span>
+                                ) : (
+                                  <div className="flex items-center justify-end gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleKeepEquipment(item)}
+                                      disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
+                                      title="Store and permanently keep this equipment in nurse room (Marks OUT in Admin Ledger)"
+                                    >
+                                      <BookmarkCheck size={13} />
+                                      Keep
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleReturnEquipment(item)}
+                                      disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
+                                      title="Return this equipment back to central store"
+                                    >
+                                      <RotateCcw size={13} />
+                                      Return
+                                    </button>
+                                  </div>
+                                )
+                              ) : (
+                                <span className="text-[10px] font-semibold text-gray-400">Consumable</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
 
