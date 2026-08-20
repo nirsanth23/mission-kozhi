@@ -241,7 +241,7 @@ export default function NurseAddVitals() {
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">{patientData.name}</h2>
-              <p className="text-xs text-slate-500 font-semibold">{patientData.patientId} • Ward {patientData.ward} • Bed {patientData.bed}</p>
+              <p className="text-xs text-slate-500 font-semibold">{patientData.patientId} • Ward {patientData.ward} • Room {patientData.bed}</p>
             </div>
           </div>
           <div className={`px-4 py-2 rounded-xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-2 border ${

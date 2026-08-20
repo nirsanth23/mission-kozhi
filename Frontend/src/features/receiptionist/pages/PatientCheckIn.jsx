@@ -496,7 +496,7 @@ export default function PatientCheckIn() {
         setShowWardModal(false);
         Swal.fire({
           title: "Admission Successful!",
-          html: `Patient <b>${selectedSurgery.patientName}</b> has been admitted to <b>${selectedWard.name}</b> (Room/Bed #${selectedBed.bedNumber}) and saved to Inpatients records.`,
+          html: `Patient <b>${selectedSurgery.patientName}</b> has been admitted to <b>${selectedWard.name}</b> (Room #${selectedBed.bedNumber}) and saved to Inpatients records.`,
           icon: "success"
         });
       } else {

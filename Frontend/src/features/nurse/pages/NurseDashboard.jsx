@@ -206,7 +206,7 @@ export default function NurseDashboard() {
                     <table className="w-full text-left">
                       <thead className="bg-slate-50 text-slate-500 font-bold tracking-wider uppercase text-xs">
                         <tr>
-                          <th className="px-4 py-3">Room/Bed</th>
+                          <th className="px-4 py-3">Room</th>
                           <th className="px-4 py-3">Patient</th>
                           <th className="px-4 py-3">Status</th>
                           <th className="px-4 py-3">Last Vitals</th>

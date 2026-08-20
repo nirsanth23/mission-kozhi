@@ -192,7 +192,7 @@ function NurseBedWardInternal() {
       type: "admission",
       icon: "user-plus",
       color: "bg-blue-100 text-blue-700 border-blue-200",
-      title: p.bed ? `Admission: Bed ${p.bed}` : `Ward Admission`,
+      title: p.bed ? `Admission: Room ${p.bed}` : `Ward Admission`,
       desc: `Patient ${p.patientName} admitted by ${p.doctorName || "Attending Doctor"}`,
       time: p.admissionDate ? new Date(p.admissionDate).toLocaleDateString() : "Recently"
     }));
@@ -352,7 +352,7 @@ function NurseBedWardInternal() {
     <NurseLayout>
       <div className="flex flex-col gap-6 max-w-7xl mx-auto">
         <NursePageHeader 
-          title="Ward & Beds Hub"
+          title="Ward & Rooms Hub"
           subtitle="Manage ward beds, patient assignments, and transfers."
         />
 
@@ -372,11 +372,11 @@ function NurseBedWardInternal() {
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Occupancy</p>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-3xl font-black text-[#061E8A]">{stats.pct}</span>
-              <span className="text-xs text-slate-500 font-semibold">{stats.occupied}/{stats.total} Beds</span>
+              <span className="text-xs text-slate-500 font-semibold">{stats.occupied}/{stats.total} Rooms</span>
             </div>
           </div>
 
-          {/* Available Beds */}
+          {/* Available Rooms */}
           <div
             onClick={() => setBedFilter(prev => prev === 'available' ? 'ALL' : 'available')}
             className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${bedFilter === 'available' ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600' : 'bg-white border-slate-200 hover:bg-slate-50'}`}
@@ -384,11 +384,11 @@ function NurseBedWardInternal() {
             <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center mb-3 border border-emerald-200">
               <CheckCircle2 size={18} className="text-emerald-700" />
             </div>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Available Beds</p>
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Available Rooms</p>
             <p className="text-3xl font-black text-emerald-700 mt-1">{stats.available}</p>
           </div>
 
-          {/* Critical Beds */}
+          {/* Critical Rooms */}
           <div
             onClick={() => setBedFilter(prev => prev === 'urgent' ? 'ALL' : 'urgent')}
             className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${bedFilter === 'urgent' ? 'border-rose-600 bg-rose-50 ring-1 ring-rose-600' : 'bg-white border-slate-200 hover:bg-slate-50'}`}
@@ -396,7 +396,7 @@ function NurseBedWardInternal() {
             <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center mb-3 border border-rose-200">
               <AlertTriangle size={18} className="text-rose-600" />
             </div>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Critical Beds</p>
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Critical Rooms</p>
             <p className="text-3xl font-black text-rose-700 mt-1">{stats.urgent}</p>
           </div>
         </div>
@@ -412,9 +412,9 @@ function NurseBedWardInternal() {
             <div className="lg:col-span-8">
               <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 <div className="flex justify-between items-center mb-1">
-                  <h2 className="text-lg font-bold text-slate-900">Ward Beds</h2>
+                  <h2 className="text-lg font-bold text-slate-900">Ward Rooms</h2>
                 </div>
-                <p className="text-xs text-slate-500 font-semibold mb-4 uppercase tracking-wider">{wardsList.join(", ") || "Current Ward"} • Bed Coverage</p>
+                <p className="text-xs text-slate-500 font-semibold mb-4 uppercase tracking-wider">{wardsList.join(", ") || "Current Ward"} • Room Coverage</p>
 
                 {/* Legend */}
                 <div className="flex flex-wrap gap-5 mb-6 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
@@ -428,7 +428,7 @@ function NurseBedWardInternal() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 transition-transform duration-200 ease-out">
                   {filteredBedData.length === 0 ? (
                     <div className="col-span-full py-10">
-                      <NurseEmptyState icon={BedDouble} title="No Beds Match Filter" description="Try selecting a different filter above." />
+                      <NurseEmptyState icon={BedDouble} title="No Rooms Match Filter" description="Try selecting a different filter above." />
                     </div>
                   ) : (
                     filteredBedData.map(bed => (
@@ -556,7 +556,7 @@ function NurseBedWardInternal() {
               <table className="w-full text-left">
                 <thead>
                   <tr className="border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-white">
-                    <th className="py-4 px-6">Bed No.</th>
+                    <th className="py-4 px-6">Room No.</th>
                     <th className="py-4 px-6">Patient Name</th>
                     <th className="py-4 px-6">Attending Doctor</th>
                     <th className="py-4 px-6 text-right">Action</th>
@@ -596,7 +596,7 @@ function NurseBedWardInternal() {
         )}
       </div>
 
-      {/* Assign Bed Modal */}
+      {/* Assign Room Modal */}
       {assigningBed && (
         <>
           <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[2000] transition-opacity" onClick={() => setAssigningBed(null)} />
@@ -604,7 +604,7 @@ function NurseBedWardInternal() {
             <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 pointer-events-auto">
               <div className="bg-[#061E8A] text-white px-6 py-4 flex justify-between items-center">
                 <h3 className="font-bold text-sm uppercase tracking-wider flex items-center gap-2">
-                  <BedDouble size={18} /> Assign Bed {assigningBed.bedNumber}
+                  <BedDouble size={18} /> Assign Room {assigningBed.bedNumber}
                 </h3>
                 <button onClick={() => setAssigningBed(null)} className="text-white/80 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/10">
                   <X size={20} />
@@ -644,7 +644,7 @@ function NurseBedWardInternal() {
                   disabled={!selectedUnassignedPatient || assignBedLoading}
                   className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-[#061E8A] hover:bg-[#04155f] shadow-sm transition-colors disabled:opacity-50 flex items-center justify-center min-w-[120px]"
                 >
-                  {assignBedLoading ? "Assigning..." : "Assign Bed"}
+                  {assignBedLoading ? "Assigning..." : "Assign Room"}
                 </button>
               </div>
             </div>
@@ -683,7 +683,7 @@ function NurseBedWardInternal() {
                       <p className="text-sm font-bold text-slate-700 mt-0.5">{selectedTransferBed.patientId}</p>
                     </div>
                     <div>
-                      <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Current Bed</p>
+                      <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Current Room</p>
                       <p className="text-sm font-bold text-slate-700 mt-0.5">W-{selectedTransferBed.wardUnit} • B-{selectedTransferBed.bedNumber}</p>
                     </div>
                     <div>
@@ -733,7 +733,7 @@ function NurseBedWardInternal() {
                   </div>
                 </div>
 
-                {/* Destination Bed Details */}
+                {/* Destination Room Details */}
                 <div>
                   <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 mb-4 border-b border-slate-200 pb-2">
                     <BedDouble size={18} className="text-[#061E8A]" /> Destination
@@ -753,16 +753,16 @@ function NurseBedWardInternal() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Destination Bed</label>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Destination Room</label>
                       <select
                         value={toBed}
                         onChange={e => setToBed(e.target.value)}
                         className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all disabled:opacity-50 disabled:bg-slate-100"
                         disabled={!toWard}
                       >
-                        <option value="">-- Choose Vacant Bed --</option>
+                        <option value="">-- Choose Vacant Room --</option>
                         {bedsInSelectedWard.map(b => (
-                          <option key={b.id} value={b.bedNumber}>Bed {b.bedNumber}</option>
+                          <option key={b.id} value={b.bedNumber}>Room {b.bedNumber}</option>
                         ))}
                       </select>
                     </div>
@@ -829,7 +829,7 @@ function NurseBedWardInternal() {
                     <p className="text-slate-800 font-bold">{selectedPatientForDetails.patientId || 'Not available'}</p>
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Current Bed</label>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Current Room</label>
                     <p className="text-slate-800 font-bold">{selectedPatientForDetails.bed || 'Unassigned'}</p>
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">

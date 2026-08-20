@@ -172,7 +172,7 @@ export default function NurseVitals() {
                   <th className="px-6 py-4">Patient ID</th>
                   <th className="px-6 py-4">Patient Name</th>
                   <th className="px-6 py-4">Assigned Shift</th>
-                  <th className="px-6 py-4">Ward / Bed</th>
+                  <th className="px-6 py-4">Ward / Room</th>
                   <th className="px-6 py-4">Last Vitals</th>
                   <th className="px-6 py-4 text-center">Status</th>
                   <th className="px-6 py-4 text-center">Actions</th>

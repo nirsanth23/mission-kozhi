@@ -75,7 +75,7 @@ export default function NurseIcuDashboard() {
                 icon={Users}
               />
               <NurseStatCard 
-                label="Bed Occupancy"
+                label="Room Occupancy"
                 value={stats?.bedsOccupied || 0}
                 trend={`/ ${stats?.bedsTotal || 0} Beds`}
                 icon={BedDouble}
@@ -109,7 +109,7 @@ export default function NurseIcuDashboard() {
                     <table className="w-full text-left">
                       <thead className="bg-slate-50 text-slate-500 font-bold tracking-wider uppercase text-xs">
                         <tr>
-                          <th className="px-4 py-3">Bed</th>
+                          <th className="px-4 py-3">Room</th>
                           <th className="px-4 py-3">Patient</th>
                           <th className="px-4 py-3">Status</th>
                           <th className="px-4 py-3">Last Vitals</th>

@@ -120,7 +120,7 @@ export default function HeadNurseWardBeds() {
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto">
       <NursePageHeader 
-        title="Clinical Area & Bed Coverage"
+        title="Clinical Area & Room Coverage"
         subtitle="Overview of ward occupancy and staff assignments."
       />
 
@@ -143,7 +143,7 @@ export default function HeadNurseWardBeds() {
         >
           <div className="flex items-center gap-3 mb-2">
             <BedDouble size={18} className="text-slate-600" />
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Beds</p>
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Rooms</p>
           </div>
           <p className="text-3xl font-black text-slate-800">{coverageStats.totalBeds}</p>
         </div>
@@ -154,7 +154,7 @@ export default function HeadNurseWardBeds() {
         >
           <div className="flex items-center gap-3 mb-2">
             <Users size={18} className="text-blue-600" />
-            <p className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Occupied Beds</p>
+            <p className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Occupied Rooms</p>
           </div>
           <p className="text-3xl font-black text-blue-700">{coverageStats.occupiedBeds}</p>
         </div>
@@ -165,7 +165,7 @@ export default function HeadNurseWardBeds() {
         >
           <div className="flex items-center gap-3 mb-2">
             <CheckCircle2 size={18} className="text-emerald-600" />
-            <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Available Beds</p>
+            <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Available Rooms</p>
           </div>
           <p className="text-3xl font-black text-emerald-700">{coverageStats.availableBeds}</p>
         </div>
@@ -189,8 +189,8 @@ export default function HeadNurseWardBeds() {
           <h2 className="text-lg font-bold text-slate-800">
             {activeTab === 'TOTAL_WARDS' && "Real-Time Ward Coverage"}
             {activeTab === 'TOTAL_BEDS' && "All Facility Beds"}
-            {activeTab === 'OCCUPIED_BEDS' && "Occupied Beds Details"}
-            {activeTab === 'AVAILABLE_BEDS' && "Available Beds Details"}
+            {activeTab === 'OCCUPIED_BEDS' && "Occupied Rooms Details"}
+            {activeTab === 'AVAILABLE_BEDS' && "Available Rooms Details"}
             {activeTab === 'STAFF_ASSIGNED' && "Wards with Active Staff Today"}
           </h2>
         </div>
@@ -204,7 +204,7 @@ export default function HeadNurseWardBeds() {
                   <th className="py-4 px-6">Ward Code</th>
                   <th className="py-4 px-6">Ward Name</th>
                   <th className="py-4 px-6">Type</th>
-                  <th className="py-4 px-6 text-center">Total Beds</th>
+                  <th className="py-4 px-6 text-center">Total Rooms</th>
                   <th className="py-4 px-6 text-center">Occupied</th>
                   <th className="py-4 px-6 text-center">Available</th>
                   <th className="py-4 px-6 text-center">Assigned Staff</th>
@@ -235,7 +235,7 @@ export default function HeadNurseWardBeds() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-white">
-                  <th className="py-4 px-6">Bed Number</th>
+                  <th className="py-4 px-6">Room Number</th>
                   <th className="py-4 px-6">Ward Code</th>
                   <th className="py-4 px-6">Room Type</th>
                   <th className="py-4 px-6 text-center">Status</th>

@@ -193,7 +193,7 @@ export default function AdmitToWard() {
                 </p>
                 {patientDetails?.bed && (
                   <p className="text-[11.5px] text-gray-500 font-medium mt-1">
-                    Room/Bed: {patientDetails.bed}
+                    Room: {patientDetails.bed}
                   </p>
                 )}
               </div>

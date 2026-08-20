@@ -160,7 +160,7 @@ export default function HeadNurseDashboard() {
             />
 
             <NurseStatCard 
-              label="Bed Occupancy"
+              label="Room Occupancy"
               value={loading || !stats?.assignedUnit || stats?.assignedUnit === "Loading..." ? "—" : `${stats.bedOccupancyPercent}%`}
               trend={loading || !stats?.assignedUnit || stats?.assignedUnit === "Loading..." ? "" : `${stats.unitBedsOccupied}/${stats.unitBedsTotal} Beds`}
               icon={BedDouble}
@@ -395,7 +395,7 @@ export default function HeadNurseDashboard() {
                 </div>
                 <div className="bg-slate-50 rounded-xl p-4 text-center border border-slate-100">
                   <div className="text-2xl font-black text-[#061E8A] leading-none">{loading ? "-" : stats?.unitAwaitingBedToday || 0}</div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">Awaiting Bed</div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">Awaiting Room</div>
                 </div>
               </div>
               

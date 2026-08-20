@@ -518,7 +518,7 @@ export default function AdminDashboard() {
                 <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-6 flex flex-col justify-between relative overflow-hidden group hover:border-emerald-200 transition-all">
                     <div>
                         <div className="flex justify-between items-start mb-3">
-                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">BED OCCUPANCY</span>
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">ROOM OCCUPANCY</span>
                             <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><BedDouble size={18} /></div>
                         </div>
                         <p className="text-3xl font-black text-slate-800 tracking-tight">{bedStats.pct}%</p>

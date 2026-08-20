@@ -218,7 +218,7 @@ function DepartmentLabSettings() {
             <BedDouble size={24} />
           </div>
           <div>
-            <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Avg Bed Utilization</p>
+            <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Avg Room Utilization</p>
             <div className="flex items-end gap-2 mt-1">
               <h3 className="text-3xl font-extrabold text-rose-500 leading-none">{stats.avgBedUtilization}%</h3>
             </div>

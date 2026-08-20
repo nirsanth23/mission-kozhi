@@ -102,7 +102,7 @@ export default function NursePatientList() {
                     <th className="px-6 py-4">Name</th>
                     <th className="px-6 py-4">Age/Gender</th>
                     <th className="px-6 py-4">Diagnosis</th>
-                    <th className="px-6 py-4">Room/Bed</th>
+                    <th className="px-6 py-4">Room</th>
                     <th className="px-6 py-4">Status</th>
                     <th className="px-6 py-4">Last Vitals</th>
                   </tr>

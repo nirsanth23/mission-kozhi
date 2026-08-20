@@ -57,7 +57,7 @@ import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 // Catalog of all administrative pages and features
 const ALL_ADMIN_PAGES = [
   { title: "Dashboard", category: "Navigation", path: "/admin", description: "Admin overview & system KPI statistics", icon: LayoutDashboard, keywords: "home main analytics kpi dashboard overview" },
-  { title: "Ward & Bed Management", category: "Clinical Operations", path: "/admin/ward", description: "Live bed occupancy, inpatient wards & clinical units", icon: BedDouble, keywords: "beds rooms icu opd ward inpatient admission emergency bed clinical" },
+  { title: "Ward & Room Management", category: "Clinical Operations", path: "/admin/ward", description: "Live bed occupancy, inpatient wards & clinical units", icon: BedDouble, keywords: "beds rooms icu opd ward inpatient admission emergency bed clinical" },
   { title: "Billing & Financial Analytics", category: "Finance", path: "/admin/billing", description: "Invoices, revenue metrics, payment logs & cashier audits", icon: DollarSign, keywords: "finance invoices revenue payments cashier money billing transactions refunds receipt accounts" },
   { title: "Inventory Control", category: "Supplies & Stock", path: "/admin/inventory-control", description: "Stock balance, items, SKU tracking & stock movements", icon: Package, keywords: "stock supplies warehouse storage items catalog inventory management" },
   { title: "Add Inventory Stock", category: "Supplies & Stock", path: "/admin/inventory-control-add", description: "Receive batches & restock existing items", icon: Boxes, keywords: "restock new batch intake receive stock items" },

@@ -2472,7 +2472,7 @@ export default function PatientRegistration() {
                                       <Bed size={15} className="text-indigo-600" />
                                       <span>{ip.ward}</span>
                                     </h5>
-                                    <p className="text-[11px] font-medium text-slate-500">Room: {ip.room} • {ip.bed}</p>
+                                    <p className="text-[11px] font-medium text-slate-500">Room: {ip.room}</p>
                                   </div>
                                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                     (ip.status || "").toLowerCase() === "discharged" || (ip.status || "").toLowerCase() === "paid"

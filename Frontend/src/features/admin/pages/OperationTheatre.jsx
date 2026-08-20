@@ -507,7 +507,7 @@ export default function OperationTheatre() {
              <div className="col-span-4 bg-white rounded-2xl border border-dashed border-slate-300 p-8 flex flex-col items-center justify-center gap-2 text-center text-slate-400">
                 <CirclePlus size={32} className="text-slate-300" />
                 <p className="font-bold text-slate-500">No Operation Theatres Found</p>
-                <p className="text-sm">Please create an OT ward in the Ward & Bed Management section.</p>
+                <p className="text-sm">Please create an OT ward in the Ward & Room Management section.</p>
              </div>
         )}
 
