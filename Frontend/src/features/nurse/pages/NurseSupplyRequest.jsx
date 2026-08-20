@@ -9,8 +9,24 @@ import {
   returnNurseEquipment,
   keepNurseEquipment
 } from '../../../services/nurseService';
-import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, RotateCcw, BookmarkCheck } from 'lucide-react';
-import { Plus, Search, RotateCcw, Box, Clock, CheckCircle, Package, Send, Loader2, AlertCircle, Check } from "lucide-react";
+import {
+  ShieldAlert,
+  PackageSearch,
+  RefreshCw,
+  Search,
+  ChevronDown,
+  Check,
+  RotateCcw,
+  BookmarkCheck,
+  Plus,
+  Box,
+  Clock,
+  CheckCircle,
+  Package,
+  Send,
+  Loader2,
+  AlertCircle
+} from 'lucide-react';
 import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
 import NurseLayout from '../component/layout/NurseLayout';
 import { useModal } from '../../../components/ModalProvider';
