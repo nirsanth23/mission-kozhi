@@ -271,7 +271,7 @@ export default function UserRoleManagement() {
         </div>
         <button
           onClick={() => navigate(activeTab !== "all" && activeTab !== "Deactivated" ? `/admin/add-user?role=${encodeURIComponent(activeTab)}` : "/admin/add-user")}
-          className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#04155f] text-white px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition-all animate-none"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
           <Plus size={14} />
           <span>Add New User</span>

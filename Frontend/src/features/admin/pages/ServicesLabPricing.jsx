@@ -1060,10 +1060,10 @@ export default function ServiceLabPricing() {
             <button
               type="button"
               onClick={() => { setNewChargeType(""); setAddChargeModal(true); }}
-              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer h-[42px] bg-[#061E8A] hover:bg-[#04155f] transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
-              <Plus size={18} />
-              {activeTab === "nurse" ? "Add Section" : activeTab === "lab" ? "Add Laboratory" : "Add Section"}
+              <Plus size={14} />
+              <span>{activeTab === "nurse" ? "Add Section" : activeTab === "lab" ? "Add Laboratory" : "Add Section"}</span>
             </button>
           </div>
         </div>

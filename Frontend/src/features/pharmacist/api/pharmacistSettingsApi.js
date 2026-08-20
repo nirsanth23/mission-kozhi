@@ -1,19 +1,8 @@
 import axios from "axios";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").trim();
-const PROFILE_PATH = "/api/pharmacist/profile";
-const PREFERENCES_PATH = "/api/pharmacist/profile/preferences";
-
-// try multiple backend base URLs so the client works across local/staging/prod deployments.
-const API_BASE_CANDIDATES = [
-  API_BASE_URL,
-  "http://localhost:8080",
-  "http://localhost:8082",
-  "http://localhost:8081",
-  "",
-].filter((value, index, array) => value !== undefined && value !== null && array.indexOf(value) === index);
-
-const buildUrl = (base, path) => `${base}${path}`;
+const PROFILE_PATH = `${API_BASE_URL}/api/pharmacist/profile`;
+const PREFERENCES_PATH = `${API_BASE_URL}/api/pharmacist/profile/preferences`;
 
 // read the current session token and attach Authorization so requests act as the logged-in pharmacist.
 const getAuthHeaders = () => {
@@ -31,56 +20,45 @@ const getAuthHeaders = () => {
   }
 };
 
-// detect transient server errors so callers can retry instead of failing immediately.
-const isRetryableApiError = (error) => {
-  const status = error?.response?.status;
-  if (!status) return true;
-  return status === 404 || (status >= 500 && status <= 599);
-};
-
-// centralize request + retry logic so all pharmacist API calls are resilient and consistent.
-const requestPharmacistApi = async (requestFn) => {
-  let lastError;
-  for (const baseUrl of API_BASE_CANDIDATES) {
-    try {
-      return await requestFn(baseUrl);
-    } catch (error) {
-      lastError = error;
-      if (!isRetryableApiError(error)) {
-        throw error;
-      }
-    }
-  }
-  throw lastError || new Error("Unable to connect to pharmacist settings API");
-};
-
 export const getPharmacistProfileSettings = async () => {
-  const response = await requestPharmacistApi((base) =>
-    axios.get(buildUrl(base, PROFILE_PATH), { timeout: 5000, headers: getAuthHeaders() })
-  );
-  return response.data;
+  try {
+    const response = await axios.get(PROFILE_PATH, {
+      timeout: 5000,
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    console.warn("Failed to fetch pharmacist profile settings", error?.message || error);
+    return null;
+  }
 };
 
 // fetch profile/preferences so UI and hooks show the latest pharmacist settings.
 export const updatePharmacistProfile = async (payload) => {
-  const response = await requestPharmacistApi((base) =>
-    axios.put(buildUrl(base, PROFILE_PATH), payload, {
+  try {
+    const response = await axios.put(PROFILE_PATH, payload, {
       timeout: 5000,
       headers: getAuthHeaders(),
-    })
-  );
-  return response.data;
+    });
+    return response.data;
+  } catch (error) {
+    console.warn("Failed to update pharmacist profile", error?.message || error);
+    return null;
+  }
 };
 
 // persist pharmacist contact/profile edits so other components can refresh from authoritative data.
 export const updatePharmacistPreferences = async (payload) => {
-  const response = await requestPharmacistApi((base) =>
-    axios.put(buildUrl(base, PREFERENCES_PATH), payload, {
+  try {
+    const response = await axios.put(PREFERENCES_PATH, payload, {
       timeout: 5000,
       headers: getAuthHeaders(),
-    })
-  );
-  return response.data;
+    });
+    return response.data;
+  } catch (error) {
+    console.warn("Failed to update pharmacist preferences", error?.message || error);
+    return null;
+  }
 };
 
 // save notification/UX preferences so they persist across reloads and sync between tabs.

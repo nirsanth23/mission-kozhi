@@ -836,16 +836,17 @@ const AddUserRole = () => {
               <button
                 type="button"
                 onClick={() => navigate("/admin")}
-                className="px-6 py-2.5 border border-gray-350 text-gray-700 rounded-[10px] text-[14px] font-semibold hover:bg-gray-50 transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-600 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading || uploading.profile || uploading.license || uploading.nic}
-                className="px-8 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-[10px] text-[14px] font-bold shadow-lg shadow-[#061E8A]/10 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl text-xs font-bold shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                {loading ? <Loader2 size={16} className="animate-spin" /> : `Register ${role}`}
+                {loading ? <Loader2 size={14} className="animate-spin" /> : null}
+                <span>{`Register ${role}`}</span>
               </button>
             </div>
 

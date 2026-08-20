@@ -625,19 +625,21 @@ export default function Assets() {
           <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Track, manage and audit clinical equipment and facility assets.</p>
         </div>
 
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3">
           <button
             onClick={handleExport}
-            className="flex items-center gap-1.5 px-4 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-sm"
+            className="flex items-center gap-2 px-4 py-2.5 border border-slate-300 hover:border-slate-400 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-all cursor-pointer"
           >
-            <Download size={13} /> Export Inventory
+            <Download size={14} />
+            <span>Export Inventory</span>
           </button>
 
           <button
             onClick={handleAddClick}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#061E8A]/15 hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
-            <Plus size={14} /> Add New Asset
+            <Plus size={14} />
+            <span>Add New Asset</span>
           </button>
         </div>
       </div>

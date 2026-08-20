@@ -218,14 +218,14 @@ export default function InsuranceClaims() {
           <p className="text-xs text-slate-500 mt-1">Review, validate, approve, reject, and track insurance claims.</p>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={() => handleKPIFilter('Pending')} className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 transition-all flex items-center gap-2 cursor-pointer shadow-sm">
-            <FileSearch size={15} /> Review Pending Claims
+          <button onClick={() => handleKPIFilter('Pending')} className="px-4 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 transition-all flex items-center gap-2 cursor-pointer shadow-sm">
+            <FileSearch size={14} /> <span>Review Pending Claims</span>
           </button>
-          <button onClick={() => setActiveModal('exportReport')} className="px-4 py-2 bg-white border border-gray-200 text-[#061E8A] rounded-xl text-xs font-bold hover:bg-blue-50 transition-all flex items-center gap-2 cursor-pointer shadow-sm">
-            <Download size={15} /> Export Claim Report
+          <button onClick={() => setActiveModal('exportReport')} className="px-4 py-2.5 bg-white border border-gray-200 text-[#061E8A] rounded-xl text-xs font-bold hover:bg-blue-50 transition-all flex items-center gap-2 cursor-pointer shadow-sm">
+            <Download size={14} /> <span>Export Claim Report</span>
           </button>
           <button onClick={handleRefresh} className={`px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-lg shadow-[#061E8A]/15 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${isRefreshing ? 'opacity-70 cursor-not-allowed' : ''}`}>
-            <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'Syncing...' : 'Refresh Claims'}
+            <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} /> <span>{isRefreshing ? 'Syncing...' : 'Refresh Claims'}</span>
           </button>
         </div>
       </div>
