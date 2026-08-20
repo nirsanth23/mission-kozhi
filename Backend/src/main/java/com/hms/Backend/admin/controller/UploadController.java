@@ -20,7 +20,7 @@ import java.util.UUID;
 @CrossOrigin(origins = { "http://localhost:5173", "http://localhost:5174" })
 public class UploadController {
 
-  @Value("${app.upload.dir}")
+  @Value("${app.upload.dir:${upload.dir:uploads}}")
   private String uploadDir;
 
   @Value("${server.port:8080}")
