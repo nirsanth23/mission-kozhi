@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.regex.Pattern;
 
@@ -25,6 +26,7 @@ public class UserService {
     private final com.hms.Backend.login.repository.StaffSessionRepository staffSessionRepository;
 
     // Change user password and validate against active policy
+    @Transactional
     public void changePassword(String username, String currentPassword, String newPassword) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -50,7 +52,7 @@ public class UserService {
 
         // Create an admin notification for the password change
         createPasswordChangeNotification(user);
-        
+
         log.info("Password successfully changed for user: {}", username);
     }
 
@@ -82,7 +84,8 @@ public class UserService {
         try {
             AdminNotification notification = new AdminNotification();
             notification.setTitle("User Password Updated");
-            notification.setMessage(user.getFullName() + " (" + user.getUsername() + ") has updated their system-generated password.");
+            notification.setMessage(
+                    user.getFullName() + " (" + user.getUsername() + ") has updated their system-generated password.");
             notification.setType("PASSWORD_CHANGE");
             notification.setRelatedUserId(user.getUsername());
             notificationRepository.save(notification);

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -46,18 +47,22 @@ public class LabMessageService {
         return latestByThread.values().stream().map(this::toDto).collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public List<InternalMessageDto> getInbox() {
         return groupByThread(messageRepository.findInbox(currentUsername()));
     }
 
+    @Transactional(readOnly = true)
     public List<InternalMessageDto> getSent() {
         return groupByThread(messageRepository.findSent(currentUsername()));
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Long> getUnreadCount() {
         return Map.of("count", messageRepository.countUnread(currentUsername()));
     }
 
+    @Transactional
     public InternalMessageDto getMessage(Long id) {
         String username = currentUsername();
         InternalMessage msg = messageRepository.findById(id)
@@ -75,6 +80,7 @@ public class LabMessageService {
         return toDto(msg);
     }
 
+    @Transactional
     public List<InternalMessageDto> getThread(Long parentId) {
         String username = currentUsername();
         List<InternalMessage> threadMsgs = messageRepository.findThread(parentId);
@@ -96,6 +102,7 @@ public class LabMessageService {
             .collect(Collectors.toList());
     }
 
+    @Transactional
     public InternalMessageDto sendMessage(SendMessageRequest request) {
         String username = currentUsername();
         String senderName = resolveFullName(username);
@@ -124,6 +131,7 @@ public class LabMessageService {
         return toDto(messageRepository.save(msg));
     }
 
+    @Transactional
     public void deleteMessage(Long id) {
         String username = currentUsername();
         InternalMessage msg = messageRepository.findById(id)
@@ -138,6 +146,7 @@ public class LabMessageService {
         messageRepository.save(msg);
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, String>> getColleagues() {
         String username = currentUsername();
         return labTechnicianRepository.findAll().stream()
