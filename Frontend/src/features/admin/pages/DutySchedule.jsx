@@ -219,6 +219,7 @@ export default function DutySchedule() {
   const [isDirectoryLoading, setIsDirectoryLoading] = useState(true);
   const [openDropdown, setOpenDropdown] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [monthOffset, setMonthOffset] = useState(0);
   const [sections, setSections] = useState([]);
   const [isScheduleLoading, setIsScheduleLoading] = useState(true);
   const [editingSectionIndex, setEditingSectionIndex] = useState(null);
@@ -266,7 +267,7 @@ export default function DutySchedule() {
   useEffect(() => {
     setCurrentPage(1);
     setWardSearchQuery("");
-  }, [selectedStaff, mainCategory, opdType, weekOffset]);
+  }, [selectedStaff, mainCategory, opdType, weekOffset, monthOffset]);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -315,7 +316,14 @@ export default function DutySchedule() {
     return getFilteredStaffForSection(assignMultipleModal.sectionIndex);
   }, [assignMultipleModal, staffByType, selectedStaff, sections, mainCategory]);
 
-  const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
+  const weekStartKey = useMemo(() => {
+    if (isHeadNurse) {
+      const now = new Date();
+      const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      return toDateKey(targetMonthDate);
+    }
+    return getWeekStartKey(weekOffset);
+  }, [weekOffset, monthOffset, isHeadNurse]);
   const availableStaffTypes = useMemo(() => ["Nurses"], []);
   const skipNextAutoSaveRef = useRef(true);
 
@@ -403,7 +411,6 @@ export default function DutySchedule() {
                     } else {
                       setSelectedShiftForAssign("");
                     }
-                    // Pre-calculate filtered staff to set initial selection
                     const filtered = getFilteredStaffForSection(sectionIndex);
                     if (filtered.length > 0) {
                       const firstId = typeof filtered[0] === "object" ? filtered[0].id : filtered[0];
@@ -934,46 +941,49 @@ export default function DutySchedule() {
     };
   }, [selectedStaff, weekStartKey, mainCategory, opdType]);
 
-  const days = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
-  const visibleDays = useMemo(() => days, [days]);
-
-  const columnsToRender = useMemo(() => {
-    if (isHeadNurse && visibleDays.length > 0) {
-      const baseDate = visibleDays[0].fullDate;
-      const year = baseDate.getFullYear();
-      const month = baseDate.getMonth();
-      
+  const days = useMemo(() => {
+    if (isHeadNurse) {
+      const now = new Date();
+      const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      const year = targetMonthDate.getFullYear();
+      const month = targetMonthDate.getMonth();
       const day1 = new Date(year, month, 1);
       const day15 = new Date(year, month, 15);
       const day16 = new Date(year, month, 16);
       const dayLast = new Date(year, month + 1, 0);
 
       const getDayName = (d) => d.toLocaleString("en-US", { weekday: "short" });
-      
+
       return [
         { 
           day: `${getDayName(day1)} 1`, 
           date: `- ${getDayName(day15)} 15`, 
-          fullDate: visibleDays[0]?.fullDate, 
+          fullDate: day1, 
           logicalIndex: 0 
         },
         { 
           day: `${getDayName(day16)} 16`, 
           date: `- ${getDayName(dayLast)} ${dayLast.getDate()}`, 
-          fullDate: visibleDays[1]?.fullDate, 
+          fullDate: day16, 
           logicalIndex: 1 
         }
       ];
     }
+    return getWeekDays(weekOffset);
+  }, [weekOffset, monthOffset, isHeadNurse]);
+
+  const visibleDays = useMemo(() => days, [days]);
+
+  const columnsToRender = useMemo(() => {
     return visibleDays;
-  }, [visibleDays, isHeadNurse]);
+  }, [visibleDays]);
 
   const isPastDutySlot = (dayIndex, shiftTime = null) => {
     if (isHeadNurse) {
-      const baseDate = visibleDays[3]?.fullDate || visibleDays[0]?.fullDate || new Date();
-      const year = baseDate.getFullYear();
-      const month = baseDate.getMonth();
       const now = new Date();
+      const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      const year = targetMonthDate.getFullYear();
+      const month = targetMonthDate.getMonth();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
       if (dayIndex === 0) {
@@ -1055,25 +1065,35 @@ export default function DutySchedule() {
 
 
   const weekRangeLabel = useMemo(() => {
-    const start = visibleDays[0]?.fullDate;
-    const end = visibleDays[visibleDays.length - 1]?.fullDate;
-    if (!start || !end) return "";
-
     if (isHeadNurse) {
-      // Use Thursday's month (index 3 in Mon-Sun array) — ISO standard for week ownership.
-      // Week Jun 29 - Jul 5: Thursday = Jul 2 → shows "Jul 1 - Jul 31" (July ✓)
-      const thursday = visibleDays[3]?.fullDate || start;
-      const monthStart = new Date(thursday.getFullYear(), thursday.getMonth(), 1);
-      const monthEnd = new Date(thursday.getFullYear(), thursday.getMonth() + 1, 0);
+      const now = new Date();
+      const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      const year = targetMonthDate.getFullYear();
+      const month = targetMonthDate.getMonth();
+      const monthStart = new Date(year, month, 1);
+      const monthEnd = new Date(year, month + 1, 0);
       const startMonth = monthStart.toLocaleString("en-US", { month: "short" });
       const endMonth = monthEnd.toLocaleString("en-US", { month: "short" });
       return `${startMonth} 1 - ${endMonth} ${monthEnd.getDate()}, ${monthEnd.getFullYear()}`;
     }
 
+    const start = visibleDays[0]?.fullDate;
+    const end = visibleDays[visibleDays.length - 1]?.fullDate;
+    if (!start || !end) return "";
+
     const startMonth = start.toLocaleString("en-US", { month: "short" });
     const endMonth = end.toLocaleString("en-US", { month: "short" });
+
+    if (start.getFullYear() !== end.getFullYear()) {
+      return `${startMonth} ${start.getDate()}, ${start.getFullYear()} - ${endMonth} ${end.getDate()}, ${end.getFullYear()}`;
+    }
+
+    if (startMonth === endMonth) {
+      return `${startMonth} ${start.getDate()} - ${end.getDate()}, ${end.getFullYear()}`;
+    }
+
     return `${startMonth} ${start.getDate()} - ${endMonth} ${end.getDate()}, ${end.getFullYear()}`;
-  }, [visibleDays, selectedStaff, mainCategory]);
+  }, [visibleDays, isHeadNurse, monthOffset]);
 
   const sectionEntityLabelByStaff = {
     "Doctors": "Ward",
@@ -1273,7 +1293,8 @@ export default function DutySchedule() {
       mainCategory === "CONSULTATION_NURSE" || mainCategory === "Doctor Consultation" ||
       mainCategory === "OT_NURSE" ||
       mainCategory === "ICU_NURSE" ||
-      mainCategory === "DRESSING_NURSE"
+      mainCategory === "DRESSING_NURSE" ||
+      mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse"
     );
 
     if (!isNurseCategorySubjectToRule || !targetStaffId) return false;
@@ -1307,7 +1328,7 @@ export default function DutySchedule() {
             }
           } else {
             conflictFound = true;
-            conflictingSectionTitle = sec.title || `Section ${secIdx + 1}`;
+            conflictingSectionTitle = isHeadNurse ? (sec.title || "Head Nurse Duty") : (sec.title || `Section ${secIdx + 1}`);
             conflictingShiftLabel = sh.label || "Shift";
           }
         }
@@ -1388,21 +1409,6 @@ export default function DutySchedule() {
       const shiftTime = sections[sectionIndex].shifts[shiftIndex].time || "";
       const currentShiftLabel = selectedShift || sections[sectionIndex].shifts[shiftIndex].label || "";
       
-      if (isHeadNurse) {
-        const currentShifts = sections[sectionIndex]?.shifts || [];
-        const otherShiftWithNurse = currentShifts.find(s => 
-          s.label !== currentShiftLabel && 
-          (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, staffIdUpper))
-        );
-
-        if (otherShiftWithNurse) {
-          customSwal.error(
-            `This nurse is already assigned to "${otherShiftWithNurse.label}" for this period. A Head Nurse cannot be assigned to both Day and Night shifts in the same period.`
-          );
-          return;
-        }
-      }
-
       const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, staffIdUpper, currentShiftLabel, shiftTime);
       if (isBlocked) {
         return;
@@ -1676,6 +1682,7 @@ export default function DutySchedule() {
           (_, idx) => idx !== staffIndex
         );
       }
+      updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = [...updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex]];
       return updated;
     });
     customSwal.success(`${staffDisplay} removed from shift.`);
@@ -1689,21 +1696,6 @@ export default function DutySchedule() {
       }
       const { sectionIndex, dayIndex } = assignMultipleModal;
       const tidiedStaffId = staffId.trim().toUpperCase();
-
-      if (isHeadNurse) {
-        const currentShifts = sections[sectionIndex]?.shifts || [];
-        const otherShiftWithNurse = currentShifts.find(s => 
-          s.label !== selectedShiftForAssign && 
-          (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, tidiedStaffId))
-        );
-
-        if (otherShiftWithNurse) {
-          customSwal.error(
-            `This nurse is already assigned to "${otherShiftWithNurse.label}" for this period. A Head Nurse cannot be assigned to both Day and Night shifts in the same period.`
-          );
-          return;
-        }
-      }
 
       const shiftTime = sections[sectionIndex]?.shifts?.find(s => s.label === selectedShiftForAssign)?.time || "";
       
@@ -1833,29 +1825,49 @@ export default function DutySchedule() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setWeekOffset((prev) => prev - 1)}
-                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
-                  aria-label="Previous week"
+                  onClick={() => {
+                    if (isHeadNurse) {
+                      setMonthOffset((prev) => prev - 1);
+                    } else {
+                      setWeekOffset((prev) => prev - 1);
+                    }
+                  }}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors cursor-pointer text-slate-600 shadow-sm"
+                  aria-label={isHeadNurse ? "Previous month" : "Previous week"}
                 >
                   <ChevronLeft size={16} />
                 </button>
-                <div className="text-sm font-semibold text-slate-500 min-w-[180px] text-center">{weekRangeLabel}</div>
+                <span className="text-xs font-semibold text-slate-700 min-w-[140px] text-center">
+                  {weekRangeLabel}
+                </span>
                 <button
                   type="button"
-                  onClick={() => setWeekOffset((prev) => prev + 1)}
-                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
-                  aria-label="Next week"
+                  onClick={() => {
+                    if (isHeadNurse) {
+                      setMonthOffset((prev) => prev + 1);
+                    } else {
+                      setWeekOffset((prev) => prev + 1);
+                    }
+                  }}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer text-slate-600 shadow-sm"
+                  aria-label={isHeadNurse ? "Next month" : "Next week"}
                 >
                   <ChevronRight size={16} />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isHeadNurse) {
+                      setMonthOffset(0);
+                    } else {
+                      setWeekOffset(0);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shadow-sm ml-2"
+                >
+                  Today
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setWeekOffset(0)}
-                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Today
-              </button>
 
               {/* Search Bar for Staff Nurse Wards */}
               {selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)") && (
@@ -2239,68 +2251,21 @@ export default function DutySchedule() {
                       const currentAssigned = (sectionIndex !== undefined && shiftIndex !== undefined && shiftIndex !== -1 && sections[sectionIndex]?.shifts?.[shiftIndex]?.staffByDay?.[dayIndex]) || [];
                       
                       return availableStaff
+                        .filter((staff) => {
+                          const sId = typeof staff === "object" ? staff.id : staff;
+                          return !currentAssigned.some(assigned => isSameNurse(assigned, sId));
+                        })
                         .map((staff) => {
                           const sId = typeof staff === "object" ? staff.id : staff;
                           const sName = typeof staff === "object" ? (staff.name || staff.fullName || sId) : sId;
-                          
-                          const isAlreadyInCurrent = currentAssigned.some(assigned => isSameNurse(assigned, sId));
-                          
-                          let isAssignedToOtherShift = false;
-                          let otherShiftLabel = "";
-                          if (isHeadNurse && addStaffModal) {
-                            const { sectionIndex, dayIndex } = addStaffModal;
-                            const currentShifts = sections[sectionIndex]?.shifts || [];
-                            const currentShiftLabel = selectedShift || sections[sectionIndex]?.shifts?.[shiftIndex]?.label;
-                            const otherShift = currentShifts.find(s => 
-                              s.label !== currentShiftLabel && 
-                              (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, sId))
-                            );
-                            if (otherShift) {
-                              isAssignedToOtherShift = true;
-                              otherShiftLabel = otherShift.label;
-                            }
-                          }
-
                           return (
-                            <option 
-                              key={sId} 
-                              value={sId} 
-                              disabled={isAlreadyInCurrent || isAssignedToOtherShift}
-                              style={{ color: (isAlreadyInCurrent || isAssignedToOtherShift) ? "#DC2626" : undefined }}
-                            >
+                            <option key={sId} value={sId}>
                               {sName && sName !== sId ? `${sName} (${sId})` : sId}
-                              {isAlreadyInCurrent ? " - Already assigned" : isAssignedToOtherShift ? ` - Already in ${otherShiftLabel}` : ""}
                             </option>
                           );
                         });
                     })()}
                   </select>
-                  {(() => {
-                    if (isHeadNurse && addStaffModal && newStaffId) {
-                      const { sectionIndex, dayIndex, shiftIndex: modalShiftIndex } = addStaffModal;
-                      let shiftIndex = modalShiftIndex;
-                      if (shiftIndex === undefined || shiftIndex === -1) {
-                        shiftIndex = sections[sectionIndex]?.shifts?.findIndex(
-                          (shift) => shift.label === selectedShift
-                        );
-                      }
-                      const currentShiftLabel = selectedShift || sections[sectionIndex]?.shifts?.[shiftIndex]?.label;
-                      const currentShifts = sections[sectionIndex]?.shifts || [];
-                      const otherShift = currentShifts.find(s => 
-                        s.label !== currentShiftLabel && 
-                        (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, newStaffId))
-                      );
-                      if (otherShift) {
-                        return (
-                          <p className="text-[12px] font-semibold text-red-600 mt-1.5 ml-1 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-600 inline-block"></span>
-                            Already in {otherShift.label}
-                          </p>
-                        );
-                      }
-                    }
-                    return null;
-                  })()}
                 </div>
                 {!isNurseDoctorOPD && (
                   <div>
@@ -2570,54 +2535,13 @@ export default function DutySchedule() {
                     {filteredStaffForAssign.map((staff) => {
                       const sId = typeof staff === "object" ? staff.id : staff;
                       const sName = typeof staff === "object" ? (staff.name || staff.fullName || sId) : sId;
-                      
-                      let isAssignedToOtherShift = false;
-                      let otherShiftLabel = "";
-                      if (isHeadNurse && assignMultipleModal) {
-                        const { sectionIndex, dayIndex } = assignMultipleModal;
-                        const currentShifts = sections[sectionIndex]?.shifts || [];
-                        const otherShift = currentShifts.find(s => 
-                          s.label !== selectedShiftForAssign && 
-                          (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, sId))
-                        );
-                        if (otherShift) {
-                          isAssignedToOtherShift = true;
-                          otherShiftLabel = otherShift.label;
-                        }
-                      }
-
                       return (
-                        <option 
-                          key={sId} 
-                          value={sId} 
-                          disabled={isAssignedToOtherShift}
-                          style={{ color: isAssignedToOtherShift ? "#DC2626" : undefined }}
-                        >
+                        <option key={sId} value={sId}>
                           {sName && sName !== sId ? `${sName} (${sId})` : sId}
-                          {isAssignedToOtherShift ? ` - Already in ${otherShiftLabel}` : ""}
                         </option>
                       );
                     })}
                   </select>
-                  {(() => {
-                    if (isHeadNurse && assignMultipleModal && multipleStaffInput) {
-                      const { sectionIndex, dayIndex } = assignMultipleModal;
-                      const currentShifts = sections[sectionIndex]?.shifts || [];
-                      const otherShift = currentShifts.find(s => 
-                        s.label !== selectedShiftForAssign && 
-                        (s.staffByDay?.[dayIndex] || []).some(assigned => isSameNurse(assigned, multipleStaffInput))
-                      );
-                      if (otherShift) {
-                        return (
-                          <p className="text-[12px] font-semibold text-red-600 mt-1.5 ml-1 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-600 inline-block"></span>
-                            Already in {otherShift.label}
-                          </p>
-                        );
-                      }
-                    }
-                    return null;
-                  })()}
                 </div>
                 
                 {selectedStaff !== "Doctors" && (
