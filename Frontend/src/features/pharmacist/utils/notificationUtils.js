@@ -151,7 +151,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     // It checks each medicine and creates a warning notification if stock is low.
     if (prefs.notifStockAlerts && activeStock < LOW_STOCK_THRESHOLD) {
       entries.push({
-        id: `low-stock-${medicineId}-${activeStock}`,
+        id: `low-stock-${medicineId || medicineName}`,
         type: "low-stock",
         severity: "warning",
         title: "Low Stock Alert",
@@ -164,7 +164,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     //It checks each medicine and creates a warning notification if stock is expired.
     if (prefs.notifStockAlerts && expiredStock > 0) {
       entries.push({
-        id: `expired-stock-${medicineId}-${expiredStock}`,
+        id: `expired-stock-${medicineId || medicineName}`,
         type: "expired-stock",
         severity: "critical",
         title: "Expired Stock Alert",
@@ -179,7 +179,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     const missingExpiryBatches = stockBatches.filter(b => (b.quantity ?? 0) > 0 && (!b.expiryDate || b.expiryDate === "N/A" || b.expiryDate === ""));
     if (prefs.notifStockAlerts && missingExpiryBatches.length > 0) {
       entries.push({
-        id: `missing-expiry-${medicineId}-${missingExpiryBatches.length}`,
+        id: `missing-expiry-${medicineId || medicineName}`,
         type: "missing-expiry",
         severity: "warning",
         title: "Missing Expiry Date Alert",
@@ -196,7 +196,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
   const pendingCount = Number(options.pendingCount ?? 0);
   if (prefs.notifPrescriptionQueue && pendingCount > 0) {
     notifications.push({
-      id: `prescription-queue-${pendingCount}`,
+      id: "prescription-queue",
       type: "prescription-queue",
       severity: "warning",
       title: "Prescription Queue Alert",
