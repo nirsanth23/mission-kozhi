@@ -56,9 +56,6 @@ export default function NursePatientList() {
     return () => clearInterval(interval);
   }, [assignedTo, filter]);
 
-  const handleRowClick = (patientId) => {
-    navigate(`/nurse/service-charges?patientId=${patientId}`);
-  };
 
   if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { 
     return (
@@ -114,11 +111,10 @@ export default function NursePatientList() {
                   {paginateData(patients, currentPage, itemsPerPage).map((p) => (
                     <tr
                       key={p.id || p.patientId}
-                      className="cursor-pointer hover:bg-slate-50 transition-colors group"
-                      onClick={() => handleRowClick(p.patientId)}
+                      className="hover:bg-slate-50 transition-colors"
                     >
                       <td className="px-6 py-4 font-semibold text-slate-900">{p.id || "-"}</td>
-                      <td className="px-6 py-4 font-bold text-[#061E8A] group-hover:underline">{p.patientName || "-"}</td>
+                      <td className="px-6 py-4 font-bold text-[#061E8A]">{p.patientName || "-"}</td>
                       <td className="px-6 py-4 text-slate-600">{p.age || "-"} / {p.gender || "-"}</td>
                       <td className="px-6 py-4 text-slate-600 truncate max-w-[200px]">{p.diagnosis || "-"}</td>
                       <td className="px-6 py-4 font-semibold text-slate-900">{p.bed ? (p.room ? `${p.room}/${p.bed}` : p.bed) : "Not assigned"}</td>
