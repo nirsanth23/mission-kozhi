@@ -526,7 +526,6 @@ export default function NurseServiceCharges() {
                       <th className="px-6 py-4 text-center">Qty</th>
                       <th className="px-6 py-4 text-right">Unit Price</th>
                       <th className="px-6 py-4 text-right">Total</th>
-                      <th className="px-6 py-4 text-center">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700">
@@ -564,14 +563,6 @@ export default function NurseServiceCharges() {
                           <td className="px-6 py-4 text-center text-sm font-black text-[#061E8A]">{charge.quantity}</td>
                           <td className="px-6 py-4 text-right text-sm text-slate-600 font-semibold">${(charge.unitPrice || 0).toFixed(2)}</td>
                           <td className="px-6 py-4 text-right text-sm font-black text-slate-900">${(charge.totalPrice || 0).toFixed(2)}</td>
-                          <td className="px-6 py-4 text-center">
-                            <span className={`inline-flex items-center px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${charge.status === 'Completed' || charge.status === 'ADDED_TO_BILL'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-800'
-                              }`}>
-                              {charge.status || 'PENDING'}
-                            </span>
-                          </td>
                         </tr>
                       ))
                     )}
@@ -630,14 +621,6 @@ export default function NurseServiceCharges() {
                                 <Clock size={12} />
                                 {hist.createdAt ? new Date(hist.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
                             </p>
-                          </div>
-                          <div className="text-right pl-4">
-                            <span className={`inline-flex items-center px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${hist.status === 'Completed' || hist.status === 'ADDED_TO_BILL'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-800'
-                              }`}>
-                              {hist.status || 'PENDING'}
-                            </span>
                           </div>
                         </div>
                       ))}
