@@ -140,31 +140,33 @@ function NurseBedWardInternal() {
   // Bed grid data
   const bedData = useMemo(() => {
     return beds.map(b => {
+      const p = inpatients.find(inp => (inp.bed || '').toString() === b.bedNumber.toString() || (inp.room && inp.bed && `${inp.room}-${inp.bed}` === (b.wardUnit + "-" + b.bedNumber)));
       const isOccupied = (b.status || "").toLowerCase() === "occupied";
-      const isUrgent = (b.status || "").toLowerCase() === "urgent" || (b.status || "").toLowerCase() === "critical";
+      const isUrgent = (b.status || "").toLowerCase() === "urgent" || (b.status || "").toLowerCase() === "critical" || (p && (p.status || "").toUpperCase() === "CRITICAL");
       const isAvailable = (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant";
       const isDischarging = (b.status || "").toLowerCase() === "retained" || (b.status || "").toLowerCase() === "pending discharge" || (b.status || "").toLowerCase() === "reserved";
 
       let status = "available";
-      if (isOccupied) status = "occupied";
-      else if (isUrgent) status = "urgent";
+      if (isUrgent) status = "urgent";
       else if (isDischarging) status = "discharging";
+      else if (isOccupied) status = "occupied";
 
       let detail = null;
       if (isUrgent) detail = "URGENT ACTION";
       else if (isDischarging) detail = "DISCHARGE PROC.";
-      else if (isOccupied) detail = b.diagnosis || null;
+      else if (status === "occupied") detail = b.diagnosis || null;
 
       return {
         ...b,
         bedCode: b.wardUnit + "-" + b.bedNumber,
-        patient: b.patientName || null,
+        patient: p ? p.patientName : (b.patientName || null),
+        patientId: p ? p.patientId : b.patientId,
         status,
         detail,
         icon: isUrgent ? "alert" : isDischarging ? "exit" : "bed"
       };
     });
-  }, [beds]);
+  }, [beds, inpatients]);
 
   const filteredBedData = useMemo(() => {
     if (bedFilter === "ALL") return bedData;
@@ -173,15 +175,15 @@ function NurseBedWardInternal() {
 
   // Dynamic statistics computation
   const stats = useMemo(() => {
-    const total = beds.length;
+    const total = bedData.length;
     if (total === 0) return { pct: "0%", total: 0, occupied: 0, available: 0, discharging: 0, urgent: 0 };
-    const occupied = beds.filter(b => (b.status || "").toLowerCase() === "occupied").length;
-    const urgent = beds.filter(b => (b.status || "").toLowerCase() === "urgent" || (b.status || "").toLowerCase() === "critical").length;
-    const available = beds.filter(b => (b.status || "").toLowerCase() === "available" || (b.status || "").toLowerCase() === "vacant").length;
-    const discharging = total - occupied - urgent - available;
+    const occupied = bedData.filter(b => b.status === "occupied").length;
+    const urgent = bedData.filter(b => b.status === "urgent").length;
+    const available = bedData.filter(b => b.status === "available").length;
+    const discharging = bedData.filter(b => b.status === "discharging").length;
     const pct = Math.round(((occupied + urgent) / total) * 100) + "%";
     return { pct, total, occupied: occupied + urgent, available, discharging, urgent };
-  }, [beds]);
+  }, [bedData]);
 
   // Recent transitions derived from inpatients admissions
   const transitions = useMemo(() => {
@@ -355,7 +357,7 @@ function NurseBedWardInternal() {
         />
 
         {/* Top Row: 4 Stat Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Total Occupancy */}
           <div
             onClick={() => setBedFilter(prev => prev === 'occupied' ? 'ALL' : 'occupied')}
@@ -384,18 +386,6 @@ function NurseBedWardInternal() {
             </div>
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Available Beds</p>
             <p className="text-3xl font-black text-emerald-700 mt-1">{stats.available}</p>
-          </div>
-
-          {/* Pending Discharge */}
-          <div
-            onClick={() => setBedFilter(prev => prev === 'discharging' ? 'ALL' : 'discharging')}
-            className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${bedFilter === 'discharging' ? 'border-orange-500 bg-orange-50 ring-1 ring-orange-500' : 'bg-white border-slate-200 hover:bg-slate-50'}`}
-          >
-            <div className="w-10 h-10 rounded-xl bg-orange-100 flex items-center justify-center mb-3 border border-orange-200">
-              <LogOut size={18} className="text-orange-600" />
-            </div>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pending Discharge</p>
-            <p className="text-3xl font-black text-orange-600 mt-1">{stats.discharging}</p>
           </div>
 
           {/* Critical Beds */}
