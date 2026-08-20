@@ -4,8 +4,10 @@ import {
   getHeadNurseOnDuty,
   getHeadNurseUnassigned
 } from "../../../services/nurseService";
-import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, Users, Activity } from "lucide-react";
+import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, Users, Activity, RefreshCw } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
+import NursePageHeader from "../components/common/NursePageHeader";
+import NurseEmptyState from "../components/common/NurseEmptyState";
 import { toLocalDateString } from "../utils/dateUtils";
 import toast from "react-hot-toast";
 
@@ -16,10 +18,10 @@ const LiveClock = () => {
     return () => clearInterval(timer);
   }, []);
   return (
-    <div className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-xs font-bold text-gray-600 flex items-center gap-2">
-      <Clock size={14} className="text-[#061E8A]" />
+    <div className="bg-white px-3.5 py-1.5 rounded-xl border border-slate-200 shadow-sm text-xs font-bold text-slate-700 flex items-center gap-2">
+      <Clock size={16} className="text-[#061E8A]" />
       <span>{time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
-      <span className="text-gray-300">|</span>
+      <span className="text-slate-300">|</span>
       <span className="text-[#061E8A]">{time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
     </div>
   );
@@ -29,7 +31,6 @@ export default function HeadNurseSchedule() {
   const [loading, setLoading] = useState(true);
   const [onDuty, setOnDuty] = useState([]);
   const [unassigned, setUnassigned] = useState([]);
-
 
   useEffect(() => {
     fetchData();
@@ -54,8 +55,6 @@ export default function HeadNurseSchedule() {
     }
   };
 
-
-
   const getShiftSummary = () => {
     const summaryMap = {};
     onDuty.forEach(assignment => {
@@ -71,7 +70,6 @@ export default function HeadNurseSchedule() {
         };
       }
       summaryMap[key].staffCount += 1; 
-
     });
     return Object.values(summaryMap);
   };
@@ -80,63 +78,70 @@ export default function HeadNurseSchedule() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 font-sans">
-        <div className="flex justify-between items-center flex-wrap gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Nursing Administration Schedule</h1>
-            <p className="text-sm text-gray-500 mt-1">Real-time overview of clinical area staffing and shift assignments.</p>
-          </div>
-          <div className="flex gap-3 items-center">
-            <LiveClock />
-            <button onClick={fetchData} className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm rounded-lg transition-colors border border-gray-200">
-              Refresh
-            </button>
-            <Link to="/nurse/beds" className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-lg transition-colors">
-              View Ward & Beds
-            </Link>
-          </div>
-        </div>
+      <div className="max-w-7xl mx-auto flex flex-col gap-6">
+        <NursePageHeader 
+          title="Nursing Administration Schedule"
+          subtitle="Real-time overview of clinical area staffing and shift assignments."
+          action={
+            <div className="flex gap-3 items-center">
+              <LiveClock />
+              <button 
+                onClick={fetchData} 
+                className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm rounded-xl transition-colors border border-slate-200 shadow-sm flex items-center gap-2"
+              >
+                <RefreshCw size={14} /> Refresh
+              </button>
+              <Link to="/nurse/beds" className="px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-sm rounded-xl transition-colors shadow-sm">
+                View Ward & Beds
+              </Link>
+            </div>
+          }
+        />
 
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center">
             <div className="animate-spin h-8 w-8 border-4 border-[#061E8A] border-t-transparent rounded-full mb-3"></div>
-            <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">Syncing schedule data...</p>
+            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Syncing schedule data...</p>
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="flex flex-col gap-8">
             
             {/* Section 2: Shift Coverage Summary */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
-                <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                   <Activity className="text-[#061E8A]" size={20} /> Shift Coverage Summary
                 </h2>
               </div>
-              <div className="p-0 overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 text-[10px] uppercase tracking-wider font-black text-gray-400 border-b border-gray-100">
-                      <th className="p-4 pl-6">Ward / Area</th>
-                      <th className="p-4">Shift</th>
-                      <th className="p-4 text-center">Assigned Staff</th>
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left">
+                  <thead className="bg-white text-slate-500 font-bold tracking-wider uppercase text-xs border-b border-slate-200">
+                    <tr>
+                      <th className="px-6 py-4">Ward / Area</th>
+                      <th className="px-6 py-4">Shift</th>
+                      <th className="px-6 py-4 text-center">Assigned Staff</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-50">
+                  <tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700">
                     {summary.length === 0 ? (
-                      <tr><td colSpan="5" className="p-8 text-center text-gray-400 text-xs font-medium">No active shifts scheduled today</td></tr>
+                      <tr>
+                        <td colSpan="3" className="py-12">
+                          <NurseEmptyState icon={Activity} title="No Active Shifts" description="No active shifts scheduled today." />
+                        </td>
+                      </tr>
                     ) : (
                       summary.map((s, idx) => (
-                        <tr key={idx} className="hover:bg-blue-50/10 transition-colors">
-                          <td className="p-4 pl-6">
-                            <p className="text-sm font-bold text-gray-800">{s.wardName}</p>
-                            <p className="text-[10px] font-semibold text-gray-400 mt-0.5">{s.wardCode}</p>
+                        <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-6 py-4">
+                            <p className="text-sm font-bold text-slate-900">{s.wardName}</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">{s.wardCode}</p>
                           </td>
-                          <td className="p-4">
-                            <p className="text-sm font-bold text-gray-700">{s.shiftLabel}</p>
-                            <p className="text-[10px] text-gray-400 mt-0.5">{s.shiftTime}</p>
+                          <td className="px-6 py-4">
+                            <p className="text-sm font-semibold text-slate-800">{s.shiftLabel}</p>
+                            <p className="text-[10px] text-slate-500 mt-0.5">{s.shiftTime}</p>
                           </td>
-                          <td className="p-4 text-center">
-                            <span className="inline-flex items-center justify-center bg-blue-50 text-blue-700 font-black text-xs px-2.5 py-1 rounded-md border border-blue-100">
+                          <td className="px-6 py-4 text-center">
+                            <span className="inline-flex items-center justify-center bg-[#EAF6FF] text-[#061E8A] font-black text-xs px-2.5 py-1 rounded-lg">
                               {s.staffCount}
                             </span>
                           </td>
@@ -149,43 +154,45 @@ export default function HeadNurseSchedule() {
             </div>
 
             {/* Section 1: Today's Nursing Schedule */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-gray-100 flex justify-between items-center">
-                <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                   <Users className="text-[#061E8A]" size={20} /> Current On-Duty Snapshot
                 </h2>
               </div>
-              <div className="p-0 overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 text-[10px] uppercase tracking-wider font-black text-gray-400 border-b border-gray-100">
-                      <th className="p-4 pl-6">Nurse</th>
-                      <th className="p-4">Ward / Area</th>
-                      <th className="p-4">Shift</th>
-                      <th className="p-4">Role / Work Type</th>
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left">
+                  <thead className="bg-white text-slate-500 font-bold tracking-wider uppercase text-xs border-b border-slate-200">
+                    <tr>
+                      <th className="px-6 py-4">Nurse</th>
+                      <th className="px-6 py-4">Ward / Area</th>
+                      <th className="px-6 py-4">Shift</th>
+                      <th className="px-6 py-4">Role / Work Type</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-50">
+                  <tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700">
                     {onDuty.length === 0 ? (
-                      <tr><td colSpan="4" className="p-8 text-center text-gray-400 text-xs font-medium">No staff scheduled today</td></tr>
+                      <tr>
+                        <td colSpan="4" className="py-12">
+                          <NurseEmptyState icon={Users} title="No Staff" description="No staff scheduled today." />
+                        </td>
+                      </tr>
                     ) : (
                       onDuty.map((nurse) => (
-                        <tr key={`${nurse.wardCode}-${nurse.shiftId}-${nurse.nurseId}`} className="hover:bg-blue-50/10 transition-colors">
-                          <td className="p-4 pl-6">
-                            <p className="text-sm font-bold text-gray-800 flex items-center gap-2">
-                              {nurse.name}
-                            </p>
-                            <p className="text-[10px] font-semibold text-gray-400 mt-0.5">{nurse.nurseId}</p>
+                        <tr key={`${nurse.wardCode}-${nurse.shiftId}-${nurse.nurseId}`} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-6 py-4">
+                            <p className="text-sm font-bold text-slate-900">{nurse.name}</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">{nurse.nurseId}</p>
                           </td>
-                          <td className="p-4">
-                            <p className="text-sm font-bold text-gray-700">{nurse.wardName}</p>
-                            <p className="text-[10px] font-medium text-gray-400 mt-0.5">{nurse.wardCode}</p>
+                          <td className="px-6 py-4">
+                            <p className="text-sm font-semibold text-slate-800">{nurse.wardName}</p>
+                            <p className="text-[10px] font-medium text-slate-500 mt-0.5">{nurse.wardCode}</p>
                           </td>
-                          <td className="p-4">
-                            <p className="text-sm font-bold text-gray-800">{nurse.shiftLabel}</p>
+                          <td className="px-6 py-4">
+                            <p className="text-sm font-semibold text-slate-800">{nurse.shiftLabel}</p>
                           </td>
-                          <td className="p-4">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border bg-purple-50 text-purple-700 border-purple-100">
+                          <td className="px-6 py-4">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-100">
                               {nurse.workType || 'General Care'}
                             </span>
                           </td>
@@ -198,34 +205,38 @@ export default function HeadNurseSchedule() {
             </div>
 
             {/* Section 3: Unassigned Nurses */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-gray-100 flex justify-between items-center">
-                <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col opacity-80">
+              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                <h2 className="text-lg font-bold text-slate-700 flex items-center gap-2">
                   <AlertCircle className="text-amber-500" size={20} /> Unassigned Staff List
                 </h2>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Supervisory Information Only</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Supervisory Information Only</p>
               </div>
-              <div className="p-0 overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 text-[10px] uppercase tracking-wider font-black text-gray-400 border-b border-gray-100">
-                      <th className="p-4 pl-6">Nurse ID</th>
-                      <th className="p-4">Name</th>
-                      <th className="p-4">Category</th>
-                      <th className="p-4">Status Reason</th>
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left">
+                  <thead className="bg-white text-slate-500 font-bold tracking-wider uppercase text-xs border-b border-slate-200">
+                    <tr>
+                      <th className="px-6 py-4">Nurse ID</th>
+                      <th className="px-6 py-4">Name</th>
+                      <th className="px-6 py-4">Category</th>
+                      <th className="px-6 py-4">Status Reason</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-50">
+                  <tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700">
                     {unassigned.length === 0 ? (
-                      <tr><td colSpan="4" className="p-8 text-center text-gray-400 text-xs font-medium">All active staff are assigned today!</td></tr>
+                      <tr>
+                        <td colSpan="4" className="py-12">
+                           <NurseEmptyState icon={CheckCircle2} title="All Staff Assigned" description="All active staff are assigned today!" />
+                        </td>
+                      </tr>
                     ) : (
                       unassigned.map((nurse, idx) => (
-                        <tr key={idx} className="hover:bg-blue-50/10 transition-colors">
-                          <td className="p-4 pl-6 font-semibold text-gray-500 text-xs">{nurse.id || nurse.nurseId}</td>
-                          <td className="p-4 text-sm font-bold text-gray-800">{nurse.name || nurse.nurseName}</td>
-                          <td className="p-4 text-xs font-medium text-gray-600">{nurse.category || nurse.role || 'Staff Nurse'}</td>
-                          <td className="p-4">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gray-100 text-gray-600 text-[10px] font-black uppercase tracking-wider border border-gray-200">
+                        <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-6 py-4 font-semibold text-slate-500 text-xs">{nurse.id || nurse.nurseId}</td>
+                          <td className="px-6 py-4 text-sm font-bold text-slate-800">{nurse.name || nurse.nurseName}</td>
+                          <td className="px-6 py-4 text-xs font-medium text-slate-600">{nurse.category || nurse.role || 'Staff Nurse'}</td>
+                          <td className="px-6 py-4">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider">
                               {nurse.reason || "Not Scheduled"}
                             </span>
                           </td>
@@ -240,8 +251,6 @@ export default function HeadNurseSchedule() {
           </div>
         )}
       </div>
-
-
     </NurseLayout>
   );
 }
