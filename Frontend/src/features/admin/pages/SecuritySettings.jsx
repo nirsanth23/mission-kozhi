@@ -107,14 +107,16 @@ function SecuritySettings() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={32} />
+      <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full space-y-6 animate-in fade-in duration-300">
+        <div className="flex h-96 items-center justify-center">
+          <Loader2 className="animate-spin text-[#061E8A]" size={36} />
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full p-6 animate-in fade-in slide-in-from-bottom-2 duration-500 pb-12">
+    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full space-y-6 animate-in fade-in duration-300 pb-12">
 
       {/* Top Header Section */}
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
