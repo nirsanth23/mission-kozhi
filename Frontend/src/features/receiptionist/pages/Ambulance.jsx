@@ -16,6 +16,7 @@ export default function Ambulance() {
   const [selectedVehicle, setSelectedVehicle] = useState('');
   const [selectedDriver, setSelectedDriver] = useState('');
   const [pickupPoint, setPickupPoint] = useState('');
+  const [contactNumber, setContactNumber] = useState('');
   const [destination, setDestination] = useState(DEFAULT_HOSPITAL_ADDRESS);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingBookingId, setEditingBookingId] = useState(null);
@@ -137,6 +138,10 @@ export default function Ambulance() {
       Swal.fire("Validation Error", "Please enter pickup point.", "warning");
       return;
     }
+    if (!contactNumber || contactNumber.length !== 9) {
+      Swal.fire("Validation Error", "Please enter a valid 9-digit contact number.", "warning");
+      return;
+    }
     const finalDestination = destination.trim() || "No. 42, Park Road, Colombo 05, Sri Lanka";
 
     setIsSubmitting(true);
@@ -156,7 +161,7 @@ export default function Ambulance() {
       ambulanceType: parsedVehicle.type || "Basic Life Support (BLS)",
       pickupLocation: pickupPoint.trim(),
       destination: finalDestination,
-      contactNumber: "0000000000",
+      contactNumber: "+94" + contactNumber,
       requestedBy: "Receptionist",
       vehicleId: parsedVehicle.id,
       driverId: parsedDriver.id
@@ -170,12 +175,6 @@ export default function Ambulance() {
           body: JSON.stringify(payload)
         });
         
-        await fetch(`/api/admin/ambulance/bookings/${editingBookingId}/assign`, {
-          method: "PUT",
-          headers: getAuthHeaders(),
-          body: JSON.stringify({ vehicleId: parsedVehicle.id, driverId: parsedDriver.id })
-        });
-
         if (res.ok) {
           Swal.fire("Updated!", "Ambulance booking has been successfully updated.", "success");
           resetForm();
@@ -198,17 +197,8 @@ export default function Ambulance() {
         headers: getAuthHeaders(),
         body: JSON.stringify(payload)
       });
-      if (res.ok) {
-        const createdBooking = await res.json();
-        
-        // Immediately assign to mark as Assigned
-        await fetch(`/api/admin/ambulance/bookings/${createdBooking.id}/assign`, {
-          method: "PUT",
-          headers: getAuthHeaders(),
-          body: JSON.stringify({ vehicleId: parsedVehicle.id, driverId: parsedDriver.id })
-        });
-
-        Swal.fire("Assigned!", "Ambulance dispatch booking has been successfully created and assigned.", "success");
+        if (res.ok) {
+        Swal.fire("Requested!", "Ambulance dispatch booking has been successfully created and sent to admin.", "success");
         resetForm();
         fetchBookings();
       } else {
@@ -228,6 +218,7 @@ export default function Ambulance() {
     setSelectedVehicle('');
     setSelectedDriver('');
     setPickupPoint('');
+    setContactNumber('');
     setDestination(DEFAULT_HOSPITAL_ADDRESS);
     setEditingBookingId(null);
   };
@@ -237,6 +228,9 @@ export default function Ambulance() {
     setPatientName(booking.patientName || '');
     setEmergencyLevel(booking.emergencyLevel || '');
     setPickupPoint(booking.pickupLocation || '');
+    if (booking.contactNumber) {
+      setContactNumber(booking.contactNumber.replace("+94", ""));
+    }
     setDestination(booking.destination || '');
     
     // Attempt to pre-select vehicle
@@ -484,6 +478,32 @@ export default function Ambulance() {
                     placeholder="Current location or address..."
                     className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-9 pr-3 text-[14px] outline-none focus:border-[#2563EB] transition-all"
                     required
+                  />
+                </div>
+              </div>
+
+              {/* Contact Number */}
+              <div>
+                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
+                  Contact Number <span className="text-rose-500">*</span>
+                </label>
+                <div className="flex gap-2">
+                  <div className="h-[42px] px-3 bg-slate-50 border border-[#CBD5E1] rounded-[8px] flex items-center text-[14px] text-slate-500 font-semibold select-none">
+                    +94
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    maxLength={9}
+                    value={contactNumber}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, "");
+                      if (val.length <= 9) {
+                        setContactNumber(val);
+                      }
+                    }}
+                    className="flex-1 h-[42px] border border-[#CBD5E1] rounded-[8px] px-3 text-[14px] outline-none focus:border-[#2563EB] transition-all"
+                    placeholder="e.g. 771234567"
                   />
                 </div>
               </div>

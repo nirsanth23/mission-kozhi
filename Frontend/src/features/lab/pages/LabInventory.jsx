@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import '../styles/LabPrint.css';
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import {
   Package,
   AlertTriangle,
@@ -171,7 +171,7 @@ export default function LabInventory() {
         const fileUrl = `/api/lab/inventory/reports/file/${response.pdfUrl.replace('/inventory-reports/', '')}`;
         setGeneratedPdfs(prev => ({ ...prev, [type]: fileUrl }));
       } else {
-        Swal.fire({
+        customSwal.fire({
           icon: 'warning',
           title: 'Warning',
           text: 'Failed to generate report: No URL returned.',
@@ -180,7 +180,7 @@ export default function LabInventory() {
       }
     } catch (err) {
       console.error("PDF generation failed:", err);
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to generate professional PDF report. Check console for details.',
@@ -204,7 +204,7 @@ export default function LabInventory() {
       setAddStockModalOpen(false);
       fetchData();
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to update stock: ' + (err.response?.data?.message || err.message),
@@ -226,7 +226,7 @@ export default function LabInventory() {
       setWastageModalOpen(false);
       fetchData();
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to log wastage: ' + (err.response?.data?.message || err.message),
@@ -254,7 +254,7 @@ export default function LabInventory() {
       setAddItemModalOpen(false);
       fetchData();
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to add item: ' + (err.response?.data?.message || err.message),
@@ -274,7 +274,7 @@ export default function LabInventory() {
     } else {
       const testId = parseInt(formData.get('testId'));
       const test = (availableTests || []).find(t => t.id === testId);
-      if (!test) return Swal.fire({
+      if (!test) return customSwal.fire({
         icon: 'warning',
         title: 'Warning',
         text: 'Please select a test',
@@ -302,7 +302,7 @@ export default function LabInventory() {
       setSelectedConfigForEdit(null);
       fetchData();
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to save config: ' + (err.response?.data?.message || err.message),
@@ -312,7 +312,7 @@ export default function LabInventory() {
   };
 
   const handleDeleteConfig = async (configId) => {
-    const result = await Swal.fire({
+    const result = await customSwal.fire({
       icon: 'question',
       title: 'Are you sure?',
       text: 'Are you sure you want to remove this reagent from the test?',
@@ -327,7 +327,7 @@ export default function LabInventory() {
       await deleteReagentConfig(configId);
       fetchData();
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to delete config',
@@ -393,7 +393,7 @@ export default function LabInventory() {
       await acknowledgeAlert(alertId);
       setAlerts(prev => prev.filter(a => a.id !== alertId));
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to acknowledge alert',
@@ -410,7 +410,7 @@ export default function LabInventory() {
       const res = await getItemHistory(item.id);
       setHistory(res.data);
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to fetch history',
@@ -695,7 +695,7 @@ export default function LabInventory() {
                     </div>
                     <button
                       onClick={async () => {
-                        if (!reportDates.from || !reportDates.to) return Swal.fire({
+                        if (!reportDates.from || !reportDates.to) return customSwal.fire({
                           icon: 'warning',
                           title: 'Warning',
                           text: 'Select date range',
@@ -708,7 +708,7 @@ export default function LabInventory() {
                           setLowStockReport([]);
                           setExpiryReport([]);
                         } catch (e) {
-                          Swal.fire({
+                          customSwal.fire({
                             icon: 'error',
                             title: 'Error',
                             text: 'Failed to fetch report',
@@ -737,7 +737,7 @@ export default function LabInventory() {
                         setConsumptionReport(null);
                         setExpiryReport([]);
                       } catch (e) {
-                        Swal.fire({
+                        customSwal.fire({
                           icon: 'error',
                           title: 'Error',
                           text: 'Failed to fetch report',
@@ -765,7 +765,7 @@ export default function LabInventory() {
                         setConsumptionReport(null);
                         setLowStockReport(null);
                       } catch (e) {
-                        Swal.fire({
+                        customSwal.fire({
                           icon: 'error',
                           title: 'Error',
                           text: 'Failed to fetch report',

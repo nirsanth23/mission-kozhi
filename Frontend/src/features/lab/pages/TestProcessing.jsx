@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Loader2, PlayCircle, MonitorStop, RefreshCcw, Cpu, FileText } from 'lucide-react';
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import { getLabRequests, sendToMachine, getLabProfile } from '../services/labService';
 
 function TestProcessing() {
@@ -42,19 +42,17 @@ function TestProcessing() {
     setProcessingId(itemId);
     try {
       await sendToMachine(itemId);
-      Swal.fire({
+      customSwal.fire({
         icon: 'success',
         title: 'Success',
         text: 'Sample sent to laboratory machine successfully!',
         timer: 2500,
         timerProgressBar: true,
         showConfirmButton: false,
-        toast: true,
-        position: 'top-end'
-      });
+        });
       fetchData();
     } catch (error) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Error: ' + (error.response?.data?.message || "Unknown error"),
