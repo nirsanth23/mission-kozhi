@@ -1,0 +1,21 @@
+# Normalise text files, but never apply line-ending conversion to binaries.
+# core.autocrlf=true previously rewrote LF as CRLF inside PNG data, corrupting
+# every image in Frontend/src/assets. Without these rules it will happen again.
+* text=auto
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg text
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.otf binary
+*.jar binary
+*.zip binary
+*.class binary
