@@ -244,8 +244,8 @@ export default function Billing() {
                 onClick={() => setActiveTab(tab)}
                 className={`px-5 py-2.5 text-[14px] font-semibold rounded-[6px] transition-all cursor-pointer ${
                   activeTab === tab
-                    ? "bg-[#001261] text-white shadow-sm"
-                    : "text-[#454652] hover:bg-gray-50 hover:text-[#001261]"
+                    ? "bg-[#061E8A] text-white shadow-sm"
+                    : "text-[#454652] hover:bg-gray-50 hover:text-[#061E8A]"
                 }`}
               >
                 {tab}

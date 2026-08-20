@@ -111,7 +111,7 @@ export default function AdminSidebar() {
     { icon: Building2, label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
     { icon: Network, label: "Department Management", path: "/admin/settings/department-lab" },
     { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
-    { icon: CalendarRange, label: "Duty Schedule", path: "/admin/settings/dutyschedule" },
+    { icon: CalendarRange, label: "Staff Duty", path: "/admin/settings/dutyschedule" },
     { icon: Layers, label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },
     { icon: FlaskConical, label: "Lab Test Management", path: "/admin/settings/lab-tests" },
     { icon: Lock, label: "Security Settings", path: "/admin/settings/security" }

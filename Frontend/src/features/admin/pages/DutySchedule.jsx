@@ -1757,10 +1757,10 @@ export default function DutySchedule() {
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
               <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
               <ChevronRight size={14} className="text-[#CBD5E1]" />
-              <span className="text-[#061E8A]">DUTY SCHEDULE</span>
+              <span className="text-[#061E8A]">STAFF DUTY</span>
             </div>
             <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
-              Duty Schedule
+              Staff Duty
             </h1>
             <p className="text-[14px] text-[#64748B] font-medium">
               Manage and assign weekly duty schedules for support staff.

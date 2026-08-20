@@ -576,13 +576,13 @@ export default function Ambulance() {
 
             <div className="flex-1 overflow-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] sticky top-0 z-10">
-                  <tr>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Booking ID</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Patient Name</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Type</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Status</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Date &amp; Time</th>
+                <thead className="bg-[#061E8A] text-white sticky top-0 z-10">
+                  <tr className="text-white text-[11px] font-bold uppercase tracking-wider font-['Poppins',sans-serif]">
+                    <th className="py-3.5 px-6 font-bold text-white">Booking ID</th>
+                    <th className="py-3.5 px-6 font-bold text-white">Patient Name</th>
+                    <th className="py-3.5 px-6 font-bold text-white">Type</th>
+                    <th className="py-3.5 px-6 font-bold text-white">Status</th>
+                    <th className="py-3.5 px-6 font-bold text-white">Date &amp; Time</th>
                   </tr>
                 </thead>
                 <tbody>

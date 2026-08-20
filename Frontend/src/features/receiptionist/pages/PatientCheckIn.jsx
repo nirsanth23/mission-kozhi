@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { getAuthHeaders } from "../services/receptionistService";
 import {
-  Calendar, ChevronRight, ChevronLeft, User, Search,
+  Calendar, ChevronRight, ChevronLeft, User, Search, X,
   QrCode, Clock, Building2, Users, Printer, MessageSquare,
   CheckCircle2, RefreshCw, AlertCircle, BadgeCheck, FileText,
   CreditCard, ChevronDown, FileDown, RotateCcw
@@ -60,6 +60,7 @@ export default function PatientCheckIn() {
   const [multiMatch, setMultiMatch]     = useState(null);
   const [notFound, setNotFound]         = useState(false);
   const [todayRows, setTodayRows]       = useState([]);
+  const [arrivalsSearchQuery, setArrivalsSearchQuery] = useState("");
   const [loadingToday, setLoadingToday] = useState(true);
   const [checkingIn, setCheckingIn]     = useState(false);
   const [isUndoing, setIsUndoing]       = useState(false);
@@ -659,9 +660,16 @@ export default function PatientCheckIn() {
   };
 
 
+  // ── Filter Today's Arrivals by Patient Name Only ────────────────────
+  const filteredTodayRows = useMemo(() => {
+    if (!arrivalsSearchQuery.trim()) return todayRows;
+    const query = arrivalsSearchQuery.toLowerCase().trim();
+    return todayRows.filter(r => (r.patientName || "").toLowerCase().includes(query));
+  }, [todayRows, arrivalsSearchQuery]);
+
   // ── Pagination ──────────────────────────────────────────────────────
-  const totalPages = Math.max(1, Math.ceil(todayRows.length / pageSize));
-  const pageRows   = todayRows.slice((page - 1) * pageSize, page * pageSize);
+  const totalPages = Math.max(1, Math.ceil(filteredTodayRows.length / pageSize));
+  const pageRows   = filteredTodayRows.slice((page - 1) * pageSize, page * pageSize);
 
   const isAdmissionTimePassed = (surgery) => {
     if (!surgery || !surgery.surgeryDate) return false;
@@ -1081,9 +1089,67 @@ export default function PatientCheckIn() {
           )}
 
           {/* Today's Arrivals */}
-          <div className="ci-card">
-            <div className="ci-arrivals-header">
-              <h2 className="ci-card-title" style={{ margin: 0 }}>Today's Arrivals</h2>
+          <div className="ci-card" style={{ padding: 0, overflow: "hidden" }}>
+            <div className="ci-arrivals-header" style={{ padding: "14px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "16px", borderBottom: "1px solid #F1F5F9" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <h2 className="ci-card-title" style={{ margin: 0 }}>Today's Arrivals</h2>
+                <span style={{ fontSize: "11px", fontWeight: "700", background: "rgba(6, 30, 138, 0.08)", color: "#061E8A", padding: "2px 8px", borderRadius: "12px" }}>
+                  {filteredTodayRows.length}
+                </span>
+              </div>
+
+              {/* Search Bar: Patient Name only */}
+              <div style={{ position: "relative", width: "240px" }}>
+                <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "#94A3B8", pointerEvents: "none" }} />
+                <input
+                  type="text"
+                  placeholder="Search by Patient Name..."
+                  value={arrivalsSearchQuery}
+                  onChange={(e) => {
+                    setArrivalsSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  style={{
+                    width: "100%",
+                    height: "34px",
+                    paddingLeft: "32px",
+                    paddingRight: arrivalsSearchQuery ? "28px" : "10px",
+                    fontSize: "12px",
+                    fontFamily: "'Poppins', sans-serif",
+                    color: "#0F172A",
+                    background: "#F8FAFC",
+                    border: "1px solid #CBD5E1",
+                    borderRadius: "8px",
+                    outline: "none",
+                    transition: "all 0.2s"
+                  }}
+                  className="focus:border-[#061E8A] focus:bg-white"
+                />
+                {arrivalsSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setArrivalsSearchQuery("");
+                      setPage(1);
+                    }}
+                    style={{
+                      position: "absolute",
+                      right: "8px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      background: "none",
+                      border: "none",
+                      color: "#94A3B8",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      padding: "2px"
+                    }}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="ci-table-wrap">
@@ -1099,7 +1165,11 @@ export default function PatientCheckIn() {
                   {loadingToday ? (
                     <tr><td colSpan={5} className="ci-empty">Loading...</td></tr>
                   ) : pageRows.length === 0 ? (
-                    <tr><td colSpan={5} className="ci-empty">No arrivals today.</td></tr>
+                    <tr>
+                      <td colSpan={5} className="ci-empty">
+                        {arrivalsSearchQuery ? `No arrivals matching "${arrivalsSearchQuery}".` : "No arrivals today."}
+                      </td>
+                    </tr>
                   ) : pageRows.map((r, i) => {
                     const st = getStatusStyle(r.status, r.arrived);
                     return (
@@ -1129,7 +1199,7 @@ export default function PatientCheckIn() {
             <Pagination
               currentPage={page}
               totalPages={totalPages}
-              totalItems={todayRows.length}
+              totalItems={filteredTodayRows.length}
               rowsPerPage={pageSize}
               onPageChange={(p) => setPage(p)}
               onRowsPerPageChange={(size) => { setPageSize(size); setPage(1); }}
@@ -1615,16 +1685,15 @@ export default function PatientCheckIn() {
         .ci-table-wrap { overflow-x: auto; }
         .ci-table { width: 100%; border-collapse: collapse; }
         .ci-th {
-          background: #F9FAFB; color: #6B7280; text-align: left;
-          padding: 0 16px; font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 700;
-          text-transform: uppercase; letter-spacing: 0px; white-space: nowrap;
-          border-bottom: 1px solid #E5E7EB;
-          height: 49.5px;
+          background: #061E8A; color: #FFFFFF; text-align: left;
+          padding: 0 24px; font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 700;
+          text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;
+          height: 48px;
           vertical-align: middle;
         }
         .ci-tr { border-bottom: 1px solid #F3F4F6; cursor: pointer; transition: background 0.15s; }
         .ci-tr:hover { background: #F8F9FD; }
-        .ci-td { padding: 14px 16px; font-size: 13px; color: #374151; white-space: nowrap; }
+        .ci-td { padding: 14px 24px; font-size: 13px; color: #374151; white-space: nowrap; }
         .ci-td-bold { font-weight: 700; color: #111827; }
         .ci-empty { padding: 28px; text-align: center; color: #9CA3AF; font-size: 13px; font-style: italic; }
         .ci-status-pill {

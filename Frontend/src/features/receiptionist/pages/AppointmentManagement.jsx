@@ -1288,17 +1288,17 @@ export default function AppointmentManagement() {
               </div>
 
               {/* Middle: Consultation / OPD Tabs (Fixed in Center) */}
-              <div className="md:absolute md:left-1/2 md:-translate-x-1/2 flex bg-gray-100 rounded-[8px] p-1 border border-[#C5C5D4] w-max">
+              <div className="md:absolute md:left-1/2 md:-translate-x-1/2 flex bg-white rounded-[8px] p-1 border border-[#C5C5D4] w-max shadow-sm">
                 <button
                   type="button"
                   onClick={() => {
                     setAppointmentTypeTab("Consultation");
                     setCurrentPage(1);
                   }}
-                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-colors cursor-pointer ${
+                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-all cursor-pointer ${
                     appointmentTypeTab === "Consultation"
-                      ? "bg-white text-[#001261] shadow-sm"
-                      : "text-[#64748B] hover:text-[#0B1C30]"
+                      ? "bg-[#061E8A] text-white shadow-sm"
+                      : "text-[#64748B] hover:text-[#061E8A]"
                   }`}
                 >
                   Consultation
@@ -1309,10 +1309,10 @@ export default function AppointmentManagement() {
                     setAppointmentTypeTab("OPD");
                     setCurrentPage(1);
                   }}
-                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-colors cursor-pointer ${
+                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-all cursor-pointer ${
                     appointmentTypeTab === "OPD"
-                      ? "bg-white text-[#001261] shadow-sm"
-                      : "text-[#64748B] hover:text-[#0B1C30]"
+                      ? "bg-[#061E8A] text-white shadow-sm"
+                      : "text-[#64748B] hover:text-[#061E8A]"
                   }`}
                 >
                   OPD
@@ -1740,14 +1740,14 @@ export default function AppointmentManagement() {
             {/* OPD Appointments Table (Newest First) */}
             <div className="overflow-y-auto flex-1 my-3 border border-slate-200 rounded-xl max-h-[520px]">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-50 z-10">
-                  <tr className="h-[40px]">
-                    <th className="py-2.5 px-4">Patient ID</th>
-                    <th className="py-2.5 px-4">Patient Name</th>
-                    <th className="py-2.5 px-4">Doctor Name</th>
-                    <th className="py-2.5 px-4">Date</th>
-                    <th className="py-2.5 px-4">Purpose of Visit</th>
-                    <th className="py-2.5 px-4 text-center">Action</th>
+                <thead className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider sticky top-0 z-10 font-['Poppins',sans-serif]">
+                  <tr className="h-[44px] text-white">
+                    <th className="py-2.5 px-4 font-bold text-white">Patient ID</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Patient Name</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Doctor Name</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Date</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Purpose of Visit</th>
+                    <th className="py-2.5 px-4 font-bold text-white text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
