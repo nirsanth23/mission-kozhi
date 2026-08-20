@@ -128,6 +128,9 @@ export const getNurseInventory = () => nurseService.get(`/inventory`);
 export const returnNurseEquipment = (inventoryItemId, quantity) => nurseService.post(`/inventory/${inventoryItemId}/return-equipment`, null, {
   params: { quantity }
 });
+export const keepNurseEquipment = (inventoryItemId, quantity) => nurseService.post(`/inventory/${inventoryItemId}/keep-equipment`, null, {
+  params: { quantity }
+});
 export const getSupplyRequests = () => nurseService.get(`/inventory/supply-requests`);
 
 // Supply Request Feature (Pharmacist Integration)

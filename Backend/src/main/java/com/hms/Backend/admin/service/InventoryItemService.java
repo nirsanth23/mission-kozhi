@@ -62,6 +62,12 @@ public class InventoryItemService {
 
     @Transactional
     public InventoryItem createInventoryItem(InventoryItem payload) {
+        if (payload.getSupplier() == null || payload.getSupplier().trim().isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Supplier is required."
+            );
+        }
         InventoryItem item = new InventoryItem();
         item.setName(payload.getName());
         item.setSku(payload.getSku());

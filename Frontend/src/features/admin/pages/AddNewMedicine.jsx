@@ -6,6 +6,7 @@ import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import { parseValidatedPrice, isValidPriceInput } from "../../pharmacist/utils/medicinePriceValidation";
 import { parseValidatedStock, isValidStockInput } from "../../pharmacist/utils/medicineStockValidation";
 import { createAdminInventoryMedicine, getAdminInventoryMedicines } from "../../../services/adminService";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 
 const _generateCode = (prefix) => {
@@ -150,6 +151,11 @@ export default function AddNewMedicine() {
       return;
     }
 
+    if (!form.supplier || !form.supplier.trim()) {
+      setError("Please select a preferred vendor / supplier.");
+      return;
+    }
+
     const stockResult = parseValidatedStock(form.stock, {
       fieldLabel: "Stock",
       allowZero: true,
@@ -240,8 +246,15 @@ export default function AddNewMedicine() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300 p-6 font-sans">
       {/* Navigation Breadcrumb */}
+      <Breadcrumbs
+        items={[
+          { label: "Inventory", to: "/admin/inventory-control" },
+          { label: "Add New Medicine" }
+        ]}
+      />
+
       <div className="flex items-center justify-between">
         <div>
           <button
@@ -325,15 +338,15 @@ export default function AddNewMedicine() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Unit Price ($) <span className="text-red-500">*</span></label>
+                <label className={labelCls}>Unit Price (Rs) <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
-                    $
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-xs">
+                    Rs
                   </span>
                   <input
                     type="number"
                     placeholder="0.00"
-                    className={inputCls + " pl-8"}
+                    className={inputCls + " pl-10"}
                     value={form.price}
                     onChange={update("price")}
                   />
@@ -412,14 +425,14 @@ export default function AddNewMedicine() {
             
             <div className="space-y-4">
               <div>
-                <label className={labelCls}>Preferred Vendor</label>
+                <label className={labelCls}>Preferred Vendor <span className="text-red-500">*</span></label>
                 <div className="relative">
                   <select 
                     className={`${inputCls} pr-10 h-[42px] appearance-none cursor-pointer`} 
                     value={form.supplier || ""} 
                     onChange={update("supplier")}
                   >
-                    <option value="">Select Supplier</option>
+                    <option value="">Select Supplier *</option>
                     {activeSuppliers.map(s => (
                       <option key={s.id} value={s.name}>
                         {s.name} ({s.category})
@@ -433,17 +446,17 @@ export default function AddNewMedicine() {
               </div>
 
               <div>
-                <label className={labelCls}>Contract Price ($) <span className="text-red-500">*</span></label>
+                <label className={labelCls}>Contract Price (Rs) <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
-                    $
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-xs">
+                    Rs
                   </span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     placeholder="0.00"
-                    className={inputCls + " pl-8"}
+                    className={inputCls + " pl-10"}
                     value={form.contractPrice}
                     onChange={update("contractPrice")}
                   />

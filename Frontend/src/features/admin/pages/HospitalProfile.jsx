@@ -6,6 +6,7 @@ import {
   Globe, Mail, Pencil, X
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 /* -- Inject Poppins -- */
 if (!document.getElementById('poppins-font')) {
@@ -130,18 +131,18 @@ function HospitalProfile() {
     : 'HP';
 
   return (
-    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full animate-in fade-in slide-in-from-bottom-2 duration-500">
+    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full p-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
 
       {/* Header */}
       <header className="mb-6 flex items-center justify-between">
         <div>
-          <button
-            onClick={() => navigate('/admin/settings')}
-            className="flex items-center gap-1 text-slate-400 hover:text-slate-600 transition mb-1 text-xs font-medium"
-          >
-            <ChevronLeft size={14} /> Back to Settings
-          </button>
-          <h1 className="text-[26px] font-extrabold text-slate-900 leading-tight">Hospital Profile</h1>
+          <Breadcrumbs
+            items={[
+              { label: "Settings", to: "/admin/settings/hospital-profile" },
+              { label: "Hospital Profile" }
+            ]}
+          />
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Hospital Profile</h1>
           <p className="text-sm text-slate-400 mt-1">Manage your hospital's identity, contact details, and branding.</p>
         </div>
 

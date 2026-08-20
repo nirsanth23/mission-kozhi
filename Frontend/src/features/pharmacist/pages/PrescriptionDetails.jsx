@@ -365,14 +365,14 @@ export default function PrescriptionDetails() {
     // --- MEDICINES TABLE ---
     autoTable(doc, {
       startY: 205,
-      head: [["Medicine", "Form", "Qty", "Duration", "Unit Price (₹)", "Total (₹)"]],
+      head: [["Medicine", "Form", "Qty", "Duration", "Unit Price (Rs)", "Total (Rs)"]],
       body: (bill.lineItems || []).map((item) => [
         item.medicine || "-",
         item.dosageForm || "Capsule",
         item.qty || "-",
         item.duration || "-",
-        `₹ ${Number(item.unitPrice || 0).toFixed(2)}`,
-        `₹ ${Number(item.lineTotal || 0).toFixed(2)}`,
+        `Rs ${Number(item.unitPrice || 0).toFixed(2)}`,
+        `Rs ${Number(item.lineTotal || 0).toFixed(2)}`,
       ]),
       styles: {
         fontSize: 8.5,
@@ -433,7 +433,7 @@ export default function PrescriptionDetails() {
     // Pricing Values (Right-aligned)
     doc.setFontSize(10.5);
     doc.setTextColor(29, 78, 216);
-    doc.text(`₹ ${bill.total.toFixed(2)}`, 555, summaryY + 16, { align: "right" });
+    doc.text(`Rs ${bill.total.toFixed(2)}`, 555, summaryY + 16, { align: "right" });
 
     // --- SIGNATURES ---
     let sigY = Math.max(summaryY + 15 + notesHeight + 5 + 40, summaryY + 85);
@@ -906,7 +906,7 @@ export default function PrescriptionDetails() {
               </div>
               <div className="pt-4 flex justify-between items-baseline">
                 <span className="text-xs font-extrabold text-slate-800">Total Amount</span>
-                <span className="text-xl font-black text-[#061E8A]">₹ {bill.total.toFixed(2)}</span>
+                <span className="text-xl font-black text-[#061E8A]">Rs {bill.total.toFixed(2)}</span>
               </div>
             </div>
 

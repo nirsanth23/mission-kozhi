@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FlaskConical, Bed, ScanLine, Stethoscope, ArrowRight, Pencil, Trash2, Plus, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import customSwal from '../../../utils/customSwal.js';
+import Breadcrumbs from "../components/Breadcrumbs";
 
 /* ── small helpers ── */
 const STATUS_ACTIVE   = "#2EB67D";
@@ -298,7 +299,7 @@ function PricingCard({ title, items, activeTab, onArrowClick, onEditHeading, onD
         <div className="space-y-3.5">
           <div className="grid grid-cols-[1fr_auto] text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">
             <span>{activeTab === "lab" ? "Test" : "Type"}</span>
-            <span className="text-right">Charge (LKR)</span>
+            <span className="text-right">Charge (Rs)</span>
           </div>
           
           {previewItems.length > 0 ? (
@@ -501,10 +502,8 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             {activeTab === "lab" && (
               <span>Code</span>
             )}
-            <span>Price (LKR)</span>
-            {activeTab !== "lab" && (
-              <span className="text-center">Status</span>
-            )}
+            <span>Price (Rs)</span>
+            <span className="text-center">Status</span>
             <span className="text-center pr-2">Action</span>
           </div>
 
@@ -606,7 +605,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             )}
 
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (LKR)</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (Rs)</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -683,7 +682,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             )}
 
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (LKR)</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (Rs)</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -1004,14 +1003,15 @@ export default function ServiceLabPricing() {
   };
 
   return (
-    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
+    <div className="w-full min-h-full font-sans p-6 space-y-6">
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-          <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#061E8A]">SERVICE &amp; LAB PRICING</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Hospital Tariff & Lab Pricing" }
+          ]}
+        />
         
         <div className="flex items-end justify-between mb-8">
           <div>

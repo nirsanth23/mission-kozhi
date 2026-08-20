@@ -1933,7 +1933,7 @@ export default function BloodBank() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 p-6 font-sans">
       {/* Page Title */}
       <div className="flex items-center justify-between">
         <div>

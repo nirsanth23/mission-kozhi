@@ -93,6 +93,12 @@ public class AdminInventoryMedicineService {
     }
 
     public AdminInventoryMedicine createMedicine(AdminInventoryMedicine med) {
+        if (med.getSupplier() == null || med.getSupplier().trim().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Supplier is required."
+            );
+        }
         if (med.getPrice() != null && med.getContractPrice() != null
                 && med.getContractPrice().compareTo(med.getPrice()) > 0) {
             throw new ResponseStatusException(

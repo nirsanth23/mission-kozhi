@@ -4,6 +4,7 @@ import axios from "axios";
 import { getAllInventoryItems, getAdminInventoryMedicines, transferAdminInventoryMedicineToPharmacy, createStockMovement, getPendingNurseSupplyRequests, approveNurseSupplyRequest, rejectNurseSupplyRequest, getPendingPharmacySupplyRequests, approvePharmacySupplyRequest, rejectPharmacySupplyRequest } from "../../../services/adminService";
 import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 import {
   ClipboardList,
@@ -51,14 +52,14 @@ export default function PendingRequests() {
         isAdminMed: true
       }));
       const adminMeds = [...items, ...mappedMeds];
-      
+
       const mappedDbNurseRequests = (dbNurseRequests || []).map((req) => {
-        const med = adminMeds.find(m => 
-          String(m.id) === String(req.itemId) || 
+        const med = adminMeds.find(m =>
+          String(m.id) === String(req.itemId) ||
           (m.rawId && String(m.rawId) === String(req.itemId))
         );
         const price = med ? (med.cost || 0) : 10;
-        
+
         return {
           id: req.id,
           dbId: req.id,
@@ -84,8 +85,8 @@ export default function PendingRequests() {
       });
 
       const mappedDbPharmacyRequests = (dbPharmacyRequests || []).map((req) => {
-        const med = adminMeds.find(m => 
-          String(m.id) === String(req.medicineId) || 
+        const med = adminMeds.find(m =>
+          String(m.id) === String(req.medicineId) ||
           (m.rawId && String(m.rawId) === String(req.medicineId)) ||
           (req.medicineSku && m.sku && m.sku.toLowerCase() === req.medicineSku.toLowerCase())
         );
@@ -130,10 +131,10 @@ export default function PendingRequests() {
             // Keep only local pharmacist requests that aren't already represented in DB requests
             localRequests = parsed.filter(
               (r) => !r.isDbRequest && !r.isDbPharmacyRequest && r.id !== "PR-9023" && r.id !== "PR-9024" &&
-                     !mappedDbPharmacyRequests.some(d => String(d.id) === String(r.id))
+                !mappedDbPharmacyRequests.some(d => String(d.id) === String(r.id))
             );
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       const mergedRaw = [...mappedDbPharmacyRequests, ...mappedDbNurseRequests, ...localRequests];
@@ -147,7 +148,7 @@ export default function PendingRequests() {
       } else {
         setSelectedRequestId("");
       }
-      
+
     } catch (err) {
       console.error("Failed to load requests from DB:", err);
       const saved = localStorage.getItem("hms_pending_requests");
@@ -163,7 +164,7 @@ export default function PendingRequests() {
     const interval = setInterval(() => {
       loadRequests();
     }, 4000);
-    
+
     // Auto-update list when a new request is added from another tab
     window.addEventListener("storage", loadRequests);
     window.addEventListener("hms_request_updated", loadRequests);
@@ -174,7 +175,7 @@ export default function PendingRequests() {
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
-    
+
     return () => {
       clearInterval(interval);
       window.removeEventListener("storage", loadRequests);
@@ -192,11 +193,11 @@ export default function PendingRequests() {
 
   const updateRequestsState = (nextRequests) => {
     setRequests(nextRequests);
-    
+
     // Save only local pharmacist requests back to localStorage to avoid contaminating it with DB requests
     const onlyLocal = nextRequests.filter((r) => !r.isDbRequest);
     localStorage.setItem("hms_pending_requests", JSON.stringify(onlyLocal));
-    
+
     window.dispatchEvent(new Event("storage"));
     window.dispatchEvent(new Event("hms_request_updated"));
     if (nextRequests.length > 0) {
@@ -251,7 +252,7 @@ export default function PendingRequests() {
           localStorage.setItem("hms_pending_requests", JSON.stringify(filtered));
         }
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   // Helper for rejecting stock requests
@@ -357,7 +358,7 @@ export default function PendingRequests() {
 
           const mName = (m.name || "").toLowerCase().trim();
           const reqName = (medName || "").toLowerCase().trim();
-          
+
           if (mName && reqName) {
             const cleanReqName = reqName.replace(/\s*\([^)]*\)\s*$/, "").trim();
             const cleanMName = mName.replace(/\s*\([^)]*\)\s*$/, "").trim();
@@ -501,14 +502,15 @@ export default function PendingRequests() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 p-6 font-sans">
       {/* Header section */}
       <div>
-        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
-          <span>Inventory</span>
-          <span className="text-[9px] text-slate-300">&#9658;</span>
-          <span className="text-[#061E8A]">Pending Approvals</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Inventory", to: "/admin/inventory-control" },
+            { label: "Pending Requests" }
+          ]}
+        />
         <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
           Pending Approvals
         </h1>
@@ -571,9 +573,8 @@ export default function PendingRequests() {
                     <tr
                       key={req.id}
                       onClick={() => setSelectedRequestId(req.id)}
-                      className={`transition-colors cursor-pointer ${
-                        selectedRequestId === req.id ? "bg-slate-50/80" : "hover:bg-slate-50/30 bg-white"
-                      }`}
+                      className={`transition-colors cursor-pointer ${selectedRequestId === req.id ? "bg-slate-50/80" : "hover:bg-slate-50/30 bg-white"
+                        }`}
                     >
                       {/* ID and Priority Badge */}
                       <td className="py-4 px-6">
@@ -765,7 +766,7 @@ export default function PendingRequests() {
           )}
         </div>
       </div>
-      
+
       <AdminConfirmModal
         open={!!approveTarget}
         title={`Approve Pharmacy Item: ${approveTarget?.adminMed?.name}`}
@@ -833,8 +834,8 @@ function PendingStatCard({ label, value, icon: Icon, isBlueBorder, isOrangeBorde
   const borderClass = isBlueBorder
     ? "border-l-[#061E8A]"
     : isOrangeBorder
-    ? "border-l-orange-500"
-    : "border-l-transparent";
+      ? "border-l-orange-500"
+      : "border-l-transparent";
 
   return (
     <div

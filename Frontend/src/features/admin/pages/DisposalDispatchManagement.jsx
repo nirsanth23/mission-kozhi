@@ -19,6 +19,7 @@ import {
   Droplet
 } from "lucide-react";
 import { getAllDisposals } from "../../../services/adminService";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 export default function DisposalDispatchManagement() {
   const [disposals, setDisposals] = useState([]);
@@ -323,11 +324,12 @@ export default function DisposalDispatchManagement() {
       {/* Breadcrumbs & Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
-            <span>Administration</span>
-            <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#061E8A] font-black">Disposal Management</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "Inventory", to: "/admin/inventory-control" },
+              { label: "Disposal Management" }
+            ]}
+          />
           <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight mt-1">
             Disposal Management Registry
           </h1>
