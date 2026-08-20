@@ -836,7 +836,7 @@ export default function SupplierManagement() {
           <div className="flex items-center gap-3">
             <button
               onClick={handleExportCSV}
-              className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
             >
               <Download size={14} className="text-[#061E8A]" />
               <span>Export Data</span>

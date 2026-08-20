@@ -107,11 +107,13 @@ export default function WasteManagement() {
           <p className="text-[13px] text-slate-500 font-medium">Real-time clinical waste monitoring and disposal tracking.</p>
         </div>
         <div className="flex items-center gap-3">
-          <button className="bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-lg text-[13px] font-bold flex items-center gap-2 hover:bg-slate-50 transition active:scale-[0.98]">
-            <Download size={16} /> Export Report
+          <button className="flex items-center gap-2 px-4 py-2.5 border border-slate-300 hover:border-slate-400 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-all cursor-pointer">
+            <Download size={14} />
+            <span>Export Report</span>
           </button>
-          <button className="bg-[#0F2E6B] text-white px-4 py-2 rounded-lg text-[13px] font-bold flex items-center gap-2 hover:bg-[#1a3d82] transition active:scale-[0.98]">
-            <Plus size={16} /> Log New Disposal
+          <button className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer">
+            <Plus size={14} />
+            <span>Log New Disposal</span>
           </button>
         </div>
       </header>

@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { 
-  ChevronRight, 
-  Plus, 
-  X, 
-  Filter, 
-  Download, 
-  Eye, 
-  Pencil, 
-  Building2, 
-  Users, 
-  UserCheck, 
+import {
+  ChevronRight,
+  Plus,
+  X,
+  Filter,
+  Download,
+  Eye,
+  Pencil,
+  Building2,
+  Users,
+  UserCheck,
   BedDouble,
   Calendar,
   AlertCircle
@@ -74,7 +74,7 @@ function DepartmentLabSettings() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [viewDetailsTarget, setViewDetailsTarget] = useState(null);
-  
+
   // Local state for pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(8);
@@ -108,7 +108,7 @@ function DepartmentLabSettings() {
 
     try {
       await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers: getHeaders() });
-      
+
       // Smooth UI removal without triggering full loading state
       setDepartments(prev => prev.filter(dept => dept.id !== id));
       setStats(prev => ({
@@ -149,8 +149,8 @@ function DepartmentLabSettings() {
   const paginatedDepts = filteredDepartments.slice(startIndex, startIndex + itemsPerPage);
 
   return (
-    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] p-6 overflow-y-auto">
-      
+    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] p-6 pb-10">
+
       {/* Header Breadcrumb & Title Row */}
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -169,16 +169,16 @@ function DepartmentLabSettings() {
         <button
           type="button"
           onClick={() => navigate('/admin/settings/department-lab/add')}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0F2E6B] px-5 py-3 text-[14px] font-bold text-white shadow-sm hover:bg-[#081D47] transition active:scale-95 self-start md:self-auto cursor-pointer"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer self-start md:self-auto"
         >
-          <Plus size={16} />
-          Add New Department
+          <Plus size={14} />
+          <span>Add New Department</span>
         </button>
       </header>
 
       {/* Metrics Cards row */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        
+
         {/* Total Departments */}
         <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition">
           <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
@@ -229,7 +229,7 @@ function DepartmentLabSettings() {
 
       {/* Main Grid Wrapper for Table and Filters */}
       <div className="bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-sm space-y-4">
-        
+
         {/* Filter controls row */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -249,15 +249,15 @@ function DepartmentLabSettings() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition cursor-pointer"
               title="Filters"
             >
               <Filter size={16} />
             </button>
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition cursor-pointer"
               title="Download Data"
             >
@@ -305,7 +305,7 @@ function DepartmentLabSettings() {
 
                 return (
                   <tr key={row.id} className="text-[13px] text-slate-600 hover:bg-slate-50/40 transition-colors">
-                    
+
                     {/* Department Code */}
                     <td className="px-6 py-4 font-semibold text-slate-500">
                       {row.code || 'N/A'}
@@ -339,11 +339,10 @@ function DepartmentLabSettings() {
 
                     {/* Status badge */}
                     <td className="px-6 py-4">
-                      <span className={`inline-flex px-3 py-1 rounded-full text-[12px] font-bold ${
-                        isActive 
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' 
+                      <span className={`inline-flex px-3 py-1 rounded-full text-[12px] font-bold ${isActive
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
                           : 'bg-rose-50 text-rose-700 border border-rose-100'
-                      }`}>
+                        }`}>
                         {isActive ? 'Active' : 'Inactive'}
                       </span>
                     </td>
@@ -421,11 +420,10 @@ function DepartmentLabSettings() {
                 <button
                   key={page}
                   onClick={() => setCurrentPage(page)}
-                  className={`w-8 h-8 rounded-lg text-[13px] font-bold transition ${
-                    currentPage === page
+                  className={`w-8 h-8 rounded-lg text-[13px] font-bold transition ${currentPage === page
                       ? 'bg-[#0F2E6B] text-white shadow-sm'
                       : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                  } cursor-pointer`}
+                    } cursor-pointer`}
                 >
                   {page}
                 </button>

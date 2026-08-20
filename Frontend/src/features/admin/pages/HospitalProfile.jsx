@@ -120,7 +120,11 @@ function HospitalProfile() {
 
   if (loading) {
     return (
+<<<<<<< Updated upstream
       <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full space-y-6 animate-in fade-in duration-300">
+=======
+      <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full p-6 space-y-6 animate-in fade-in duration-300">
+>>>>>>> Stashed changes
         <div className="flex h-96 items-center justify-center">
           <Loader2 className="animate-spin text-[#061E8A]" size={36} />
         </div>
@@ -133,7 +137,7 @@ function HospitalProfile() {
     : 'HP';
 
   return (
-    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full space-y-6 animate-in fade-in duration-300 pb-12">
+    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full p-6 space-y-6 animate-in fade-in duration-300 pb-12">
 
       {/* Header */}
       <header className="mb-6 flex items-center justify-between">
@@ -151,10 +155,10 @@ function HospitalProfile() {
         <button
           onClick={handleSubmit}
           disabled={saving}
-          className="flex items-center gap-2 bg-primary text-white px-6 py-2.5 rounded-full text-[14px] font-semibold shadow-sm hover:shadow-md transition active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
         >
-          {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-          {saving ? 'Saving...' : 'Save Profile'}
+          {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+          <span>{saving ? 'Saving...' : 'Save Profile'}</span>
         </button>
       </header>
 

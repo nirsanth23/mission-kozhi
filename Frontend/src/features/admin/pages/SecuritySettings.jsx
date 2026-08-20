@@ -107,7 +107,7 @@ function SecuritySettings() {
 
   if (loading) {
     return (
-      <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full space-y-6 animate-in fade-in duration-300">
+      <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full p-6 space-y-6 animate-in fade-in duration-300">
         <div className="flex h-96 items-center justify-center">
           <Loader2 className="animate-spin text-[#061E8A]" size={36} />
         </div>
@@ -116,7 +116,7 @@ function SecuritySettings() {
   }
 
   return (
-    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full space-y-6 animate-in fade-in duration-300 pb-12">
+    <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full p-6 space-y-6 animate-in fade-in duration-300 pb-12">
 
       {/* Top Header Section */}
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
@@ -194,10 +194,10 @@ function SecuritySettings() {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex items-center gap-2 bg-[#061E8A] text-white px-6 py-2.5 rounded-xl text-[14px] font-bold shadow hover:bg-[#04155f] hover:shadow-md transition active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-                Save Policy
+                {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+                <span>{saving ? "Saving..." : "Save Policy"}</span>
               </button>
             </div>
 
@@ -270,10 +270,10 @@ function SecuritySettings() {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex items-center gap-2 bg-[#061E8A] text-white px-6 py-2.5 rounded-xl text-[14px] font-bold shadow hover:bg-[#04155f] hover:shadow-md transition active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-                Save Settings
+                {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+                <span>{saving ? "Saving..." : "Save Settings"}</span>
               </button>
             </div>
 
@@ -290,11 +290,11 @@ function SecuritySettings() {
                     <p className="text-[12px] text-slate-500 mt-1">Automatically log out inactive users</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input 
-                      type="checkbox" 
-                      className="sr-only peer" 
-                      checked={policy.sessionTimeoutMinutes > 0} 
-                      onChange={(e) => setPolicy({...policy, sessionTimeoutMinutes: e.target.checked ? 30 : 0})} 
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      checked={policy.sessionTimeoutMinutes > 0}
+                      onChange={(e) => setPolicy({ ...policy, sessionTimeoutMinutes: e.target.checked ? 30 : 0 })}
                     />
                     <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#061E8A]"></div>
                   </label>
@@ -311,7 +311,7 @@ function SecuritySettings() {
                     <label className="text-[13px] font-bold text-slate-700 block mb-2">Timeout Duration</label>
                     <select
                       value={policy.sessionTimeoutMinutes || 30}
-                      onChange={(e) => setPolicy({...policy, sessionTimeoutMinutes: parseInt(e.target.value)})}
+                      onChange={(e) => setPolicy({ ...policy, sessionTimeoutMinutes: parseInt(e.target.value) })}
                       className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
                     >
                       <option value="15">15 Minutes</option>
@@ -342,10 +342,10 @@ function SecuritySettings() {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex items-center gap-2 bg-[#061E8A] text-white px-6 py-2.5 rounded-xl text-[14px] font-bold shadow hover:bg-[#04155f] hover:shadow-md transition active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
               >
-                {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-                Save Policy
+                {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+                <span>{saving ? "Saving..." : "Save Policy"}</span>
               </button>
             </div>
 
@@ -433,7 +433,7 @@ function SecuritySettings() {
                     value={policy.mfaCodeExpiryMinutes !== undefined ? policy.mfaCodeExpiryMinutes : 5}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 1;
-                      setPolicy({...policy, mfaCodeExpiryMinutes: Math.min(5, Math.max(1, val))});
+                      setPolicy({ ...policy, mfaCodeExpiryMinutes: Math.min(5, Math.max(1, val)) });
                     }}
                     className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all"
                   />
@@ -451,7 +451,7 @@ function SecuritySettings() {
                     value={policy.trustedDeviceDays !== undefined ? policy.trustedDeviceDays : 14}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 1;
-                      setPolicy({...policy, trustedDeviceDays: Math.min(30, Math.max(1, val))});
+                      setPolicy({ ...policy, trustedDeviceDays: Math.min(30, Math.max(1, val)) });
                     }}
                     className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-[14px] font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-100 transition-all"
                   />

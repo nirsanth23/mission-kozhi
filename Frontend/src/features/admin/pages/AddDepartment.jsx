@@ -155,7 +155,7 @@ export default function AddDepartment() {
 
   if (loading) {
     return (
-      <div className="flex h-[60vh] items-center justify-center">
+      <div className="flex h-[60vh] items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#0F2E6B] border-t-transparent" />
           <p className="text-sm font-semibold text-slate-500">Loading department details...</p>
@@ -190,17 +190,19 @@ export default function AddDepartment() {
         </div>
         <div className="flex items-center gap-3">
           <button 
+            type="button"
             onClick={() => navigate('/admin/settings/department-lab')}
-            className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-[14px] font-bold text-slate-600 transition hover:bg-slate-50"
+            className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-600 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer"
           >
             Cancel
           </button>
           <button 
+            type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center justify-center rounded-xl bg-[#0F2E6B] px-6 py-2.5 text-[14px] font-bold text-white shadow-sm transition hover:bg-[#081D47] disabled:opacity-50"
+            className="flex items-center justify-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50"
           >
-            {saving ? 'Saving...' : 'Save Department'}
+            <span>{saving ? 'Saving...' : 'Save Department'}</span>
           </button>
         </div>
       </header>

@@ -1942,9 +1942,10 @@ export default function BloodBank() {
         </div>
         <button
           onClick={() => navigate("/admin/blood-bank/add")}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#061E8A]/15 hover:scale-[1.02] active:scale-[0.98]"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
-          <Plus size={14} /> Add Blood Unit
+          <Plus size={14} />
+          <span>Add Blood Unit</span>
         </button>
       </div>
 
