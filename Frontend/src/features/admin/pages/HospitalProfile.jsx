@@ -120,11 +120,7 @@ function HospitalProfile() {
 
   if (loading) {
     return (
-<<<<<<< Updated upstream
-      <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full space-y-6 animate-in fade-in duration-300">
-=======
       <div style={{ fontFamily: "'Poppins', sans-serif" }} className="w-full p-6 space-y-6 animate-in fade-in duration-300">
->>>>>>> Stashed changes
         <div className="flex h-96 items-center justify-center">
           <Loader2 className="animate-spin text-[#061E8A]" size={36} />
         </div>
