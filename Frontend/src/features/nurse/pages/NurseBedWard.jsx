@@ -6,7 +6,7 @@ import {
   Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
   HeartPulse, Stethoscope, FileText, User, Activity, Users
 } from "lucide-react";
-import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients, assignPatientBed } from "../../../services/nurseService";
+import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients, assignPatientBed, movePatientBed } from "../../../services/nurseService";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
@@ -322,10 +322,30 @@ function NurseBedWardInternal() {
       customSwal.fire({ title: 'Error', text: "Please select destination ward and bed details.", icon: 'error' });
       return;
     }
+
+    if (transferType === "Internal Ward Transfer") {
+      try {
+        await movePatientBed(selectedTransferBed.patientId, { toBed: toBed });
+        customSwal.fire({ title: 'Success', text: "Patient moved successfully!", icon: 'success' });
+        dispatchNotification();
+        setShowTransferModal(false);
+        fetchData();
+        setSelectedTransferBed(null);
+        setToWard("");
+        setToBed("");
+        setTransferReason("");
+      } catch (e) {
+        console.error("Move failed:", e);
+        customSwal.fire({ title: 'Error', text: e.response?.data?.message || "Error moving patient", icon: 'error' });
+      }
+      return;
+    }
+
     if (!transferReason.trim()) {
       customSwal.fire({ title: 'Error', text: "Please provide a reason for the transfer.", icon: 'error' });
       return;
     }
+    
     const session = getSession();
     const username = session.username || "nurse";
     const payload = {
@@ -342,7 +362,7 @@ function NurseBedWardInternal() {
 
     try {
       await nurseService.post(`/transfers`, payload);
-      customSwal.fire({ title: 'Success', text: "Patient transferred successfully!", icon: 'success' });
+      customSwal.fire({ title: 'Success', text: "Transfer request saved successfully!", icon: 'success' });
       dispatchNotification();
       setShowTransferModal(false);
       fetchData();
@@ -352,7 +372,7 @@ function NurseBedWardInternal() {
       setTransferReason("");
     } catch (e) {
       console.error("Transfer failed:", e);
-      customSwal.fire({ title: 'Error', text: "Error transferring patient: " + (e.response?.data || e.message), icon: 'error' });
+      customSwal.fire({ title: 'Error', text: e.response?.data?.message || "Error processing transfer request", icon: 'error' });
     }
   };
 
@@ -819,7 +839,7 @@ function NurseBedWardInternal() {
                   onClick={handleSaveTransfer}
                   className="px-6 py-2.5 rounded-xl bg-[#061E8A] text-white text-sm font-bold shadow-sm hover:bg-[#04155f] transition-colors"
                 >
-                  Save Transfer Request
+                  {transferType === 'Internal Ward Transfer' ? 'Move Patient Bed' : 'Save Transfer Request'}
                 </button>
               </div>
             </div>

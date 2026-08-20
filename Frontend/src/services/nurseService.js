@@ -168,6 +168,7 @@ export default nurseService;
 
 // Assign Bed
 export const assignPatientBed = (patientId, payload) => nurseService.put(`/patients/${patientId}/assign-bed`, payload);
+export const movePatientBed = (patientId, payload) => nurseService.put(`/patients/${patientId}/move-bed`, payload);
 
 
 export const getNurseDressingDashboardStats = () => nurseService.get('/dressing-requests/dashboard-stats');
