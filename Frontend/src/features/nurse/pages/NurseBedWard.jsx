@@ -7,7 +7,6 @@ import {
   HeartPulse, Stethoscope, FileText, User, Activity, Users
 } from "lucide-react";
 import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients, assignPatientBed } from "../../../services/nurseService";
-import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
@@ -16,6 +15,7 @@ import NurseEmptyState from "../components/common/NurseEmptyState";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseWardBeds from "./HeadNurseWardBeds";
 import NurseConfirmModal from "../component/common/NurseConfirmModal";
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NurseBedWard() {
   const {  assignmentType , nurseContext } = useNurseProfile();
@@ -64,20 +64,20 @@ function NurseBedWardInternal() {
 
     const handleAssignBed = async () => {
       if (!selectedUnassignedPatient) {
-        toast.error("Please select a patient to assign");
+        customSwal.fire({ title: 'Error', text: "Please select a patient to assign", icon: 'error' });
         return;
       }
       setAssignBedLoading(true);
       try {
         await assignPatientBed(selectedUnassignedPatient, { bed: assigningBed.bedNumber.toString() });
-        toast.success("Bed assigned successfully");
+        customSwal.fire({ title: 'Success', text: "Bed assigned successfully", icon: 'success' });
         dispatchNotification();
         setAssigningBed(null);
         setSelectedUnassignedPatient("");
         fetchData();
       } catch (error) {
         console.error(error);
-        toast.error(error.response?.data?.error || "Failed to assign bed");
+        customSwal.fire({ title: 'Error', text: error.response?.data?.message || error.response?.data?.error || "Failed to assign bed", icon: 'error' });
       } finally {
         setAssignBedLoading(false);
       }
@@ -246,7 +246,7 @@ function NurseBedWardInternal() {
       if (bed.patientId) {
         navigate(`/nurse/discharge-management?patientId=${bed.patientId}`);
       } else {
-        toast.error("Patient ID not found for this bed.");
+        customSwal.fire({ title: 'Error', text: "Patient ID not found for this bed.", icon: 'error' });
       }
     } else if (action === "vitals") {
       if (bed.patientId) {
@@ -275,7 +275,7 @@ function NurseBedWardInternal() {
       });
       if (newDiag !== null && newDiag !== bed.diagnosis) {
         if (!bed.inpatientId) {
-          toast.error("Inpatient ID not found.");
+          customSwal.fire({ title: 'Error', text: "Inpatient ID not found.", icon: 'error' });
           return;
         }
         const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -284,11 +284,11 @@ function NurseBedWardInternal() {
           const currentInpatient = res.data;
           currentInpatient.diagnosis = newDiag;
           await nurseService.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { baseURL: '' });
-          toast.success("Patient diagnosis updated successfully!");
+          customSwal.fire({ title: 'Success', text: "Patient diagnosis updated successfully!", icon: 'success' });
           fetchData();
         } catch (err) {
           console.error("Failed to update case details:", err);
-          toast.error("Failed to update case details.");
+          customSwal.fire({ title: 'Error', text: "Failed to update case details.", icon: 'error' });
         }
       }
     } else if (action === "cancel") {
@@ -302,28 +302,28 @@ function NurseBedWardInternal() {
     setCancelAdmissionTarget(null);
 
     if (!bed.inpatientId) {
-      toast.error("Inpatient ID not found.");
+      customSwal.fire({ title: 'Error', text: "Inpatient ID not found.", icon: 'error' });
       return;
     }
     const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
     try {
       await nurseService.delete(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
-      toast.success("Admission cancelled successfully!");
+      customSwal.fire({ title: 'Success', text: "Admission cancelled successfully!", icon: 'success' });
       dispatchNotification();
       fetchData();
     } catch (err) {
       console.error("Failed to cancel admission:", err);
-      toast.error("Failed to cancel admission.");
+      customSwal.fire({ title: 'Error', text: "Failed to cancel admission.", icon: 'error' });
     }
   };
 
   const handleSaveTransfer = async () => {
     if (!selectedTransferBed || !toWard || !toBed) {
-      toast.error("Please select destination ward and bed details.");
+      customSwal.fire({ title: 'Error', text: "Please select destination ward and bed details.", icon: 'error' });
       return;
     }
     if (!transferReason.trim()) {
-      toast.error("Please provide a reason for the transfer.");
+      customSwal.fire({ title: 'Error', text: "Please provide a reason for the transfer.", icon: 'error' });
       return;
     }
     const session = getSession();
@@ -342,7 +342,7 @@ function NurseBedWardInternal() {
 
     try {
       await nurseService.post(`/transfers`, payload);
-      toast.success("Patient transferred successfully!");
+      customSwal.fire({ title: 'Success', text: "Patient transferred successfully!", icon: 'success' });
       dispatchNotification();
       setShowTransferModal(false);
       fetchData();
@@ -352,7 +352,7 @@ function NurseBedWardInternal() {
       setTransferReason("");
     } catch (e) {
       console.error("Transfer failed:", e);
-      toast.error("Error transferring patient: " + (e.response?.data || e.message));
+      customSwal.fire({ title: 'Error', text: "Error transferring patient: " + (e.response?.data || e.message), icon: 'error' });
     }
   };
 

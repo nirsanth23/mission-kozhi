@@ -11,10 +11,10 @@ import NursePageHeader from "../components/common/NursePageHeader";
 import NurseEmptyState from "../components/common/NurseEmptyState";
 import { nurseInpatientService } from "../api/nurseInpatientService";
 import { useNurseProfile } from "../context/NurseProfileContext";
-import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
+import { customSwal } from "../../../utils/customSwal";
 
 const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"];
 
@@ -142,13 +142,13 @@ export default function NurseInpatientServices() {
         activities: visitForm.activities,
         notes: visitForm.notes,
       });
-      toast.success("Nursing visit logged successfully!");
+      customSwal.fire({ title: 'Success', text: "Nursing visit logged successfully!", icon: 'success' });
       setVisitForm({ patientId: visitForm.patientId, visitType: "Routine Round", activities: "", notes: "" });
       loadBilling(visitForm.patientId);
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error logging visit:", error);
-      toast.error("Failed to log visit.");
+      customSwal.fire({ title: 'Error', text: "Failed to log visit.", icon: 'error' });
     }
   };
 
@@ -180,13 +180,13 @@ export default function NurseInpatientServices() {
         patientType: serviceForm.patientType,
         status: "Pending",
       });
-      toast.success(`Services logged successfully for ${serviceForm.patientType}!`);
+      customSwal.fire({ title: 'Success', text: `Services logged successfully for ${serviceForm.patientType}!`, icon: 'success' });
       setServiceForm({ ...serviceForm, selectedServices: [], quantity: 1, details: "" });
       if (serviceForm.patientType === "INPATIENT") loadBilling(serviceForm.patientId);
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error logging services:", error);
-      toast.error("Failed to log services.");
+      customSwal.fire({ title: 'Error', text: "Failed to log services.", icon: 'error' });
     }
   };
 
@@ -201,24 +201,24 @@ export default function NurseInpatientServices() {
 
     try {
       await nurseInpatientService.dischargeInpatient(ip.id);
-      toast.success("Patient discharged successfully!");
+      customSwal.fire({ title: 'Success', text: "Patient discharged successfully!", icon: 'success' });
       loadData();
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error discharging:", error);
-      toast.error("Failed to discharge patient.");
+      customSwal.fire({ title: 'Error', text: "Failed to discharge patient.", icon: 'error' });
     }
   };
 
   const onUpdateDischargeDate = async (id, newDate) => {
     try {
       await nurseInpatientService.updateDischargeDate(id, newDate);
-      toast.success("Discharge date updated!");
+      customSwal.fire({ title: 'Success', text: "Discharge date updated!", icon: 'success' });
       setEditingDischargeDate(null);
       loadData();
     } catch (error) {
       console.error("Error updating discharge date:", error);
-      toast.error("Failed to update date.");
+      customSwal.fire({ title: 'Error', text: "Failed to update date.", icon: 'error' });
     }
   };
 
@@ -233,12 +233,12 @@ export default function NurseInpatientServices() {
 
     try {
       await nurseInpatientService.reAdmitInpatient(ip.id);
-      toast.success("Patient re-admitted successfully!");
+      customSwal.fire({ title: 'Success', text: "Patient re-admitted successfully!", icon: 'success' });
       loadData();
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error re-admitting:", error);
-      toast.error("Failed to re-admit patient.");
+      customSwal.fire({ title: 'Error', text: "Failed to re-admit patient.", icon: 'error' });
     }
   };
 

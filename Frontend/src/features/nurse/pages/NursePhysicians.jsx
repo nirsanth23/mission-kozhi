@@ -4,11 +4,11 @@ import {
   Printer, RefreshCw, ChevronRight, MessageSquare, BarChart3, Send, Calendar, Users
 } from "lucide-react";
 import nurseService from "../../../services/nurseService";
-import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseLayout from "../component/layout/NurseLayout";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseEmptyState from "../components/common/NurseEmptyState";
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NursePhysicians() {
   const navigate = useNavigate();
@@ -65,10 +65,10 @@ export default function NursePhysicians() {
 
   const handleSaveHandoff = () => {
     if (!handoffNotes.trim()) {
-      toast.error("Please enter handoff progress notes.");
+      customSwal.fire({ title: 'Error', text: "Please enter handoff progress notes.", icon: 'error' });
       return;
     }
-    toast.success("Shift Handoff Report saved successfully!");
+    customSwal.fire({ title: 'Success', text: "Shift Handoff Report saved successfully!", icon: 'success' });
     setHandoffNotes("");
   };
 
@@ -83,7 +83,7 @@ export default function NursePhysicians() {
       confirmText: "Submit Request"
     });
     if (detail) {
-      toast.success(`Shift Change request submitted to Floor Manager!`);
+      customSwal.fire({ title: 'Success', text: `Shift Change request submitted to Floor Manager!`, icon: 'success' });
     }
   };
 
@@ -95,7 +95,7 @@ export default function NursePhysicians() {
       confirmText: "Send"
     });
     if (msg) {
-      toast.success(`Message sent to ${selectedStaff.name}!`);
+      customSwal.fire({ title: 'Success', text: `Message sent to ${selectedStaff.name}!`, icon: 'success' });
     }
   };
 

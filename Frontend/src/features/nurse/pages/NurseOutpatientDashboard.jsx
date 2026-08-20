@@ -4,13 +4,13 @@ import NurseLayout from "../component/layout/NurseLayout";
 import { 
   Users, UserCheck, Clock, AlertCircle, ChevronRight, Stethoscope
 } from "lucide-react";
-import toast from "react-hot-toast";
 import { getNurseDashboardStats } from "../../../services/nurseService";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseStatCard from "../components/common/NurseStatCard";
 import NurseBadge from "../components/common/NurseBadge";
 import NurseEmptyState from "../components/common/NurseEmptyState";
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NurseOutpatientDashboard() {
   const { profile } = useNurseProfile();
@@ -33,7 +33,7 @@ export default function NurseOutpatientDashboard() {
       }
     } catch (error) {
       console.error("Dashboard fetch error:", error);
-      toast.error("Failed to load outpatient dashboard");
+      customSwal.fire({ title: 'Error', text: "Failed to load outpatient dashboard", icon: 'error' });
     } finally {
       setLoading(false);
     }

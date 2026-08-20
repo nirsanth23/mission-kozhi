@@ -6,11 +6,11 @@ import { updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
 import NurseDutyBlock from "../components/NurseDutyBlock";
-import toast from 'react-hot-toast';
 import NurseConfirmModal from '../component/common/NurseConfirmModal';
 import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
 import NursePageHeader from '../components/common/NursePageHeader';
 import NurseEmptyState from '../components/common/NurseEmptyState';
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NurseServiceCharges() {
   const location = useLocation();
@@ -172,14 +172,14 @@ export default function NurseServiceCharges() {
 
       await createBatchServiceCharges(payload);
       
-      toast.success('All service charges have been submitted and sent to Receptionist Billing.');
+      customSwal.fire({ title: 'Success', text: 'All service charges have been submitted and sent to Receptionist Billing.', icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
 
       setCart([]);
       fetchInitialData();
     } catch (err) {
       console.error(err);
-      toast.error('Failed to submit service charges');
+      customSwal.fire({ title: 'Error', text: 'Failed to submit service charges', icon: 'error' });
     } finally {
       setSubmitting(false);
     }

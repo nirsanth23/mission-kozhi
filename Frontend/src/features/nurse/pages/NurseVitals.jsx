@@ -2,13 +2,13 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Activity, Plus, RefreshCw, History, CheckCircle, Users } from "lucide-react";
 import { getWardContextPatients, updatePatientVitalsStatus } from "../../../services/nurseService";
-import toast from "react-hot-toast";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseBadge from "../components/common/NurseBadge";
 import NurseEmptyState from "../components/common/NurseEmptyState";
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NurseVitals() {
   const { nurseContext } = useNurseProfile();
@@ -64,7 +64,7 @@ export default function NurseVitals() {
       setRows(prev => prev.map(r => (r.id === id ? { ...r, status: newStatus } : r)));
     } catch (error) {
       console.error("Error updating patient status:", error);
-      toast.error("Failed to update status on server.");
+      customSwal.fire({ title: 'Error', text: "Failed to update status on server.", icon: 'error' });
     }
   }
 

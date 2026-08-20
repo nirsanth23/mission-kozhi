@@ -11,8 +11,8 @@ import NurseDutyBlock from "../components/NurseDutyBlock";
 import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseEmptyState from "../components/common/NurseEmptyState";
-import toast from "react-hot-toast";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import { customSwal } from "../../../utils/customSwal";
 
 const defaultVitals = [
   { key: "temperature", label: "Temperature", icon: <Thermometer className="text-orange-500" />, unit: "°F" },
@@ -213,11 +213,11 @@ export default function NurseAddVitals() {
       setNotes("");
       setMedications("");
       setAttachment(null);
-      toast.success("Patient vitals recorded successfully!");
+      customSwal.fire({ title: 'Success', text: "Patient vitals recorded successfully!", icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error submitting vitals:", error);
-      toast.error("Failed to save data. " + (error.response?.data?.message || ""));
+      customSwal.fire({ title: 'Error', text: "Failed to save data. " + (error.response?.data?.message || ""), icon: 'error' });
     }
   }
   if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { return <NurseLayout><div className="p-8 max-w-7xl mx-auto space-y-6"><NurseDutyBlock /></div></NurseLayout>; }

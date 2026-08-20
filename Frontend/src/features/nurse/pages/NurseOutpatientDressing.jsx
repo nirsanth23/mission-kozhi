@@ -5,11 +5,11 @@ import { getOutpatientDressingRequests, updateDressingRequestStatus } from '../a
 import NurseLayout from '../component/layout/NurseLayout';
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import { ClipboardList, Clock, CheckCircle, ChevronRight, User, Stethoscope, FileText, Activity, DollarSign, CheckCheck } from 'lucide-react';
-import toast from 'react-hot-toast';
 import NurseConfirmModal from '../component/common/NurseConfirmModal';
 import NursePageHeader from '../components/common/NursePageHeader';
 import NurseBadge from '../components/common/NurseBadge';
 import NurseEmptyState from '../components/common/NurseEmptyState';
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NurseOutpatientDressing() {
   const navigate = useNavigate();
@@ -45,11 +45,11 @@ export default function NurseOutpatientDressing() {
     try {
       await updateDressingRequestStatus(id, 'Accepted');
       setRequests(requests.map(req => req.id === id ? { ...req, status: 'Accepted' } : req));
-      toast.success('Request Accepted');
+      customSwal.fire({ title: 'Success', text: 'Request Accepted', icon: 'success' });
       dispatchNotification();
       setConfirmModal({ isOpen: false, requestId: null });
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to accept request');
+      customSwal.fire({ title: 'Error', text: error.response?.data?.message || 'Failed to accept request', icon: 'error' });
       setConfirmModal({ isOpen: false, requestId: null });
     }
   };
@@ -58,11 +58,11 @@ export default function NurseOutpatientDressing() {
     try {
       await updateDressingRequestStatus(request.id, 'Completed');
       setRequests(requests.filter(req => req.id !== request.id));
-      toast.success('Dressing Completed');
+      customSwal.fire({ title: 'Success', text: 'Dressing Completed', icon: 'success' });
       dispatchNotification();
       setConfirmCompleteModal({ isOpen: false, request: null });
     } catch (error) {
-      toast.error('Failed to complete request');
+      customSwal.fire({ title: 'Error', text: 'Failed to complete request', icon: 'error' });
       setConfirmCompleteModal({ isOpen: false, request: null });
     }
   };

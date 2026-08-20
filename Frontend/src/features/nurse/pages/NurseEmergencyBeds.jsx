@@ -5,7 +5,7 @@ import Modal from "../component/common/Modal";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseEmptyState from "../components/common/NurseEmptyState";
 import { AlertTriangle, RefreshCw, BedDouble } from "lucide-react";
-import toast from "react-hot-toast";
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NurseEmergencyBeds() {
   const [beds, setBeds] = useState([]);
@@ -60,10 +60,10 @@ export default function NurseEmergencyBeds() {
       await nurseService.put(`/beds/${id}/status`, { status: dbStatus });
       setBeds(prev => prev.map(b => b.id === id ? { ...b, status: newStatus } : b));
       setSelectedBed(null);
-      toast.success(`Status updated to ${dbStatus}`);
+      customSwal.fire({ title: 'Success', text: `Status updated to ${dbStatus}`, icon: 'success' });
     } catch (error) {
       console.error("Error updating bed status:", error);
-      toast.error("Failed to update bed status!");
+      customSwal.fire({ title: 'Error', text: "Failed to update bed status!", icon: 'error' });
     }
   };
 

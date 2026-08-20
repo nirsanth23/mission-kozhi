@@ -6,7 +6,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import NursePageHeader from "../components/common/NursePageHeader";
 import { useNurseProfile } from "../context/NurseProfileContext";
-import toast from "react-hot-toast";
+import { customSwal } from "../../../utils/customSwal";
 
 export default function IntraoperativeCare() {
   const location = useLocation();
@@ -100,7 +100,7 @@ export default function IntraoperativeCare() {
       }
       setError(null);
     } catch (err) {
-      setError(err.response?.data?.error || "Failed to fetch intraoperative record.");
+      setError(err.response?.data?.message || err.response?.data?.error || "Failed to fetch intraoperative record.");
     } finally {
       setLoading(false);
     }
@@ -130,11 +130,11 @@ export default function IntraoperativeCare() {
   const handleSaveRecord = async () => {
     try {
       if (dutyContextStatus !== "ACTIVE") {
-        toast.error("You are off-duty. Cannot save record.");
+        customSwal.fire({ title: 'Error', text: "You are off-duty. Cannot save record.", icon: 'error' });
         return;
       }
       if (snapshot.status === "Completed") {
-        toast.error("Surgery is completed. Record is read-only.");
+        customSwal.fire({ title: 'Error', text: "Surgery is completed. Record is read-only.", icon: 'error' });
         return;
       }
 
@@ -149,7 +149,7 @@ export default function IntraoperativeCare() {
       ].includes("Discrepancy");
 
       if (hasDiscrepancy && !record.countDiscrepancyNote?.trim()) {
-        toast.error("Count discrepancy note is mandatory when a discrepancy is selected.");
+        customSwal.fire({ title: 'Error', text: "Count discrepancy note is mandatory when a discrepancy is selected.", icon: 'error' });
         return;
       }
       
@@ -159,14 +159,14 @@ export default function IntraoperativeCare() {
 
       setIsSaving(true);
       await nurseService.post(`/surgeries/${surgeryId}/record`, record);
-      toast.success("Nursing record saved successfully.");
+      customSwal.fire({ title: 'Success', text: "Nursing record saved successfully.", icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       fetchRecord();
     } catch (err) {
       if (err.response?.status === 403) {
          refreshContext();
       } else {
-         toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to save record.");
+         customSwal.fire({ title: 'Error', text: err.response?.data?.message || err.response?.data?.message || err.response?.data?.error || "Failed to save record.", icon: 'error' });
       }
     } finally {
       setIsSaving(false);
@@ -208,16 +208,16 @@ export default function IntraoperativeCare() {
   const handleAddEvent = async () => {
     try {
       if (dutyContextStatus !== "ACTIVE") {
-        toast.error("You are off-duty. Cannot add events.");
+        customSwal.fire({ title: 'Error', text: "You are off-duty. Cannot add events.", icon: 'error' });
         return;
       }
       if (!newEvent.note.trim()) {
-        toast.error("Event note cannot be empty.");
+        customSwal.fire({ title: 'Error', text: "Event note cannot be empty.", icon: 'error' });
         return;
       }
       setIsSaving(true);
       await nurseService.post(`/surgeries/${surgeryId}/events`, newEvent);
-      toast.success("Event added.");
+      customSwal.fire({ title: 'Success', text: "Event added.", icon: 'success' });
       setNewEvent({ eventType: "Nursing Note", note: "" });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       fetchRecord();
@@ -225,7 +225,7 @@ export default function IntraoperativeCare() {
       if (err.response?.status === 403) {
          refreshContext();
       } else {
-         toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to add event.");
+         customSwal.fire({ title: 'Error', text: err.response?.data?.message || err.response?.data?.message || err.response?.data?.error || "Failed to add event.", icon: 'error' });
       }
     } finally {
       setIsSaving(false);
@@ -640,7 +640,7 @@ export default function IntraoperativeCare() {
           setIsSaving(true);
           nurseService.post(`/surgeries/${surgeryId}/record`, record)
             .then(() => {
-              toast.success("Nursing record saved successfully.");
+              customSwal.fire({ title: 'Success', text: "Nursing record saved successfully.", icon: 'success' });
               window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
               fetchRecord();
             })
@@ -648,7 +648,7 @@ export default function IntraoperativeCare() {
               if (err.response?.status === 403) {
                 refreshContext();
               } else {
-                toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to save record.");
+                customSwal.fire({ title: 'Error', text: err.response?.data?.message || err.response?.data?.message || err.response?.data?.error || "Failed to save record.", icon: 'error' });
               }
             })
             .finally(() => setIsSaving(false));

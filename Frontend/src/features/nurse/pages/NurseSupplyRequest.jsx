@@ -33,7 +33,7 @@ import { useModal } from '../../../components/ModalProvider';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import NursePageHeader from '../components/common/NursePageHeader';
 import NurseEmptyState from '../components/common/NurseEmptyState';
-import toast from 'react-hot-toast';
+import { customSwal } from "../../../utils/customSwal";
 
 const SUPPLY_REQUEST_CATEGORIES = ['Equipment', 'Consumables'];
 
@@ -331,7 +331,7 @@ const NurseSupplyRequest = () => {
       });
 
       setSuccess('Supply request submitted successfully!');
-      toast.success('Supply request submitted successfully!');
+      customSwal.fire({ title: 'Success', text: 'Supply request submitted successfully!', icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       setFormData({
         itemId: '',
@@ -399,7 +399,7 @@ const NurseSupplyRequest = () => {
       }
 
       setSuccess(`${qty} ${item.itemName} marked as returned and restocked in central inventory.`);
-      toast.success(`${qty} ${item.itemName} returned to central inventory.`);
+      customSwal.fire({ title: 'Success', text: `${qty} ${item.itemName} returned to central inventory.`, icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       await fetchData();
     } catch (err) {
@@ -457,7 +457,7 @@ const NurseSupplyRequest = () => {
       }
 
       setSuccess(`${qty} ${item.itemName} kept in room and marked as OUT in central stock ledger.`);
-      toast.success(`${qty} ${item.itemName} stored in room (marked OUT in ledger).`);
+      customSwal.fire({ title: 'Success', text: `${qty} ${item.itemName} stored in room (marked OUT in ledger).`, icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       await fetchData();
     } catch (err) {

@@ -9,7 +9,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseEmptyState from "../components/common/NurseEmptyState";
 import { toLocalDateString } from "../utils/dateUtils";
-import toast from "react-hot-toast";
+import { customSwal } from "../../../utils/customSwal";
 
 const LiveClock = () => {
   const [time, setTime] = useState(new Date());
@@ -49,7 +49,7 @@ export default function HeadNurseSchedule() {
       setUnassigned(unassignedRes.data || []);
     } catch (e) {
       console.error(e);
-      toast.error("Failed to load schedule data.");
+      customSwal.fire({ title: 'Error', text: "Failed to load schedule data.", icon: 'error' });
     } finally {
       setLoading(false);
     }

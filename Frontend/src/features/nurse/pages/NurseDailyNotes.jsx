@@ -7,9 +7,9 @@ import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseEmptyState from "../components/common/NurseEmptyState";
 import { FileText, Save, Clock, AlertCircle, Eye, Loader2, Edit3 } from "lucide-react";
-import toast from "react-hot-toast";
 import DOMPurify from "dompurify";
 import { useNurseProfile } from "../context/NurseProfileContext";
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NurseDailyNotes() {
   const navigate = useNavigate();
@@ -111,7 +111,7 @@ export default function NurseDailyNotes() {
       };
       // Note: nurseId, nurseName, and assignedWard are derived strictly on the backend via Principal.
       await createDailyNote(payload);
-      toast.success("Ward log recorded successfully!");
+      customSwal.fire({ title: 'Success', text: "Ward log recorded successfully!", icon: 'success' });
       if (editorRef.current) editorRef.current.innerHTML = "";
       setIsDirty(false);
       setCategory("Shift Handover");
@@ -120,7 +120,7 @@ export default function NurseDailyNotes() {
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error saving log:", error);
-      toast.error("Failed to save ward log.");
+      customSwal.fire({ title: 'Error', text: "Failed to save ward log.", icon: 'error' });
     } finally {
       setIsSaving(false);
     }

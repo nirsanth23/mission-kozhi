@@ -9,13 +9,13 @@ import {
   getHeadNurseDashboard, getHeadNurseStaff, getHeadNurseOnDuty, 
   getHeadNurseUnassigned
 } from "../../../services/nurseService";
-import toast from "react-hot-toast";
 import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseStatCard from "../components/common/NurseStatCard";
 import NurseBadge from "../components/common/NurseBadge";
 import NurseEmptyState from "../components/common/NurseEmptyState";
+import { customSwal } from "../../../utils/customSwal";
 
 export default function HeadNurseDashboard() {
   const { profile, nurseContext } = useNurseProfile();
@@ -46,7 +46,7 @@ export default function HeadNurseDashboard() {
       const res = await getHeadNurseDashboard(todayStr);
       setStats(res.data);
     } catch (err) {
-      toast.error("Failed to load dashboard data");
+      customSwal.fire({ title: 'Error', text: "Failed to load dashboard data", icon: 'error' });
     } finally {
       setLoading(false);
     }
@@ -72,7 +72,7 @@ export default function HeadNurseDashboard() {
         setDetailData(res.data);
       }
     } catch (error) {
-      toast.error("Failed to load details");
+      customSwal.fire({ title: 'Error', text: "Failed to load details", icon: 'error' });
       setActiveDetail(null);
     } finally {
       setDetailLoading(false);
