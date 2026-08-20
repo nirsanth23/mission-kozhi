@@ -551,30 +551,11 @@ export default function Ambulance() {
                 </div>
               </div>
 
-              {/* Destination */}
-              <div>
-                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
-                  Destination <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2">
-                    <MapPin size={16} className="text-[#94A3B8]" />
-                  </div>
-                  <input
-                    type="text"
-                    value={destination}
-                    onChange={e => setDestination(e.target.value)}
-                    placeholder="No. 42, Park Road, Colombo 05, Sri Lanka"
-                    className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-9 pr-3 text-[14px] outline-none focus:border-[#2563EB] transition-all placeholder:text-slate-400"
-                  />
-                </div>
-              </div>
-
               {/* Button */}
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full h-[46px] bg-[#C53030] hover:bg-[#9B2C2C] active:bg-[#822727] text-white rounded-[8px] font-semibold text-[15px] flex items-center justify-center gap-2 transition-all mt-16 shadow-sm cursor-pointer"
+                className="w-full h-[46px] bg-[#C53030] hover:bg-[#9B2C2C] active:bg-[#822727] text-white rounded-[8px] font-semibold text-[15px] flex items-center justify-center gap-2 transition-all mt-6 shadow-sm cursor-pointer"
               >
                 <Send size={16} />
                 <span>{editingBookingId ? "Update Booking" : "Confirm & Requested"}</span>
