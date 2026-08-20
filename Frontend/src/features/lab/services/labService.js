@@ -150,83 +150,83 @@ export const getReportByItem = async (itemId) => {
 
 // Fetch and manage lab inventory items
 export const getInventoryItems = () =>
-    axios.get(`${API_BASE}/inventory/items`,
+    labAxios.get(`${API_BASE}/inventory/items`,
         { headers: getAuthHeaders() });
 
 export const getInventoryItem = (itemId) =>
-    axios.get(`${API_BASE}/inventory/items/${itemId}`,
+    labAxios.get(`${API_BASE}/inventory/items/${itemId}`,
         { headers: getAuthHeaders() });
 
 export const addInventoryItem = (data) =>
-    axios.post(`${API_BASE}/inventory/items`, data,
+    labAxios.post(`${API_BASE}/inventory/items`, data,
         { headers: getAuthHeaders() });
 
 export const addStock = (itemId, data) =>
-    axios.post(
+    labAxios.post(
         `${API_BASE}/inventory/items/${itemId}/add-stock`,
         data, { headers: getAuthHeaders() });
 
 export const logWastage = (itemId, data) =>
-    axios.post(
+    labAxios.post(
         `${API_BASE}/inventory/items/${itemId}/wastage`,
         data, { headers: getAuthHeaders() });
 
 export const adjustStock = (itemId, data) =>
-    axios.post(
+    labAxios.post(
         `${API_BASE}/inventory/items/${itemId}/adjust`,
         data, { headers: getAuthHeaders() });
 
 export const updateInventoryItem = (itemId, data) =>
-    axios.patch(
+    labAxios.patch(
         `${API_BASE}/inventory/items/${itemId}`, data,
         { headers: getAuthHeaders() });
 
 // Inventory stock alerts management
 export const getInventoryAlerts = () =>
-    axios.get(`${API_BASE}/inventory/alerts`,
+    labAxios.get(`${API_BASE}/inventory/alerts`,
         { headers: getAuthHeaders() });
 
 export const acknowledgeAlert = (alertId) =>
-    axios.post(
+    labAxios.post(
         `${API_BASE}/inventory/alerts/${alertId}/acknowledge`,
         {}, { headers: getAuthHeaders() });
 
 // Reagent configuration endpoints
 export const getReagentConfigs = () =>
-    axios.get(`${API_BASE}/inventory/reagent-configs`,
+    labAxios.get(`${API_BASE}/inventory/reagent-configs`,
         { headers: getAuthHeaders() });
 
 export const addReagentConfig = (data) =>
-    axios.post(`${API_BASE}/inventory/reagent-configs`,
+    labAxios.post(`${API_BASE}/inventory/reagent-configs`,
         data, { headers: getAuthHeaders() });
 
 export const updateReagentConfig = (configId, data) =>
-    axios.put(
+    labAxios.put(
         `${API_BASE}/inventory/reagent-configs/${configId}`,
         data, { headers: getAuthHeaders() });
 
 export const deleteReagentConfig = (configId) =>
-    axios.delete(`${API_BASE}/inventory/reagent-configs/${configId}`,
+    labAxios.delete(`${API_BASE}/inventory/reagent-configs/${configId}`,
         { headers: getAuthHeaders() });
 
 // Generate and fetch lab reports
 export const getConsumptionReport = (from, to) =>
-    axios.get(`${API_BASE}/inventory/reports/consumption`,
+    labAxios.get(`${API_BASE}/inventory/reports/consumption`,
         {
             params: { fromDate: from, toDate: to },
             headers: getAuthHeaders()
         });
 
 export const getLowStockReport = () =>
-    axios.get(`${API_BASE}/inventory/reports/low-stock`,
+    labAxios.get(`${API_BASE}/inventory/reports/low-stock`,
         { headers: getAuthHeaders() });
 
 export const getExpiryReport = () =>
-    axios.get(`${API_BASE}/inventory/reports/expiry`,
+    labAxios.get(`${API_BASE}/inventory/reports/expiry`,
         { headers: getAuthHeaders() });
 
 export const getItemHistory = (itemId) =>
-    axios.get(
+    labAxios.get(
         `${API_BASE}/inventory/items/${itemId}/history`,
         { headers: getAuthHeaders() });
 export const generateInventoryPdf = async (data) => {
@@ -237,7 +237,7 @@ export const generateInventoryPdf = async (data) => {
 };
 
 export const getMyReports = (params) =>
-    axios.get(`${API_BASE}/my-reports`, {
+    labAxios.get(`${API_BASE}/my-reports`, {
         params,
         headers: getAuthHeaders()
     });

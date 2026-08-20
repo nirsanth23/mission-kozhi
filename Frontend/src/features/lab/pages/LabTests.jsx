@@ -3,6 +3,7 @@ import { Search, Filter, Loader2, ArrowRight, Beaker, CheckCircle2, ClipboardLis
 import { useNavigate, Link } from 'react-router-dom';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import { getLabRequests, takeTest, getLabProfile } from '../services/labService';
 
 const LabTests = () => {
@@ -63,7 +64,7 @@ const LabTests = () => {
     try {
       const result = await takeTest(itemId);
 
-      Swal.fire({
+      customSwal.fire({
         title: '',
         html: `
           <div class="flex flex-col items-center p-2">
@@ -97,16 +98,15 @@ const LabTests = () => {
           </div>
         `,
         showCancelButton: true,
-        confirmButtonText: 'Continue',
-        cancelButtonText: 'Print Barcode',
-        confirmButtonColor: '#061E8A',
-        cancelButtonColor: '#111827',
+        confirmButtonText: '→ Continue',
+        cancelButtonText: '🖨 Print Barcode',
         reverseButtons: true,
         customClass: {
           container: 'rounded-[3rem]',
           popup: 'rounded-[2.5rem] p-8',
-          confirmButton: 'rounded-2xl px-12 py-4 font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-100/50',
-          cancelButton: 'rounded-2xl px-12 py-4 font-black text-xs uppercase tracking-widest'
+          confirmButton: 'bg-[#061E8A] hover:bg-[#04155f] text-white rounded-2xl px-10 py-3.5 font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-100/50 cursor-pointer transition-all',
+          cancelButton: 'bg-white border-2 border-[#061E8A] text-[#061E8A] rounded-2xl px-10 py-3.5 font-black text-xs uppercase tracking-widest cursor-pointer hover:bg-blue-50 transition-all',
+          actions: 'gap-3'
         }
       }).then((swalResult) => {
         if (swalResult.dismiss === Swal.DismissReason.cancel) {
@@ -116,7 +116,7 @@ const LabTests = () => {
       fetchTests();
     } catch (error) {
       const msg = error.response?.data?.message || "Already taken by someone else.";
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: msg,

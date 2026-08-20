@@ -4,7 +4,7 @@ import { getLabProfile, updateLabProfile, getMySignature, uploadSignature, getLa
 import { changePassword, logout, getSecurityPolicy, getMyTrustedDevices, revokeMyTrustedDevice } from '../../auth/services/authService';
 import { useNavigate, Link } from 'react-router-dom';
 import SignatureCanvas from 'react-signature-canvas';
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 
 const LabSettings = () => {
   const navigate = useNavigate();
@@ -69,7 +69,7 @@ const LabSettings = () => {
 
   const handleSaveSignature = async () => {
     if (!sigCanvasRef.current || sigCanvasRef.current.isEmpty()) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'warning',
         title: 'Empty Signature',
         text: 'Please draw your signature before saving.',
@@ -92,20 +92,18 @@ const LabSettings = () => {
       const file = new File([blob], `signature_${Date.now()}.png`, { type: 'image/png' });
       await uploadSignature(file);
 
-      Swal.fire({
+      customSwal.fire({
         icon: 'success',
         title: 'Signature Saved',
         text: 'Your digital signature has been updated successfully.',
         timer: 2000,
         showConfirmButton: false,
-        toast: true,
-        position: 'top-end'
-      });
+        });
       setIsDrawing(false);
       fetchSignature();
     } catch (error) {
       console.error("Signature save error:", error);
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Upload Failed',
         text: error.response?.data?.message || error.message || 'Could not upload signature.',
@@ -172,7 +170,7 @@ const LabSettings = () => {
 
   const handleRevokeDevice = async (deviceId) => {
     try {
-      const result = await Swal.fire({
+      const result = await customSwal.fire({
         title: 'Are you sure?',
         text: "This device will no longer be trusted for MFA bypass.",
         icon: 'warning',
@@ -184,20 +182,18 @@ const LabSettings = () => {
 
       if (result.isConfirmed) {
         await revokeMyTrustedDevice(deviceId);
-        Swal.fire({
+        customSwal.fire({
           icon: 'success',
           title: 'Removed!',
           text: 'Trusted device has been removed.',
           timer: 2000,
           showConfirmButton: false,
-          toast: true,
-          position: 'top-end'
-        });
+          });
         loadDevices();
       }
     } catch (err) {
       console.error('Failed to revoke device:', err);
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to remove trusted device.',

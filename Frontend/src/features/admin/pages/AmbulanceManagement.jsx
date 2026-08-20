@@ -122,13 +122,16 @@ export default function AmbulanceManagement() {
   const [newBookingData, setNewBookingData] = useState({
     patientName: "",
     patientId: "",
-    contactNumber: "",
     pickupLocation: "",
-    destination: "",
     emergencyLevel: "Normal",
     requestedBy: "Admin",
-    scheduledTime: ""
+    scheduledTime: "",
+    vehicleId: "",
+    driverId: ""
   });
+
+  const [newBookingAvailableVehicles, setNewBookingAvailableVehicles] = useState([]);
+  const [newBookingAvailableDrivers, setNewBookingAvailableDrivers] = useState([]);
 
   const [newVehicleData, setNewVehicleData] = useState({
     plateNumber: "",
@@ -177,6 +180,27 @@ export default function AmbulanceManagement() {
       fetchShiftsForWeek();
     }
   }, [activeTab, weekOffset]);
+
+  useEffect(() => {
+    if (isNewBookingModalOpen) {
+      const bTime = newBookingData.scheduledTime || localDateTimeMin;
+      const dateObj = new Date(bTime);
+      const date = getLocalYYYYMMDD(dateObj);
+      const pad = (num) => String(num).padStart(2, "0");
+      const startTime = `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+      
+      const endDateObj = new Date(dateObj.getTime() + 2 * 60 * 60 * 1000);
+      const endTime = `${pad(endDateObj.getHours())}:${pad(endDateObj.getMinutes())}`;
+
+      Promise.all([
+        getAvailableVehicles(date, startTime, endTime).catch(() => ({ data: vehicles.filter(v => v.status === "Active") })),
+        getAvailableDrivers(date, startTime, endTime).catch(() => ({ data: drivers.filter(d => d.status === "Active") }))
+      ]).then(([vRes, dRes]) => {
+        setNewBookingAvailableVehicles(vRes.data && vRes.data.length > 0 ? vRes.data : vehicles.filter(v => v.status === "Active"));
+        setNewBookingAvailableDrivers(dRes.data && dRes.data.length > 0 ? dRes.data : drivers.filter(d => d.status === "Active"));
+      });
+    }
+  }, [isNewBookingModalOpen, newBookingData.scheduledTime, vehicles, drivers, localDateTimeMin]);
 
   // --- API Integrations ---
 
@@ -343,7 +367,13 @@ export default function AmbulanceManagement() {
     }
 
     try {
-      const data = { ...newBookingData, contactNumber: fullPhone };
+      const data = {
+        ...newBookingData,
+        destination: "Hospital",
+        contactNumber: fullPhone,
+        vehicleId: newBookingData.vehicleId ? Number(newBookingData.vehicleId) : null,
+        driverId: newBookingData.driverId ? Number(newBookingData.driverId) : null
+      };
       if (!data.scheduledTime) {
         data.scheduledTime = null;
       } else {
@@ -363,12 +393,12 @@ export default function AmbulanceManagement() {
       setNewBookingData({
         patientName: "",
         patientId: "",
-        contactNumber: "",
         pickupLocation: "",
-        destination: "",
         emergencyLevel: "Normal",
         requestedBy: "Admin",
-        scheduledTime: ""
+        scheduledTime: "",
+        vehicleId: "",
+        driverId: ""
       });
       setBookingCountryCode("+94");
       setBookingPhoneDigits("");
@@ -725,7 +755,6 @@ export default function AmbulanceManagement() {
       const matchSearch = 
         b.patientName.toLowerCase().includes(bookingSearch.toLowerCase()) ||
         b.pickupLocation.toLowerCase().includes(bookingSearch.toLowerCase()) ||
-        b.destination.toLowerCase().includes(bookingSearch.toLowerCase()) ||
         (b.patientId && b.patientId.toLowerCase().includes(bookingSearch.toLowerCase()));
       return matchSearch;
     });
@@ -749,8 +778,7 @@ export default function AmbulanceManagement() {
 
   // Determine next forward status
   const getNextStatus = (current) => {
-    if (current === "Requested") return "Assigned"; // will open modal instead
-    if (current === "Assigned") return "Dispatched";
+    if (current === "Requested") return "Dispatched";
     if (current === "Dispatched") return "On the Way";
     if (current === "On the Way") return "Arrived";
     if (current === "Arrived") return "Completed";
@@ -985,7 +1013,7 @@ export default function AmbulanceManagement() {
                 <thead>
                   <tr className="bg-[#061E8A] text-white">
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[15%] whitespace-nowrap">Patient Details</th>
-                    <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[21%] whitespace-nowrap">Location & Trip</th>
+                    <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[21%] whitespace-nowrap">Location</th>
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[10%] whitespace-nowrap">Urgency & Source</th>
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[11%] whitespace-nowrap">Vehicle Assignment</th>
                     <th className="py-2 px-2.5 font-bold text-[11px] uppercase tracking-wider text-left w-[11%] whitespace-nowrap">Driver Assignment</th>
@@ -1022,10 +1050,6 @@ export default function AmbulanceManagement() {
                             <span className="flex items-center gap-1 font-bold text-slate-700" title={b.pickupLocation}>
                               <span className="w-1.5 h-1.5 rounded-full bg-blue-500 flex-shrink-0" />
                               <span className="truncate block max-w-[180px]">{b.pickupLocation}</span>
-                            </span>
-                            <span className="flex items-center gap-1 font-bold text-slate-700" title={b.destination}>
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
-                              <span className="truncate block max-w-[180px]">{b.destination}</span>
                             </span>
                           </div>
                         </td>
@@ -1101,16 +1125,6 @@ export default function AmbulanceManagement() {
                         </td>
                         <td className="py-1.5 px-2.5 text-right">
                           <div className="flex justify-end gap-1.5">
-                            {/* Assign Button */}
-                            {b.status === "Requested" && (
-                              <button
-                                onClick={() => openAssignModal(b)}
-                                className="w-[110px] justify-center bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] py-1 px-2 rounded-lg flex items-center gap-1 cursor-pointer"
-                              >
-                                <Users size={12} /> Assign
-                              </button>
-                            )}
-
                             {/* Status Progression Dropdown */}
                             {getNextStatus(b.status) && (
                               <button
@@ -1636,7 +1650,7 @@ export default function AmbulanceManagement() {
 
             <div className="bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-xs text-slate-500 font-semibold mb-5">
               <div><span className="font-extrabold text-slate-700">Patient:</span> {currentBookingForAssign?.patientName}</div>
-              <div><span className="font-extrabold text-slate-700">Trip:</span> {currentBookingForAssign?.pickupLocation} ➔ {currentBookingForAssign?.destination}</div>
+              <div><span className="font-extrabold text-slate-700">Pickup:</span> {currentBookingForAssign?.pickupLocation}</div>
               <div><span className="font-extrabold text-slate-700">Time:</span> {currentBookingForAssign?.scheduledTime ? new Date(currentBookingForAssign.scheduledTime).toLocaleString() : "Immediate"}</div>
             </div>
 
@@ -1723,7 +1737,7 @@ export default function AmbulanceManagement() {
             <form onSubmit={handleCreateBooking} className="space-y-4 text-xs font-semibold">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-slate-500 mb-1.5 font-extrabold">Patient Name</label>
+                  <label className="block text-slate-500 mb-1.5 font-extrabold">Patient Name *</label>
                   <input
                     type="text"
                     required
@@ -1747,7 +1761,7 @@ export default function AmbulanceManagement() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-slate-500 mb-1.5 font-extrabold">Contact Number</label>
+                  <label className="block text-slate-500 mb-1.5 font-extrabold">Contact Number *</label>
                   <div className="flex gap-1.5">
                     <select
                       value={bookingCountryCode}
@@ -1804,17 +1818,6 @@ export default function AmbulanceManagement() {
                     placeholder="e.g. Ward Unit 2 / Address"
                   />
                 </div>
-                <div>
-                  <label className="block text-slate-500 mb-1.5 font-extrabold">Destination</label>
-                  <input
-                    type="text"
-                    required
-                    value={newBookingData.destination}
-                    onChange={(e) => setNewBookingData(prev => ({ ...prev, destination: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-xl p-3 focus:outline-none"
-                    placeholder="e.g. ICU / Hospital Block B"
-                  />
-                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1839,6 +1842,39 @@ export default function AmbulanceManagement() {
                     onChange={(e) => setNewBookingData(prev => ({ ...prev, scheduledTime: e.target.value }))}
                     className="w-full border border-slate-200 rounded-xl p-3 focus:outline-none cursor-pointer"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-500 mb-1.5 font-extrabold">Assign Ambulance (Optional)</label>
+                  <select
+                    value={newBookingData.vehicleId}
+                    onChange={(e) => setNewBookingData(prev => ({ ...prev, vehicleId: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl p-3 focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-- Select Available Ambulance --</option>
+                    {newBookingAvailableVehicles.map(v => (
+                      <option key={v.id} value={v.id}>
+                        {v.plateNumber} - {v.vehicleType}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-slate-500 mb-1.5 font-extrabold">Assign Driver (Optional)</label>
+                  <select
+                    value={newBookingData.driverId}
+                    onChange={(e) => setNewBookingData(prev => ({ ...prev, driverId: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl p-3 focus:outline-none cursor-pointer"
+                  >
+                    <option value="">-- Select Shifted Driver --</option>
+                    {newBookingAvailableDrivers.map(d => (
+                      <option key={d.id} value={d.id}>
+                        {d.fullName} ({d.contactNumber})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
