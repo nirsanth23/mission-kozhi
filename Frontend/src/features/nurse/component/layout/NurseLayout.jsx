@@ -15,11 +15,11 @@ const NurseLayout = ({ children, sidebarVariant = "full" }) => {
   const isAllowed = canAccessNurseRoute(location.pathname, assignmentType, hasReliableContext);
 
   return (
-    <div className="h-screen bg-[#F1F5F9] overflow-hidden flex flex-col font-sans">
+    <div className="h-screen bg-[#F2F4F7] overflow-hidden flex flex-col font-sans">
       <Navbar />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar variant={sidebarVariant} className="w-64" />
-        <main className="flex-1 overflow-y-auto p-8 bg-[#F8FAFC]">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#F2F4F7]">
           {!isAllowed ? (
             <div className="flex flex-col items-center justify-center h-full text-center">
               <div className="bg-white p-8 rounded-2xl shadow-xl flex flex-col items-center max-w-md w-full">

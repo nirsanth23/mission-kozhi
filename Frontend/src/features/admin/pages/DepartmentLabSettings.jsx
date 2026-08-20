@@ -18,6 +18,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import customSwal from '../../../utils/customSwal.js';
 import AdminConfirmModal from '../components/AdminConfirmModal';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -147,23 +148,18 @@ function DepartmentLabSettings() {
   const startIndex = (currentPage - 1) * itemsPerPage;
   const paginatedDepts = filteredDepartments.slice(startIndex, startIndex + itemsPerPage);
 
-  // Fallback for Insights Row (Beds feature moved to backend/stats)
-  const generalUtilization = 72;
-  const icuUtilization = 85;
-  const otUtilization = 68;
-  const avgLoad = stats.avgBedUtilization || 0;
-
   return (
-    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] px-1 py-1 overflow-y-auto">
+    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] p-6 overflow-y-auto">
       
       {/* Header Breadcrumb & Title Row */}
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[14px] font-medium text-slate-400">
-            <Link to="/admin" className="hover:text-[#0F2E6B] transition">Main Menu</Link>
-            <ChevronRight size={14} />
-            <span className="text-slate-600">Departments</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "Settings", to: "/admin/settings/hospital-profile" },
+              { label: "Departments & Labs" }
+            ]}
+          />
           <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight mt-1">Departments</h1>
           <p className="text-[14px] text-slate-500 font-medium mt-0.5">
             Manage hospital departments, staff allocation, and unit information.
@@ -444,87 +440,6 @@ function DepartmentLabSettings() {
             </div>
           </div>
         )}
-
-      </div>
-
-      {/* Bottom Insights Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Department Utilization Overview */}
-        <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm lg:col-span-2 flex flex-col md:flex-row justify-between gap-6">
-          <div className="flex-1 space-y-4">
-            <h3 className="text-[16px] font-extrabold text-[#0F2E6B] uppercase tracking-wider">Department Utilization Overview</h3>
-            <div className="space-y-3">
-              {/* General Ward */}
-              <div>
-                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
-                  <span>General Ward</span>
-                  <span>{generalUtilization}%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${generalUtilization}%` }}></div>
-                </div>
-              </div>
-
-              {/* ICU Units */}
-              <div>
-                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
-                  <span>ICU Units</span>
-                  <span>{icuUtilization}%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${icuUtilization}%` }}></div>
-                </div>
-              </div>
-
-              {/* Operation Theatre */}
-              <div>
-                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
-                  <span>Operation Theatre / Emergency</span>
-                  <span>{otUtilization}%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${otUtilization}%` }}></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* AVG Load Ring Chart representation */}
-          <div className="flex flex-col items-center justify-center shrink-0 pr-4">
-            <div className="relative w-32 h-32 flex items-center justify-center">
-              <svg className="absolute w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="40" stroke="#f1f5f9" strokeWidth="9" fill="transparent" />
-                <circle cx="50" cy="50" r="40" stroke="#0F2E6B" strokeWidth="9" fill="transparent" 
-                        strokeDasharray="251.2" strokeDashoffset={251.2 - (251.2 * avgLoad) / 100} />
-              </svg>
-              <div className="text-center">
-                <p className="text-2xl font-black text-[#0F2E6B]">{avgLoad}%</p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase leading-none">Avg Load</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Staffing Insights Card */}
-        <div className="bg-[#0F2E6B] rounded-2xl p-6 shadow-sm text-white flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute right-0 bottom-0 opacity-10">
-            <Calendar size={180} />
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-[16px] font-extrabold uppercase tracking-wider">Staffing Insights</h3>
-            <p className="text-[13.5px] text-blue-100 font-medium leading-relaxed">
-              Currently 94% of hospital departments are fully staffed for the next shift.
-            </p>
-          </div>
-          <button 
-            type="button"
-            className="w-full mt-6 bg-white hover:bg-blue-50 text-[#0F2E6B] text-[13.5px] font-bold py-3 rounded-xl shadow-md transition active:scale-98 cursor-pointer"
-            onClick={() => navigate('/duty-schedule')}
-          >
-            View Schedules
-          </button>
-        </div>
 
       </div>
 

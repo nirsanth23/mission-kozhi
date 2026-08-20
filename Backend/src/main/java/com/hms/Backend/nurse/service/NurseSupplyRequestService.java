@@ -345,6 +345,121 @@ public class NurseSupplyRequestService {
         return savedNurseItem;
     }
 
+    @Transactional
+    public NurseInventoryItem keepEquipmentInRoom(Long nurseInventoryId, Integer quantity) {
+        if (quantity == null || quantity <= 0) {
+            throw new RuntimeException("Quantity must be greater than zero");
+        }
+
+        NurseInventoryItem nurseItem = inventoryRepository.findById(nurseInventoryId)
+                .orElseThrow(() -> new RuntimeException("Nurse inventory item not found"));
+
+        String currentNurseId = getCurrentUserId();
+        NurseContextDto context = contextService.getContextForNurse(currentNurseId);
+        ensureSupplyRequestAllowed(context);
+
+        if (nurseItem.getOwnerNurseId() != null && !nurseItem.getOwnerNurseId().equalsIgnoreCase(currentNurseId)) {
+            // If assigned to nurse's ward or unassigned, associate with current nurse
+            nurseItem.setOwnerNurseId(currentNurseId);
+        } else if (nurseItem.getOwnerNurseId() == null) {
+            nurseItem.setOwnerNurseId(currentNurseId);
+        }
+
+        if (!"Equipment".equalsIgnoreCase(nurseItem.getCategory())) {
+            throw new RuntimeException("Only equipment items can be marked as kept in nurse room.");
+        }
+
+        int nurseStock = nurseItem.getCurrentStock() != null ? nurseItem.getCurrentStock() : 0;
+        if (nurseStock < quantity) {
+            throw new RuntimeException("Cannot keep more than current nurse stock. Available: " + nurseStock);
+        }
+
+        InventoryItem adminItem = inventoryItemRepository.findAll().stream()
+                .filter(item -> item.getName() != null && item.getName().equalsIgnoreCase(nurseItem.getItemName()))
+                .filter(item -> item.getCategory() != null && item.getCategory().equalsIgnoreCase("Equipment"))
+                .findFirst()
+                .orElse(null);
+
+        String itemName = adminItem != null ? adminItem.getName() : nurseItem.getItemName();
+        String batchNo = adminItem != null && adminItem.getSku() != null && !adminItem.getSku().isBlank()
+                ? adminItem.getSku()
+                : (adminItem != null && adminItem.getBatchId() != null ? adminItem.getBatchId() : "N/A");
+
+        // 1. Deduct kept quantity from active/returnable row
+        int remainingStock = nurseStock - quantity;
+        nurseItem.setCurrentStock(remainingStock);
+        if (remainingStock == 0) {
+            nurseItem.setStatus("Critical");
+        } else if (remainingStock <= (nurseItem.getReorderLevel() != null ? nurseItem.getReorderLevel() : 10)) {
+            nurseItem.setStatus("Low Stock");
+        } else {
+            nurseItem.setStatus("In Stock");
+        }
+        nurseItem.setLastUpdated(LocalDateTime.now(HOSPITAL_ZONE));
+        inventoryRepository.save(nurseItem);
+
+        // 2. Find or create the permanently stored "Kept in Room" inventory row
+        java.util.Optional<NurseInventoryItem> storedOpt = inventoryRepository.findAll().stream()
+                .filter(i -> java.util.Objects.equals(i.getOwnerNurseId(), currentNurseId))
+                .filter(i -> i.getItemName() != null && i.getItemName().equalsIgnoreCase(nurseItem.getItemName()))
+                .filter(i -> "Equipment".equalsIgnoreCase(i.getCategory()))
+                .filter(i -> "Kept in Room".equalsIgnoreCase(i.getStatus()))
+                .findFirst();
+
+        NurseInventoryItem storedItem;
+        if (storedOpt.isPresent()) {
+            storedItem = storedOpt.get();
+            storedItem.setCurrentStock((storedItem.getCurrentStock() != null ? storedItem.getCurrentStock() : 0) + quantity);
+            storedItem.setLastUpdated(LocalDateTime.now(HOSPITAL_ZONE));
+        } else {
+            storedItem = new NurseInventoryItem();
+            storedItem.setItemName(nurseItem.getItemName());
+            storedItem.setOwnerNurseId(currentNurseId);
+            storedItem.setCategory("Equipment");
+            storedItem.setCurrentStock(quantity);
+            storedItem.setReorderLevel(nurseItem.getReorderLevel() != null ? nurseItem.getReorderLevel() : 10);
+            storedItem.setLocation(nurseItem.getLocation() != null ? nurseItem.getLocation() : "OPD Room");
+            storedItem.setStatus("Kept in Room");
+            storedItem.setLastUpdated(LocalDateTime.now(HOSPITAL_ZONE));
+        }
+        NurseInventoryItem savedNurseItem = inventoryRepository.save(storedItem);
+
+        String nurseDisplayName = context != null && context.getNurseName() != null && !context.getNurseName().isBlank()
+                ? context.getNurseName()
+                : currentNurseId;
+        String roomLocation = nurseItem.getLocation() != null && !nurseItem.getLocation().isBlank()
+                ? nurseItem.getLocation()
+                : (context != null && context.getWardCode() != null ? context.getWardCode() : "OPD Room");
+
+        // Log RETAINED stock movement in central ledger without double-deducting central stock
+        com.hms.Backend.admin.model.StockMovement movement = new com.hms.Backend.admin.model.StockMovement();
+        movement.setItem(itemName);
+        movement.setCategory("Equipment");
+        movement.setBatchNo(batchNo);
+        movement.setType("RETAINED");
+        movement.setQty(quantity);
+        movement.setSourceTarget(roomLocation + " (Room Retention)");
+        movement.setUser("Nurse (" + nurseDisplayName + " - Kept in Room)");
+        stockMovementRepository.save(movement);
+
+        try {
+            AdminNotification notification = new AdminNotification();
+            notification.setTitle("Equipment Kept in Nurse Room");
+            notification.setMessage(quantity + " units of " + itemName
+                    + " permanently retained in " + roomLocation + " by " + nurseDisplayName
+                    + ". Recorded as RETAINED in stock movement ledger.");
+            notification.setType("EQUIPMENT_KEPT");
+            notification.setRead(false);
+            notification.setCreatedAt(LocalDateTime.now(HOSPITAL_ZONE));
+            notification.setRelatedUserId(currentNurseId);
+            adminNotificationRepository.save(notification);
+        } catch (Exception e) {
+            System.err.println("Failed to create equipment kept admin notification: " + e.getMessage());
+        }
+
+        return savedNurseItem;
+    }
+
     private String generateReturnBatchId(InventoryItem item) {
         String baseCode;
         if (item.getSku() != null && !item.getSku().isBlank()) {
@@ -633,11 +748,12 @@ public class NurseSupplyRequestService {
     private void updateNurseInventory(String itemName, String category, Integer quantity, String wardCode, String ownerNurseId) {
         String normalizedCategory = category != null ? category : "Consumables";
 
-        // Find existing stock row in nurse_inventory matching owner, itemName, category, and wardCode (location)
+        // Find existing active stock row in nurse_inventory matching owner, itemName, category, and wardCode (location)
         java.util.Optional<NurseInventoryItem> existingItemOpt = inventoryRepository.findAll().stream()
                 .filter(i -> java.util.Objects.equals(i.getOwnerNurseId(), ownerNurseId))
                 .filter(i -> i.getItemName() != null && i.getItemName().equalsIgnoreCase(itemName))
                 .filter(i -> i.getCategory() != null && i.getCategory().equalsIgnoreCase(normalizedCategory))
+                .filter(i -> !"Kept in Room".equalsIgnoreCase(i.getStatus()))
                 .filter(i -> isWardMatching(wardCode, i.getLocation()))
                 .findFirst();
                 

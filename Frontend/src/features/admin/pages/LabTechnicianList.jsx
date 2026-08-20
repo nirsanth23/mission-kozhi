@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Search, Filter, Loader2, ChevronLeft, ChevronRight, ChevronDown, Plus } from "lucide-react";
 import { getAllLabTechnicians } from "../../../services/adminService";
 import { useNavigate, Link } from "react-router-dom";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const ITEMS_PER_PAGE = 7;
 
@@ -43,11 +44,17 @@ const LabTechnicianList = () => {
   const paginated = labTechs.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
   return (
-    <div className="flex flex-col h-full -mt-2">
+    <div className="flex flex-col h-full p-6">
       {/* Page Header section */}
+      <Breadcrumbs
+        items={[
+          { label: "User & Role Management", to: "/admin/management/users" },
+          { label: "Lab Technicians" }
+        ]}
+      />
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">List Lab Technicians</h1>
+          <h1 className="text-2xl font-bold text-[#061E8A]">List Lab Technicians</h1>
           <p className="text-sm text-gray-500 mt-1">Showing all registered lab technicians</p>
         </div>
         <button

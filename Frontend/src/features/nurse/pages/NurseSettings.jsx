@@ -6,6 +6,7 @@ import { useNurseProfile } from "../context/NurseProfileContext";
 import { changePassword, logout, getSecurityPolicy, getMyTrustedDevices, revokeMyTrustedDevice } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
 import NurseConfirmModal from '../component/common/NurseConfirmModal';
+import NursePageHeader from '../components/common/NursePageHeader';
 
 export default function NurseSettings() {
   const navigate = useNavigate();
@@ -264,23 +265,16 @@ export default function NurseSettings() {
 
   return (
     <NurseLayout title="Settings">
-      <div className="flex flex-col gap-6 h-full font-['Poppins',sans-serif] text-left animate-in fade-in duration-500">
-        <div className="max-w-6xl w-full flex flex-col gap-6">
+      <div className="flex flex-col gap-6 font-sans">
+        <div className="max-w-7xl mx-auto w-full flex flex-col gap-6">
           
           {/* Title */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight flex items-center gap-2">
-                <SettingsIcon className="text-[#061E8A]" size={26} />
-                Settings
-              </h1>
-              <p className="text-sm text-gray-400 font-medium mt-0.5">
-                Manage your profile, credentials and notification preferences
-              </p>
-            </div>
-          </div>
+          <NursePageHeader 
+            title="Settings"
+            subtitle="Manage your profile, credentials and notification preferences"
+          />
 
-          <div className="flex gap-8 min-h-0">
+          <div className="flex flex-col md:flex-row gap-8 min-h-0">
             
             {/* Sidebar navigation tabs */}
             <div className="w-[220px] flex flex-col gap-2 shrink-0">
@@ -290,10 +284,10 @@ export default function NurseSettings() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-4 px-6 py-3.5 rounded-2xl font-bold text-[13px] transition-all cursor-pointer ${
+                    className={`flex items-center gap-4 px-6 py-3.5 rounded-xl font-bold text-sm transition-colors cursor-pointer ${
                       activeTab === tab.id 
-                        ? 'bg-[#061E8A] text-white shadow-md border-none' 
-                        : 'bg-white text-gray-500 hover:bg-gray-50 border border-gray-100'
+                        ? 'bg-[#061E8A] text-white shadow-sm' 
+                        : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'
                     }`}
                   >
                     <Icon size={18} />
@@ -304,7 +298,7 @@ export default function NurseSettings() {
             </div>
 
             {/* Main settings content panel */}
-            <div className="flex-1 bg-white rounded-[2rem] shadow-[4px_0_20px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col min-h-[500px]">
+            <div className="flex-1 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col min-h-[500px]">
 
               {/* Profile Tab */}
               {activeTab === 'profile' && (
@@ -312,7 +306,7 @@ export default function NurseSettings() {
                   <div className="flex flex-col gap-0">
 
                     {/* ── HERO BANNER ─────────────────────────────────────────────── */}
-                    <div className="relative bg-gradient-to-br from-[#061E8A] to-[#0A2FA8] rounded-t-[2rem] px-8 pt-8 pb-8 overflow-hidden text-left">
+                    <div className="relative bg-gradient-to-br from-[#061E8A] to-[#0A2FA8] px-8 pt-8 pb-8 overflow-hidden">
                       {/* Subtle decorative circles */}
                       <div className="absolute -top-8 -right-8 w-40 h-40 bg-white/5 rounded-full" />
                       <div className="absolute -bottom-12 -left-4 w-32 h-32 bg-white/5 rounded-full" />

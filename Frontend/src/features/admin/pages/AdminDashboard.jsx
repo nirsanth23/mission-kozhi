@@ -418,14 +418,14 @@ export default function AdminDashboard() {
 
     const formatRevenue = (val) => {
         return typeof val === 'number'
-            ? val.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-            : "$0";
+            ? `Rs ${val.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+            : "Rs 0";
     };
 
     const formatTarget = (val) => {
         return typeof val === 'number'
-            ? val.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-            : "$40,000";
+            ? `Rs ${val.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+            : "Rs 40,000";
     };
 
     const formatRelativeTime = (dateStr) => {
@@ -439,7 +439,7 @@ export default function AdminDashboard() {
     };
 
     return (
-        <div style={{ fontFamily: "'Poppins', sans-serif" }} className="space-y-6">
+        <div style={{ fontFamily: "'Poppins', sans-serif" }} className="space-y-6 p-6">
             {hasFetchError && (
                 <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-center justify-between">
                     <div className="flex items-center gap-3">

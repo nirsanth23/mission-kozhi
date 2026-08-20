@@ -453,7 +453,7 @@ const AdminNavbar = () => {
       .map((inv) => ({
         id: inv.id,
         title: `${inv.invoiceNumber || "Invoice"} - ${inv.patientName || "Patient"}`,
-        subtitle: `Billing • ₹${inv.totalAmount || 0} • Status: ${inv.status || "Pending"}`,
+        subtitle: `Billing • Rs ${inv.totalAmount || 0} • Status: ${inv.status || "Pending"}`,
         badge: inv.status || "Invoice",
         path: "/admin/billing"
       }));
@@ -470,7 +470,7 @@ const AdminNavbar = () => {
       .map((c) => ({
         id: c.id,
         title: `Claim #${c.claimNumber || c.id} (${c.provider || "Insurance"})`,
-        subtitle: `Patient: ${c.patientName || "N/A"} • Amount: ₹${c.claimedAmount || c.totalAmount || 0}`,
+        subtitle: `Patient: ${c.patientName || "N/A"} • Amount: Rs ${c.claimedAmount || c.totalAmount || 0}`,
         badge: c.status || "Claim",
         path: "/admin/insurance"
       }));

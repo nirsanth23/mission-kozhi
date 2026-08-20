@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FlaskConical, Pencil, Trash2, Plus, ChevronRight, AlertCircle, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import customSwal from '../../../utils/customSwal.js';
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const STATUS_ACTIVE = "#2EB67D";
 const STATUS_INACTIVE = "#E89929";
@@ -424,14 +425,15 @@ export default function LabTestManagement() {
   const currentCategoryTests = allTests.filter(t => t.labCategory === activeTab);
 
   return (
-    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6 font-sans">
+    <div className="w-full min-h-full font-sans p-6 space-y-6">
       {/* Breadcrumbs */}
       <div className="mb-6 px-6 pt-2">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-          <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#061E8A]">LAB TEST CONFIGURATION</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Lab Test Catalog" }
+          ]}
+        />
         
         <div className="flex items-end justify-between mb-8">
           <div>

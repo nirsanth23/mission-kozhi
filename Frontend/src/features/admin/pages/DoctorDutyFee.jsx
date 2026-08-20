@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, 
 import { Link } from "react-router-dom";
 import customSwal from "../../../utils/customSwal.js";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
 import { Pagination } from "../../../utils/pagination.jsx";
 import { createReceptionistNotification } from "../../receiptionist/services/receptionistNotificationService.js";
 
@@ -1076,9 +1077,15 @@ export default function DoctorDutyFee() {
   const totalDutySlots = Array.isArray(schedule) ? schedule.reduce((count, day) => count + (Array.isArray(day.slots) ? day.slots.length : 0), 0) : 0;
 
   return (
-    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
+    <div className="w-full min-h-full font-sans p-6 space-y-6">
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
+        <Breadcrumbs
+          items={[
+            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Doctor Duty & Fees" }
+          ]}
+        />
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">

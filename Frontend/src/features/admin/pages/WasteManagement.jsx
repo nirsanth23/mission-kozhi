@@ -98,7 +98,7 @@ export default function WasteManagement() {
   const [timeRange, setTimeRange] = useState('Monthly');
 
   return (
-    <section className="flex w-full flex-col gap-6 font-['Inter',sans-serif] px-2 py-2 overflow-y-auto">
+    <section className="flex w-full flex-col gap-6 font-['Inter',sans-serif] p-6 overflow-y-auto">
       
       {/* ── Header ── */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">

@@ -568,25 +568,15 @@ public class NursePatientController {
         String nurseId = principal.getName();
         List<NurseInventoryItem> ownedInventory = nurseInventoryRepository.findByOwnerNurseIdOrderByLastUpdatedDesc(nurseId);
 
-        if (ownedInventory.isEmpty()) {
-            java.util.Set<String> approvedItemNames = nurseSupplyRequestRepository.findAllByOrderByRequestedAtDesc().stream()
-                    .filter(req -> nurseId.equals(req.getRequesterNurseId()))
-                    .filter(req -> "APPROVED".equalsIgnoreCase(req.getStatus()))
-                    .map(NurseSupplyRequest::getItemName)
-                    .filter(name -> name != null && !name.trim().isEmpty())
-                    .map(name -> name.trim().toLowerCase())
-                    .collect(java.util.stream.Collectors.toSet());
+        // Also check for any unassigned items
+        List<NurseInventoryItem> unassignedItems = nurseInventoryRepository.findAll().stream()
+                .filter(item -> item.getOwnerNurseId() == null || item.getOwnerNurseId().trim().isEmpty())
+                .collect(java.util.stream.Collectors.toList());
 
-            if (!approvedItemNames.isEmpty()) {
-                List<NurseInventoryItem> legacyInventory = nurseInventoryRepository.findAll().stream()
-                        .filter(item -> item.getOwnerNurseId() == null || item.getOwnerNurseId().trim().isEmpty())
-                        .filter(item -> item.getItemName() != null && approvedItemNames.contains(item.getItemName().trim().toLowerCase()))
-                        .collect(java.util.stream.Collectors.toList());
-
-                legacyInventory.forEach(item -> item.setOwnerNurseId(nurseId));
-                nurseInventoryRepository.saveAll(legacyInventory);
-                ownedInventory = nurseInventoryRepository.findByOwnerNurseIdOrderByLastUpdatedDesc(nurseId);
-            }
+        if (!unassignedItems.isEmpty()) {
+            unassignedItems.forEach(item -> item.setOwnerNurseId(nurseId));
+            nurseInventoryRepository.saveAll(unassignedItems);
+            ownedInventory = nurseInventoryRepository.findByOwnerNurseIdOrderByLastUpdatedDesc(nurseId);
         }
 
         return ResponseEntity.ok(ownedInventory);
@@ -598,6 +588,17 @@ public class NursePatientController {
             @RequestParam Integer quantity) {
         try {
             return ResponseEntity.ok(nurseSupplyRequestService.returnEquipmentToAdmin(id, quantity));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    @PostMapping("/inventory/{id}/keep-equipment")
+    public ResponseEntity<?> keepEquipmentInRoom(
+            @PathVariable Long id,
+            @RequestParam Integer quantity) {
+        try {
+            return ResponseEntity.ok(nurseSupplyRequestService.keepEquipmentInRoom(id, quantity));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

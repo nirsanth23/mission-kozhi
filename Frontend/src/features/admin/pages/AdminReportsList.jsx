@@ -55,10 +55,10 @@ const AdminReportsList = () => {
   }
 
   return (
-    <div>
+    <div className="space-y-6 p-6 font-sans">
       {/* Header */}
       <div className="mb-1">
-        <h1 className="text-[24px] font-bold text-gray-900">Hospital Reports</h1>
+        <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Hospital Reports</h1>
         <p className="text-[14px] text-gray-500">
           Download generated financial, operational, and statistical reports here.
         </p>
