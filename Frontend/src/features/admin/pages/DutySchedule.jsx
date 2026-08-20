@@ -1796,8 +1796,8 @@ export default function DutySchedule() {
       <div className="mb-6 px-6 pt-2">
         <Breadcrumbs
           items={[
-            { label: "Settings", to: "/admin/settings/hospital-profile" },
-            { label: "Staff Duty Rosters" }
+            { label: "Duty Schedule" },
+            { label: "Staff Duty" }
           ]}
         />
         <div className="flex items-start justify-between">

@@ -1077,7 +1077,7 @@ export default function DoctorDutyFee() {
       <div className="mb-6 px-6 pt-2">
         <Breadcrumbs
           items={[
-            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Duty Schedule" },
             { label: "Doctor Duty & Fees" }
           ]}
         />
