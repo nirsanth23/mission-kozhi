@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { getAllInventoryItems, getAdminInventoryMedicines, getStockMovements } from "../../../services/adminService";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 
 // INITIAL_LEDGER_ENTRIES is kept empty to delete all mock stock movement entries
@@ -189,6 +190,79 @@ export default function ReportsAnalytics() {
     return Object.values(categories);
   }, [ledgerEntries]);
 
+  // Aggregate Equipment Lifecycle (Transferred vs Returned vs Retained) for Equipment ONLY
+  const equipmentLifecycleChartData = useMemo(() => {
+    const equipmentMap = {};
+
+    // 1. Pre-populate with all Equipment from inventoryItems
+    inventoryItems
+      .filter(item => (item.category || "").trim().toLowerCase() === "equipment")
+      .forEach(item => {
+        const name = (item.name || "").trim();
+        if (name) {
+          equipmentMap[name.toLowerCase()] = {
+            name: name,
+            Transferred: 0,
+            Returned: 0,
+            Retained: 0,
+            CurrentStock: item.stock || 0
+          };
+        }
+      });
+
+    // 2. Aggregate from ledger entries exclusively for Equipment
+    ledgerEntries.forEach(entry => {
+      const isEquipment = (entry.category || "").trim().toLowerCase() === "equipment";
+      if (!isEquipment) return;
+
+      const name = (entry.item || "").trim();
+      if (!name) return;
+      const key = name.toLowerCase();
+
+      if (!equipmentMap[key]) {
+        equipmentMap[key] = {
+          name: name,
+          Transferred: 0,
+          Returned: 0,
+          Retained: 0,
+          CurrentStock: 0
+        };
+      }
+
+      const qty = Math.abs(Number(entry.qty) || 0);
+      const user = (entry.user || "").toLowerCase();
+      const target = (entry.sourceTarget || "").toLowerCase();
+      const type = (entry.type || "").toUpperCase();
+
+      if (type === "RETAINED" || target.includes("retention") || user.includes("kept") || user.includes("retained")) {
+        equipmentMap[key].Retained += qty;
+      } else if (user.includes("returned") || target.includes("admin store") || (type === "XFER" && qty > 0 && target.includes("nurse"))) {
+        equipmentMap[key].Returned += qty;
+      } else if (type === "XFER" || type === "OUT" || user.includes("transfer") || user.includes("approved")) {
+        equipmentMap[key].Transferred += qty;
+      }
+    });
+
+    const list = Object.values(equipmentMap).filter(item => 
+      (Number(item.Transferred) || 0) > 0 || (Number(item.Returned) || 0) > 0 || (Number(item.Retained) || 0) > 0
+    );
+    list.sort((a, b) => (b.Transferred + b.Retained + b.Returned) - (a.Transferred + a.Retained + a.Returned));
+
+    return list;
+  }, [inventoryItems, ledgerEntries]);
+
+  const equipmentSummaryTotals = useMemo(() => {
+    let transferred = 0;
+    let returned = 0;
+    let retained = 0;
+    equipmentLifecycleChartData.forEach(item => {
+      transferred += item.Transferred || 0;
+      returned += item.Returned || 0;
+      retained += item.Retained || 0;
+    });
+    return { transferred, returned, retained };
+  }, [equipmentLifecycleChartData]);
+
   // Compute dynamic KPI stats for summary cards
   const summaryStats = useMemo(() => {
     // 1. Total Value
@@ -261,7 +335,7 @@ export default function ReportsAnalytics() {
     }
 
     return {
-      totalValue: `$${totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      totalValue: `Rs ${totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       activeBatches: activeBatchesCount.toLocaleString(),
       movementIndex: movementIndex.toFixed(2),
       movementTrend: trendText,
@@ -425,7 +499,7 @@ export default function ReportsAnalytics() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   // Filtered ledger entries
   const filteredEntries = useMemo(() => {
@@ -455,7 +529,7 @@ export default function ReportsAnalytics() {
   const paginatedEntries = useMemo(() => {
     const startIdx = (currentPage - 1) * itemsPerPage;
     return filteredEntries.slice(startIdx, startIdx + itemsPerPage);
-  }, [filteredEntries, currentPage]);
+  }, [filteredEntries, currentPage, itemsPerPage]);
 
   const totalPages = Math.max(1, Math.ceil(filteredEntries.length / itemsPerPage));
 
@@ -507,7 +581,7 @@ export default function ReportsAnalytics() {
 
       doc.setTextColor(71, 85, 105);
       doc.setFont("helvetica", "normal");
-      doc.text("$128,450.00", 60, 135);
+      doc.text("Rs 128,450.00", 60, 135);
       doc.text("1,402 Batches", 240, 135);
       doc.text("0.92 Index", 410, 135);
 
@@ -549,15 +623,16 @@ export default function ReportsAnalytics() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 p-6 font-sans">
       {/* Header toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
-            <span>Inventory</span>
-            <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#061E8A]">Stock Reports & Analytics</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "Inventory", to: "/admin/inventory-control" },
+              { label: "Stock Reports & Analytics" }
+            ]}
+          />
           <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
             Stock Reports & Analytics
           </h1>
@@ -598,10 +673,21 @@ export default function ReportsAnalytics() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
         {/* Recharts Bar Chart Card (Takes 2 columns on large screens) */}
         <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm lg:col-span-2 flex flex-col justify-between min-h-[380px]">
-          <div className="flex items-center justify-between mb-4 border-b border-slate-50 pb-3 select-none">
-            <h3 className="font-extrabold text-[#061E8A] text-xs uppercase tracking-wider">
-              {chartView === "levels" ? "Stock Levels by Category" : "Stock Movements (IN vs OUT)"}
-            </h3>
+          <div className="flex items-center justify-between mb-3 border-b border-slate-50 pb-3 select-none flex-wrap gap-2">
+            <div>
+              <h3 className="font-extrabold text-[#061E8A] text-xs uppercase tracking-wider">
+                {chartView === "levels"
+                  ? "Stock Levels by Category"
+                  : chartView === "movements"
+                    ? "Stock Movements (IN vs OUT)"
+                    : "Equipment Tracking (Transferred vs Returned vs Retained)"}
+              </h3>
+              {chartView === "equipment" && (
+                <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
+                  Exclusive tracking for hospital equipment lifecycle & room retention
+                </p>
+              )}
+            </div>
             
             {/* Toggle controls */}
             <div className="flex items-center gap-1 bg-slate-100/80 p-0.5 rounded-lg">
@@ -625,14 +711,45 @@ export default function ReportsAnalytics() {
               >
                 Movements
               </button>
+              <button
+                onClick={() => setChartView("equipment")}
+                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${
+                  chartView === "equipment"
+                    ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                Equipment Tracking
+              </button>
             </div>
           </div>
 
+          {/* Quick Metrics Bar for Equipment View */}
+          {chartView === "equipment" && (
+            <div className="flex items-center gap-2 mb-2 px-0.5 flex-wrap">
+              <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-md">
+                Transferred: {equipmentSummaryTotals.transferred} Units
+              </span>
+              <span className="text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md">
+                Returned: {equipmentSummaryTotals.returned} Units
+              </span>
+              <span className="text-[10px] font-extrabold text-teal-700 bg-teal-50 border border-teal-100 px-2.5 py-0.5 rounded-md">
+                Retained in Rooms: {equipmentSummaryTotals.retained} Units
+              </span>
+            </div>
+          )}
+
           {/* Chart Wrapper Container */}
-          <div className="w-full flex-1 min-h-[260px] relative mt-2">
+          <div className="w-full flex-1 min-h-[260px] relative mt-1">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={chartView === "levels" ? stockLevelsChartData : stockMovementsChartData}
+                data={
+                  chartView === "levels"
+                    ? stockLevelsChartData
+                    : chartView === "movements"
+                      ? stockMovementsChartData
+                      : equipmentLifecycleChartData
+                }
                 margin={{ top: 10, right: 5, left: -20, bottom: 5 }}
                 barCategoryGap="25%"
                 barGap={4}
@@ -676,10 +793,16 @@ export default function ReportsAnalytics() {
                 />
                 {chartView === "levels" ? (
                   <Bar dataKey="Stock" fill="#061E8A" name="Total Stock Level" radius={[3, 3, 0, 0]} maxBarSize={20} />
-                ) : (
+                ) : chartView === "movements" ? (
                   <>
                     <Bar dataKey="Received" fill="#10B981" name="Stock Received (+)" radius={[3, 3, 0, 0]} maxBarSize={14} />
                     <Bar dataKey="Dispatched" fill="#EF4444" name="Stock Dispatched (-)" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                  </>
+                ) : (
+                  <>
+                    <Bar dataKey="Transferred" fill="#2563EB" name="Transferred to Ward" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                    <Bar dataKey="Returned" fill="#EAB308" name="Returned to Store" radius={[3, 3, 0, 0]} maxBarSize={14} />
+                    <Bar dataKey="Retained" fill="#0D9488" name="Retained in Room" radius={[3, 3, 0, 0]} maxBarSize={14} />
                   </>
                 )}
               </BarChart>
@@ -751,7 +874,6 @@ export default function ReportsAnalytics() {
         <ReportStatCard
           label="Active Batches"
           value={summaryStats.activeBatches}
-          trend={`Tracking in ${summaryStats.locationsCount} active locations`}
           icon={FileText}
           isBlueBorder
         />
@@ -808,7 +930,7 @@ export default function ReportsAnalytics() {
             
             {/* Type selector filters */}
             <div className="flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-xs select-none">
-              {["ALL", "IN", "OUT", "XFER"].map((type) => (
+              {["ALL", "IN", "OUT", "XFER", "RETAINED"].map((type) => (
                 <button
                   key={type}
                   onClick={() => handleFilterTypeChange(type)}
@@ -934,17 +1056,29 @@ export default function ReportsAnalytics() {
                           ? "bg-emerald-50 text-emerald-600 border border-emerald-100"
                           : entry.type === "OUT"
                             ? "bg-rose-50 text-rose-600 border border-rose-100"
-                            : "bg-blue-50 text-[#061E8A] border border-blue-100"
+                            : entry.type === "RETAINED"
+                              ? "bg-teal-50 text-teal-700 border border-teal-200"
+                              : "bg-blue-50 text-[#061E8A] border border-blue-100"
                           }`}
                       >
                         {entry.type}
                       </span>
                     </td>
                     <td
-                      className={`py-4 px-6 font-bold ${entry.qty > 0 ? "text-emerald-600" : entry.qty < 0 ? "text-rose-600" : "text-slate-600"
+                      className={`py-4 px-6 font-bold ${entry.type === "RETAINED"
+                        ? "text-teal-700"
+                        : entry.qty > 0
+                          ? "text-emerald-600"
+                          : entry.qty < 0
+                            ? "text-rose-600"
+                            : "text-slate-600"
                         }`}
                     >
-                      {entry.qty > 0 ? `+${entry.qty}` : entry.qty}
+                      {entry.type === "RETAINED"
+                        ? `${Math.abs(entry.qty)} (Retained)`
+                        : entry.qty > 0
+                          ? `+${entry.qty}`
+                          : entry.qty}
                     </td>
                     <td className="py-4 px-6 font-semibold text-gray-650">{entry.sourceTarget}</td>
                     <td className="py-4 px-6 font-bold text-gray-500">{entry.user}</td>
@@ -956,12 +1090,30 @@ export default function ReportsAnalytics() {
         </div>
 
         {/* Ledger Pagination */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
-          <p className="text-[11px] text-gray-400 font-bold select-none">
-            Showing {Math.min(filteredEntries.length, (currentPage - 1) * itemsPerPage + 1)}-
-            {Math.min(filteredEntries.length, currentPage * itemsPerPage)} of {filteredEntries.length}{" "}
-            movements in ledger
-          </p>
+        <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-100 bg-white gap-3">
+          <div className="flex items-center gap-3">
+            <p className="text-[11px] text-gray-400 font-bold select-none">
+              Showing {Math.min(filteredEntries.length, (currentPage - 1) * itemsPerPage + 1)}-
+              {Math.min(filteredEntries.length, currentPage * itemsPerPage)} of {filteredEntries.length}{" "}
+              movements in ledger
+            </p>
+            <div className="flex items-center gap-1.5 pl-2 border-l border-gray-200 text-xs">
+              <span className="text-gray-400 font-bold text-[11px]">Rows:</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="border border-gray-200 rounded-lg px-2 py-0.5 font-bold text-gray-700 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
+          </div>
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
@@ -1014,9 +1166,11 @@ function ReportStatCard({ label, value, trend, trendColor, icon: Icon, isBlueBor
         <span className="text-2xl font-black text-[#061E8A] leading-none block select-none">
           {value}
         </span>
-        <p className={`text-[10px] pt-1 font-bold leading-none ${trendColor ? trendColor : "text-slate-400"}`}>
-          {trend}
-        </p>
+        {trend ? (
+          <p className={`text-[10px] pt-1 font-bold leading-none ${trendColor ? trendColor : "text-slate-400"}`}>
+            {trend}
+          </p>
+        ) : null}
       </div>
       <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-[#061E8A] shrink-0">
         <Icon size={18} />

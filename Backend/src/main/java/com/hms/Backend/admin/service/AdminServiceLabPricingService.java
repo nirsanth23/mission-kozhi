@@ -38,11 +38,43 @@ public class AdminServiceLabPricingService {
         this.doctorLabTestRepository = doctorLabTestRepository;
     }
 
+    @Transactional
+    public void cleanupDuplicateSections() {
+        List<AdminServiceLabNursePricingSection> sections = sectionRepository.findAll();
+        for (AdminServiceLabNursePricingSection sec : sections) {
+            String key = sec.getSectionKey() == null ? "" : sec.getSectionKey().trim().toLowerCase();
+            String title = sec.getSectionTitle() == null ? "" : sec.getSectionTitle().trim().toLowerCase();
+
+            for (AdminServiceLabNursePricingSection target : sections) {
+                if (target.getId().equals(sec.getId())) continue;
+                String targetKey = target.getSectionKey() == null ? "" : target.getSectionKey().trim().toLowerCase();
+                String targetTitle = target.getSectionTitle() == null ? "" : target.getSectionTitle().trim().toLowerCase();
+
+                boolean isDuplicate = (targetKey.startsWith(key + "-") || targetTitle.startsWith(title + " "))
+                        && (targetKey.contains("lab") || targetTitle.contains("lab"));
+
+                if (isDuplicate) {
+                    List<AdminServiceLabPricing> orphanRows = pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(key);
+                    for (AdminServiceLabPricing row : orphanRows) {
+                        row.setSection(target);
+                        pricingRepository.save(row);
+                    }
+                    sectionRepository.delete(sec);
+                    break;
+                }
+            }
+        }
+    }
+
     /**
      * Fetches all lab pricing sections and their items.
      * Everything is grouped by section titles like 'Hematology', 'Biochemistry', etc.
      */
     public List<Map<String, Object>> getAllGrouped() {
+        try {
+            cleanupDuplicateSections();
+        } catch (Exception ignored) {}
+
         List<AdminServiceLabNursePricingSection> sections = sectionRepository.findAllByOrderBySectionTitleAsc();
         List<AdminServiceLabPricing> rows = pricingRepository.findAllByOrderBySectionSectionTitleAscDisplayOrderAscIdAsc();
         Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
@@ -61,6 +93,7 @@ public class AdminServiceLabPricingService {
 
         for (AdminServiceLabPricing row : rows) {
             if (row.getSection() == null) continue;
+            if (!"Active".equalsIgnoreCase(row.getStatus())) continue;
             String key = normalizeSectionKey(row.getSection().getSectionKey());
             if (grouped.containsKey(key)) {
                 @SuppressWarnings("unchecked")
@@ -95,6 +128,7 @@ public class AdminServiceLabPricingService {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> items = (List<Map<String, Object>>) section.get("items");
         for (AdminServiceLabPricing row : rows) {
+            if (!"Active".equalsIgnoreCase(row.getStatus())) continue;
             items.add(toItemMap(row));
         }
         return section;
@@ -116,10 +150,25 @@ public class AdminServiceLabPricingService {
         AdminServiceLabNursePricingSection sectionRef = upsertSection(normalizedSectionKey, finalTitle);
 
         Map<String, String> existingStatuses = new java.util.HashMap<>();
+        List<AdminServiceLabPricing> existingInactive = new ArrayList<>();
         pricingRepository.findBySectionSectionKeyIgnoreCaseOrderByDisplayOrderAscIdAsc(normalizedSectionKey)
             .forEach(row -> {
                 String key = (row.getTestCode() != null && !row.getTestCode().isEmpty()) ? row.getTestCode() : row.getItemName();
                 existingStatuses.put(key, row.getStatus());
+                if (!"Active".equalsIgnoreCase(row.getStatus())) {
+                    AdminServiceLabPricing inact = new AdminServiceLabPricing();
+                    inact.setSection(sectionRef);
+                    inact.setItemName(row.getItemName());
+                    inact.setTestCode(row.getTestCode());
+                    inact.setCharge(row.getCharge());
+                    inact.setStatus("Inactive");
+                    inact.setLabCategory(row.getLabCategory());
+                    inact.setSampleType(row.getSampleType());
+                    inact.setResultType(row.getResultType());
+                    inact.setParameterSchema(row.getParameterSchema());
+                    inact.setDisplayOrder(row.getDisplayOrder());
+                    existingInactive.add(inact);
+                }
             });
         
         pricingRepository.deleteBySectionSectionKeyIgnoreCase(normalizedSectionKey);
@@ -149,6 +198,8 @@ public class AdminServiceLabPricingService {
             toSave.add(row);
         }
 
+        toSave.addAll(existingInactive);
+
         List<AdminServiceLabPricing> saved = pricingRepository.saveAll(toSave);
         saved.forEach(this::syncToDoctorLabTest);
 
@@ -156,6 +207,7 @@ public class AdminServiceLabPricingService {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> items = (List<Map<String, Object>>) section.get("items");
         saved.stream()
+            .filter(row -> "Active".equalsIgnoreCase(row.getStatus()))
             .sorted((a, b) -> Integer.compare(a.getDisplayOrder(), b.getDisplayOrder()))
             .forEach(row -> items.add(toItemMap(row)));
 

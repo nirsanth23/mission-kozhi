@@ -21,6 +21,7 @@ public class BloodTransfusionRequestService {
     private final BloodTransfusionRequestRepository repository;
     private final PatientRegistrationRepository patientRegistrationRepository;
     private final com.hms.Backend.admin.repository.BloodRequestRepository bloodRequestRepository;
+    private final com.hms.Backend.admin.repository.AdminNotificationRepository adminNotificationRepository;
 
     @Transactional(readOnly = true)
     public List<BloodTransfusionRequest> getPendingRequests() {
@@ -53,7 +54,24 @@ public class BloodTransfusionRequestService {
         }
 
         request.setCreatedAt(LocalDateTime.now());
-        return repository.save(request);
+        org.slf4j.LoggerFactory.getLogger(BloodTransfusionRequestService.class).info("Saving new BloodTransfusionRequest: {}", request);
+        BloodTransfusionRequest saved = repository.save(request);
+
+        // Notify Admin Portal
+        try {
+            com.hms.Backend.admin.model.AdminNotification notif = new com.hms.Backend.admin.model.AdminNotification();
+            notif.setTitle("New Blood Request from Doctor");
+            notif.setMessage("Doctor requested " + saved.getUnits() + " unit" + (saved.getUnits() > 1 ? "s" : "") + " of " + saved.getBloodGroup() + " blood for patient " + saved.getPatientName() + " (" + saved.getPatientId() + ").");
+            notif.setType("BLOOD_REQUEST");
+            notif.setRead(false);
+            notif.setCreatedAt(LocalDateTime.now());
+            notif.setRelatedUserId(saved.getPatientId());
+            adminNotificationRepository.save(notif);
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(BloodTransfusionRequestService.class).error("Failed to create admin notification for blood request: {}", e.getMessage());
+        }
+
+        return saved;
     }
 
     private void validateRequest(BloodTransfusionRequest request) {

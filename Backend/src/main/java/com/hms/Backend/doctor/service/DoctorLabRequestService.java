@@ -45,6 +45,7 @@ public class DoctorLabRequestService {
     private final LabTestPaymentService labTestPaymentService;
     private final LabResultRepository labResultRepository;
     private final LabReportPdfRepository labReportPdfRepository;
+    private final com.hms.Backend.receptionist.service.ReceptionistNotificationService receptionistNotificationService;
 
     @Transactional
     // Sets up and registers a brand new lab request into the database
@@ -111,6 +112,23 @@ public class DoctorLabRequestService {
         payment.setAmount(totalAmount);
 
         labTestPaymentService.createPayment(payment);
+
+        // Notify Receptionist about the new Lab Test request for billing & coordination
+        try {
+            String testSummary = payment.getTestName();
+            String notifTitle = "Lab Test Requested: " + dto.getPatientName();
+            String notifMsg = "Dr. " + (dto.getDoctorName() != null ? dto.getDoctorName() : "Doctor") 
+                    + " ordered " + testSummary + " for patient " + dto.getPatientName() 
+                    + " (" + dto.getPatientCode() + "). Pending billing payment.";
+            receptionistNotificationService.createNotification(
+                    notifTitle,
+                    notifMsg,
+                    "LAB_REQUEST",
+                    "/receptionist/payments/general-fee?tab=lab"
+            );
+        } catch (Exception ex) {
+            System.err.println("Failed to trigger receptionist lab request notification: " + ex.getMessage());
+        }
         
         return toDto(savedRequest);
     }

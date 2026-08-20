@@ -53,41 +53,65 @@ const BloodBank = () => {
     }
   };
 
-  // Fetch pending requests and all registered patients on mount
+  const fetchRequests = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const data = await getPendingTransfusionRequests();
+      setRequests(data);
+    } catch (err) {
+      console.error('Failed to fetch pending requests:', err);
+      setError('Failed to fetch pending requests from database.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchAllPatients = async () => {
+    try {
+      const patients = await getAllRegisteredPatients();
+      setAllRegisteredPatients(patients);
+    } catch (err) {
+      console.error('Failed to fetch registered patients:', err);
+    }
+  };
+
+  // Fetch pending requests and all registered patients on mount and background poll
   useEffect(() => {
-    const fetchRequests = async () => {
-      try {
-        setLoading(true);
-        setError('');
-        const data = await getPendingTransfusionRequests();
-        setRequests(data);
-      } catch (err) {
-        console.error('Failed to fetch pending requests:', err);
-        setError('Failed to fetch pending requests from database.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    const fetchAllPatients = async () => {
-      try {
-        const patients = await getAllRegisteredPatients();
-        setAllRegisteredPatients(patients);
-      } catch (err) {
-        console.error('Failed to fetch registered patients:', err);
-      }
-    };
-
     fetchRequests();
     fetchAllPatients();
     fetchInventory();
 
+    const interval = setInterval(() => {
+      fetchRequests();
+      fetchInventory();
+    }, 4000);
+
+    const handleSync = () => {
+      fetchRequests();
+      fetchInventory();
+    };
+
+    window.addEventListener("focus", handleSync);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchRequests();
+        fetchInventory();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleSync);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   // Form State
   const [formPatientId, setFormPatientId] = useState('');
   const [formPatientName, setFormPatientName] = useState('');
-  const [formUrgency, setFormUrgency] = useState('Urgent');
+  const [formUrgency, setFormUrgency] = useState('Emergency');
   const [formBloodGroup, setFormBloodGroup] = useState('A+');
   const [formQuantity, setFormQuantity] = useState('1');
 
@@ -236,9 +260,11 @@ const BloodBank = () => {
       };
 
       const newRequest = await createTransfusionRequest(payload);
-
+      console.log('Created request:', newRequest);
       setRequests(prev => [newRequest, ...prev]);
 
+      window.dispatchEvent(new Event("blood_requests_updated"));
+      window.dispatchEvent(new Event("admin_notifications_updated"));
 
       // Toast Notification
       Swal.fire({
@@ -253,7 +279,7 @@ const BloodBank = () => {
       // Reset Form
       setFormPatientId('');
       setFormPatientName('');
-      setFormUrgency('Urgent');
+      setFormUrgency('Emergency');
       setFormBloodGroup('A+');
       setFormQuantity('1');
       fetchInventory();
@@ -307,8 +333,8 @@ const BloodBank = () => {
                 <div
                   key={group}
                   className={`rounded-xl p-4 border flex flex-col justify-between transition-all duration-300 ${isLow
-                      ? 'bg-[#FFF5F5] border-[#FCA5A5] border-dashed shadow-xs'
-                      : 'bg-[#F8FAFC] border-gray-150 hover:shadow-xs'
+                    ? 'bg-[#FFF5F5] border-[#FCA5A5] border-dashed shadow-xs'
+                    : 'bg-[#F8FAFC] border-gray-150 hover:shadow-xs'
                     }`}
                 >
                   <div className="flex justify-between items-center">
@@ -395,11 +421,9 @@ const BloodBank = () => {
                   className="w-full h-[40px] rounded-xl bg-white/10 border border-white/15 px-3 text-[13px] text-white outline-none focus:ring-1 focus:ring-white/40 cursor-pointer font-semibold"
                   style={{ colorScheme: 'dark' }}
                 >
-                  {['Urgent', 'Emergency', 'Scheduled'].map(urg => (
-                    <option key={urg} value={urg} className="text-gray-900 bg-white font-medium">
-                      {urg}
-                    </option>
-                  ))}
+                  {['Emergency', 'Scheduled'].map(urg => (
+                      <option key={urg} value={urg} className="text-gray-900 bg-white font-medium">{urg}</option>
+                    ))}
                 </select>
               </div>
             </div>

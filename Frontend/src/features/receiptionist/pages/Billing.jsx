@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import {
   CreditCard, Plus, CheckCircle, Clock, AlertCircle, ArrowRight,
   TrendingUp, Download, ListFilter, Building, ShieldCheck, ArrowUpRight, BarChart3, X, HelpCircle, Search,
@@ -12,6 +13,7 @@ import LabExtraServicesBilling from "./LabExtraServicesBilling";
 import InpatientBilling from "./InpatientBilling";
 
 export default function Billing() {
+  const location = useLocation();
   const [metrics, setMetrics] = useState({
     totalCollected: 0.0,
     outpatientCollections: 0.0,
@@ -21,8 +23,20 @@ export default function Billing() {
   });
 
   const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "lab" || params.get("tab") === "lab-extra") {
+      return "Lab & Extra Services";
+    }
     return sessionStorage.getItem("billingActiveTab") || "Consultation";
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("tab") === "lab" || params.get("tab") === "lab-extra") {
+      setActiveTab("Lab & Extra Services");
+      sessionStorage.setItem("billingActiveTab", "Lab & Extra Services");
+    }
+  }, [location.search]);
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -214,12 +228,12 @@ export default function Billing() {
 
 
   return (
-    <div className="bg-[#F8FAFC] min-h-screen p-8 font-['Inter',sans-serif]">
+    <div className="bg-[#F8FAFC] min-h-screen p-8 font-['Poppins',sans-serif]">
       {/* Header section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] font-['Inter',sans-serif] mb-2">Billing & Payments</h1>
-          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Overview of daily financial operations and clinical receivables.</p>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] font-['Poppins',sans-serif] mb-2">Billing & Payments</h1>
+          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Poppins',sans-serif]">Overview of daily financial operations and clinical receivables.</p>
         </div>
 
         {/* Tab Selector */}
@@ -230,8 +244,8 @@ export default function Billing() {
                 onClick={() => setActiveTab(tab)}
                 className={`px-5 py-2.5 text-[14px] font-semibold rounded-[6px] transition-all cursor-pointer ${
                   activeTab === tab
-                    ? "bg-[#001261] text-white shadow-sm"
-                    : "text-[#454652] hover:bg-gray-50 hover:text-[#001261]"
+                    ? "bg-[#061E8A] text-white shadow-sm"
+                    : "text-[#454652] hover:bg-gray-50 hover:text-[#061E8A]"
                 }`}
               >
                 {tab}
@@ -251,10 +265,10 @@ export default function Billing() {
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Poppins',sans-serif]">
               TOTAL COLLECTED
             </span>
-            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Poppins',sans-serif] truncate">
               Rs. {metrics.totalCollected.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
@@ -268,10 +282,10 @@ export default function Billing() {
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Poppins',sans-serif]">
               OUTPATIENT COLLECTIONS
             </span>
-            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Poppins',sans-serif] truncate">
               Rs. {metrics.outpatientCollections.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
@@ -285,10 +299,10 @@ export default function Billing() {
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Poppins',sans-serif]">
               INPATIENT COLLECTIONS
             </span>
-            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Poppins',sans-serif] truncate">
               Rs. {metrics.inpatientCollections.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
@@ -302,10 +316,10 @@ export default function Billing() {
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Poppins',sans-serif]">
               PENDING INVOICE AMOUNT
             </span>
-            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+            <span className="text-[20px] xl:text-[22px] font-bold text-[#0B1C30] font-['Poppins',sans-serif] truncate">
               Rs. {metrics.pendingInvoiceAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
@@ -319,10 +333,10 @@ export default function Billing() {
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Inter',sans-serif]">
+            <span className="block text-[#454652] text-[11px] font-bold tracking-[0.5px] uppercase font-['Poppins',sans-serif]">
               TODAY'S TRANSACTIONS
             </span>
-            <span className="text-[22px] font-bold text-[#0B1C30] font-['Inter',sans-serif] truncate">
+            <span className="text-[22px] font-bold text-[#0B1C30] font-['Poppins',sans-serif] truncate">
               {metrics.todaysTransactions}
             </span>
           </div>

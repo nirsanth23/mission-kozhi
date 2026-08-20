@@ -38,6 +38,7 @@ public class DoctorReferralAndTransfusionTest {
     @Mock private DoctorRepository doctorRepository;
     @Mock private PatientRegistrationRepository patientRegistrationRepository;
     @Mock private BloodTransfusionRequestRepository bloodTransfusionRequestRepository;
+    @Mock private com.hms.Backend.admin.repository.AdminNotificationRepository adminNotificationRepository;
 
     private void setupSecurityContext(String username) {
         Authentication auth = mock(Authentication.class);

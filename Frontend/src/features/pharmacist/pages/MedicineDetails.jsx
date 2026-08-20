@@ -351,7 +351,7 @@ export default function MedicineDetails() {
                 />
                 <StatCard
                     label="SELLING UNIT PRICE"
-                    value={formatCurrency(medicine.price)}
+                    value={`Rs ${formatCurrency(medicine.price)}`}
                     unit=""
                     subtext="RETAIL PRICE"
                     icon={<DollarSign className="text-slate-300" />}
@@ -533,7 +533,7 @@ export default function MedicineDetails() {
                             </div>
                         </div>
                         <div className="space-y-2.5 text-[11px] font-bold text-slate-500 mb-5 border-b border-slate-50 pb-4">
-                            <div className="flex justify-between"><span>Contract Price</span><span className="font-extrabold text-slate-800">LKR {formatCurrency(medicine.contractPrice)}</span></div>
+                            <div className="flex justify-between"><span>Contract Price</span><span className="font-extrabold text-slate-800">Rs {formatCurrency(medicine.contractPrice)}</span></div>
                         </div>
                     </div>
 

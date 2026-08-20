@@ -61,6 +61,7 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/doctor-duty-fee", "/api/admin/doctor-duty-fee/**", "/api/admin/doctor-duty", "/api/admin/doctor-duty/**").hasAnyRole("ADMIN", "RECEPTIONIST")
                         .requestMatchers("/api/admin/ambulance", "/api/admin/ambulance/**").hasAnyRole("ADMIN", "RECEPTIONIST")
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/admin/notifications", "/api/admin/notifications/**").authenticated()
+                        .requestMatchers("/api/receptionist/notifications", "/api/receptionist/notifications/**").authenticated()
                         .requestMatchers("/api/pharmacist/prescriptions", "/api/pharmacist/prescriptions/**").hasAnyRole("PHARMACIST", "ADMIN", "DOCTOR", "RECEPTIONIST", "NURSE")
                         // Role-based access control per URL prefix
                         .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")

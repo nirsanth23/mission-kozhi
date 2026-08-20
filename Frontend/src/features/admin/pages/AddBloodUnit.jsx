@@ -5,6 +5,7 @@ import { ArrowLeft, Save, X, Info, Droplet, Beaker, ClipboardList, Thermometer, 
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { createBloodUnit, getBloodUnitById, updateBloodUnit, getAllDonors, getAllBloodUnits, registerDonor } from "../../../services/adminService";
 import Swal from 'sweetalert2';
+import Breadcrumbs from "../components/Breadcrumbs";
 
 export const BLOOD_COMPONENTS = [
   {
@@ -674,9 +675,16 @@ export default function AddBloodUnit() {
   const inputErrorCls = "w-full rounded-lg border border-red-500 bg-red-50 px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-red-200 transition-all font-semibold text-red-950";
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
+    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300 p-6 font-sans">
 
       {/* Navigation Breadcrumb */}
+      <Breadcrumbs
+        items={[
+          { label: "Blood Bank", to: "/admin/blood-bank" },
+          { label: isEdit ? "Edit Blood Unit" : "Add New Blood Unit" }
+        ]}
+      />
+
       <div className="flex items-center justify-between">
         <div>
           <button

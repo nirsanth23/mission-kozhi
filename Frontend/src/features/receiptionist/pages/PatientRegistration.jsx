@@ -1173,18 +1173,18 @@ export default function PatientRegistration() {
   };
 
   return (
-    <div className="min-h-full bg-[#F8FAFC] pb-12 font-['Inter',sans-serif]">
+    <div className="min-h-full bg-[#F8FAFC] pb-12 font-['Poppins',sans-serif]">
       {/* Title Header Section */}
       <div className="px-8 py-6 flex items-center justify-between bg-[#F8FAFC]">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">New Patient Entry</h1>
-          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Complete all mandatory sections to generate a unique patient record.</p>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Poppins',sans-serif]">New Patient Entry</h1>
+          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Poppins',sans-serif]">Complete all mandatory sections to generate a unique patient record.</p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenRegisteredPatientsModal}
-          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all font-['Inter',sans-serif]"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all font-['Poppins',sans-serif]"
         >
           <Users size={18} />
           <span>Registered Patients</span>
@@ -1206,7 +1206,7 @@ export default function PatientRegistration() {
                     <User size={16} />
                   </div>
                   <div>
-                    <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Basic Information</h2>
+                    <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Poppins',sans-serif]">Basic Information</h2>
                   </div>
                 </div>
 
@@ -1258,7 +1258,7 @@ export default function PatientRegistration() {
                     value={form.fullName}
                     onChange={handleInputChange}
                     placeholder="First and last name"
-                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
                       errors.fullName ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                     }`}
                   />
@@ -1279,7 +1279,7 @@ export default function PatientRegistration() {
                     onBlur={handleNicBlur}
                     autoComplete="off"
                     placeholder="Enter National ID (NIC)"
-                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
                       errors.nic ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                     }`}
                   />
@@ -1299,7 +1299,7 @@ export default function PatientRegistration() {
                       onChange={handleInputChange}
                       placeholder="DD/MM/YYYY"
                       maxLength={10}
-                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
                         errors.dob ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                       }`}
                     />
@@ -1322,7 +1322,7 @@ export default function PatientRegistration() {
                                 title: "Invalid Date of Birth",
                                 text: dobErr,
                                 icon: "warning",
-                                confirmButtonColor: "#001261"
+                                confirmButtonColor: "#061E8A"
                               });
                               return;
                             }
@@ -1350,7 +1350,7 @@ export default function PatientRegistration() {
                       name="gender"
                       value={form.gender}
                       onChange={handleInputChange}
-                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal appearance-none ${
+                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal appearance-none ${
                         form.gender ? "text-[#0B1C30]" : "text-[#6B7280]"
                       } ${
                         errors.gender ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
@@ -1375,7 +1375,7 @@ export default function PatientRegistration() {
                   <Contact size={16} />
                 </div>
                 <div>
-                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Contact Details</h2>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Poppins',sans-serif]">Contact Details</h2>
                 </div>
               </div>
 
@@ -1394,7 +1394,7 @@ export default function PatientRegistration() {
                     onChange={handleInputChange}
                     placeholder="0712345678"
                     maxLength={10}
-                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
                       errors.phoneNumber ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                     }`}
                   />
@@ -1412,7 +1412,7 @@ export default function PatientRegistration() {
                     value={form.email}
                     onChange={handleInputChange}
                     placeholder="patient@example.com"
-                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
                       errors.email ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                     }`}
                   />
@@ -1429,7 +1429,7 @@ export default function PatientRegistration() {
                     value={form.address}
                     onChange={handleInputChange}
                     placeholder="Street, City, State, Zip Code"
-                    className={`w-full h-[86px] px-4 py-3 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] resize-none ${
+                    className={`w-full h-[86px] px-4 py-3 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] resize-none ${
                       errors.address ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                     }`}
                   />
@@ -1446,7 +1446,7 @@ export default function PatientRegistration() {
                   <PhoneCall size={16} />
                 </div>
                 <div>
-                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Emergency Contact</h2>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Poppins',sans-serif]">Emergency Contact</h2>
                 </div>
               </div>
 
@@ -1462,7 +1462,7 @@ export default function PatientRegistration() {
                     value={form.emergencyName}
                     onChange={handleInputChange}
                     placeholder="Full Name"
-                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
                       errors.emergencyName ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                     }`}
                   />
@@ -1479,7 +1479,7 @@ export default function PatientRegistration() {
                       name="emergencyRelationship"
                       value={form.emergencyRelationship}
                       onChange={handleInputChange}
-                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal appearance-none ${
+                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal appearance-none ${
                         form.emergencyRelationship ? "text-[#0B1C30]" : "text-[#6B7280]"
                       } ${
                         errors.emergencyRelationship ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
@@ -1509,7 +1509,7 @@ export default function PatientRegistration() {
                     onChange={handleInputChange}
                     placeholder="0712345678"
                     maxLength={10}
-                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#001261]/10 focus:border-[#001261] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
+                    className={`w-full h-11 px-4 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280] ${
                       errors.emergencyPhone ? "border-red-400 focus:ring-red-100" : "border-[#C5C5D4]"
                     }`}
                   />
@@ -1530,7 +1530,7 @@ export default function PatientRegistration() {
               <button
                 type="submit"
                 disabled={isRegistering}
-                className="flex items-center gap-2 px-6 py-2.5 bg-[#001261] hover:bg-[#000a3a] disabled:bg-slate-400 rounded-lg text-sm font-bold text-white transition shadow-md cursor-pointer"
+                className="flex items-center gap-2 px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] disabled:bg-slate-400 rounded-lg text-sm font-bold text-white transition shadow-md cursor-pointer"
               >
                 {isRegistering ? (
                   <>
@@ -1585,7 +1585,7 @@ export default function PatientRegistration() {
               </button>
               <button
                 onClick={goCreateAppointment}
-                className="flex-1 py-2.5 bg-[#001261] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg transition shadow-md"
+                className="flex-1 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg transition shadow-md"
               >
                 Create Appointment
               </button>
@@ -1657,7 +1657,7 @@ export default function PatientRegistration() {
                     }
                   });
                 }}
-                className="px-6 py-2.5 bg-[#001261] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg transition shadow-md"
+                className="px-6 py-2.5 bg-[#061E8A] hover:bg-[#000a3a] text-white text-sm font-bold rounded-lg transition shadow-md"
               >
                 Book Appointment
               </button>
@@ -1999,14 +1999,14 @@ export default function PatientRegistration() {
             {/* Registered Patients Table */}
             <div className="overflow-x-auto flex-1 my-3 border border-slate-200 rounded-xl">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-50 z-10">
-                  <tr className="h-[40px]">
-                    <th className="py-2.5 px-4">Patient ID</th>
-                    <th className="py-2.5 px-4">Patient Name</th>
-                    <th className="py-2.5 px-4">Contact Number</th>
-                    <th className="py-2.5 px-4">Email Address</th>
-                    <th className="py-2.5 px-4">Registered Date</th>
-                    <th className="py-2.5 px-4 text-center">Action</th>
+                <thead className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider sticky top-0 z-10 font-['Poppins',sans-serif]">
+                  <tr className="h-[44px] text-white">
+                    <th className="py-2.5 px-4 font-bold text-white">Patient ID</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Patient Name</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Contact Number</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Email Address</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Registered Date</th>
+                    <th className="py-2.5 px-4 font-bold text-white text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">

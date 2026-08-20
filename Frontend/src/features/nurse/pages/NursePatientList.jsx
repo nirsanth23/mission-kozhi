@@ -7,6 +7,8 @@ import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import { getWardContextPatients } from "../../../services/nurseService";
 import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
+import NursePageHeader from "../components/common/NursePageHeader";
+import NurseBadge from "../components/common/NurseBadge";
 
 export default function NursePatientList() {
   const location = useLocation();
@@ -57,86 +59,99 @@ export default function NursePatientList() {
   const handleRowClick = (patientId) => {
     navigate(`/nurse/service-charges?patientId=${patientId}`);
   };
-  if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { return <NurseLayout><div className="p-8 max-w-7xl mx-auto space-y-6"><NurseDutyBlock /></div></NurseLayout>; }
 
-
+  if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== 'ACTIVE') { 
+    return (
+      <NurseLayout>
+        <div className="max-w-7xl mx-auto flex flex-col gap-6">
+          <NursePageHeader title="Patient Care Hub" subtitle="Patients List" />
+          <NurseDutyBlock />
+        </div>
+      </NurseLayout>
+    ); 
+  }
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6">
-        <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-2">Patient Care Hub</h1>
+      <div className="max-w-7xl mx-auto flex flex-col gap-6">
+        <NursePageHeader 
+          title="Patient Care Hub" 
+          subtitle="View and manage patients in your assigned ward or unit"
+        />
         
         {/* ─── Top Navigation ─── */}
-        <div className="flex gap-3 mb-6 pb-3 border-b border-gray-100">
-          <Link to="/nurse/patients" className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg font-bold text-sm">
+        <div className="flex gap-3 border-b border-slate-200 pb-3">
+          <Link to="/nurse/patients" className="flex items-center gap-2 px-4 py-2 bg-[#061E8A] text-white rounded-xl font-bold text-sm shadow-sm transition-all hover:bg-[#04155f]">
             <Users size={16} /> Patient List
           </Link>
-          <Link to="/nurse/vitals" className="flex items-center gap-2 px-4 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700 rounded-lg font-bold text-sm transition-colors">
+          <Link to="/nurse/vitals" className="flex items-center gap-2 px-4 py-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 rounded-xl font-bold text-sm transition-colors border border-transparent hover:border-slate-200">
             <HeartPulse size={16} /> Vitals
           </Link>
         </div>
-        {loading && <p className="text-gray-500">Loading patients…</p>}
-        {error && <p className="text-red-600">{error}</p>}
-        {!loading && !error && (
-          <div className="overflow-x-auto rounded-xl shadow-sm border border-gray-100 bg-white">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-[#F4F7FC]">
-                <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">ID</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Name</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Age</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Gender</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Diagnosis</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Room/Bed</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Status</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Last Vitals</th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-100">
-                {paginateData(patients, currentPage, itemsPerPage).map((p) => (
-                  <tr
-                    key={p.id || p.patientId}
-                    className="cursor-pointer hover:bg-[#F0F4FF] transition-colors"
-                    onClick={() => handleRowClick(p.patientId)}
-                  >
-                    <td className="px-4 py-2 text-sm text-gray-800">{p.id || "-"}</td>
-                    <td className="px-4 py-2 text-sm text-gray-800">{p.patientName || "-"}</td>
-                    <td className="px-4 py-2 text-sm text-gray-800">{p.age || "-"}</td>
-                    <td className="px-4 py-2 text-sm text-gray-800">{p.gender || "-"}</td>
-                    <td className="px-4 py-2 text-sm text-gray-800">{p.diagnosis || "-"}</td>
-                    <td className="px-4 py-2 text-sm text-gray-800">{p.bed ? (p.room ? `${p.room}/${p.bed}` : p.bed) : "Not assigned"}</td>
-                    <td className={`px-4 py-2 text-sm font-medium ${
-                      !p.lastVitalsTime ? "text-gray-500" :
-                      p.status?.toLowerCase() === "critical" ? "text-[#C92A2A]" :
-                      p.status?.toLowerCase() === "urgent" ? "text-[#C92A2A]" :
-                      p.status?.toLowerCase() === "stable" ? "text-emerald-600" :
-                      "text-gray-700"
-                    }`}>
-                      {!p.lastVitalsTime ? "Not Assessed" : (p.status || "Status Not Set")}
-                    </td>
-                    <td className="px-4 py-2 text-sm text-gray-600">{p.lastVitalsTime ? new Date(p.lastVitalsTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "-"}</td>
-                  </tr>
-                ))}
-                {patients.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
-                      No admitted patients found in your assigned ward/unit.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+        
+        {loading ? (
+          <div className="py-12 text-center text-slate-500 font-semibold animate-pulse">Loading patients…</div>
+        ) : error ? (
+          <div className="bg-rose-50 text-rose-700 p-6 rounded-2xl border border-rose-200 text-center font-bold">
+            {error}
           </div>
-        )}
-        {!loading && !error && patients.length > 0 && (
-          <div className="mt-4">
-            <Pagination
-              currentPage={currentPage}
-              totalItems={patients.length}
-              itemsPerPage={itemsPerPage}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={setItemsPerPage}
-            />
+        ) : (
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 text-slate-500 font-bold tracking-wider uppercase text-xs border-b border-slate-200">
+                  <tr>
+                    <th className="px-6 py-4">ID</th>
+                    <th className="px-6 py-4">Name</th>
+                    <th className="px-6 py-4">Age/Gender</th>
+                    <th className="px-6 py-4">Diagnosis</th>
+                    <th className="px-6 py-4">Room/Bed</th>
+                    <th className="px-6 py-4">Status</th>
+                    <th className="px-6 py-4">Last Vitals</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700">
+                  {paginateData(patients, currentPage, itemsPerPage).map((p) => (
+                    <tr
+                      key={p.id || p.patientId}
+                      className="cursor-pointer hover:bg-slate-50 transition-colors group"
+                      onClick={() => handleRowClick(p.patientId)}
+                    >
+                      <td className="px-6 py-4 font-semibold text-slate-900">{p.id || "-"}</td>
+                      <td className="px-6 py-4 font-bold text-[#061E8A] group-hover:underline">{p.patientName || "-"}</td>
+                      <td className="px-6 py-4 text-slate-600">{p.age || "-"} / {p.gender || "-"}</td>
+                      <td className="px-6 py-4 text-slate-600 truncate max-w-[200px]">{p.diagnosis || "-"}</td>
+                      <td className="px-6 py-4 font-semibold text-slate-900">{p.bed ? (p.room ? `${p.room}/${p.bed}` : p.bed) : "Not assigned"}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <NurseBadge status={!p.lastVitalsTime ? "Not Assessed" : (p.status || "Status Not Set")} />
+                      </td>
+                      <td className="px-6 py-4 text-slate-500 whitespace-nowrap">
+                        {p.lastVitalsTime ? new Date(p.lastVitalsTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                  {patients.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-12 text-center text-slate-500">
+                        No admitted patients found in your assigned ward/unit.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            
+            {!loading && !error && patients.length > 0 && (
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                <Pagination
+                  currentPage={currentPage}
+                  totalItems={patients.length}
+                  itemsPerPage={itemsPerPage}
+                  onPageChange={setCurrentPage}
+                  onPageSizeChange={setItemsPerPage}
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

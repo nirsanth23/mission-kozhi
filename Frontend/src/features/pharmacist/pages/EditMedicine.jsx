@@ -309,16 +309,16 @@ export default function EditMedicine() {
                 </div>
               </div>
               <div>
-                <label className={labelCls}>Unit Price (LKR)</label>
+                <label className={labelCls}>Unit Price (Rs)</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">LKR</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">Rs</span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={form.price || ""}
                     onChange={(e) => update("price", e.target.value)}
-                    className={`${inputCls} pl-14`}
+                    className={`${inputCls} pl-10`}
                   />
                 </div>
               </div>
@@ -412,16 +412,16 @@ export default function EditMedicine() {
 
 
             <div>
-              <label className={labelCls}>Contract Price (LKR)</label>
+              <label className={labelCls}>Contract Price (Rs)</label>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">LKR</span>
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">Rs</span>
                 <input
                   type="number"
                   min="0"
                   step="0.01"
                   value={form.contractPrice || ""}
                   onChange={(e) => update("contractPrice", e.target.value)}
-                  className={`${inputCls} pl-14`}
+                  className={`${inputCls} pl-10`}
                 />
               </div>
             </div>

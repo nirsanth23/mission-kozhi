@@ -7,6 +7,8 @@ import {
 import { Calendar, Clock, MapPin, ChevronRight, History, FastForward, CheckCircle2, AlertCircle, Users, Scissors } from "lucide-react";
 import { Link } from "react-router-dom";
 import NurseLayout from "../component/layout/NurseLayout";
+import NursePageHeader from "../components/common/NursePageHeader";
+import NurseEmptyState from "../components/common/NurseEmptyState";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseSchedule from "./HeadNurseSchedule";
 
@@ -17,10 +19,10 @@ const LiveClock = () => {
     return () => clearInterval(timer);
   }, []);
   return (
-    <div className="bg-white px-4 py-2 rounded-xl border border-gray-100 shadow-sm text-xs font-bold text-gray-600 flex items-center gap-2">
-      <Clock size={14} className="text-[#061E8A]" />
+    <div className="bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-sm text-xs font-bold text-slate-700 flex items-center gap-3">
+      <div className="p-1.5 bg-[#EAF6FF] rounded-md"><Clock size={14} className="text-[#061E8A]" /></div>
       <span>{time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
-      <span className="text-gray-300">|</span>
+      <span className="text-slate-300">|</span>
       <span className="text-[#061E8A]">{time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
     </div>
   );
@@ -99,40 +101,39 @@ function NurseScheduleInternal() {
     }
 
     return (
-    <div key={`${assignment.id || assignment.roomNumber}-${assignment.assignmentDate}`} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center justify-between group hover:shadow-md transition-all">
-      <div className="flex items-center gap-5">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-white ${
-          isOPD ? 'bg-purple-500' : 'bg-[#061E8A]'
+    <div key={`${assignment.id || assignment.roomNumber}-${assignment.assignmentDate}`} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between group hover:border-[#061E8A] hover:shadow-md transition-all gap-4">
+      <div className="flex items-start sm:items-center gap-5">
+        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-inner shrink-0 ${
+          isOPD ? 'bg-purple-600' : 'bg-[#061E8A]'
         }`}>
-          {isOPD ? <Calendar size={22} /> : (isOTNurse ? <Scissors size={22} /> : <MapPin size={22} />)}
+          {isOPD ? <Calendar size={24} /> : (isOTNurse ? <Scissors size={24} /> : <MapPin size={24} />)}
         </div>
         <div>
-          <div className="flex items-center gap-2">
-            <h3 className="font-bold text-gray-800 text-sm">
+          <div className="flex flex-wrap items-center gap-3 mb-1.5">
+            <h3 className="font-bold text-slate-900 text-base">
               {displayUnit} {assignment.roomNumber ? `— Room ${assignment.roomNumber}` : ''}
             </h3>
-            <span className={`px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
-              isOPD ? 'bg-purple-100 text-purple-700' : 'bg-[#E8EDFF] text-[#061E8A]'
+            <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider shadow-sm border ${
+              isOPD ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-[#EAF6FF] text-[#061E8A] border-blue-200'
             }`}>
               {assignment.assignmentCategory}
             </span>
           </div>
-          <div className="flex items-center gap-3 mt-1 text-xs font-medium text-gray-500">
-            <span className="flex items-center gap-1"><Clock size={12} /> {assignment.shiftLabel || 'Full Day'}</span>
-            <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
-            <span className="text-gray-400">{assignment.status || 'Active'}</span>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+            <span className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200"><Clock size={12} className="text-slate-400" /> {assignment.shiftLabel || 'Full Day'}</span>
+            <span className="text-emerald-600 flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200"><CheckCircle2 size={12} /> {assignment.status || 'Active'}</span>
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-4">
-        <div className="text-right hidden sm:block">
-          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+      <div className="flex items-center justify-between sm:justify-end gap-6 sm:w-auto w-full border-t sm:border-0 border-slate-100 pt-4 sm:pt-0">
+        <div className="text-left sm:text-right">
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
             {assignment.assignmentDate || assignment.startDate || 'No Date'}
           </p>
-          <p className="text-xs font-bold text-[#061E8A] mt-1">{assignment.workType || 'General Care'}</p>
+          <p className="text-sm font-black text-[#061E8A]">{assignment.workType || 'General Care'}</p>
         </div>
-        <div className="p-2 rounded-full bg-gray-50 text-gray-400 group-hover:bg-[#F0F3FF] group-hover:text-[#061E8A] transition-colors">
-          <ChevronRight size={18} />
+        <div className="p-2.5 rounded-xl bg-slate-50 text-slate-400 group-hover:bg-[#EAF6FF] group-hover:text-[#061E8A] border border-slate-200 group-hover:border-blue-200 transition-all shadow-sm">
+          <ChevronRight size={20} />
         </div>
       </div>
     </div>
@@ -147,25 +148,22 @@ function NurseScheduleInternal() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 font-sans">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Schedule & Staff Hub</h1>
-          <p className="text-sm text-gray-500 mt-1">View your past, current, and upcoming ward assignments.</p>
-        </div>
-
-
+      <div className="flex flex-col gap-6 max-w-7xl mx-auto">
+        <NursePageHeader 
+          title="Schedule & Staff Hub"
+          subtitle="View your past, current, and upcoming ward assignments."
+        />
 
         {/* Tabs */}
-        <div className="flex bg-white p-1.5 rounded-2xl shadow-sm border border-gray-100 w-fit">
+        <div className="flex bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 w-fit">
           {tabs.map(tab => (
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-bold transition-all ${
+              className={`flex items-center gap-2.5 px-6 py-3 rounded-xl text-xs font-bold transition-all uppercase tracking-wider ${
                 activeTab === tab.key
-                  ? "bg-[#061E8A] text-white shadow-lg"
-                  : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
+                  ? "bg-[#061E8A] text-white shadow-md"
+                  : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
               }`}
             >
               {tab.icon}
@@ -177,20 +175,20 @@ function NurseScheduleInternal() {
         {/* Content */}
         <div className="space-y-6">
           {loading ? (
-            <div className="py-20 flex flex-col items-center justify-center">
-              <div className="animate-spin h-8 w-8 border-4 border-[#061E8A] border-t-transparent rounded-full mb-3"></div>
-              <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">Syncing with Central Registry...</p>
+            <div className="py-24 flex flex-col items-center justify-center">
+              <div className="animate-spin h-8 w-8 border-4 border-[#061E8A] border-t-transparent rounded-full mb-4"></div>
+              <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Syncing with Central Registry...</p>
             </div>
           ) : (
             <>
               {activeTab === "today" && (
                 <div className="space-y-6">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200 shadow-sm">
                     <div>
-                      <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                        <CheckCircle2 className="text-[#061E8A]" size={20} /> Current Assignments
+                      <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wider mb-1">
+                        <CheckCircle2 className="text-emerald-600" size={18} /> Current Assignments
                       </h2>
-                      <p className="text-[10px] text-gray-400 font-bold ml-7 uppercase tracking-wider">Real-time status from Administrator</p>
+                      <p className="text-[10px] text-slate-500 font-bold sm:ml-7 uppercase tracking-wider">Real-time status from Administrator</p>
                     </div>
                     <LiveClock />
                   </div>
@@ -200,15 +198,12 @@ function NurseScheduleInternal() {
                       {schedule.outpatient.map(a => renderAssignmentCard(a))}
                     </div>
                   ) : (
-                    <div className="bg-white rounded-2xl p-16 text-center border-2 border-dashed border-gray-200">
-                      <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <AlertCircle size={32} className="text-gray-300" />
-                      </div>
-                      <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest">No Active Duty Assigned</h3>
-                      <p className="text-gray-400 mt-3 max-w-sm mx-auto text-xs leading-relaxed">
-                        There are no room or ward assignments found for your ID today.
-                        Please contact the Ward In-Charge if this is an error.
-                      </p>
+                    <div className="py-12">
+                      <NurseEmptyState 
+                        icon={AlertCircle} 
+                        title="No Active Duty Assigned" 
+                        description="There are no room or ward assignments found for your ID today. Please contact the Ward In-Charge if this is an error." 
+                      />
                     </div>
                   )}
                 </div>
@@ -216,19 +211,19 @@ function NurseScheduleInternal() {
 
               {activeTab === "past" && (
                 <div className="space-y-6">
-                  <div>
-                    <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                      <History className="text-gray-400" size={20} /> Professional Service Record
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wider mb-1">
+                      <History className="text-slate-500" size={18} /> Professional Service Record
                     </h2>
-                    <p className="text-[10px] text-gray-400 font-bold ml-7 uppercase tracking-wider">Historical log of completed ward deployments</p>
+                    <p className="text-[10px] text-slate-500 font-bold ml-7 uppercase tracking-wider">Historical log of completed ward deployments</p>
                   </div>
                   <div className="grid gap-4">
                     {[...pastSchedule.inpatient, ...pastSchedule.outpatient]
                       .sort((a, b) => b.assignmentDate?.localeCompare(a.assignmentDate) || 0)
                       .map(a => renderAssignmentCard(a))}
                     {[...pastSchedule.inpatient, ...pastSchedule.outpatient].length === 0 && (
-                      <div className="bg-white rounded-2xl p-12 text-center border border-gray-100 text-gray-400 font-bold uppercase tracking-widest text-xs">
-                        No previous records found in the registry.
+                      <div className="py-12">
+                         <NurseEmptyState icon={History} title="No Records" description="No previous records found in the registry." />
                       </div>
                     )}
                   </div>
@@ -237,19 +232,19 @@ function NurseScheduleInternal() {
 
               {activeTab === "future" && (
                 <div className="space-y-6">
-                  <div>
-                    <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                      <FastForward className="text-emerald-600" size={20} /> Upcoming Deployments
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wider mb-1">
+                      <FastForward className="text-blue-500" size={18} /> Upcoming Deployments
                     </h2>
-                    <p className="text-[10px] text-gray-400 font-bold ml-7 uppercase tracking-wider">Scheduled assignments for the coming days</p>
+                    <p className="text-[10px] text-slate-500 font-bold ml-7 uppercase tracking-wider">Scheduled assignments for the coming days</p>
                   </div>
                   <div className="grid gap-4">
                     {[...futureSchedule.inpatient, ...futureSchedule.outpatient]
                       .sort((a, b) => a.assignmentDate?.localeCompare(b.assignmentDate) || 0)
                       .map(a => renderAssignmentCard(a))}
                     {[...futureSchedule.inpatient, ...futureSchedule.outpatient].length === 0 && (
-                      <div className="bg-white rounded-2xl p-12 text-center border border-gray-100 text-gray-400 font-bold uppercase tracking-widest text-xs">
-                        No future deployments have been scheduled yet.
+                      <div className="py-12">
+                         <NurseEmptyState icon={FastForward} title="No Upcoming Duty" description="No future deployments have been scheduled yet." />
                       </div>
                     )}
                   </div>

@@ -1,7 +1,7 @@
 import React from "react";
 import { Bed as BedIcon, Trash2, RotateCcw } from "lucide-react";
 
-const RoomCard = ({ room, onDelete, onReactivate }) => {
+const RoomCard = ({ room, onDelete, onReactivate, parentStatus }) => {
   return (
     <div className="group relative bg-white border border-slate-200/80 rounded-xl p-4 shadow-xs hover:shadow-md hover:border-[#061E8A]/30 transition-all duration-200">
       <div className="flex items-start justify-between mb-3.5">
@@ -50,18 +50,19 @@ const RoomCard = ({ room, onDelete, onReactivate }) => {
         {room.status === 'Occupied' ? (
           <div className="p-2.5 bg-blue-50/40 rounded-lg border border-blue-100/60">
             <p className="text-xs font-bold text-[#061E8A]">
-              Patient: {room.patientName || 'Occupied - patient details unavailable'}
+              OCCUPIED
             </p>
-            {room.patientId && (
-              <p className="text-[10px] font-medium text-slate-500 mt-0.5">
-                ID: {room.patientId}
-              </p>
-            )}
+          </div>
+        ) : parentStatus === 'Inactive' ? (
+          <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100">
+             <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+               Parent Inactive
+             </p>
           </div>
         ) : (
           <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100">
             <p className="text-[11px] font-medium text-slate-400">
-              No active patient assigned
+              AVAILABLE FOR ALLOCATION
             </p>
           </div>
         )}

@@ -147,7 +147,7 @@ export default function OperationTheatre() {
   }
 
   return (
-    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] px-1 py-1 overflow-y-auto">
+    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] p-6 overflow-y-auto">
 
       {/* ── Header ── */}
       <header>
@@ -302,7 +302,7 @@ export default function OperationTheatre() {
                                 ...style,
                                 backgroundColor: getSurgeryColor(surgery.surgeryType),
                               }}
-                              title={`${surgery.procedureName} (${surgery.startTime} - ${surgery.endTime})`}
+                              title={`Procedure (${surgery.startTime} - ${surgery.endTime})`}
                               onClick={() => setSelectedSurgeryDetails(surgery)}
                             >
                               <div className="flex flex-col min-w-0">
@@ -310,7 +310,7 @@ export default function OperationTheatre() {
                                   {surgery.startTime.substring(0, 5)} - {surgery.endTime.substring(0, 5)}
                                 </span>
                                 <span className="text-[11px] font-bold text-white truncate leading-tight mt-0.5">
-                                  {surgery.procedureName}
+                                  Reserved Block
                                 </span>
                               </div>
                             </div>
@@ -467,22 +467,6 @@ export default function OperationTheatre() {
               {/* Specific logic for room status */}
               {(statusText.toLowerCase() === 'occupied' || statusText.toLowerCase() === 'critical') && (
                   <div className="space-y-2 mt-4">
-                    {room.procedureName && (
-                        <div className="flex items-center gap-2">
-                            <Stethoscope size={13} className="text-slate-400" />
-                            <span className="text-[12px] font-medium text-slate-700">{room.procedureName}</span>
-                        </div>
-                    )}
-                    <div className="flex items-center gap-2">
-                        <User size={13} className="text-slate-400" />
-                        <span className="text-[12px] font-medium text-slate-500">Patient: {room.patientName || 'Unknown'}</span>
-                    </div>
-                    {room.surgeonName && (
-                        <div className="flex items-center gap-2">
-                            <Activity size={13} className="text-slate-400" />
-                            <span className="text-[12px] font-medium text-slate-500">Surgeon: {room.surgeonName}</span>
-                        </div>
-                    )}
                     {room.bloodRequirement && (
                         <div className="flex items-center gap-2">
                             <Droplets size={13} className="text-red-500" />
@@ -531,14 +515,12 @@ export default function OperationTheatre() {
 
       <AdminConfirmModal
         open={!!selectedSurgeryDetails}
-        title={selectedSurgeryDetails?.procedureName || "Surgery Details"}
+        title="Surgery Details"
         message={
           selectedSurgeryDetails ? (
             <span className="block text-left space-y-1.5 text-xs text-slate-600">
               <span className="block"><strong>Time Slot:</strong> {selectedSurgeryDetails.startTime} – {selectedSurgeryDetails.endTime}</span>
               <span className="block"><strong>OT Room:</strong> {selectedSurgeryDetails.otRoom}</span>
-              <span className="block"><strong>Lead Surgeon:</strong> {selectedSurgeryDetails.surgeonName || 'Unassigned'}</span>
-              <span className="block"><strong>Classification:</strong> {selectedSurgeryDetails.surgeryType === 'emergency' ? '🚨 Emergency Procedure' : 'Scheduled Procedure'}</span>
             </span>
           ) : ""
         }

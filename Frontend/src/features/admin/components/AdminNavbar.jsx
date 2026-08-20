@@ -85,7 +85,7 @@ const ALL_ADMIN_PAGES = [
   { title: "Hospital Profile", category: "System Settings", path: "/admin/settings/hospital-profile", description: "Hospital branding, logo, contacts & general information", icon: Building2, keywords: "logo branding name address hospital profile clinic details" },
   { title: "Department Management", category: "System Settings", path: "/admin/settings/department-lab", description: "Configure clinical departments & service units", icon: Layers, keywords: "departments units wards divisions lab config" },
   { title: "Doctor Duty & Fees", category: "System Settings", path: "/admin/settings/doctordutyfee", description: "Consultation rates, emergency duty charges & doctor fees", icon: Coins, keywords: "doctor fees rates charges consultation tariff fee master" },
-  { title: "Duty Schedule Settings", category: "System Settings", path: "/admin/settings/dutyschedule", description: "Shift rosters, doctor & nurse scheduling config", icon: CalendarRange, keywords: "roster shifts duty calendar schedule shifts roster" },
+  { title: "Staff Duty Settings", category: "System Settings", path: "/admin/settings/dutyschedule", description: "Shift rosters, nurse & support staff scheduling config", icon: CalendarRange, keywords: "roster shifts staff duty calendar schedule shifts roster" },
   { title: "Service & Lab Pricing", category: "System Settings", path: "/admin/settings/servicelabpricing", description: "Diagnostic tests, procedural costs & fee master", icon: Coins, keywords: "pricing test cost lab fees tariff price master service charges" },
   { title: "Lab Test Management", category: "System Settings", path: "/admin/settings/lab-tests", description: "Configure test parameters, ranges & lab units", icon: FlaskConical, keywords: "tests pathology biochemistry parameters test ranges lab tests" },
   { title: "Security Settings", category: "System Settings", path: "/admin/settings/security", description: "Password policies, 2FA, session timeout & lockouts", icon: Lock, keywords: "password security lock lockout 2fa auth login attempts settings" }
@@ -453,7 +453,7 @@ const AdminNavbar = () => {
       .map((inv) => ({
         id: inv.id,
         title: `${inv.invoiceNumber || "Invoice"} - ${inv.patientName || "Patient"}`,
-        subtitle: `Billing • ₹${inv.totalAmount || 0} • Status: ${inv.status || "Pending"}`,
+        subtitle: `Billing • Rs ${inv.totalAmount || 0} • Status: ${inv.status || "Pending"}`,
         badge: inv.status || "Invoice",
         path: "/admin/billing"
       }));
@@ -470,7 +470,7 @@ const AdminNavbar = () => {
       .map((c) => ({
         id: c.id,
         title: `Claim #${c.claimNumber || c.id} (${c.provider || "Insurance"})`,
-        subtitle: `Patient: ${c.patientName || "N/A"} • Amount: ₹${c.claimedAmount || c.totalAmount || 0}`,
+        subtitle: `Patient: ${c.patientName || "N/A"} • Amount: Rs ${c.claimedAmount || c.totalAmount || 0}`,
         badge: c.status || "Claim",
         path: "/admin/insurance"
       }));
@@ -1183,8 +1183,11 @@ const AdminNavbar = () => {
                         setShowNotifDropdown(false);
                         const titleLower = (n.title || "").toLowerCase();
                         const msgLower = (n.message || "").toLowerCase();
-                        const isStockRequest = n.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
-                        if (isStockRequest) {
+                        const isBloodRequest = n.type === "BLOOD_REQUEST" || titleLower.includes("blood") || msgLower.includes("blood");
+                        const isStockRequest = n.type === "STOCK_REQUEST" || titleLower.includes("stock") || msgLower.includes("stock") || (!isBloodRequest && (titleLower.includes("request") || msgLower.includes("request")));
+                        if (isBloodRequest) {
+                          navigate("/admin/blood-bank");
+                        } else if (isStockRequest) {
                           navigate("/admin/inventory-control/pending-requests");
                         } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
                           navigate("/admin/inventory-control/reports-analytics");
@@ -1192,7 +1195,13 @@ const AdminNavbar = () => {
                       }}
                     >
                       <div className="mt-1">
-                        {n.type === "FIRST_LOGIN" ? <CheckCircle className="text-green-500" size={15} /> : <Info className="text-[#061E8A]" size={15} />}
+                        {n.type === "FIRST_LOGIN" ? (
+                          <CheckCircle className="text-green-500" size={15} />
+                        ) : n.type === "BLOOD_REQUEST" || (n.title || "").toLowerCase().includes("blood") ? (
+                          <Droplet className="text-red-500" size={15} />
+                        ) : (
+                          <Info className="text-[#061E8A]" size={15} />
+                        )}
                       </div>
                       <div className="flex-1">
                         <p className={`text-xs leading-tight ${!n.read ? "font-bold text-gray-900" : "text-gray-600"}`}>{n.title}</p>

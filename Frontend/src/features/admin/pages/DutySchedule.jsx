@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { validateDutyOverlap } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
+import { Pagination } from "../../../utils/pagination.jsx";
 
 import {
   Check,
@@ -16,6 +18,7 @@ import {
   Send,
   AlertTriangle,
   Clock,
+  Search,
 } from "lucide-react";
 import customSwal from "../../../utils/customSwal.js";
 
@@ -40,18 +43,18 @@ const getAuthHeader = () => {
 
 
 const getInitialSelectedStaff = () => {
-  if (typeof window === "undefined") return "";
-
-  return window.localStorage.getItem(SELECTED_STAFF_STORAGE_KEY) || "";
+  if (typeof window === "undefined") return "Nurses";
+  return window.localStorage.getItem(SELECTED_STAFF_STORAGE_KEY) || "Nurses";
 };
 
 const getInitialMainCategory = () => {
   if (typeof window === "undefined") return "HEAD_NURSE";
   const stored = window.localStorage.getItem(MAIN_CATEGORY_STORAGE_KEY);
+  if (!stored) return "HEAD_NURSE";
   if (stored === "Head Nurse") return "HEAD_NURSE";
   if (stored === "Inpatient (IPD)") return "STAFF_NURSE";
-  if (stored === "Outpatient (OPD)" || stored === "OUTPATIENT_NURSE") return "CONSULTATION_NURSE";
-  return stored || "HEAD_NURSE";
+  if (stored === "Outpatient (OPD)") return "CONSULTATION_NURSE";
+  return stored;
 };
 
 const getInitialOpdType = () => {
@@ -217,6 +220,7 @@ export default function DutySchedule() {
   const [isDirectoryLoading, setIsDirectoryLoading] = useState(true);
   const [openDropdown, setOpenDropdown] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [monthOffset, setMonthOffset] = useState(0);
   const [sections, setSections] = useState([]);
   const [isScheduleLoading, setIsScheduleLoading] = useState(true);
   const [editingSectionIndex, setEditingSectionIndex] = useState(null);
@@ -256,6 +260,15 @@ export default function DutySchedule() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [removeStaffTarget, setRemoveStaffTarget] = useState(null);
   const [conflictModalData, setConflictModalData] = useState(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
+  const [wardSearchQuery, setWardSearchQuery] = useState("");
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setWardSearchQuery("");
+  }, [selectedStaff, mainCategory, opdType, weekOffset, monthOffset]);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -304,7 +317,14 @@ export default function DutySchedule() {
     return getFilteredStaffForSection(assignMultipleModal.sectionIndex);
   }, [assignMultipleModal, staffByType, selectedStaff, sections, mainCategory]);
 
-  const weekStartKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
+  const weekStartKey = useMemo(() => {
+    if (isHeadNurse) {
+      const now = new Date();
+      const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      return toDateKey(targetMonthDate);
+    }
+    return getWeekStartKey(weekOffset);
+  }, [weekOffset, monthOffset, isHeadNurse]);
   const availableStaffTypes = useMemo(() => ["Nurses"], []);
   const skipNextAutoSaveRef = useRef(true);
 
@@ -381,9 +401,7 @@ export default function DutySchedule() {
                 <button 
                   type="button"
                   onClick={() => {
-                    const currentDays = getWeekDays(weekOffset);
-                    const slotDate = currentDays[dayIndex]?.fullDate;
-                    if (isPastSlot(slotDate)) {
+                    if (isPastDutySlot(dayIndex)) {
                       showPastWarning();
                       return;
                     }
@@ -394,7 +412,6 @@ export default function DutySchedule() {
                     } else {
                       setSelectedShiftForAssign("");
                     }
-                    // Pre-calculate filtered staff to set initial selection
                     const filtered = getFilteredStaffForSection(sectionIndex);
                     if (filtered.length > 0) {
                       const firstId = typeof filtered[0] === "object" ? filtered[0].id : filtered[0];
@@ -925,39 +942,66 @@ export default function DutySchedule() {
     };
   }, [selectedStaff, weekStartKey, mainCategory, opdType]);
 
-  const days = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
-  const visibleDays = useMemo(() => days, [days]);
-
-  const columnsToRender = useMemo(() => {
-    if (isHeadNurse && visibleDays.length > 0) {
-      const baseDate = visibleDays[0].fullDate;
-      const year = baseDate.getFullYear();
-      const month = baseDate.getMonth();
-      
+  const days = useMemo(() => {
+    if (isHeadNurse) {
+      const now = new Date();
+      const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      const year = targetMonthDate.getFullYear();
+      const month = targetMonthDate.getMonth();
       const day1 = new Date(year, month, 1);
       const day15 = new Date(year, month, 15);
       const day16 = new Date(year, month, 16);
       const dayLast = new Date(year, month + 1, 0);
 
       const getDayName = (d) => d.toLocaleString("en-US", { weekday: "short" });
-      
+
       return [
         { 
           day: `${getDayName(day1)} 1`, 
           date: `- ${getDayName(day15)} 15`, 
-          fullDate: visibleDays[0]?.fullDate, 
+          fullDate: day1, 
           logicalIndex: 0 
         },
         { 
           day: `${getDayName(day16)} 16`, 
           date: `- ${getDayName(dayLast)} ${dayLast.getDate()}`, 
-          fullDate: visibleDays[1]?.fullDate, 
+          fullDate: day16, 
           logicalIndex: 1 
         }
       ];
     }
+    return getWeekDays(weekOffset);
+  }, [weekOffset, monthOffset, isHeadNurse]);
+
+  const visibleDays = useMemo(() => days, [days]);
+
+  const columnsToRender = useMemo(() => {
     return visibleDays;
-  }, [visibleDays, isHeadNurse]);
+  }, [visibleDays]);
+
+  const isPastDutySlot = (dayIndex, shiftTime = null) => {
+    if (isHeadNurse) {
+      const now = new Date();
+      const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      const year = targetMonthDate.getFullYear();
+      const month = targetMonthDate.getMonth();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      if (dayIndex === 0) {
+        // Slot 1: 1st - 15th. Assigning is permitted up to and including the 15th.
+        const slotEnd = new Date(year, month, 15);
+        return today > slotEnd;
+      } else {
+        // Slot 2: 16th - End of month (e.g. 31st). Assigning is permitted up to and including the last day of the month.
+        const slotEnd = new Date(year, month + 1, 0);
+        return today > slotEnd;
+      }
+    }
+
+    const currentDays = getWeekDays(weekOffset);
+    const slotDate = currentDays[dayIndex]?.fullDate;
+    return isPastSlot(slotDate, shiftTime);
+  };
 
   useEffect(() => {
     if (!isNurseDoctorOPD || !selectedDoctor.name || !selectedDoctor.specialization) {
@@ -1022,25 +1066,35 @@ export default function DutySchedule() {
 
 
   const weekRangeLabel = useMemo(() => {
-    const start = visibleDays[0]?.fullDate;
-    const end = visibleDays[visibleDays.length - 1]?.fullDate;
-    if (!start || !end) return "";
-
     if (isHeadNurse) {
-      // Use Thursday's month (index 3 in Mon-Sun array) — ISO standard for week ownership.
-      // Week Jun 29 - Jul 5: Thursday = Jul 2 → shows "Jul 1 - Jul 31" (July ✓)
-      const thursday = visibleDays[3]?.fullDate || start;
-      const monthStart = new Date(thursday.getFullYear(), thursday.getMonth(), 1);
-      const monthEnd = new Date(thursday.getFullYear(), thursday.getMonth() + 1, 0);
+      const now = new Date();
+      const targetMonthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      const year = targetMonthDate.getFullYear();
+      const month = targetMonthDate.getMonth();
+      const monthStart = new Date(year, month, 1);
+      const monthEnd = new Date(year, month + 1, 0);
       const startMonth = monthStart.toLocaleString("en-US", { month: "short" });
       const endMonth = monthEnd.toLocaleString("en-US", { month: "short" });
       return `${startMonth} 1 - ${endMonth} ${monthEnd.getDate()}, ${monthEnd.getFullYear()}`;
     }
 
+    const start = visibleDays[0]?.fullDate;
+    const end = visibleDays[visibleDays.length - 1]?.fullDate;
+    if (!start || !end) return "";
+
     const startMonth = start.toLocaleString("en-US", { month: "short" });
     const endMonth = end.toLocaleString("en-US", { month: "short" });
+
+    if (start.getFullYear() !== end.getFullYear()) {
+      return `${startMonth} ${start.getDate()}, ${start.getFullYear()} - ${endMonth} ${end.getDate()}, ${end.getFullYear()}`;
+    }
+
+    if (startMonth === endMonth) {
+      return `${startMonth} ${start.getDate()} - ${end.getDate()}, ${end.getFullYear()}`;
+    }
+
     return `${startMonth} ${start.getDate()} - ${endMonth} ${end.getDate()}, ${end.getFullYear()}`;
-  }, [visibleDays, selectedStaff, mainCategory]);
+  }, [visibleDays, isHeadNurse, monthOffset]);
 
   const sectionEntityLabelByStaff = {
     "Doctors": "Ward",
@@ -1097,10 +1151,8 @@ export default function DutySchedule() {
   };
 
   const handleOpenAddModal = (sectionIndex, dayIndex, targetShift = "", shiftIndex = -1) => {
-    const currentDays = getWeekDays(weekOffset);
-    const slotDate = currentDays[dayIndex]?.fullDate;
     const shiftTime = shiftIndex >= 0 ? sections[sectionIndex]?.shifts[shiftIndex]?.time : "";
-    if (isPastSlot(slotDate, shiftTime)) {
+    if (isPastDutySlot(dayIndex, shiftTime)) {
       showPastWarning();
       return;
     }
@@ -1242,7 +1294,8 @@ export default function DutySchedule() {
       mainCategory === "CONSULTATION_NURSE" || mainCategory === "Doctor Consultation" ||
       mainCategory === "OT_NURSE" ||
       mainCategory === "ICU_NURSE" ||
-      mainCategory === "DRESSING_NURSE"
+      mainCategory === "DRESSING_NURSE" ||
+      mainCategory === "HEAD_NURSE" || mainCategory === "Head Nurse"
     );
 
     if (!isNurseCategorySubjectToRule || !targetStaffId) return false;
@@ -1252,6 +1305,9 @@ export default function DutySchedule() {
     let conflictingShiftLabel = "";
 
     sections.forEach((sec, secIdx) => {
+      // Skip deactivated sections from causing conflicts
+      if (sec.isDeactivated || sec.status === "Inactive") return;
+
       (sec.shifts || []).forEach((sh) => {
         // Skip exact same section and shift being assigned if specific shift
         if (secIdx === sectionIndex && (shiftToAssign === "ALL" || sh.label === shiftToAssign)) {
@@ -1273,7 +1329,7 @@ export default function DutySchedule() {
             }
           } else {
             conflictFound = true;
-            conflictingSectionTitle = sec.title || `Section ${secIdx + 1}`;
+            conflictingSectionTitle = isHeadNurse ? (sec.title || "Head Nurse Duty") : (sec.title || `Section ${secIdx + 1}`);
             conflictingShiftLabel = sh.label || "Shift";
           }
         }
@@ -1285,6 +1341,9 @@ export default function DutySchedule() {
       const oppositeCategoryLabel = isConsultationNurse ? "Outpatient Nurse" : "Doctor Consultation";
 
       (oppositeCategorySections || []).forEach((sec, secIdx) => {
+        // Skip deactivated sections from causing cross-category conflicts
+        if (sec.isDeactivated || sec.status === "Inactive") return;
+
         (sec.shifts || []).forEach((sh) => {
           const staffOnDay = (sh.staffByDay || [])[dayIndex] || [];
           const isAssigned = staffOnDay.some(s => isSameNurse(s, targetStaffId));
@@ -1601,10 +1660,8 @@ export default function DutySchedule() {
   };
 
   const handleRemoveStaff = (sectionIndex, shiftIndex, dayIndex, staffIndex) => {
-    const currentDays = getWeekDays(weekOffset);
-    const slotDate = currentDays[dayIndex]?.fullDate;
     const shiftTime = sections[sectionIndex]?.shifts[shiftIndex]?.time;
-    if (isPastSlot(slotDate, shiftTime)) {
+    if (isPastDutySlot(dayIndex, shiftTime)) {
       showPastWarning();
       return;
     }
@@ -1626,6 +1683,7 @@ export default function DutySchedule() {
           (_, idx) => idx !== staffIndex
         );
       }
+      updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex] = [...updated[sectionIndex].shifts[shiftIndex].staffByDay[dayIndex]];
       return updated;
     });
     customSwal.success(`${staffDisplay} removed from shift.`);
@@ -1639,6 +1697,7 @@ export default function DutySchedule() {
       }
       const { sectionIndex, dayIndex } = assignMultipleModal;
       const tidiedStaffId = staffId.trim().toUpperCase();
+
       const shiftTime = sections[sectionIndex]?.shifts?.find(s => s.label === selectedShiftForAssign)?.time || "";
       
       const isBlocked = await checkNurseDutyConflict(sectionIndex, dayIndex, tidiedStaffId, selectedShiftForAssign, shiftTime);
@@ -1698,8 +1757,14 @@ export default function DutySchedule() {
     const handleCategoryChange = (cat) => {
       if (cat !== mainCategory) {
         setMainCategory(cat);
+        try {
+          window.localStorage.setItem(MAIN_CATEGORY_STORAGE_KEY, cat);
+        } catch (e) {}
         if (cat === "CONSULTATION_NURSE") {
           setOpdType("Doctor Consultation");
+          try {
+            window.localStorage.setItem(OPD_TYPE_STORAGE_KEY, "Doctor Consultation");
+          } catch (e) {}
         }
         setSections([]);
         setSelectedDoctor({ name: "", specialization: "" });
@@ -1712,6 +1777,10 @@ export default function DutySchedule() {
       if ("Outpatient (OPD)" !== mainCategory || type !== opdType) {
         setMainCategory("Outpatient (OPD)");
         setOpdType(type);
+        try {
+          window.localStorage.setItem(MAIN_CATEGORY_STORAGE_KEY, "Outpatient (OPD)");
+          window.localStorage.setItem(OPD_TYPE_STORAGE_KEY, type);
+        } catch (e) {}
         setSections([]);
         setSelectedDoctor({ name: "", specialization: "" });
         setEditingSectionIndex(null);
@@ -1721,19 +1790,20 @@ export default function DutySchedule() {
     };
 
     return (
-    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
+    <div className="w-full min-h-full font-sans p-6 space-y-6">
       
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
+        <Breadcrumbs
+          items={[
+            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Staff Duty Rosters" }
+          ]}
+        />
         <div className="flex items-start justify-between">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-              <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-              <ChevronRight size={14} className="text-[#CBD5E1]" />
-              <span className="text-[#061E8A]">DUTY SCHEDULE</span>
-            </div>
             <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
-              Duty Schedule
+              Staff Duty
             </h1>
             <p className="text-[14px] text-[#64748B] font-medium">
               Manage and assign weekly duty schedules for support staff.
@@ -1762,29 +1832,79 @@ export default function DutySchedule() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setWeekOffset((prev) => prev - 1)}
-                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
-                  aria-label="Previous week"
+                  onClick={() => {
+                    if (isHeadNurse) {
+                      setMonthOffset((prev) => prev - 1);
+                    } else {
+                      setWeekOffset((prev) => prev - 1);
+                    }
+                  }}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors cursor-pointer text-slate-600 shadow-sm"
+                  aria-label={isHeadNurse ? "Previous month" : "Previous week"}
                 >
                   <ChevronLeft size={16} />
                 </button>
-                <div className="text-sm font-semibold text-slate-500 min-w-[180px] text-center">{weekRangeLabel}</div>
+                <span className="text-xs font-semibold text-slate-700 min-w-[140px] text-center">
+                  {weekRangeLabel}
+                </span>
                 <button
                   type="button"
-                  onClick={() => setWeekOffset((prev) => prev + 1)}
-                  className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 cursor-pointer"
-                  aria-label="Next week"
+                  onClick={() => {
+                    if (isHeadNurse) {
+                      setMonthOffset((prev) => prev + 1);
+                    } else {
+                      setWeekOffset((prev) => prev + 1);
+                    }
+                  }}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer text-slate-600 shadow-sm"
+                  aria-label={isHeadNurse ? "Next month" : "Next week"}
                 >
                   <ChevronRight size={16} />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isHeadNurse) {
+                      setMonthOffset(0);
+                    } else {
+                      setWeekOffset(0);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shadow-sm ml-2"
+                >
+                  Today
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setWeekOffset(0)}
-                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Today
-              </button>
+
+              {/* Search Bar for Staff Nurse Wards */}
+              {selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)") && (
+                <div className="relative w-64">
+                  <input
+                    type="text"
+                    value={wardSearchQuery}
+                    onChange={(e) => {
+                      setWardSearchQuery(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Search ward..."
+                    className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#061E8A] focus:border-[#061E8A] text-slate-700 placeholder-slate-400 shadow-sm"
+                  />
+                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  {wardSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWardSearchQuery("");
+                        setCurrentPage(1);
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                      title="Clear search"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Actions Group: Add Ward, Category, Support Staff */}
@@ -1992,56 +2112,114 @@ export default function DutySchedule() {
               </div>
             ) : (
               <div className="flex flex-col gap-6">
-                {sections.map((section, sectionIndex) => (
-                  <article key={section.title} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0">
-                    <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
-                      <div className="flex items-center gap-3">
-                        <h3 className="text-[17px] font-semibold text-slate-800">
-                          {isHeadNurse && visibleDays.length > 0
-                            ? `Schedule for the month : ${visibleDays[0].fullDate.toLocaleString("en-US", { month: "long" })}`
-                            : (dynamicSectionEntityLabel === "Section" 
-                              ? section.title.replace(/\s*\(Section\s*\d+\)$/i, "") 
-                              : section.title.replace(/\s*\}\}$/, ""))}
-                        </h3>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-                          {`${getScheduledStaffCount(section)} Staff Assigned`}
-                        </span>
-                      </div>
-                      <div className="flex gap-2">
-                        {selectedStaff === "Nurses" && (
-                          <button
-                            type="button"
-                            onClick={() => handleNotifyUnitWeek(section.title)}
-                            className="p-1.5 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer text-blue-500"
-                            aria-label={`Send Notifications for ${section.title}`}
-                            title="Send weekly schedule notification"
-                          >
-                            <Send size={18} />
-                          </button>
-                        )}
+                {(() => {
+                  const isStaffNurse = selectedStaff === "Nurses" && (mainCategory === "STAFF_NURSE" || mainCategory === "Inpatient (IPD)");
+                  const filteredList = (isStaffNurse && wardSearchQuery.trim())
+                    ? sections.filter(sec => (sec.title || "").toLowerCase().includes(wardSearchQuery.trim().toLowerCase()))
+                    : sections;
+
+                  if (filteredList.length === 0 && wardSearchQuery.trim()) {
+                    return (
+                      <div className="mx-6 h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm gap-2">
+                        <p className="text-slate-500 font-medium">No wards found matching "{wardSearchQuery}"</p>
                         <button
                           type="button"
-                          onClick={() => handleToggleEdit(sectionIndex)}
-                          className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
-                          style={{ color: editingSectionIndex === sectionIndex ? '#22c55e' : '#E4A812' }}
-                          aria-label={editingSectionIndex === sectionIndex ? "Save Schedule" : `Edit ${section.title}`}
+                          onClick={() => setWardSearchQuery("")}
+                          className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer"
                         >
-                          {editingSectionIndex === sectionIndex ? (
-                            <Check size={20} strokeWidth={2.5} />
-                          ) : (
-                            <Pencil size={18} />
-                          )}
+                          Clear Search
                         </button>
+                      </div>
+                    );
+                  }
 
-                      </div>
-                    </header>
-                    <div className="overflow-x-auto">
-                      <div className="min-w-[920px]">
-                        {renderScheduleContent(section, sectionIndex)}
-                      </div>
-                    </div>
-                  </article>
-                ))}
+                  const totalItems = filteredList.length;
+                  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+                  const paginatedSections = (!isHeadNurse && itemsPerPage !== -1 && itemsPerPage < totalItems)
+                    ? filteredList.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                    : filteredList;
+
+                  return (
+                    <>
+                      {paginatedSections.map((section) => {
+                        const sectionIndex = sections.findIndex(s => s.title === section.title);
+                        const isDeactivated = section.isDeactivated || section.status === "Inactive";
+                        return (
+                          <article key={section.title} className={`rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0 ${isDeactivated ? 'bg-slate-50/50' : ''}`}>
+                            <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
+                              <div className="flex items-center gap-3">
+                                <h3 className={`text-[17px] font-semibold ${isDeactivated ? 'text-slate-500' : 'text-slate-800'}`}>
+                                  {isHeadNurse && visibleDays.length > 0
+                                    ? `Schedule for the month : ${visibleDays[0].fullDate.toLocaleString("en-US", { month: "long" })}`
+                                    : (dynamicSectionEntityLabel === "Section" 
+                                      ? section.title.replace(/\s*\(Section\s*\d+\)$/i, "") 
+                                      : section.title.replace(/\s*\}\}$/, ""))}
+                                </h3>
+                                {isDeactivated && (
+                                  <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                                    Deactivated
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex gap-2">
+                                {!isDeactivated && selectedStaff === "Nurses" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleNotifyUnitWeek(section.title)}
+                                    className="p-1.5 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer text-blue-500"
+                                    aria-label={`Send Notifications for ${section.title}`}
+                                    title="Send weekly schedule notification"
+                                  >
+                                    <Send size={18} />
+                                  </button>
+                                )}
+                                {!isDeactivated && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleEdit(sectionIndex)}
+                                    className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+                                    style={{ color: editingSectionIndex === sectionIndex ? '#22c55e' : '#E4A812' }}
+                                    aria-label={editingSectionIndex === sectionIndex ? "Save Schedule" : `Edit ${section.title}`}
+                                  >
+                                    {editingSectionIndex === sectionIndex ? (
+                                      <Check size={20} strokeWidth={2.5} />
+                                    ) : (
+                                      <Pencil size={18} />
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            </header>
+                            <div className="overflow-x-auto">
+                              <div className={`min-w-[920px] ${isDeactivated ? 'opacity-60 pointer-events-none select-none filter blur-[0.3px]' : ''}`}>
+                                {renderScheduleContent(section, sectionIndex)}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+
+                      {/* Pagination Controls */}
+                      {!isHeadNurse && totalItems > 0 && (
+                        <Pagination
+                          currentPage={currentPage}
+                          totalPages={totalPages}
+                          totalItems={totalItems}
+                          itemsPerPage={itemsPerPage}
+                          onPageChange={setCurrentPage}
+                          onItemsPerPageChange={(newSize) => {
+                            const size = newSize === "All" || Number(newSize) === -1 ? totalItems : Number(newSize);
+                            setItemsPerPage(size);
+                            setCurrentPage(1);
+                          }}
+                          pageSizeOptions={[5, 10, 20, 50]}
+                          itemName={mainCategory === "STAFF_NURSE" ? "Wards" : mainCategory === "ICU_NURSE" ? "Units" : "Rooms"}
+                          className="bg-white rounded-2xl border border-slate-200 shadow-sm"
+                        />
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -2080,7 +2258,7 @@ export default function DutySchedule() {
                       const currentAssigned = (sectionIndex !== undefined && shiftIndex !== undefined && shiftIndex !== -1 && sections[sectionIndex]?.shifts?.[shiftIndex]?.staffByDay?.[dayIndex]) || [];
                       
                       return availableStaff
-                        .filter(staff => {
+                        .filter((staff) => {
                           const sId = typeof staff === "object" ? staff.id : staff;
                           return !currentAssigned.some(assigned => isSameNurse(assigned, sId));
                         })

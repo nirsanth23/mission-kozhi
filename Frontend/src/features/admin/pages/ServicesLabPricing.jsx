@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FlaskConical, Bed, ScanLine, Stethoscope, ArrowRight, Pencil, Trash2, Plus, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import customSwal from '../../../utils/customSwal.js';
+import Breadcrumbs from "../components/Breadcrumbs";
 
 /* ── small helpers ── */
 const STATUS_ACTIVE   = "#2EB67D";
@@ -91,33 +92,41 @@ function generateTestCode(name, pricingData) {
 }
 
 function mapApiSectionToUi(section) {
+  const isLabSection = section.category === "LAB" || (!section.category && section.sectionKey !== "nursing-services" && section.sectionKey !== "nursing_services");
   return {
     sectionKey: section.sectionKey || toSectionKey(section.title),
     title: section.title,
     category: section.category,
     icon: getSectionIcon(section.title),
-    items: (section.items || []).map((item) => {
-      let parsedParams = [];
-      if (item.parameterSchema) {
-        try {
-          parsedParams = JSON.parse(item.parameterSchema);
-        } catch (e) {
-          parsedParams = [];
+    items: (section.items || [])
+      .filter((item) => {
+        if (isLabSection && item.status && item.status.toLowerCase() !== "active") {
+          return false;
         }
-      }
-      return {
-        id: item.id,
-        name: item.name,
-        testCode: item.testCode,
-        charge: formatCharge(item.charge),
-        status: item.status || "Active",
-        displayOrder: item.displayOrder,
-        sampleType: item.sampleType || "BLOOD",
-        resultType: item.resultType || "NUMERIC",
-        parameterSchema: item.parameterSchema || "",
-        parameters: parsedParams,
-      };
-    }),
+        return true;
+      })
+      .map((item) => {
+        let parsedParams = [];
+        if (item.parameterSchema) {
+          try {
+            parsedParams = JSON.parse(item.parameterSchema);
+          } catch (e) {
+            parsedParams = [];
+          }
+        }
+        return {
+          id: item.id,
+          name: item.name,
+          testCode: item.testCode,
+          charge: formatCharge(item.charge),
+          status: item.status || "Active",
+          displayOrder: item.displayOrder,
+          sampleType: item.sampleType || "BLOOD",
+          resultType: item.resultType || "NUMERIC",
+          parameterSchema: item.parameterSchema || "",
+          parameters: parsedParams,
+        };
+      }),
   };
 }
 
@@ -290,7 +299,7 @@ function PricingCard({ title, items, activeTab, onArrowClick, onEditHeading, onD
         <div className="space-y-3.5">
           <div className="grid grid-cols-[1fr_auto] text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">
             <span>{activeTab === "lab" ? "Test" : "Type"}</span>
-            <span className="text-right">Charge (LKR)</span>
+            <span className="text-right">Charge (Rs)</span>
           </div>
           
           {previewItems.length > 0 ? (
@@ -488,14 +497,12 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
         {/* table */}
         <div className="overflow-y-auto flex-1 px-7 pb-2">
           {/* column headings */}
-          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
-            <span>Test Name</span>
+          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.8fr_1fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
+            <span>{activeTab === "lab" ? "Test Name" : "Service Name"}</span>
             {activeTab === "lab" && (
-              <>
-                <span>Code</span>
-              </>
+              <span>Code</span>
             )}
-            <span>Price (LKR)</span>
+            <span>Price (Rs)</span>
             <span className="text-center">Status</span>
             <span className="text-center pr-2">Action</span>
           </div>
@@ -507,18 +514,18 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
           {items.map((item, idx) => (
             <div
               key={`detail-${idx}`}
-              className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
+              className={`grid ${activeTab === "lab" ? "grid-cols-[1.8fr_1fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
             >
               <span className="text-[14px] text-[#2B3442] truncate font-semibold" title={item.name}>{item.name}</span>
               {activeTab === "lab" && (
-                <>
-                  <span className="text-[13px] text-gray-600 font-mono font-bold">{item.testCode || "-"}</span>
-                </>
+                <span className="text-[13px] text-gray-600 font-mono font-bold">{item.testCode || "-"}</span>
               )}
               <span className="text-[14px] text-[#2B3442] tabular-nums">{item.charge}</span>
-              <div className="flex justify-center">
-                <StatusBadge status={item.status} />
-              </div>
+              {activeTab !== "lab" && (
+                <div className="flex justify-center">
+                  <StatusBadge status={item.status} />
+                </div>
+              )}
               <div className="flex items-center gap-3 justify-center pr-2">
                 <button
                   type="button"
@@ -598,7 +605,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             )}
 
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (LKR)</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (Rs)</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -675,7 +682,7 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
             )}
 
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (LKR)</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Price (Rs)</label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -996,14 +1003,15 @@ export default function ServiceLabPricing() {
   };
 
   return (
-    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
+    <div className="w-full min-h-full font-sans p-6 space-y-6">
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-          <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#061E8A]">SERVICE &amp; LAB PRICING</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Hospital Tariff & Lab Pricing" }
+          ]}
+        />
         
         <div className="flex items-end justify-between mb-8">
           <div>

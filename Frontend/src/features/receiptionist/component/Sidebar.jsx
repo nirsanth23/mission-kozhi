@@ -67,9 +67,9 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Inter',sans-serif]">
-      <nav className="flex-1">
-        <div className="px-[26px] mb-4">
+    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
+      <nav className="flex-1 px-4">
+        <div className="px-3 mb-4">
           <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-white/60">MAIN MENU</span>
         </div>
 
@@ -78,16 +78,16 @@ const Sidebar = () => {
             const Icon = item.icon;
             const forceDashboardActive = item.path === "/receptionist" && isDashboardActive;
             return (
-              <li key={`${item.label}-${item.path}`} className="w-full pl-4">
+              <li key={`${item.label}-${item.path}`} className="w-full">
                 <NavLink
                   to={item.path}
                   end={item.path === "/receptionist"}
-                    className={({ isActive }) => {
-                      const active = forceDashboardActive || isActive;
-                      return active
-                        ? `flex items-center gap-3.5 px-4 h-[44px] w-full bg-white text-[#061E8A] rounded-l-[8px] cursor-pointer font-semibold`
-                        : `flex items-center gap-3.5 px-4 h-[44px] w-[224px] text-white hover:bg-white/10 rounded-[8px] cursor-pointer font-semibold`;
-                    }}
+                  className={({ isActive }) => {
+                    const active = forceDashboardActive || isActive;
+                    return active
+                      ? `flex items-center gap-3.5 px-4 h-[44px] w-full bg-white text-[#061E8A] rounded-[8px] cursor-pointer font-semibold shadow-sm transition-all`
+                      : `flex items-center gap-3.5 px-4 h-[44px] w-full text-white hover:bg-white/10 rounded-[8px] cursor-pointer font-semibold transition-all`;
+                  }}
                 >
                   {({ isActive }) => {
                     const active = forceDashboardActive || isActive;
