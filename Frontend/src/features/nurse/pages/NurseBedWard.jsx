@@ -4,7 +4,7 @@ import {
   BedDouble, CheckCircle2, LogOut, AlertTriangle,
   ZoomIn, ZoomOut, UserPlus, ArrowRightLeft, Wrench,
   Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
-  HeartPulse, Stethoscope, FileText, User, Activity
+  HeartPulse, Stethoscope, FileText, User, Activity, Users
 } from "lucide-react";
 import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients, assignPatientBed } from "../../../services/nurseService";
 import toast from "react-hot-toast";
