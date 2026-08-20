@@ -454,7 +454,7 @@ function NurseBedWardInternal() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left: Interactive Ward Layout */}
             <div className="lg:col-span-8">
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 overflow-hidden">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 <div className="flex justify-between items-center mb-1">
                   <h2 className="text-lg font-bold text-slate-900">Ward Beds</h2>
                 </div>
@@ -478,7 +478,7 @@ function NurseBedWardInternal() {
                     filteredBedData.map(bed => (
                       <div
                         key={bed.id}
-                        className={`relative rounded-xl border bg-slate-50 p-4 border-l-4 ${getBorderColor(bed.status)} hover:shadow-md transition-shadow min-h-[100px] flex flex-col`}
+                        className={`relative rounded-xl border bg-slate-50 p-4 border-l-4 ${getBorderColor(bed.status)} hover:shadow-md transition-shadow min-h-[100px] flex flex-col ${showContextMenu === bed.bedCode ? 'z-[100]' : 'z-10'}`}
                       >
                         <div className="flex justify-between items-start">
                           <span className={`text-sm font-bold ${getTextColor(bed.status)}`}>{bed.bedCode}</span>
