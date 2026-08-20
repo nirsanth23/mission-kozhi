@@ -20,6 +20,17 @@ const getFlag = (val, low, high) => {
   return 'NORMAL';
 };
 
+// Fixes malformed unicode escapes that may appear from legacy DB data
+// e.g. "x10u00b3/uL" → "x10³/µL",  "x10u2076/uL" → "x10⁶/µL"
+const formatUnit = (unit) => {
+  if (!unit) return '';
+  return unit
+    .replace(/u00b3/g, '³')
+    .replace(/u2076/g, '⁶')
+    .replace(/u00b5/g, 'µ')
+    .replace(/\/uL\b/g, '/µL');
+};
+
 const getFlagChip = (flag) => {
   if (!flag) return null;
   if (flag === 'HIGH') return (
@@ -467,7 +478,7 @@ function UploadReport() {
               className={`w-full px-3 py-2 border rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 transition-all ${errors.numericValue ? 'border-red-300' : getInputBorderClass(flag)}`}
             />
           </div>
-          <div className="text-sm text-gray-500 font-medium">{p.unit.replace('u00b3', '³')}</div>
+          <div className="text-sm text-gray-500 font-medium">{formatUnit(p.unit)}</div>
           <div className="text-sm text-gray-500">{p.refLow} – {p.refHigh}</div>
           <div>{numericValue ? getFlagChip(flag) : <span className="text-gray-300 text-xs">—</span>}</div>
           <div>
@@ -522,7 +533,7 @@ function UploadReport() {
               </div>
               <div>
                 <select className="text-xs text-gray-500 bg-transparent border-none outline-none cursor-pointer font-medium">
-                  <option>{p.unit.replace('u00b3', '³')}</option>
+                  <option>{formatUnit(p.unit)}</option>
                 </select>
               </div>
               <div className="text-sm text-gray-400">{p.refLow} – {p.refHigh}</div>
@@ -1074,7 +1085,7 @@ function UploadReport() {
                         ) : template?.resultType === 'NUMERIC' ? (
                           <>
                             <div className="text-xs font-semibold text-gray-800">{row.valueNumber ?? '-'}</div>
-                            <div className="text-xs text-gray-500">{row.unit ?? '-'}</div>
+                             <div className="text-xs text-gray-500">{formatUnit(row.unit) ?? '-'}</div>
                             <div className="text-xs">
                               {row.flag && row.flag !== 'NORMAL' ? (
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${row.flag === 'HIGH' ? 'bg-red-50 text-red-600' : 'bg-[#061E8A]/10 text-[#061E8A]'}`}>
@@ -1158,7 +1169,7 @@ function UploadReport() {
                       <div key={i} className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5">
                         <div>
                           <p className="text-xs font-bold text-gray-700">{p.parameter}</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">{p.value} {p.unit}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">{p.value} {formatUnit(p.unit)}</p>
                         </div>
                         <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider ${p.flag === 'HIGH' ? 'bg-red-500 text-white' : 'bg-orange-400 text-white'}`}>
                           {p.flag}
@@ -1169,7 +1180,7 @@ function UploadReport() {
                       <div className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5">
                         <div>
                           <p className="text-xs font-bold text-gray-700">{template?.parameters?.[0]?.name}</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">{numericValue} {template?.parameters?.[0]?.unit}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">{numericValue} {formatUnit(template?.parameters?.[0]?.unit)}</p>
                         </div>
                         <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider ${singleFlag === 'HIGH' ? 'bg-red-500 text-white' : 'bg-orange-400 text-white'}`}>
                           {singleFlag}
