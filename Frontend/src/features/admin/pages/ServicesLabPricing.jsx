@@ -1009,7 +1009,7 @@ export default function ServiceLabPricing() {
         <Breadcrumbs
           items={[
             { label: "Settings", to: "/admin/settings/hospital-profile" },
-            { label: "Hospital Tariff & Lab Pricing" }
+            { label: "Service & Lab Pricing" }
           ]}
         />
         

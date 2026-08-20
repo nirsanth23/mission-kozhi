@@ -20,11 +20,15 @@ export default function Breadcrumbs({ items = [], className = "" }) {
               {index > 0 && (
                 <ChevronRight size={13} className="text-slate-300 shrink-0" />
               )}
-              {isLast || !item.to ? (
+              {isLast ? (
                 <span
                   className="font-bold text-[#061E8A] truncate max-w-[240px] sm:max-w-md"
-                  aria-current={isLast ? "page" : undefined}
+                  aria-current="page"
                 >
+                  {item.label}
+                </span>
+              ) : !item.to ? (
+                <span className="text-slate-400 font-semibold cursor-default select-none">
                   {item.label}
                 </span>
               ) : (

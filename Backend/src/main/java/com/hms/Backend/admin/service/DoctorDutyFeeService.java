@@ -22,6 +22,12 @@ import com.hms.Backend.admin.repository.ConsultationRoomRepository;
 import com.hms.Backend.admin.repository.DoctorConsultationFeeRepository;
 import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
 import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.admin.repository.DoctorDutyWardRepository;
+import com.hms.Backend.admin.repository.DoctorDutyIcuRepository;
+import com.hms.Backend.admin.repository.DoctorDutyOpdRepository;
+import com.hms.Backend.admin.repository.DoctorDutyOtRepository;
+import com.hms.Backend.doctor.model.DoctorNotification;
+import com.hms.Backend.doctor.repository.DoctorNotificationRepository;
 import com.hms.Backend.receptionist.model.PatientAppointment;
 import com.hms.Backend.receptionist.repository.AppointmentManagementRepository;
 import java.time.LocalDate;
@@ -36,6 +42,11 @@ public class DoctorDutyFeeService {
     private final ConsultationRoomRepository consultationRoomRepository;
     private final AppointmentManagementRepository appointmentManagementRepository;
     private final AdminDutyScheduleService adminDutyScheduleService;
+    private final DoctorNotificationRepository doctorNotificationRepository;
+    private final DoctorDutyWardRepository wardRepository;
+    private final DoctorDutyIcuRepository icuRepository;
+    private final DoctorDutyOpdRepository opdRepository;
+    private final DoctorDutyOtRepository otRepository;
     private static final Logger log = LoggerFactory.getLogger(DoctorDutyFeeService.class);
 
     private static final List<String> DAY_ORDER = Arrays.asList(
@@ -47,13 +58,23 @@ public class DoctorDutyFeeService {
                                 DoctorRepository doctorRepository,
                                 ConsultationRoomRepository consultationRoomRepository,
                                 AppointmentManagementRepository appointmentManagementRepository,
-                                @org.springframework.context.annotation.Lazy AdminDutyScheduleService adminDutyScheduleService) {
+                                @org.springframework.context.annotation.Lazy AdminDutyScheduleService adminDutyScheduleService,
+                                DoctorNotificationRepository doctorNotificationRepository,
+                                DoctorDutyWardRepository wardRepository,
+                                DoctorDutyIcuRepository icuRepository,
+                                DoctorDutyOpdRepository opdRepository,
+                                DoctorDutyOtRepository otRepository) {
         this.feeRepository = feeRepository;
         this.dutyRepository = dutyRepository;
         this.doctorRepository = doctorRepository;
         this.consultationRoomRepository = consultationRoomRepository;
         this.appointmentManagementRepository = appointmentManagementRepository;
         this.adminDutyScheduleService = adminDutyScheduleService;
+        this.doctorNotificationRepository = doctorNotificationRepository;
+        this.wardRepository = wardRepository;
+        this.icuRepository = icuRepository;
+        this.opdRepository = opdRepository;
+        this.otRepository = otRepository;
     }
 
     public Map<String, List<Map<String, Object>>> getDoctorGroups() {
@@ -505,6 +526,244 @@ public class DoctorDutyFeeService {
             if ("AM".equalsIgnoreCase(ampm) && h == 12) h = 0;
         }
         return String.format("%02d:%02d", h, Integer.parseInt(min));
+    }
+
+    @Transactional
+    public void notifyDoctorConsultation(String doctorName, String specialization, String weekStart) {
+        String normName = normalizeValue(doctorName);
+        String normSpec = normalizeValue(specialization);
+        LocalDate startDate = parseWeekStart(weekStart);
+        LocalDate displayStart = startDate.getDayOfWeek() == java.time.DayOfWeek.SUNDAY ? startDate.plusDays(1) : startDate;
+        String weekRangeStr = displayStart.format(java.time.format.DateTimeFormatter.ofPattern("MMMM dd")) + " - " + 
+                              displayStart.plusDays(6).format(java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy"));
+
+        List<DoctorDutyConsultation> duties = dutyRepository.findByDoctorNameIgnoreCaseAndSpecializationIgnoreCase(normName, normSpec);
+        
+        Optional<Doctor> docOpt = doctorRepository.findByNameIgnoreCase(normName);
+        String docId = docOpt.map(Doctor::getDoctorId).orElse("HMS-DOC");
+
+        List<String> shiftLines = new ArrayList<>();
+        for (String dayName : DAY_ORDER) {
+            Optional<DoctorDutyConsultation> dOpt = duties.stream()
+                .filter(d -> d.getDayOfWeek().equalsIgnoreCase(dayName))
+                .findFirst();
+            if (dOpt.isPresent()) {
+                DoctorDutyConsultation d = dOpt.get();
+                if (!Boolean.TRUE.equals(d.getIsOff())) {
+                    String time = (d.getStartTime() != null && d.getEndTime() != null) 
+                        ? d.getStartTime() + " - " + d.getEndTime() 
+                        : "Duty Scheduled";
+                    String slots = d.getMaxSlots() != null ? " (" + d.getMaxSlots() + " slots)" : "";
+                    
+                    int dayIdx = DAY_ORDER.indexOf(dayName);
+                    LocalDate dateForDay = displayStart.plusDays(dayIdx);
+                    String dateLabel = dayName + " (" + dateForDay.format(java.time.format.DateTimeFormatter.ofPattern("MMM dd")) + ")";
+                    
+                    shiftLines.add(dateLabel + " : " + time + slots);
+                }
+            }
+        }
+
+        List<DoctorNotification> prevNotifs = doctorNotificationRepository.findByDoctorNameAndWeekStartDate(normName, startDate);
+        DoctorNotification lastNotif = prevNotifs.isEmpty() ? null : prevNotifs.get(prevNotifs.size() - 1);
+
+        String scheduleStr = String.join("\n", shiftLines);
+
+        if (shiftLines.isEmpty()) {
+            if (lastNotif != null && "No shifts assigned".equals(lastNotif.getScheduleHash())) {
+                return;
+            }
+            DoctorNotification n = new DoctorNotification();
+            n.setDoctorId(docId);
+            n.setDoctorName(normName);
+            n.setUnitName("Doctor Consultation (" + normSpec + ")");
+            n.setWeekStartDate(startDate);
+            n.setScheduleHash("No shifts assigned");
+            n.setTitle("Duty Assignment Removed");
+            n.setType("DUTY_SCHEDULE");
+            n.setMessage("You have no consultation duty slots assigned for the week of " + weekRangeStr + ".");
+            doctorNotificationRepository.save(n);
+            return;
+        }
+
+        if (lastNotif != null && scheduleStr.equals(lastNotif.getScheduleHash())) {
+            return;
+        }
+
+        DoctorNotification n = new DoctorNotification();
+        n.setDoctorId(docId);
+        n.setDoctorName(normName);
+        n.setUnitName("Doctor Consultation (" + normSpec + ")");
+        n.setWeekStartDate(startDate);
+        n.setScheduleHash(scheduleStr);
+        n.setType("DUTY_SCHEDULE");
+
+        if (lastNotif == null) {
+            n.setTitle("New Weekly Consultation Schedule");
+            n.setMessage("Your consultation duty schedule for the week of " + weekRangeStr + ":\n\n" + scheduleStr);
+        } else {
+            String oldSchedule = lastNotif.getScheduleHash() != null ? lastNotif.getScheduleHash() : "";
+            boolean isOnlySlotsChanged = !oldSchedule.isEmpty() && 
+                                         !oldSchedule.equals("No shifts assigned") && 
+                                         stripSlots(oldSchedule).equals(stripSlots(scheduleStr));
+
+            if (isOnlySlotsChanged) {
+                n.setTitle("Updated Slots Count");
+                n.setMessage("Your consultation duty slot count has been updated for the week of " + weekRangeStr + ":\n\n" + scheduleStr);
+            } else {
+                n.setTitle("Updated Weekly Consultation Schedule");
+                n.setMessage("Your consultation duty schedule has been updated for the week of " + weekRangeStr + ":\n\n" + scheduleStr);
+            }
+        }
+        doctorNotificationRepository.save(n);
+    }
+
+    private String stripSlots(String schedule) {
+        if (schedule == null) return "";
+        return schedule.replaceAll("(?i)\\s*\\(\\d+\\s*slots?\\)", "").trim();
+    }
+
+    @Transactional
+    public void notifyDoctorUnitWeek(String category, String unitName, String weekStart) {
+        String catLower = (category != null ? category : "ward").toLowerCase();
+        LocalDate startDate = parseWeekStart(weekStart);
+        LocalDate displayStart = startDate.getDayOfWeek() == java.time.DayOfWeek.SUNDAY ? startDate.plusDays(1) : startDate;
+        String weekRangeStr = displayStart.format(java.time.format.DateTimeFormatter.ofPattern("MMMM dd")) + " - " + 
+                              displayStart.plusDays(6).format(java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy"));
+
+        String categoryDisplay = "Inpatient Ward";
+        if (catLower.contains("icu")) categoryDisplay = "ICU Unit";
+        else if (catLower.contains("opd")) categoryDisplay = "Outpatient (OPD) Room";
+        else if (catLower.contains("ot")) categoryDisplay = "Operation Theater";
+
+        List<Map<String, String>> assignments = new ArrayList<>();
+        if (catLower.contains("icu")) {
+            for (com.hms.Backend.admin.model.DoctorDutyIcu r : icuRepository.findByUnitName(unitName)) {
+                assignments.add(Map.of(
+                    "doctorId", r.getDoctorId() != null ? r.getDoctorId() : "",
+                    "doctorName", r.getDoctorName() != null ? r.getDoctorName() : "",
+                    "shiftName", r.getShiftName() != null ? r.getShiftName() : "Day Shift",
+                    "dutyDate", r.getDutyDate() != null ? r.getDutyDate() : "",
+                    "day", r.getDay() != null ? r.getDay() : ""
+                ));
+            }
+        } else if (catLower.contains("opd")) {
+            for (com.hms.Backend.admin.model.DoctorDutyOpd r : opdRepository.findByUnitName(unitName)) {
+                assignments.add(Map.of(
+                    "doctorId", r.getDoctorId() != null ? r.getDoctorId() : "",
+                    "doctorName", r.getDoctorName() != null ? r.getDoctorName() : "",
+                    "shiftName", r.getShiftName() != null ? r.getShiftName() : "Day Shift",
+                    "dutyDate", r.getDutyDate() != null ? r.getDutyDate() : "",
+                    "day", r.getDay() != null ? r.getDay() : ""
+                ));
+            }
+        } else if (catLower.contains("ot")) {
+            for (com.hms.Backend.admin.model.DoctorDutyOt r : otRepository.findByUnitName(unitName)) {
+                assignments.add(Map.of(
+                    "doctorId", r.getDoctorId() != null ? r.getDoctorId() : "",
+                    "doctorName", r.getDoctorName() != null ? r.getDoctorName() : "",
+                    "shiftName", r.getShiftName() != null ? r.getShiftName() : "Day Shift",
+                    "dutyDate", r.getDutyDate() != null ? r.getDutyDate() : "",
+                    "day", r.getDay() != null ? r.getDay() : ""
+                ));
+            }
+        } else {
+            for (com.hms.Backend.admin.model.DoctorDutyWard r : wardRepository.findByUnitName(unitName)) {
+                assignments.add(Map.of(
+                    "doctorId", r.getDoctorId() != null ? r.getDoctorId() : "",
+                    "doctorName", r.getDoctorName() != null ? r.getDoctorName() : "",
+                    "shiftName", r.getShiftName() != null ? r.getShiftName() : "Day Shift",
+                    "dutyDate", r.getDutyDate() != null ? r.getDutyDate() : "",
+                    "day", r.getDay() != null ? r.getDay() : ""
+                ));
+            }
+        }
+
+        Map<String, List<String>> doctorSchedules = new java.util.HashMap<>();
+        Map<String, String> doctorIdMap = new java.util.HashMap<>();
+
+        for (Map<String, String> row : assignments) {
+            String docName = row.get("doctorName");
+            if (docName == null || docName.trim().isEmpty()) continue;
+            String docId = row.get("doctorId");
+            if (docId != null && !docId.isEmpty()) doctorIdMap.put(docName, docId);
+
+            String shiftName = row.get("shiftName");
+            String dutyDate = row.get("dutyDate");
+            String day = row.get("day");
+
+            String timeDesc = shiftName.toLowerCase().contains("night") ? "12:00 PM - 12:00 AM" : "12:00 AM - 12:00 PM";
+            String dateLabel = (dutyDate != null && !dutyDate.isEmpty()) ? dutyDate : day;
+            String line = dateLabel + " : " + shiftName + " (" + timeDesc + ")";
+
+            doctorSchedules.computeIfAbsent(docName, k -> new ArrayList<>()).add(line);
+        }
+
+        List<DoctorNotification> prevNotifs = doctorNotificationRepository.findByUnitNameAndWeekStartDate(unitName, startDate);
+        Map<String, DoctorNotification> prevNotifsMap = new java.util.HashMap<>();
+        for (DoctorNotification n : prevNotifs) {
+            if (n.getDoctorName() != null) {
+                if (!prevNotifsMap.containsKey(n.getDoctorName()) || n.getCreatedAt().isAfter(prevNotifsMap.get(n.getDoctorName()).getCreatedAt())) {
+                    prevNotifsMap.put(n.getDoctorName(), n);
+                }
+            }
+        }
+
+        for (Map.Entry<String, List<String>> entry : doctorSchedules.entrySet()) {
+            String docName = entry.getKey();
+            List<String> shifts = entry.getValue();
+            shifts.sort(String::compareTo);
+            String scheduleStr = String.join("\n", shifts);
+
+            DoctorNotification lastNotif = prevNotifsMap.get(docName);
+            if (lastNotif != null && scheduleStr.equals(lastNotif.getScheduleHash())) {
+                prevNotifsMap.remove(docName);
+                continue;
+            }
+
+            DoctorNotification n = new DoctorNotification();
+            n.setDoctorId(doctorIdMap.getOrDefault(docName, "HMS-DOC"));
+            n.setDoctorName(docName);
+            n.setUnitName(unitName);
+            n.setWeekStartDate(startDate);
+            n.setScheduleHash(scheduleStr);
+            n.setType("DUTY_SCHEDULE");
+
+            if (lastNotif == null) {
+                n.setTitle("New Weekly Duty Schedule");
+                n.setMessage("You have been assigned to " + categoryDisplay + ": " + unitName + " for the week of " + weekRangeStr + ".\n\n" + scheduleStr);
+            } else {
+                n.setTitle("Updated Weekly Duty Schedule");
+                n.setMessage("Your duty schedule for " + categoryDisplay + ": " + unitName + " has been updated for the week of " + weekRangeStr + ".\n\n" + scheduleStr);
+            }
+            doctorNotificationRepository.save(n);
+            prevNotifsMap.remove(docName);
+        }
+
+        for (Map.Entry<String, DoctorNotification> entry : prevNotifsMap.entrySet()) {
+            String docName = entry.getKey();
+            DoctorNotification lastNotif = entry.getValue();
+            if ("No shifts assigned".equals(lastNotif.getScheduleHash())) continue;
+
+            DoctorNotification n = new DoctorNotification();
+            n.setDoctorId(lastNotif.getDoctorId());
+            n.setDoctorName(docName);
+            n.setUnitName(unitName);
+            n.setWeekStartDate(startDate);
+            n.setScheduleHash("No shifts assigned");
+            n.setTitle("Duty Assignment Removed");
+            n.setType("DUTY_SCHEDULE");
+            n.setMessage("You have been removed from your duty assignment for " + categoryDisplay + ": " + unitName + " for the week of " + weekRangeStr + ".");
+            doctorNotificationRepository.save(n);
+        }
+    }
+
+    private LocalDate parseWeekStart(String weekStart) {
+        if (weekStart == null || weekStart.trim().isEmpty()) {
+            LocalDate now = LocalDate.now();
+            return now.minusDays(now.getDayOfWeek().getValue() % 7);
+        }
+        return LocalDate.parse(weekStart.trim());
     }
 
     private String normalizeValue(String input) {

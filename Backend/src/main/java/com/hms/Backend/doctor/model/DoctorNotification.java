@@ -23,6 +23,21 @@ public class DoctorNotification {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "doctor_id")
+    private String doctorId;
+
+    @Column(name = "doctor_name")
+    private String doctorName;
+
+    @Column(name = "unit_name")
+    private String unitName;
+
+    @Column(name = "week_start_date")
+    private java.time.LocalDate weekStartDate;
+
+    @Column(name = "schedule_hash")
+    private String scheduleHash;
+
     @Column(name = "title", nullable = false, length = 150)
     private String title;
 
@@ -32,13 +47,21 @@ public class DoctorNotification {
     @Column(name = "type", nullable = false, length = 30)
     private String type;
 
-    @Column(name = "is_read", nullable = false)
-    private Boolean read;
+    @Column(name = "\"read\"")
+    private Boolean read = false;
+
+    @Column(name = "is_read")
+    private Boolean isRead = false;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     public DoctorNotification() {
+    }
+
+    public void setRead(Boolean read) {
+        this.read = read;
+        this.isRead = read;
     }
 
     @PrePersist
@@ -48,6 +71,9 @@ public class DoctorNotification {
         }
         if (this.read == null) {
             this.read = Boolean.FALSE;
+        }
+        if (this.isRead == null) {
+            this.isRead = Boolean.FALSE;
         }
     }
 }
