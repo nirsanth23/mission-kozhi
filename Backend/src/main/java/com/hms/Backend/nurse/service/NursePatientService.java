@@ -644,7 +644,7 @@ public class NursePatientService {
     public void assignBedToPatient(String patientId, String bedNumberStr, String token) {
         String nurseId = resolveNurseId(token);
         com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
-        String assignedWard = context.getTargetName();
+        String assignedWard = context.getAssignedWardCode();
         if (assignedWard == null || assignedWard.trim().isEmpty()) {
             throw new IllegalArgumentException("No active ward assignment for today.");
         }
@@ -700,7 +700,7 @@ public class NursePatientService {
     public void moveBedWithinWard(String patientId, String toBedStr, String token) {
         String nurseId = resolveNurseId(token);
         com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
-        String assignedWard = context.getTargetName();
+        String assignedWard = context.getAssignedWardCode();
         if (assignedWard == null || assignedWard.trim().isEmpty()) {
             throw new IllegalArgumentException("No active ward assignment for today.");
         }
