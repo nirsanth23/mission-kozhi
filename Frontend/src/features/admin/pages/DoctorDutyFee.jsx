@@ -1332,74 +1332,65 @@ export default function DoctorDutyFee() {
 
       {/* Main Content */}
       {/* MAIN CONTAINER FOR FEES AND SCHEDULE */}
-      <div className="grid grid-cols-[220px_1fr] gap-10 px-6 pb-6 items-start">
+      <div className="grid grid-cols-[220px_1fr] gap-10 px-6 pb-6 items-stretch">
         {/* SECTION 2: FEE CONFIGURATION (CONSULTATION, FOLLOW-UP, EMERGENCY) */}
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
-          <h3 className="text-[16px] font-bold text-[#2a2a2a] mb-4">
-            Fee Configuration
-          </h3>
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 flex flex-col justify-between h-full">
+          <div>
+            <h3 className="text-[16px] font-bold text-[#2a2a2a] mb-4">
+              Fee Configuration
+            </h3>
 
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Consultation
-            </label>
-            <input
-              type="text"
-              value={draftFees.consultation}
-              onChange={(e) =>
-                handleFeeInputChange("consultation", e.target.value)
-              }
-              onBlur={() => handleFeeInputBlur("consultation")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
+            <div className="mb-4">
+              <label className="block mb-2 text-sm text-[#242424] font-medium">
+                Consultation
+              </label>
+              <input
+                type="text"
+                value={draftFees.consultation}
+                onChange={(e) =>
+                  handleFeeInputChange("consultation", e.target.value)
+                }
+                onBlur={() => handleFeeInputBlur("consultation")}
+                className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
+              />
+            </div>
+
+            <div className="mb-4">
+              <label className="block mb-2 text-sm text-[#242424] font-medium">
+                Follow-up
+              </label>
+              <input
+                type="text"
+                value={draftFees.followUp}
+                onChange={(e) => handleFeeInputChange("followUp", e.target.value)}
+                onBlur={() => handleFeeInputBlur("followUp")}
+                className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
+              />
+            </div>
+
+            <p className="mt-4 text-[11px] leading-[1.5] text-[#5f6368]">
+              Price include local taxes. Changes will apply immediately to new
+              bookings
+            </p>
           </div>
 
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Follow-up
-            </label>
-            <input
-              type="text"
-              value={draftFees.followUp}
-              onChange={(e) => handleFeeInputChange("followUp", e.target.value)}
-              onBlur={() => handleFeeInputBlur("followUp")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
+          <div className="mt-auto pt-6">
+            <button
+              type="button"
+              onClick={handleSaveFees}
+              className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10"
+            >
+              Save Changes
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCancelFeeChanges}
+              className="w-full h-10 rounded-xl text-[15px] font-semibold border border-[#bdbdbd] bg-white text-[#1f1f1f] cursor-pointer"
+            >
+              Cancel
+            </button>
           </div>
-
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Emergency
-            </label>
-            <input
-              type="text"
-              value={draftFees.emergency}
-              onChange={(e) => handleFeeInputChange("emergency", e.target.value)}
-              onBlur={() => handleFeeInputBlur("emergency")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
-          </div>
-
-          <p className="mt-4 mb-4 text-[11px] leading-[1.4] text-[#5f6368]">
-            Price include local taxes. Changes will apply immediately to new
-            bookings
-          </p>
-
-          <button
-            type="button"
-            onClick={handleSaveFees}
-            className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10"
-          >
-            Save Changes
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCancelFeeChanges}
-            className="w-full h-10 rounded-xl text-[15px] font-semibold border border-[#bdbdbd] bg-white text-[#1f1f1f] cursor-pointer"
-          >
-            Cancel
-          </button>
         </div>
 
         {/* Manage Duty Schedule */}
