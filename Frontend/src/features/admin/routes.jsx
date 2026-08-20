@@ -145,6 +145,11 @@ export default function AdminRoutes() {
       <Route path="waste" element={<WasteManagement />} />
       <Route path="audit-logs" element={<SystemAuditLogs />} />
 
+      {/* Duty Schedule Routes */}
+      <Route path="duty-schedule" element={<Navigate to="/admin/settings/dutyschedule" replace />} />
+      <Route path="duty-schedule/doctor" element={<DoctorDutyFee />} />
+      <Route path="duty-schedule/staff" element={<DutySchedule />} />
+
       {/* Settings - redirect to first sub-page */}
       <Route path="settings" element={<Navigate to="/admin/settings/hospital-profile" replace />} />
       <Route path="settings/hospital-profile" element={<HospitalProfile />} />

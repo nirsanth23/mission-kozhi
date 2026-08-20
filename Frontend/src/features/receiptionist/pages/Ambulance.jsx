@@ -6,7 +6,7 @@ import Pagination from '../../../utils/pagination.jsx';
 
 export default function Ambulance() {
   const [activeVehicles, setActiveVehicles] = useState(0);
-  const [emergencyCalls, setEmergencyCalls] = useState(0);
+  const [activeDrivers, setActiveDrivers] = useState(0);
 
   const DEFAULT_HOSPITAL_ADDRESS = "No. 42, Park Road, Colombo 05, Sri Lanka";
 
@@ -66,25 +66,71 @@ export default function Ambulance() {
         console.error("Could not fetch active vehicles", e);
       }
 
-      // 2. Fetch Available Drivers (current shift window)
+      // 2. Fetch Active Drivers on Shift & Available Drivers
       try {
         const now = new Date();
         const offset = now.getTimezoneOffset() * 60000;
         const localNow = new Date(now.getTime() - offset);
         
         const dateStr = localNow.toISOString().split('T')[0];
-        const startTimeStr = localNow.toISOString().split('T')[1].substring(0, 8);
+        const nowTimeStr = localNow.toISOString().split('T')[1].substring(0, 8);
         
         const localEnd = new Date(localNow.getTime() + 2 * 60 * 60 * 1000); // 2 hours window
         const endTimeStr = localEnd.toISOString().split('T')[1].substring(0, 8);
 
-        const dRes = await fetch(`/api/admin/ambulance/drivers/available?date=${dateStr}&startTime=${startTimeStr}&endTime=${endTimeStr}`, { headers: getAuthHeaders() });
+        // Fetch available drivers (for booking assignment dropdown)
+        const dRes = await fetch(`/api/admin/ambulance/drivers/available?date=${dateStr}&startTime=${nowTimeStr}&endTime=${endTimeStr}`, { headers: getAuthHeaders() });
+        let availDrivers = [];
         if (dRes.ok) {
           const dData = await dRes.json();
-          setAvailableDriversList(Array.isArray(dData) ? dData : []);
+          availDrivers = Array.isArray(dData) ? dData : [];
+          setAvailableDriversList(availDrivers);
         }
+
+        // Fetch all drivers and today's shifts to determine total on-duty active drivers count (matching admin portal)
+        const [allDriversRes, shiftsRes] = await Promise.all([
+          fetch("/api/admin/ambulance/drivers", { headers: getAuthHeaders() }),
+          fetch(`/api/admin/ambulance/shifts?date=${dateStr}`, { headers: getAuthHeaders() })
+        ]);
+
+        let allDrivers = [];
+        let todayShifts = [];
+        if (allDriversRes.ok) {
+          const dList = await allDriversRes.json();
+          allDrivers = (Array.isArray(dList) ? dList : []).filter(d => (d.status || '').toUpperCase() === 'ACTIVE');
+        }
+        if (shiftsRes.ok) {
+          const sList = await shiftsRes.json();
+          todayShifts = Array.isArray(sList) ? sList : [];
+        }
+
+        // A driver is on active duty if they are Active and have an active shift covering the current time today
+        const onDutyDriverIds = new Set();
+        todayShifts.forEach(shift => {
+          if (shift.status && shift.status.toUpperCase() === 'CANCELLED') return;
+          const sStart = (shift.startTime || '').substring(0, 8);
+          const sEnd = (shift.endTime || '').substring(0, 8);
+          if (!sStart || !sEnd) return;
+          
+          const isShiftActive = sStart <= sEnd
+            ? (nowTimeStr >= sStart && nowTimeStr <= sEnd)
+            : (nowTimeStr >= sStart || nowTimeStr <= sEnd);
+
+          if (isShiftActive) {
+            const isDriverActive = allDrivers.some(d => d.id === shift.driverId);
+            if (isDriverActive) {
+              onDutyDriverIds.add(shift.driverId);
+            }
+          }
+        });
+
+        availDrivers.forEach(d => {
+          if (d.id) onDutyDriverIds.add(d.id);
+        });
+
+        setActiveDrivers(onDutyDriverIds.size);
       } catch (e) {
-        console.error("Could not fetch available drivers", e);
+        console.error("Could not fetch active drivers", e);
       }
 
       fetchBookings();
@@ -103,9 +149,6 @@ export default function Ambulance() {
         const activeStatuses = ['Requested', 'Assigned', 'Dispatched', 'On the Way', 'Arrived', 'Completed'];
         const filtered = (Array.isArray(bData) ? bData : []).filter(b => activeStatuses.includes(b.status));
         setBookings(filtered);
-        
-        const inTransitCount = filtered.filter(b => ['Assigned', 'Dispatched', 'On the Way', 'Arrived'].includes(b.status)).length;
-        setEmergencyCalls(inTransitCount);
       }
     } catch (err) {
       console.error(err);
@@ -179,7 +222,7 @@ export default function Ambulance() {
         if (res.ok) {
           Swal.fire("Updated!", "Ambulance booking has been successfully updated.", "success");
           resetForm();
-          fetchBookings();
+          fetchInitialData();
         } else {
           Swal.fire("Error", "Failed to update ambulance booking.", "error");
         }
@@ -210,7 +253,7 @@ export default function Ambulance() {
 
         Swal.fire("Assigned!", "Ambulance dispatch booking has been successfully created and assigned.", "success");
         resetForm();
-        fetchBookings();
+        fetchInitialData();
       } else {
         Swal.fire("Error", "Failed to dispatch ambulance.", "error");
       }
@@ -263,7 +306,7 @@ export default function Ambulance() {
         });
         if (res.ok) {
           Swal.fire("Deleted!", "Booking has been deleted.", "success");
-          fetchBookings();
+          fetchInitialData();
         } else {
           Swal.fire("Error", "Failed to delete booking.", "error");
         }
@@ -344,7 +387,7 @@ export default function Ambulance() {
   const isFormIncomplete = !patientName.trim() || !emergencyLevel || !selectedVehicle || !selectedDriver || !pickupPoint.trim() || !destination.trim();
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Inter',sans-serif]">
+    <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Poppins',sans-serif]">
       {/* Header */}
       <div className="flex justify-between items-start mb-8">
         <div>
@@ -356,9 +399,9 @@ export default function Ambulance() {
             <div className="w-2.5 h-2.5 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.6)]"></div>
             <span className="text-[#064E3B] text-[13px] font-semibold">{activeVehicles} Active Vehicles</span>
           </div>
-          <div className="flex items-center gap-2 bg-[#FEF2F2] border border-[#FEE2E2] px-4 py-2 rounded-lg shadow-sm">
-            <div className="w-2.5 h-2.5 rounded-full bg-[#EF4444] shadow-[0_0_8px_rgba(239,68,68,0.6)]"></div>
-            <span className="text-[#7F1D1D] text-[13px] font-semibold">{emergencyCalls} Emergency Calls</span>
+          <div className="flex items-center gap-2 bg-[#EFF6FF] border border-[#DBEAFE] px-4 py-2 rounded-lg shadow-sm">
+            <div className="w-2.5 h-2.5 rounded-full bg-[#2563EB] shadow-[0_0_8px_rgba(37,99,235,0.6)]"></div>
+            <span className="text-[#1E40AF] text-[13px] font-semibold">{activeDrivers} Active Drivers</span>
           </div>
         </div>
       </div>
@@ -488,33 +531,14 @@ export default function Ambulance() {
                 </div>
               </div>
 
-              {/* Destination */}
-              <div>
-                <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">
-                  Destination <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2">
-                    <MapPin size={16} className="text-[#94A3B8]" />
-                  </div>
-                  <input
-                    type="text"
-                    value={destination}
-                    onChange={e => setDestination(e.target.value)}
-                    placeholder="No. 42, Park Road, Colombo 05, Sri Lanka"
-                    className="w-full h-[42px] border border-[#CBD5E1] rounded-[8px] pl-9 pr-3 text-[14px] outline-none focus:border-[#2563EB] transition-all placeholder:text-slate-400"
-                  />
-                </div>
-              </div>
-
               {/* Button */}
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full h-[46px] bg-[#C53030] hover:bg-[#9B2C2C] active:bg-[#822727] text-white rounded-[8px] font-semibold text-[15px] flex items-center justify-center gap-2 transition-all mt-2 shadow-sm cursor-pointer"
+                className="w-full h-[46px] bg-[#C53030] hover:bg-[#9B2C2C] active:bg-[#822727] text-white rounded-[8px] font-semibold text-[15px] flex items-center justify-center gap-2 transition-all mt-16 shadow-sm cursor-pointer"
               >
                 <Send size={16} />
-                <span>{editingBookingId ? "Update Booking" : "Confirm & Dispatch"}</span>
+                <span>{editingBookingId ? "Update Booking" : "Confirm & Requested"}</span>
               </button>
             </form>
           </div>
@@ -524,11 +548,11 @@ export default function Ambulance() {
         <div className="flex-1 flex flex-col gap-6">
           <div className="bg-white rounded-[12px] border border-[#E2E8F0] shadow-sm flex flex-col h-full overflow-hidden">
             <div className="px-6 py-4 flex justify-between items-center bg-white border-b border-[#E2E8F0]">
-              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Inter',sans-serif]">Active &amp; Historical Bookings</h2>
+              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Poppins',sans-serif]">Active &amp; Historical Bookings</h2>
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setShowFilters(!showFilters)}
-                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Inter',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${
+                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Poppins',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${
                     showFilters || filterDate || filterStatus
                       ? "border-[#061E8A] bg-[#F0F4FF]"
                       : "border-[#C5C5D4]"
@@ -543,20 +567,20 @@ export default function Ambulance() {
             {showFilters && (
               <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E5E7EB] flex items-end gap-4 flex-wrap">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Date</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Date</label>
                   <input
                     type="date"
                     value={filterDate}
                     onChange={e => setFilterDate(e.target.value)}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[150px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[150px] cursor-pointer"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Status</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Status</label>
                   <select
                     value={filterStatus}
                     onChange={e => setFilterStatus(e.target.value)}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
                   >
                     <option value="">All Statuses</option>
                     <option value="Requested">Requested</option>
@@ -567,7 +591,7 @@ export default function Ambulance() {
                 </div>
                 <button
                   onClick={() => { setFilterDate(''); setFilterStatus(''); }}
-                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Inter',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
+                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Poppins',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
                 >
                   Clear
                 </button>
@@ -576,13 +600,13 @@ export default function Ambulance() {
 
             <div className="flex-1 overflow-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] sticky top-0 z-10">
-                  <tr>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Booking ID</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Patient Name</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Type</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Status</th>
-                    <th className="py-3 px-6 text-[12px] font-bold text-[#475569] uppercase tracking-wider">Date &amp; Time</th>
+                <thead className="bg-[#061E8A] text-white sticky top-0 z-10">
+                  <tr className="text-white text-[11px] font-bold uppercase tracking-wider font-['Poppins',sans-serif]">
+                    <th className="py-3.5 px-6 font-bold text-white">Booking ID</th>
+                    <th className="py-3.5 px-6 font-bold text-white">Patient Name</th>
+                    <th className="py-3.5 px-6 font-bold text-white">Type</th>
+                    <th className="py-3.5 px-6 font-bold text-white">Status</th>
+                    <th className="py-3.5 px-6 font-bold text-white">Date &amp; Time</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -601,7 +625,7 @@ export default function Ambulance() {
                           {booking.bookingId || (`AMB${booking.id}`)}
                         </td>
                         <td className="py-4 px-6">
-                          <div className="text-[14px] font-bold text-[#1E293B]">{booking.patientName}</div>
+                          <div className="text-[14px] font-semibold text-[#1E293B]">{booking.patientName}</div>
                         </td>
                         <td className="py-4 px-6">
                           {getTypeBadge(booking.emergencyLevel)}
@@ -610,7 +634,7 @@ export default function Ambulance() {
                           {getStatusBadge(booking.status)}
                         </td>
                         <td className="py-4 px-6">
-                          <div className="text-[14px] font-bold text-[#1E293B]">{formatDate(booking.bookingTime)}</div>
+                          <div className="text-[14px] font-semibold text-[#1E293B]">{formatDate(booking.bookingTime)}</div>
                           <div className="text-[12px] text-[#94A3B8] font-medium mt-0.5">{formatTime(booking.bookingTime)}</div>
                         </td>
                       </tr>

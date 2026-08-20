@@ -63,7 +63,7 @@ const WeeklyCalendarView = ({ weekDateStr, appointments, appointmentsWithNo, onD
   return (
     <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
       <div className="flex items-center justify-between px-6 py-4 border-b border-[#F1F5F9]">
-        <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+        <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Poppins',sans-serif]">
           Weekly View - {weekDays[0].toLocaleDateString("en-US", { month: "short", day: "numeric" })} to {weekDays[6].toLocaleDateString("en-US", { month: "short", day: "numeric" })}
         </h2>
         <div className="flex items-center gap-4">
@@ -135,7 +135,7 @@ const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
   return (
     <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b border-[#F1F5F9]">
-        <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+        <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Poppins',sans-serif]">
           Monthly View - {firstDay.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
         </h2>
       </div>
@@ -1104,17 +1104,17 @@ export default function AppointmentManagement() {
 
 
   return (
-    <div className="bg-[#F8FAFC] min-h-screen p-8 font-['Inter',sans-serif]">
+    <div className="bg-[#F8FAFC] min-h-screen p-8 font-['Poppins',sans-serif]">
       {/* Header */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Appointment Management</h1>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Poppins',sans-serif]">Appointment Management</h1>
           <p className="text-[#6B7280] text-[14px] font-normal">Manage patient sessions, doctor availability, and facility scheduling.</p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate("/receptionist/appointments/new")}
-            className="flex items-center justify-center gap-2 w-[190px] h-[42px] px-4 rounded-[8px] bg-[#061E8A] text-white hover:bg-[#04155f] transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Inter',sans-serif]"
+            className="flex items-center justify-center gap-2 w-[190px] h-[42px] px-4 rounded-[8px] bg-[#061E8A] text-white hover:bg-[#04155f] transition shadow-[0_1px_2px_rgba(0,0,0,0.05)] font-['Poppins',sans-serif]"
           >
             <Plus size={16} className="text-white shrink-0" />
             <span className="text-[14px] font-bold leading-none text-center shrink-0">
@@ -1173,7 +1173,7 @@ export default function AppointmentManagement() {
           {viewMode === "Daily" && (
             <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-[#F1F5F9]">
-                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Poppins',sans-serif]">
                   Daily Timeline - {new Date(selectedDate.replace(/-/g, "/")).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                 </h2>
                 <div className="flex items-center gap-2">
@@ -1279,7 +1279,7 @@ export default function AppointmentManagement() {
             <div className="p-6 border-b border-[#F1F5F9] relative flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               {/* Left: Title & Count */}
               <div className="flex items-center gap-3">
-                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Poppins',sans-serif]">
                   {appointmentTypeTab === "Consultation" ? "Consultation Appointments" : "OPD Appointments"}
                 </h2>
                 <span className="px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#061E8A]/10 text-[#061E8A]">
@@ -1288,17 +1288,17 @@ export default function AppointmentManagement() {
               </div>
 
               {/* Middle: Consultation / OPD Tabs (Fixed in Center) */}
-              <div className="md:absolute md:left-1/2 md:-translate-x-1/2 flex bg-gray-100 rounded-[8px] p-1 border border-[#C5C5D4] w-max">
+              <div className="md:absolute md:left-1/2 md:-translate-x-1/2 flex bg-white rounded-[8px] p-1 border border-[#C5C5D4] w-max shadow-sm">
                 <button
                   type="button"
                   onClick={() => {
                     setAppointmentTypeTab("Consultation");
                     setCurrentPage(1);
                   }}
-                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-colors cursor-pointer ${
+                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-all cursor-pointer ${
                     appointmentTypeTab === "Consultation"
-                      ? "bg-white text-[#001261] shadow-sm"
-                      : "text-[#64748B] hover:text-[#0B1C30]"
+                      ? "bg-[#061E8A] text-white shadow-sm"
+                      : "text-[#64748B] hover:text-[#061E8A]"
                   }`}
                 >
                   Consultation
@@ -1309,10 +1309,10 @@ export default function AppointmentManagement() {
                     setAppointmentTypeTab("OPD");
                     setCurrentPage(1);
                   }}
-                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-colors cursor-pointer ${
+                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-all cursor-pointer ${
                     appointmentTypeTab === "OPD"
-                      ? "bg-white text-[#001261] shadow-sm"
-                      : "text-[#64748B] hover:text-[#0B1C30]"
+                      ? "bg-[#061E8A] text-white shadow-sm"
+                      : "text-[#64748B] hover:text-[#061E8A]"
                   }`}
                 >
                   OPD
@@ -1740,14 +1740,14 @@ export default function AppointmentManagement() {
             {/* OPD Appointments Table (Newest First) */}
             <div className="overflow-y-auto flex-1 my-3 border border-slate-200 rounded-xl max-h-[520px]">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0 bg-slate-50 z-10">
-                  <tr className="h-[40px]">
-                    <th className="py-2.5 px-4">Patient ID</th>
-                    <th className="py-2.5 px-4">Patient Name</th>
-                    <th className="py-2.5 px-4">Doctor Name</th>
-                    <th className="py-2.5 px-4">Date</th>
-                    <th className="py-2.5 px-4">Purpose of Visit</th>
-                    <th className="py-2.5 px-4 text-center">Action</th>
+                <thead className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider sticky top-0 z-10 font-['Poppins',sans-serif]">
+                  <tr className="h-[44px] text-white">
+                    <th className="py-2.5 px-4 font-bold text-white">Patient ID</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Patient Name</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Doctor Name</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Date</th>
+                    <th className="py-2.5 px-4 font-bold text-white">Purpose of Visit</th>
+                    <th className="py-2.5 px-4 font-bold text-white text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">

@@ -540,9 +540,9 @@ export default function AppointmentScheduling() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Inter',sans-serif]">
+    <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Poppins',sans-serif]">
       {/* Breadcrumbs */}
-      <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
+      <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Poppins',sans-serif] font-medium">
         <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist/appointments")}>Appointments</span>
         <span className="text-gray-300 mx-1">›</span>
         <span className="text-gray-400">Appointments Scheduling</span>
@@ -550,22 +550,22 @@ export default function AppointmentScheduling() {
 
       <div className="flex justify-between items-start mb-10">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Appointments Scheduling</h1>
-          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Book consultations efficiently and manage patient appointments.</p>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Poppins',sans-serif]">Appointments Scheduling</h1>
+          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Poppins',sans-serif]">Book consultations efficiently and manage patient appointments.</p>
         </div>
       </div>
 
       <div className="grid grid-cols-5 gap-4 mb-10 items-start">
         {/* 1. Patient Lookup */}
         <div className="space-y-4">
-          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">1. Patient Lookup</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Poppins',sans-serif]">1. Patient Lookup</label>
           <div className="relative">
             <div className={`flex items-center gap-2 bg-white border ${showPatientResults ? 'border-[#061E8A]/20' : 'border-gray-200'} rounded-lg p-[10px] shadow-sm transition h-[62px]`}>
               <Search size={22} className="text-gray-400 shrink-0 self-center" />
               <input 
                 type="text"
                 placeholder="Patient Name or ID"
-                className="flex-1 text-[14px] outline-none bg-transparent text-[#0F172A] placeholder:text-[#6B7280] font-['Inter',sans-serif] font-normal leading-normal h-full"
+                className="flex-1 text-[14px] outline-none bg-transparent text-[#0F172A] placeholder:text-[#6B7280] font-['Poppins',sans-serif] font-normal leading-normal h-full"
                 value={patientSearch}
                 onChange={(e) => {
                   setPatientSearch(e.target.value);
@@ -618,13 +618,13 @@ export default function AppointmentScheduling() {
         </div>
 
         <div className="space-y-4">
-          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">2. Department</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Poppins',sans-serif]">2. Department</label>
           <div className="relative">
             <div className="w-full h-[62px] bg-white border border-gray-200 rounded-lg p-[10px] flex items-center gap-2 shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
               <div className="w-9 h-9 rounded-full bg-[#E1F7ED] flex items-center justify-center text-[#22C55E] shrink-0">
                 <Heart size={18} className="text-[#22C55E]" />
               </div>
-              <p className="flex-1 text-[14px] font-semibold text-gray-700 font-['Inter',sans-serif] leading-tight truncate">
+              <p className="flex-1 text-[14px] font-semibold text-gray-700 font-['Poppins',sans-serif] leading-tight truncate">
                 {selectedDept}
               </p>
               <ChevronDown size={18} className="text-gray-300 pointer-events-none shrink-0" />
@@ -641,7 +641,7 @@ export default function AppointmentScheduling() {
 
         {/* 3. Doctor */}
         <div className="space-y-4">
-          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">3. Doctor</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Poppins',sans-serif]">3. Doctor</label>
           <div className="relative">
             <div className="flex items-center gap-2 h-[62px] bg-white border border-gray-200 rounded-lg p-[10px] shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
               <div className="w-9 h-9 bg-[#2EB67D]/10 rounded-full overflow-hidden flex items-center justify-center ring-1 ring-gray-50 shrink-0">
@@ -652,7 +652,7 @@ export default function AppointmentScheduling() {
                 />
               </div>
               <div className="flex-1 overflow-hidden leading-tight">
-                <p className="text-[14px] font-bold text-gray-900 truncate font-['Inter',sans-serif]">
+                <p className="text-[14px] font-bold text-gray-900 truncate font-['Poppins',sans-serif]">
                   {selectedDoctor?.name ? (selectedDoctor.name.startsWith("Dr.") ? selectedDoctor.name : `Dr. ${selectedDoctor.name}`) : "Dr. Nimal Perera"}
                 </p>
                 <p className="text-[9px] text-[#9CA3AF] font-normal leading-[20px] truncate">
@@ -678,13 +678,13 @@ export default function AppointmentScheduling() {
 
         {/* 4. Consultation Type */}
         <div className="space-y-4">
-          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">4. Consultation Type</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Poppins',sans-serif]">4. Consultation Type</label>
           <div className="relative">
             <div className="flex items-center gap-2 h-[62px] bg-white border border-gray-200 rounded-lg p-[10px] shadow-sm hover:border-[#061E8A]/20 transition cursor-pointer relative">
                <div className="w-9 h-9 rounded-full bg-[#F0F4FF] flex items-center justify-center text-[#061E8A] shrink-0">
                 <User size={18} />
               </div>
-              <p className="flex-1 text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif] leading-tight">
+              <p className="flex-1 text-[14px] font-semibold text-[#374151] font-['Poppins',sans-serif] leading-tight">
                 {consultationType}
               </p>
               <ChevronDown size={18} className="text-gray-300 pointer-events-none shrink-0" />
@@ -702,7 +702,7 @@ export default function AppointmentScheduling() {
 
         {/* 5. Priority */}
         <div className="space-y-4">
-          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">5. Priority</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Poppins',sans-serif]">5. Priority</label>
           <div className="flex gap-2 h-[62px] items-start">
             {[
               { 
@@ -737,7 +737,7 @@ export default function AppointmentScheduling() {
       <div className="grid grid-cols-12 gap-8 items-stretch">
         {/* Left Column - Form */}
         <div className="col-span-12 lg:col-span-8 flex flex-col space-y-4">
-          <label className="text-[14px] font-semibold text-[#374151] font-['Inter',sans-serif]">6. Select Date & Time</label>
+          <label className="text-[14px] font-semibold text-[#374151] font-['Poppins',sans-serif]">6. Select Date & Time</label>
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-10 flex-1 flex flex-col justify-between">
             <div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-16">
@@ -750,7 +750,7 @@ export default function AppointmentScheduling() {
                     </button>
                     <div className="flex items-center gap-2">
                       <Calendar size={18} className="text-[#061E8A]" />
-                      <span className="text-[16px] font-bold text-[#061E8A] font-['Inter',sans-serif]">
+                      <span className="text-[16px] font-bold text-[#061E8A] font-['Poppins',sans-serif]">
                         {selectedDate.toLocaleString('default', { month: 'long' })} {selectedDate.getFullYear()}
                       </span>
                     </div>
@@ -762,7 +762,7 @@ export default function AppointmentScheduling() {
                   {/* Day Grid */}
                   <div className="grid grid-cols-7 gap-y-2 text-center">
                     {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(day => (
-                      <span key={day} className="text-[12px] font-semibold text-gray-400 mb-2 font-['Inter',sans-serif]">{day}</span>
+                      <span key={day} className="text-[12px] font-semibold text-gray-400 mb-2 font-['Poppins',sans-serif]">{day}</span>
                     ))}
                     {calendarDays.map((day, idx) => {
                       const isPast = isPastDate(day);
@@ -805,7 +805,7 @@ export default function AppointmentScheduling() {
 
                 {/* Time Shifts */}
                 <div className="space-y-6">
-                  <p className="text-[12px] font-bold text-[#9CA3AF] uppercase tracking-wider mb-3 font-['Inter',sans-serif]">
+                  <p className="text-[12px] font-bold text-[#9CA3AF] uppercase tracking-wider mb-3 font-['Poppins',sans-serif]">
                     Available Work Shifts
                   </p>
                   {isShiftsLoading ? (
@@ -919,7 +919,7 @@ export default function AppointmentScheduling() {
               <div className="w-10 h-10 bg-[#F0F4FF] rounded-full flex items-center justify-center">
                 <FileText size={20} className="text-[#061E8A]" />
               </div>
-              <h2 className="text-[18px] font-semibold text-gray-900 font-['Inter',sans-serif]">Appointment Summary</h2>
+              <h2 className="text-[18px] font-semibold text-gray-900 font-['Poppins',sans-serif]">Appointment Summary</h2>
             </div>
 
             {duplicateWarning && (
@@ -939,8 +939,8 @@ export default function AppointmentScheduling() {
                   <Hash size={18} className="text-[#061E8A]" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Appointment No</p>
-                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Poppins',sans-serif]">Appointment No</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Poppins',sans-serif] leading-tight truncate">
                     {nextAppNo !== null ? nextAppNo : "--"}
                   </p>
                 </div>
@@ -952,10 +952,10 @@ export default function AppointmentScheduling() {
                   <User size={18} className="text-[#061E8A]" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Patient</p>
-                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">{selectedPatient?.name || "No patient selected"}</p>
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Poppins',sans-serif]">Patient</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Poppins',sans-serif] leading-tight truncate">{selectedPatient?.name || "No patient selected"}</p>
                   {selectedPatient && (
-                    <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">
+                    <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Poppins',sans-serif] truncate">
                       MRN: {selectedPatient.patientId} • {selectedPatient.gender}, {selectedPatient.age} Y
                     </p>
                   )}
@@ -972,11 +972,11 @@ export default function AppointmentScheduling() {
                   />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Doctor</p>
-                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Poppins',sans-serif]">Doctor</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Poppins',sans-serif] leading-tight truncate">
                     {selectedDoctor?.name ? (selectedDoctor.name.startsWith("Dr.") ? selectedDoctor.name : `Dr. ${selectedDoctor.name}`) : "No doctor selected"}
                   </p>
-                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">
+                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Poppins',sans-serif] truncate">
                     {selectedDoctor?.specialization ? `Consultant ${selectedDoctor.specialization}` : "Consultant Cardiologist"}
                   </p>
                 </div>
@@ -988,8 +988,8 @@ export default function AppointmentScheduling() {
                   <Heart size={18} className="text-[#22C55E]" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Department</p>
-                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">{selectedDept}</p>
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Poppins',sans-serif]">Department</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Poppins',sans-serif] leading-tight truncate">{selectedDept}</p>
                 </div>
               </div>
 
@@ -999,11 +999,11 @@ export default function AppointmentScheduling() {
                   <Calendar size={18} className="text-[#061E8A]" />
                 </div>
                 <div className="flex-1 min-w-0 leading-tight">
-                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Date & Time</p>
-                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Poppins',sans-serif]">Date & Time</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Poppins',sans-serif] leading-tight truncate">
                     {selectedDate.toLocaleDateString('default', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                   </p>
-                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Inter',sans-serif] truncate">{selectedShiftRange}</p>
+                  <p className="text-[10px] text-[#6B7280] font-normal leading-[15px] font-['Poppins',sans-serif] truncate">{selectedShiftRange}</p>
                 </div>
               </div>
 
@@ -1013,8 +1013,8 @@ export default function AppointmentScheduling() {
                   <User size={18} className="text-[#061E8A]" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Consultation Type</p>
-                  <p className="text-[14px] font-bold text-[#061E8A] font-['Inter',sans-serif] leading-tight truncate">{consultationType}</p>
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Poppins',sans-serif]">Consultation Type</p>
+                  <p className="text-[14px] font-bold text-[#061E8A] font-['Poppins',sans-serif] leading-tight truncate">{consultationType}</p>
                 </div>
               </div>
 
@@ -1024,12 +1024,12 @@ export default function AppointmentScheduling() {
                   <AlertCircle size={18} className="text-[#EF4444]" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Priority</p>
+                  <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Poppins',sans-serif]">Priority</p>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <div className={`w-2 h-2 rounded-full ${
                       priority === 'High' ? 'bg-[#EF4444]' : priority === 'Normal' ? 'bg-[#061E8A]' : 'bg-gray-400'
                     }`}></div>
-                    <p className="text-[14px] font-bold text-gray-900 font-['Inter',sans-serif] leading-none">{priority}</p>
+                    <p className="text-[14px] font-bold text-gray-900 font-['Poppins',sans-serif] leading-none">{priority}</p>
                   </div>
                 </div>
               </div>
@@ -1041,8 +1041,8 @@ export default function AppointmentScheduling() {
                        <DollarSign size={18} className="text-gray-400" />
                     </div>
                     <div>
-                      <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Inter',sans-serif]">Consultation Fee</p>
-                      <p className="text-[16px] font-bold text-[#061E8A] tracking-tight font-['Inter',sans-serif]">LKR {currentFee}</p>
+                      <p className="text-[10px] text-[#9CA3AF] font-normal leading-[15px] font-['Poppins',sans-serif]">Consultation Fee</p>
+                      <p className="text-[16px] font-bold text-[#061E8A] tracking-tight font-['Poppins',sans-serif]">LKR {currentFee}</p>
                     </div>
                  </div>
               </div>

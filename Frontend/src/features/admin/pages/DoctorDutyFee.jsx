@@ -974,11 +974,6 @@ export default function DoctorDutyFee() {
     if (!addSlotModal || !newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo)
       return;
 
-    if (newSlotFrom < "06:00" || newSlotTo > "22:00") {
-      customSwal.error("Time range must be between 06:00 AM (06:00) and 10:00 PM (22:00)");
-      return;
-    }
-
     const { dayIndex, slotIndex } = addSlotModal;
     const fromStr = formatTimeTo12Hour(newSlotFrom);
     const toStr = formatTimeTo12Hour(newSlotTo);
@@ -1339,74 +1334,65 @@ export default function DoctorDutyFee() {
 
       {/* Main Content */}
       {/* MAIN CONTAINER FOR FEES AND SCHEDULE */}
-      <div className="grid grid-cols-[220px_1fr] gap-10 px-6 pb-6 items-start">
+      <div className="grid grid-cols-[220px_1fr] gap-10 px-6 pb-6 items-stretch">
         {/* SECTION 2: FEE CONFIGURATION (CONSULTATION, FOLLOW-UP, EMERGENCY) */}
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
-          <h3 className="text-[16px] font-bold text-[#2a2a2a] mb-4">
-            Fee Configuration
-          </h3>
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 flex flex-col justify-between h-full">
+          <div>
+            <h3 className="text-[16px] font-bold text-[#2a2a2a] mb-4">
+              Fee Configuration
+            </h3>
 
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Consultation
-            </label>
-            <input
-              type="text"
-              value={draftFees.consultation}
-              onChange={(e) =>
-                handleFeeInputChange("consultation", e.target.value)
-              }
-              onBlur={() => handleFeeInputBlur("consultation")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
+            <div className="mb-4">
+              <label className="block mb-2 text-sm text-[#242424] font-medium">
+                Consultation
+              </label>
+              <input
+                type="text"
+                value={draftFees.consultation}
+                onChange={(e) =>
+                  handleFeeInputChange("consultation", e.target.value)
+                }
+                onBlur={() => handleFeeInputBlur("consultation")}
+                className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
+              />
+            </div>
+
+            <div className="mb-4">
+              <label className="block mb-2 text-sm text-[#242424] font-medium">
+                Follow-up
+              </label>
+              <input
+                type="text"
+                value={draftFees.followUp}
+                onChange={(e) => handleFeeInputChange("followUp", e.target.value)}
+                onBlur={() => handleFeeInputBlur("followUp")}
+                className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
+              />
+            </div>
+
+            <p className="mt-4 text-[11px] leading-[1.5] text-[#5f6368]">
+              Price include local taxes. Changes will apply immediately to new
+              bookings
+            </p>
           </div>
 
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Follow-up
-            </label>
-            <input
-              type="text"
-              value={draftFees.followUp}
-              onChange={(e) => handleFeeInputChange("followUp", e.target.value)}
-              onBlur={() => handleFeeInputBlur("followUp")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
+          <div className="mt-auto pt-6">
+            <button
+              type="button"
+              onClick={handleSaveFees}
+              className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10"
+            >
+              Save Changes
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCancelFeeChanges}
+              className="w-full h-10 rounded-xl text-[15px] font-semibold border border-[#bdbdbd] bg-white text-[#1f1f1f] cursor-pointer"
+            >
+              Cancel
+            </button>
           </div>
-
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Emergency
-            </label>
-            <input
-              type="text"
-              value={draftFees.emergency}
-              onChange={(e) => handleFeeInputChange("emergency", e.target.value)}
-              onBlur={() => handleFeeInputBlur("emergency")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
-          </div>
-
-          <p className="mt-4 mb-4 text-[11px] leading-[1.4] text-[#5f6368]">
-            Price include local taxes. Changes will apply immediately to new
-            bookings
-          </p>
-
-          <button
-            type="button"
-            onClick={handleSaveFees}
-            className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10"
-          >
-            Save Changes
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCancelFeeChanges}
-            className="w-full h-10 rounded-xl text-[15px] font-semibold border border-[#bdbdbd] bg-white text-[#1f1f1f] cursor-pointer"
-          >
-            Cancel
-          </button>
         </div>
 
         {/* Manage Duty Schedule */}
@@ -1599,8 +1585,6 @@ export default function DoctorDutyFee() {
               </label>
               <input
                 type="time"
-                min="06:00"
-                max="22:00"
                 value={newSlotFrom}
                 onChange={(e) => setNewSlotFrom(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1613,8 +1597,6 @@ export default function DoctorDutyFee() {
               </label>
               <input
                 type="time"
-                min="06:00"
-                max="22:00"
                 value={newSlotTo}
                 onChange={(e) => setNewSlotTo(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1635,10 +1617,6 @@ export default function DoctorDutyFee() {
               />
             </div>
 
-            <div className="mb-5 px-3 py-2 bg-blue-50/60 border border-blue-100/80 rounded-lg text-[11px] text-slate-600 font-medium flex items-center gap-1.5">
-              <span className="font-bold text-[#061E8A]">Note:</span> Time range must be between 06:00 AM and 10:00 PM (06:00 - 22:00).
-            </div>
-
             <div className="flex gap-3 justify-end">
               <button
                 type="button"
@@ -1654,7 +1632,7 @@ export default function DoctorDutyFee() {
               <button
                 type="button"
                 onClick={handleSaveAddedSlot}
-                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo || newSlotFrom < "06:00" || newSlotTo > "22:00"}
+                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo}
                 className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 {addSlotModal.slotIndex !== undefined ? "Save Slot" : "Add Slot"}
