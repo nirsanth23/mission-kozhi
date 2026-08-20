@@ -59,9 +59,9 @@ const NurseList = () => {
         </div>
         <button
           onClick={() => navigate("/admin/add-user?role=Nurse")}
-          className="flex items-center gap-2 bg-[#4FC3F7] hover:bg-sky-400 text-white px-4 py-2 rounded-md font-medium transition-colors"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
-          <Plus size={18} />
+          <Plus size={14} />
           <span>Add Nurse</span>
         </button>
       </div>

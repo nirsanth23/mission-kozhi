@@ -1181,16 +1181,9 @@ const AdminNavbar = () => {
                       onClick={async () => {
                         if (!n.read) await handleMarkRead(n.id);
                         setShowNotifDropdown(false);
-                        const titleLower = (n.title || "").toLowerCase();
-                        const msgLower = (n.message || "").toLowerCase();
-                        const isBloodRequest = n.type === "BLOOD_REQUEST" || titleLower.includes("blood") || msgLower.includes("blood");
-                        const isStockRequest = n.type === "STOCK_REQUEST" || titleLower.includes("stock") || msgLower.includes("stock") || (!isBloodRequest && (titleLower.includes("request") || msgLower.includes("request")));
-                        if (isBloodRequest) {
-                          navigate("/admin/blood-bank");
-                        } else if (isStockRequest) {
-                          navigate("/admin/inventory-control/pending-requests");
-                        } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
-                          navigate("/admin/inventory-control/reports-analytics");
+                        const targetRoute = notificationService.resolveAdminNotificationRoute(n);
+                        if (targetRoute) {
+                          navigate(targetRoute);
                         }
                       }}
                     >

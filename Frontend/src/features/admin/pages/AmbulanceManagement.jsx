@@ -818,25 +818,28 @@ export default function AmbulanceManagement() {
           {activeTab === "bookings" && (
             <button 
               onClick={() => setIsNewBookingModalOpen(true)}
-              className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
-              <Plus size={14} /> Request Ambulance
+              <Plus size={14} />
+              <span>Request Ambulance</span>
             </button>
           )}
           {activeTab === "fleet" && (
             <button 
               onClick={() => setIsNewVehicleModalOpen(true)}
-              className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
-              <Plus size={14} /> Add Vehicle
+              <Plus size={14} />
+              <span>Add Vehicle</span>
             </button>
           )}
           {activeTab === "drivers" && (
             <button 
               onClick={() => setIsNewDriverModalOpen(true)}
-              className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
-              <Plus size={14} /> Register Driver
+              <Plus size={14} />
+              <span>Register Driver</span>
             </button>
           )}
           {activeTab === "shifts" && (
@@ -851,9 +854,10 @@ export default function AmbulanceManagement() {
                 setIsQuickShift(false);
                 setIsNewShiftModalOpen(true);
               }}
-              className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
-              <Plus size={14} /> Schedule Shift
+              <Plus size={14} />
+              <span>Schedule Shift</span>
             </button>
           )}
         </div>

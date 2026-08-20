@@ -375,22 +375,28 @@ export default function Topbar() {
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3 text-gray-500">
             
-            {/* Notifications Bell */}
-            <div className="relative">
-              <button 
-                type="button"
-                onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group cursor-pointer"
-                title="Notifications"
-                aria-label="Notifications"
-              >
-                <Bell size={20} className={showNotifications ? "text-[#061E8A]" : "text-gray-600 group-hover:text-[#061E8A]"} />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[10px] font-black rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center border-2 border-white shadow-sm animate-pulse z-10">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
-              </button>
+              {/* Notifications Bell */}
+              <div className="relative">
+                <button 
+                  type="button"
+                  onClick={() => {
+                    const next = !showNotifications;
+                    setShowNotifications(next);
+                    if (next && unreadCount > 0) {
+                      markAllAsRead();
+                    }
+                  }}
+                  className="relative p-2.5 hover:bg-gray-100 rounded-full transition-colors group cursor-pointer"
+                  title="Notifications"
+                  aria-label="Notifications"
+                >
+                  <Bell size={20} className={showNotifications ? "text-[#061E8A]" : "text-gray-600 group-hover:text-[#061E8A]"} />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[10px] font-black rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center border-2 border-white shadow-sm animate-pulse z-10">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </button>
 
               {/* Notifications Dropdown Popover */}
               {showNotifications && (

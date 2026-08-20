@@ -343,7 +343,8 @@ export default function DisposalDispatchManagement() {
           disabled={filteredDisposals.length === 0}
           className="flex items-center gap-2 border border-slate-200 px-4 py-2.5 bg-white rounded-xl text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50 transition-all cursor-pointer disabled:opacity-50"
         >
-          <Download size={15} /> Export CSV Report
+          <Download size={14} />
+          <span>Export CSV Report</span>
         </button>
       </div>
 

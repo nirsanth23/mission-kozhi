@@ -41,20 +41,9 @@ const NotificationsPage = () => {
         console.error(e);
       }
     }
-    const titleLower = (notif.title || "").toLowerCase();
-    const msgLower = (notif.message || "").toLowerCase();
-    const isBloodRequest = notif.type === "BLOOD_REQUEST" || titleLower.includes("blood") || msgLower.includes("blood");
-    const isSupplierRequest = notif.type === "SUPPLIER_REQUEST" || titleLower.includes("supplier") || msgLower.includes("supplier");
-    const isStockRequest = notif.type === "STOCK_REQUEST" || titleLower.includes("stock") || msgLower.includes("stock") || (!isBloodRequest && (titleLower.includes("request") || msgLower.includes("request")));
-    
-    if (isBloodRequest) {
-      navigate("/admin/blood-bank");
-    } else if (isSupplierRequest) {
-      navigate("/admin/inventory-control/suppliers");
-    } else if (isStockRequest) {
-      navigate("/admin/inventory-control/pending-requests");
-    } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
-      navigate("/admin/inventory-control/reports-analytics");
+    const targetRoute = notificationService.resolveAdminNotificationRoute(notif);
+    if (targetRoute) {
+      navigate(targetRoute);
     }
   };
 
