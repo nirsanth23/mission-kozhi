@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import {
   BedDouble, CheckCircle2, LogOut, AlertTriangle,
   ZoomIn, ZoomOut, UserPlus, ArrowRightLeft, Wrench,
-  Eye, MoreVertical, ClipboardCheck, FileEdit, XCircle, Info, X,
+  Eye, MoreVertical, Info, X,
   HeartPulse, Stethoscope, FileText, User, Activity, Users
 } from "lucide-react";
 import nurseService, { getNurseBeds, getWardContextRooms, getWardContextPatients, assignPatientBed, movePatientBed } from "../../../services/nurseService";
@@ -53,8 +53,7 @@ function NurseBedWardInternal() {
   const [transferDate, setTransferDate] = useState("11/20/2024");
   const [transferTime, setTransferTime] = useState("02:30 PM");
   const [transferType, setTransferType] = useState("Internal Ward Transfer");
-      const [cancelAdmissionTarget, setCancelAdmissionTarget] = useState(null);
-    const [assigningBed, setAssigningBed] = useState(null);
+        const [assigningBed, setAssigningBed] = useState(null);
     const [selectedUnassignedPatient, setSelectedUnassignedPatient] = useState("");
     const [assignBedLoading, setAssignBedLoading] = useState(false);
 
@@ -242,12 +241,6 @@ function NurseBedWardInternal() {
       setSelectedTransferBed(bed);
       setToWard(bed.wardUnit);
       setShowTransferModal(true);
-    } else if (action === "discharge") {
-      if (bed.patientId) {
-        navigate(`/nurse/discharge-management?patientId=${bed.patientId}`);
-      } else {
-        customSwal.fire({ title: 'Error', text: "Patient ID not found for this bed.", icon: 'error' });
-      }
     } else if (action === "vitals") {
       if (bed.patientId) {
         navigate(`/nurse/vitals/add/${bed.patientId}`);
@@ -266,33 +259,6 @@ function NurseBedWardInternal() {
       } else {
         navigate(`/nurse/service-charges`);
       }
-    } else if (action === "update") {
-      const newDiag = await modal.prompt({
-        title: "Update Diagnosis",
-        message: `Enter updated diagnosis for ${bed.patient}:`,
-        defaultValue: bed.diagnosis || "",
-        confirmText: "Save"
-      });
-      if (newDiag !== null && newDiag !== bed.diagnosis) {
-        if (!bed.inpatientId) {
-          customSwal.fire({ title: 'Error', text: "Inpatient ID not found.", icon: 'error' });
-          return;
-        }
-        const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim();
-        try {
-          const res = await nurseService.get(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, { baseURL: '' });
-          const currentInpatient = res.data;
-          currentInpatient.diagnosis = newDiag;
-          await nurseService.put(`${API_BASE_URL}/api/inpatient/${bed.inpatientId}`, currentInpatient, { baseURL: '' });
-          customSwal.fire({ title: 'Success', text: "Patient diagnosis updated successfully!", icon: 'success' });
-          fetchData();
-        } catch (err) {
-          console.error("Failed to update case details:", err);
-          customSwal.fire({ title: 'Error', text: "Failed to update case details.", icon: 'error' });
-        }
-      }
-    } else if (action === "cancel") {
-      setCancelAdmissionTarget(bed);
     }
   };
 
@@ -508,12 +474,9 @@ function NurseBedWardInternal() {
                               {[
                                 { icon: User, label: "Patient Details", action: "details" },
                                 { icon: ArrowRightLeft, label: "Bed Transfer", action: "transfer" },
-                                { icon: ClipboardCheck, label: "Mark for Discharge", action: "discharge" },
-                                { icon: FileEdit, label: "Update Case Details", action: "update" },
                                 { icon: HeartPulse, label: "Vitals & Monitoring", action: "vitals" },
                                 { icon: FileText, label: "Nursing Notes", action: "notes" },
                                 { icon: Stethoscope, label: "Log Visit / Services", action: "services" },
-                                { icon: XCircle, label: "Cancel Admission", action: "cancel", danger: true }
                               ].map((item, i) => {
                                 const Icon = item.icon;
                                 return (
@@ -845,25 +808,7 @@ function NurseBedWardInternal() {
         </>
       )}
 
-      <NurseConfirmModal
-        open={!!cancelAdmissionTarget}
-        title="Cancel Bed Admission"
-        message={`Are you sure you want to cancel the admission for ${cancelAdmissionTarget?.patient}? This will delete the admission record and set the bed status to Available.`}
-        confirmText="Confirm Cancel"
-        cancelText="Keep Admission"
-        confirmColor="bg-rose-600 hover:bg-rose-700 focus:ring-rose-500/20 text-white"
-        iconType="danger"
-        showReason={true}
-        reasonPlaceholder="-- Select Reason for Cancellation --"
-        reasons={[
-          { value: "Patient Decision", label: "Patient decided not to admit" },
-          { value: "Physician Revised", label: "Physician revised treatment plan" },
-          { value: "Incorrect Allocation", label: "Incorrect Bed / Ward allocation" },
-          { value: "Other", label: "Other (Specify...)" }
-        ]}
-        onConfirm={confirmCancelAdmissionAction}
-        onCancel={() => setCancelAdmissionTarget(null)}
-      />
+
 
       {/* Patient Details Modal */}
       {selectedPatientForDetails && (
