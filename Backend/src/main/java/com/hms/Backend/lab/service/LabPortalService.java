@@ -759,7 +759,12 @@ public class LabPortalService {
                 testCategory = testOpt.get().getLabCategory().name();
             }
 
-            LabPdfReportData pdfData = buildPdfData(item, result, submissionDto, result.getSubmittedBy());
+            // Resolve the submitter's display name (not just the login ID)
+            String submitterDisplayName = labTechnicianRepository.findByLabTechId(result.getSubmittedBy())
+                    .map(t -> t.getName())
+                    .orElse(result.getSubmittedBy());
+
+            LabPdfReportData pdfData = buildPdfData(item, result, submissionDto, submitterDisplayName);
 
             // Set dual-signature fields
             pdfData.setValidatorName(validatorFullName);

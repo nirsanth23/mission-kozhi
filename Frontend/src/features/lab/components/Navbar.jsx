@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import { Bell, Search, MessageSquare, X, Package, Activity, Compass } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getLabProfile, getLabRequests, getInventoryAlerts, getMyNotifications, markNotificationRead, getUnreadMessageCount, getInventoryItems } from "../services/labService";
@@ -106,7 +106,7 @@ const Navbar = () => {
       if (newHighPriority.length > 0) {
         newHighPriority.forEach(req => {
           alertedRequestsRef.current.add(req.itemId);
-          Swal.fire({
+          customSwal.fire({
             icon: 'warning',
             title: 'EMERGENCY LAB REQUEST',
             html: `A new emergency test (<b>${req.testName}</b>) has been ordered for patient <b>${req.patientName || req.patientId}</b>.<br><br>Please process immediately.`,
@@ -327,7 +327,7 @@ const Navbar = () => {
             className="object-contain"
             style={{ width: "110px", height: "62px" }}
           />
-          <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
+        <div className="hidden lg:flex items-center border-l border-gray-150 pl-3 h-8">
             <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
           </div>
         </div>
@@ -592,6 +592,27 @@ const Navbar = () => {
               )}
             </button>
           </div>
+
+          {/* Live Lab Badge */}
+          {profile?.assignedLab && (
+            <div className="hidden lg:flex items-center gap-2 bg-gradient-to-r from-[#061E8A] to-[#0a2fa8] rounded-xl px-3.5 py-2 shadow-lg shadow-blue-900/20 border border-[#0a2fa8]/80">
+              {/* Animated live dot */}
+              <span className="relative flex h-2 w-2 flex-shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+              </span>
+              {/* Beaker icon */}
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5h0c-1.4 0-2.5-1.1-2.5-2.5V2"/>
+                <path d="M8.5 2h7"/>
+                <path d="M14.5 16h-5a2 2 0 0 0 0 4h5"/>
+              </svg>
+              <div className="flex flex-col leading-none">
+                <span className="text-[8px] font-bold text-white/50 uppercase tracking-widest">Active Lab</span>
+                <span className="text-[11px] font-black text-white uppercase tracking-wide whitespace-nowrap">{profile.assignedLab}</span>
+              </div>
+            </div>
+          )}
 
           {/* Profile Section */}
           <div className="flex items-center cursor-pointer group" onClick={() => navigate('/lab/settings')}>

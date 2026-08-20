@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import {
   ArrowLeft,
   User,
@@ -80,7 +80,7 @@ function TestDetails() {
       await actionFn(id);
       fetchDetails();
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Error: ' + (err.response?.data?.message || err.message),

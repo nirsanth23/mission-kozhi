@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   MessageSquare, Inbox, Send, Plus, ArrowLeft, Trash2, Reply, Search, Loader2, Circle, ArrowRight
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import { Link } from 'react-router-dom';
 import {
   getInbox, getSentMessages, getUnreadMessageCount, getMessageById, getMessageThread, sendMessage, deleteMessage, getColleagues, getLabProfile
@@ -171,7 +171,7 @@ function LabMessages() {
       }
     } catch (err) {
       console.error("Error loading thread details:", err);
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to retrieve message thread.'
@@ -183,7 +183,7 @@ function LabMessages() {
 
   const handleDelete = async () => {
     if (!selectedMessage) return;
-    const result = await Swal.fire({
+    const result = await customSwal.fire({
       title: 'Delete this message?',
       text: 'This message will be removed from your view.',
       icon: 'warning',
@@ -196,7 +196,7 @@ function LabMessages() {
     if (result.isConfirmed) {
       try {
         await deleteMessage(selectedMessage.id);
-        Swal.fire({
+        customSwal.fire({
           icon: 'success',
           title: 'Deleted!',
           text: 'Message has been deleted.',
@@ -209,7 +209,7 @@ function LabMessages() {
         fetchUnreadCount();
         window.dispatchEvent(new Event('labUnreadMessageCountUpdated'));
       } catch (err) {
-        Swal.fire({
+        customSwal.fire({
           icon: 'error',
           title: 'Error',
           text: 'Failed to delete the message.'
@@ -244,7 +244,7 @@ function LabMessages() {
       window.dispatchEvent(new Event('labUnreadMessageCountUpdated'));
     } catch (err) {
       console.error("Error sending reply:", err);
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to submit reply.'
@@ -276,11 +276,9 @@ function LabMessages() {
 
       await sendMessage(payload);
 
-      Swal.fire({
+      customSwal.fire({
         icon: 'success',
         title: 'Message sent!',
-        toast: true,
-        position: 'top-end',
         showConfirmButton: false,
         timer: 3000
       });
@@ -300,7 +298,7 @@ function LabMessages() {
       window.dispatchEvent(new Event('labUnreadMessageCountUpdated'));
     } catch (err) {
       console.error("Error sending compose message:", err);
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: err.response?.data?.message || 'Failed to send message.'

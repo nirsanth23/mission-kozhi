@@ -64,6 +64,7 @@ const Sidebar = () => {
     window.addEventListener('labUnreadMessageCountUpdated', fetchUnreadMessages);
 
     const interval = setInterval(() => {
+      fetchPendingCount();
       fetchUnreadMessages();
     }, 15000);
 

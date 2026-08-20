@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Loader2, Microscope, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import { Link } from 'react-router-dom';
 import { getAvailability, toggleAvailability, getLabProfile } from '../services/labService';
 
@@ -37,7 +37,7 @@ function LabAvailability() {
       const updated = await toggleAvailability(id);
       setTests(prev => prev.map(t => t.id === id ? updated : t));
     } catch (error) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to update status. Please try again.',

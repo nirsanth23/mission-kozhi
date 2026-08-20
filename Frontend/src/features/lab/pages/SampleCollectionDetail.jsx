@@ -14,7 +14,7 @@ import {
   ChevronRight,
   ClipboardList
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import { getTestDetails, collectSample, getMyActiveTests, getLabProfile } from '../services/labService';
 
 // Container Images
@@ -101,7 +101,7 @@ function SampleCollectionDetail() {
       }
     } catch (err) {
       console.error('Error fetching collection page data:', err);
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to load sample details. Redirecting...',
@@ -231,7 +231,7 @@ function SampleCollectionDetail() {
     setSubmitting(true);
     try {
       await collectSample(itemId);
-      await Swal.fire({
+      await customSwal.fire({
         icon: 'success',
         title: 'Collection Completed',
         text: 'Sample details recorded and marked as collected!',
@@ -241,7 +241,7 @@ function SampleCollectionDetail() {
       });
       navigate(`/lab/requests/${itemId}`);
     } catch (err) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: err.response?.data?.message || 'Failed to complete sample collection.',
