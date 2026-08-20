@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Info, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, Search, Trash2, Droplet } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as notificationService from '../services/adminNotificationService';
 
@@ -43,10 +43,13 @@ const NotificationsPage = () => {
     }
     const titleLower = (notif.title || "").toLowerCase();
     const msgLower = (notif.message || "").toLowerCase();
+    const isBloodRequest = notif.type === "BLOOD_REQUEST" || titleLower.includes("blood") || msgLower.includes("blood");
     const isSupplierRequest = notif.type === "SUPPLIER_REQUEST" || titleLower.includes("supplier") || msgLower.includes("supplier");
-    const isStockRequest = notif.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
+    const isStockRequest = notif.type === "STOCK_REQUEST" || titleLower.includes("stock") || msgLower.includes("stock") || (!isBloodRequest && (titleLower.includes("request") || msgLower.includes("request")));
     
-    if (isSupplierRequest) {
+    if (isBloodRequest) {
+      navigate("/admin/blood-bank");
+    } else if (isSupplierRequest) {
       navigate("/admin/inventory-control/suppliers");
     } else if (isStockRequest) {
       navigate("/admin/inventory-control/pending-requests");
@@ -96,11 +99,13 @@ const NotificationsPage = () => {
                 <div className="flex items-center gap-5">
                   <div
                     className={`rounded-xl p-3 ${
+                      notif.type === 'BLOOD_REQUEST' || (notif.title || '').toLowerCase().includes('blood') ? 'bg-red-100 text-red-600' :
                       notif.type === 'SUCCESS' ? 'bg-green-100 text-green-600' :
                       notif.type === 'WARNING' || notif.type === 'ALERT' ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'
                     }`}
                   >
-                    {notif.type === 'SUCCESS' ? <CheckCircle2 size={20} /> :
+                    {notif.type === 'BLOOD_REQUEST' || (notif.title || '').toLowerCase().includes('blood') ? <Droplet size={20} /> :
+                     notif.type === 'SUCCESS' ? <CheckCircle2 size={20} /> :
                      notif.type === 'WARNING' || notif.type === 'ALERT' ? <AlertCircle size={20} /> : <Info size={20} />}
                   </div>
                   <div>

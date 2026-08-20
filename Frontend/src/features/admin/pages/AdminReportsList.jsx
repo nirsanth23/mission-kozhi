@@ -11,7 +11,7 @@ const AdminReportsList = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [usingApi, setUsingApi] = useState(false);
-  const itemsPerPage = 7;
+  const [itemsPerPage, setItemsPerPage] = useState(7);
 
   // WHY: Fetches the list of all system-generated reports from the Backend service.
   const fetchReports = async () => {
@@ -144,19 +144,43 @@ const AdminReportsList = () => {
         </div>
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-end px-6 py-4 border-t border-gray-100 gap-2">
-            <button
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="px-3 py-1.5 text-[14px] text-gray-500 hover:text-gray-800 disabled:opacity-40 transition-colors"
-            >&lt;</button>
-            <span className="text-[14px] text-gray-600">Page {String(currentPage).padStart(2, "0")}</span>
-            <button
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className="px-3 py-1.5 text-[14px] text-gray-500 hover:text-gray-800 disabled:opacity-40 transition-colors"
-            >&gt;</button>
+        {filteredReports.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-100 bg-white gap-3 text-xs">
+            <div className="flex items-center gap-3">
+              <span className="text-gray-400 font-bold">
+                Showing {Math.min(filteredReports.length, (currentPage - 1) * itemsPerPage + 1)}-
+                {Math.min(filteredReports.length, currentPage * itemsPerPage)} of {filteredReports.length} reports
+              </span>
+              <div className="flex items-center gap-1.5 pl-2 border-l border-gray-200">
+                <span className="text-gray-400 font-bold">Rows:</span>
+                <select
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="border border-gray-200 rounded-lg px-2 py-0.5 font-bold text-gray-700 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
+                >
+                  <option value={5}>5</option>
+                  <option value={7}>7</option>
+                  <option value={15}>15</option>
+                  <option value={30}>30</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1 text-[13px] font-bold text-gray-600 hover:text-gray-800 disabled:opacity-30 border border-gray-200 rounded-lg bg-white hover:bg-slate-50 transition-all cursor-pointer"
+              >&lt;</button>
+              <span className="text-[13px] font-bold text-gray-700">Page {String(currentPage).padStart(2, "0")} of {String(totalPages).padStart(2, "0")}</span>
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1 text-[13px] font-bold text-gray-600 hover:text-gray-800 disabled:opacity-30 border border-gray-200 rounded-lg bg-white hover:bg-slate-50 transition-all cursor-pointer"
+              >&gt;</button>
+            </div>
           </div>
         )}
       </div>

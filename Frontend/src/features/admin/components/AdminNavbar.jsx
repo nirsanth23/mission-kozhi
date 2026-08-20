@@ -1183,8 +1183,11 @@ const AdminNavbar = () => {
                         setShowNotifDropdown(false);
                         const titleLower = (n.title || "").toLowerCase();
                         const msgLower = (n.message || "").toLowerCase();
-                        const isStockRequest = n.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
-                        if (isStockRequest) {
+                        const isBloodRequest = n.type === "BLOOD_REQUEST" || titleLower.includes("blood") || msgLower.includes("blood");
+                        const isStockRequest = n.type === "STOCK_REQUEST" || titleLower.includes("stock") || msgLower.includes("stock") || (!isBloodRequest && (titleLower.includes("request") || msgLower.includes("request")));
+                        if (isBloodRequest) {
+                          navigate("/admin/blood-bank");
+                        } else if (isStockRequest) {
                           navigate("/admin/inventory-control/pending-requests");
                         } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
                           navigate("/admin/inventory-control/reports-analytics");
@@ -1192,7 +1195,13 @@ const AdminNavbar = () => {
                       }}
                     >
                       <div className="mt-1">
-                        {n.type === "FIRST_LOGIN" ? <CheckCircle className="text-green-500" size={15} /> : <Info className="text-[#061E8A]" size={15} />}
+                        {n.type === "FIRST_LOGIN" ? (
+                          <CheckCircle className="text-green-500" size={15} />
+                        ) : n.type === "BLOOD_REQUEST" || (n.title || "").toLowerCase().includes("blood") ? (
+                          <Droplet className="text-red-500" size={15} />
+                        ) : (
+                          <Info className="text-[#061E8A]" size={15} />
+                        )}
                       </div>
                       <div className="flex-1">
                         <p className={`text-xs leading-tight ${!n.read ? "font-bold text-gray-900" : "text-gray-600"}`}>{n.title}</p>

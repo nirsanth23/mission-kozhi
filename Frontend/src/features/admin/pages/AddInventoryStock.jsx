@@ -18,6 +18,7 @@ import {
   X
 } from "lucide-react";
 import { createInventoryItem, getAllInventoryItems } from "../../../services/adminService";
+import { markReadByKeyword } from "../services/adminNotificationService";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 
 export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry }) {
@@ -183,6 +184,10 @@ export default function AddInventoryStock({ fixedCategory, hideBatchAndExpiry })
       };
 
       await createInventoryItem(newStockItem);
+      if (newStockItem.name) {
+        markReadByKeyword(newStockItem.name);
+        markReadByKeyword("Low Stock");
+      }
       customSwal.success(`"${newStockItem.name}" registered successfully.`);
       navigate("/admin/inventory-control");
     } catch (err) {

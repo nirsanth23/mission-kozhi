@@ -58,15 +58,45 @@ export default function AddMedicineStock() {
         }
 
         try {
-            const reqId = `PR-${Math.floor(1000 + Math.random() * 9000)}`;
+            const estimatedUnitCost = 15.00;
+            const totalVal = Number((quantityResult.value * estimatedUnitCost).toFixed(2));
             const now = new Date();
             const dateStr = now.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
                 ", " + now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-            const estimatedUnitCost = 15.00;
-            const totalVal = Number((quantityResult.value * estimatedUnitCost).toFixed(2));
+
+            let finalReqId = `PR-0001`;
+            const parsedMedId = Number(String(medicine?.id || medicineId).replace(/[^0-9]/g, "")) || 1;
+
+            // Save directly to the pharmacy_supply_requests database table
+            try {
+                const createdDbReq = await createPharmacySupplyRequest({
+                    medicineId: parsedMedId,
+                    medicineName: medicine?.name || "Medicine",
+                    medicineSku: medicine?.sku || "",
+                    medicineGroup: medicine?.group || "",
+                    requestedQuantity: quantityResult.value,
+                    estimatedUnitCost: estimatedUnitCost,
+                    totalValue: totalVal,
+                    priority: form.priority || "ROUTINE",
+                    status: "PENDING",
+                    requesterId: "Pharmacist Portal",
+                    requesterName: "Pharmacist",
+                    notes: form.notes || "Stock replenishment request from Pharmacist.",
+                    vendorName: medicine?.group ? `${medicine.group} Logistics` : "Central Pharma Logistics"
+                });
+
+                if (createdDbReq?.requestId) {
+                    finalReqId = createdDbReq.requestId;
+                } else if (createdDbReq?.id) {
+                    finalReqId = `PR-${String(createdDbReq.id).padStart(4, "0")}`;
+                }
+                window.dispatchEvent(new Event("admin_notifications_updated"));
+            } catch (apiErr) {
+                console.error("Failed to save to pharmacy_supply_requests table:", apiErr);
+            }
 
             const newRequest = {
-                id: reqId,
+                id: finalReqId,
                 priority: form.priority || "ROUTINE",
                 department: "Pharmacy",
                 requester: "Pharmacist Portal",
@@ -98,46 +128,10 @@ export default function AddMedicineStock() {
             localStorage.setItem("hms_pending_requests", JSON.stringify(requestsList));
             notifyRequestsUpdated();
 
-            // Save directly to the pharmacy_supply_requests database table
-            try {
-                await createPharmacySupplyRequest({
-                    requestId: reqId,
-                    medicineId: medicine.id,
-                    medicineName: medicine.name,
-                    medicineSku: medicine.sku || "",
-                    medicineGroup: medicine.group || "",
-                    requestedQuantity: quantityResult.value,
-                    estimatedUnitCost: estimatedUnitCost,
-                    totalValue: totalVal,
-                    priority: form.priority || "ROUTINE",
-                    status: "PENDING",
-                    requesterId: "Pharmacist Portal",
-                    requesterName: "Pharmacist",
-                    notes: form.notes || "Stock replenishment request from Pharmacist.",
-                    vendorName: medicine.group ? `${medicine.group} Logistics` : "Central Pharma Logistics"
-                });
-                window.dispatchEvent(new Event("admin_notifications_updated"));
-            } catch (apiErr) {
-                console.error("Failed to save to pharmacy_supply_requests table:", apiErr);
-            }
-
-            // Create persistent Admin Notification in database for Admin Portal
-            try {
-                await createAdminNotification({
-                    title: "New Stock Request from Pharmacy",
-                    message: `Pharmacist requested ${quantityResult.value} units of "${medicine.name}" (Req #${reqId}).`,
-                    type: "STOCK_REQUEST",
-                    isRead: false
-                });
-                window.dispatchEvent(new Event("admin_notifications_updated"));
-            } catch (notifErr) {
-                console.error("Failed to push admin notification:", notifErr);
-            }
-
             await customSwal.fire({
                 icon: "success",
                 title: "Stock Request Sent to Admin!",
-                html: `Your replenishment request for <b class="text-slate-800 font-extrabold">${quantityResult.value} units</b> of <b class="text-slate-800 font-extrabold">${medicine.name}</b> (Req #${reqId}) has been logged in the <b class="text-slate-800 font-extrabold">Admin Inventory Pending Requests</b> module.`,
+                html: `Your replenishment request for <b class="text-slate-800 font-extrabold">${quantityResult.value} units</b> of <b class="text-slate-800 font-extrabold">${medicine.name}</b> (Req #${finalReqId}) has been logged in the <b class="text-slate-800 font-extrabold">Admin Inventory Pending Requests</b> module.`,
                 showConfirmButton: false,
                 timer: 2000,
                 timerProgressBar: false

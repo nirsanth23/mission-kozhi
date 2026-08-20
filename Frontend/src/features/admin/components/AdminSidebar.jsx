@@ -32,6 +32,7 @@ import {
   FlaskConical
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
+import { getAllBloodRequests } from "../../../services/adminService";
 
 export default function AdminSidebar() {
   const location = useLocation();
@@ -48,6 +49,7 @@ export default function AdminSidebar() {
   );
 
   const [pendingCount, setPendingCount] = useState(0);
+  const [bloodPendingCount, setBloodPendingCount] = useState(0);
 
   useEffect(() => {
     const updateCount = () => {
@@ -64,12 +66,36 @@ export default function AdminSidebar() {
       }
     };
 
+    const updateBloodCount = async () => {
+      try {
+        const reqs = await getAllBloodRequests();
+        if (Array.isArray(reqs)) {
+          const pending = reqs.filter(
+            (r) => !r.status || r.status.toLowerCase() === "pending"
+          ).length;
+          setBloodPendingCount(pending);
+        }
+      } catch (e) {
+        console.error("Failed to fetch blood requests count for sidebar:", e);
+      }
+    };
+
     updateCount();
+    updateBloodCount();
+
+    const interval = setInterval(updateBloodCount, 4000);
+
     window.addEventListener("storage", updateCount);
     window.addEventListener("hms_request_updated", updateCount);
+    window.addEventListener("blood_requests_updated", updateBloodCount);
+    window.addEventListener("admin_notifications_updated", updateBloodCount);
+
     return () => {
+      clearInterval(interval);
       window.removeEventListener("storage", updateCount);
       window.removeEventListener("hms_request_updated", updateCount);
+      window.removeEventListener("blood_requests_updated", updateBloodCount);
+      window.removeEventListener("admin_notifications_updated", updateBloodCount);
     };
   }, []);
 
@@ -314,15 +340,26 @@ export default function AdminSidebar() {
           <NavLink
             to="/admin/blood-bank"
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              `flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
                   ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
           >
-            <Droplet size={16} />
-            <span>Blood Bank</span>
+            {({ isActive }) => (
+              <>
+                <div className="flex items-center gap-3">
+                  <Droplet size={16} className={isActive ? "text-[#061E8A]" : "text-rose-400"} />
+                  <span>Blood Bank</span>
+                </div>
+                {bloodPendingCount > 0 && (
+                  <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-xs">
+                    {bloodPendingCount}
+                  </span>
+                )}
+              </>
+            )}
           </NavLink>
 
           {/* Assets */}

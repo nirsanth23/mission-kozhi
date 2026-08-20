@@ -13,7 +13,9 @@ import {
   FileText,
   Info,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  CreditCard,
+  Banknote
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
@@ -116,6 +118,13 @@ export default function PrescriptionDetails() {
 
   const [isVerified, setIsVerified] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+
+  useEffect(() => {
+    if (data?.paymentMethod || data?.paymentType) {
+      setPaymentMethod(data.paymentMethod || data.paymentType);
+    }
+  }, [data]);
 
   useEffect(() => {
     if (isDispensed || isCancelled) {
@@ -168,10 +177,26 @@ export default function PrescriptionDetails() {
           console.error("Error fetching doctor details:", e);
         }
       }
+
+      // Fetch Prescription Details (to sync latest server state like paymentMethod)
+      const rxId = data.dbId || historyId;
+      if (rxId) {
+        try {
+          const res = await fetch(`/api/pharmacist/prescriptions/${rxId}`, { headers });
+          if (res.ok) {
+            const rxData = await res.json();
+            if (rxData?.paymentMethod || rxData?.paymentType) {
+              setPaymentMethod(rxData.paymentMethod || rxData.paymentType);
+            }
+          }
+        } catch (e) {
+          console.error("Error fetching prescription details:", e);
+        }
+      }
     };
 
     fetchDetails();
-  }, [data]);
+  }, [data, historyId]);
 
   useEffect(() => {
     if (isDispensed) {
@@ -209,8 +234,8 @@ export default function PrescriptionDetails() {
     }
 
     try {
-      await submitDispense(data.pid, bill.total);
-      await customSwal.success("Prescription Dispensed", "Prescription has been dispensed successfully.");
+      await submitDispense(data.pid, bill.total, paymentMethod);
+      await customSwal.success("Prescription Dispensed", `Prescription has been dispensed successfully via ${paymentMethod}.`);
       navigate("/prescriptions?tab=finished");
     } catch (err) {
       const errMsg = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to dispense prescription.";
@@ -396,14 +421,19 @@ export default function PrescriptionDetails() {
 
     // Pricing Summary (Right side)
     doc.setFont("Helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Payment Mode: ${paymentMethod}`, 380, summaryY + 2);
+
+    doc.setFont("Helvetica", "bold");
     doc.setFontSize(10.5);
     doc.setTextColor(15, 46, 107);
-    doc.text("Grand Total:", 380, summaryY + 15);
+    doc.text("Grand Total:", 380, summaryY + 16);
 
     // Pricing Values (Right-aligned)
     doc.setFontSize(10.5);
     doc.setTextColor(29, 78, 216);
-    doc.text(`₹ ${bill.total.toFixed(2)}`, 555, summaryY + 15, { align: "right" });
+    doc.text(`₹ ${bill.total.toFixed(2)}`, 555, summaryY + 16, { align: "right" });
 
     // --- SIGNATURES ---
     let sigY = Math.max(summaryY + 15 + notesHeight + 5 + 40, summaryY + 85);
@@ -776,6 +806,61 @@ export default function PrescriptionDetails() {
                   </label>
                 </div>
 
+                {/* 4. Payment Method Selection (Card / Cash) */}
+                {!isCancelled && (
+                  <div className="mt-3 pt-3 border-t border-slate-100">
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">
+                      Payment Mode
+                    </label>
+                    {isDispensed ? (
+                      <div className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                        <span className="text-xs font-bold text-slate-500">Paid Via</span>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold ${
+                          paymentMethod === "Card"
+                            ? "bg-blue-50 text-[#061E8A] border border-blue-200"
+                            : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        }`}>
+                          {paymentMethod === "Card" ? <CreditCard size={13} /> : <Banknote size={13} />}
+                          {paymentMethod}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaymentMethod("Cash");
+                            if (!isPaid) setIsPaid(true);
+                          }}
+                          className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                            paymentMethod === "Cash"
+                              ? "bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs ring-1 ring-emerald-500"
+                              : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          <Banknote size={15} className={paymentMethod === "Cash" ? "text-emerald-600" : "text-slate-400"} />
+                          <span>Cash</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaymentMethod("Card");
+                            if (!isPaid) setIsPaid(true);
+                          }}
+                          className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                            paymentMethod === "Card"
+                              ? "bg-blue-50 border-[#061E8A] text-[#061E8A] shadow-xs ring-1 ring-[#061E8A]"
+                              : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          <CreditCard size={15} className={paymentMethod === "Card" ? "text-[#061E8A]" : "text-slate-400"} />
+                          <span>Card</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
               </div>
             </div>
 
@@ -810,6 +895,13 @@ export default function PrescriptionDetails() {
                 <div className="flex justify-between">
                   <span>Total Items</span>
                   <span className="font-bold text-slate-800">{bill.lineItems.length} {bill.lineItems.length === 1 ? 'Item' : 'Items'}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span>Payment Mode</span>
+                  <span className="font-extrabold text-[#061E8A] bg-blue-50 px-2 py-0.5 rounded text-[11px] border border-blue-100 flex items-center gap-1">
+                    {paymentMethod === "Card" ? <CreditCard size={12} /> : <Banknote size={12} />}
+                    {paymentMethod}
+                  </span>
                 </div>
               </div>
               <div className="pt-4 flex justify-between items-baseline">
