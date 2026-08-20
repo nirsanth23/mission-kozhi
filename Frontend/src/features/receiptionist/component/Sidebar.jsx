@@ -12,7 +12,6 @@ import {
   Settings,
   LogOut,
   Asterisk,
-  HelpCircle,
   Activity,
   Shield,
   UserCheck,
@@ -20,7 +19,7 @@ import {
 import { logout } from "../../auth/services/authService";
 import { useRef } from "react";
 import { getReceptionistProfile } from "../services/receptionistService";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 
 const Sidebar = () => {
   const navigate = useNavigate();
@@ -64,7 +63,6 @@ const Sidebar = () => {
     { icon: User, label: "Doctor Schedule", path: "/receptionist/doctors-schedule", indent: true },
     { icon: UserCheck, label: "Patient Check-In", path: "/receptionist/patient-checkin", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
-    { icon: HelpCircle, label: "Visitor Inquiry", path: "/receptionist/visitor-inquiries", indent: true },
     { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },
   ];
 
@@ -78,7 +76,6 @@ const Sidebar = () => {
         <ul className="space-y-1">
           {menuItems.map((item) => {
             const Icon = item.icon;
-            // Special case: Dashboard should also be active on visitor-inquiries page
             const forceDashboardActive = item.path === "/receptionist" && isDashboardActive;
             return (
               <li key={`${item.label}-${item.path}`} className="w-full pl-4">

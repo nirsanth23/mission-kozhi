@@ -19,7 +19,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import '../styles/LabPrint.css';
-import { getTestDetails, collectSample, sendToMachine, getReportByItem } from '../services/labService';
+import { getTestDetails, collectSample, sendToMachine, getReportByItem, getLabProfile } from '../services/labService';
 
 function TestDetails() {
   const { id } = useParams();
@@ -28,7 +28,12 @@ function TestDetails() {
   const [test, setTest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [report, setReport] = useState(location.state?.pdfUrl ? { pdfUrl: location.state.pdfUrl } : null);
+
+  useEffect(() => {
+    getLabProfile().then(p => setProfile(p)).catch(e => console.error(e));
+  }, []);
 
   useEffect(() => {
     fetchDetails();
@@ -336,7 +341,8 @@ function TestDetails() {
                   {test.status === 'IN_PROGRESS' && (
                     <button
                       onClick={() => navigate(`/lab/sample-collection/${test.itemId}`)}
-                      className="w-full bg-[#061E8A] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md hover:bg-[#041357] shadow-blue-100 active:scale-98"
+                      disabled={profile && test.assignedTo !== profile.labTechId && test.assignedTo !== profile.emailAddress}
+                      className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md active:scale-98 ${profile && test.assignedTo !== profile.labTechId && test.assignedTo !== profile.emailAddress ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-[#061E8A] text-white hover:bg-[#041357] shadow-blue-100'}`}
                     >
                       Complete Sample Collection
                     </button>
@@ -344,7 +350,8 @@ function TestDetails() {
                   {test.status === 'SAMPLE_COLLECTED' && (
                     <button
                       onClick={() => handleAction(sendToMachine)}
-                      className="w-full bg-[#061E8A] text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md hover:bg-[#041357] shadow-blue-100 active:scale-98"
+                      disabled={profile && test.assignedTo !== profile.labTechId && test.assignedTo !== profile.emailAddress}
+                      className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md active:scale-98 ${profile && test.assignedTo !== profile.labTechId && test.assignedTo !== profile.emailAddress ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-[#061E8A] text-white hover:bg-[#041357] shadow-blue-100'}`}
                     >
                       Initiate Machine Analysis
                     </button>
@@ -357,9 +364,12 @@ function TestDetails() {
                     ) : (
                       <button
                         onClick={() => navigate(`/lab/upload/${test.itemId}`)}
-                        className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md active:scale-98 ${test.resultStatus === 'DRAFT'
-                            ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-teal-100'
-                            : 'bg-[#061E8A] hover:bg-[#041357] text-white shadow-blue-100'
+                        disabled={profile && test.assignedTo !== profile.labTechId && test.assignedTo !== profile.emailAddress}
+                        className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all shadow-md active:scale-98 ${profile && test.assignedTo !== profile.labTechId && test.assignedTo !== profile.emailAddress 
+                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
+                            : test.resultStatus === 'DRAFT'
+                              ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-teal-100'
+                              : 'bg-[#061E8A] hover:bg-[#041357] text-white shadow-blue-100'
                           }`}
                       >
                         {test.resultStatus === 'DRAFT' ? 'Continue Draft' : 'Enter Final Results'}

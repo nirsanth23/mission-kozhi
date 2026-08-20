@@ -12,6 +12,9 @@ import java.util.List;
 public interface OpdAppointmentRepository extends JpaRepository<OpdAppointment, Long> {
     List<OpdAppointment> findAllByOrderByIdDesc();
 
+    @Query(value = "SELECT * FROM opd_appointments WHERE appointment_id ~ '^API[0-9]+$' ORDER BY CAST(SUBSTRING(appointment_id, 4) AS INTEGER) DESC LIMIT 1", nativeQuery = true)
+    java.util.Optional<OpdAppointment> findLastAppointmentByNumericId();
+
     @Query("SELECT COUNT(o) FROM OpdAppointment o WHERE o.date = :date")
     long countByDate(@Param("date") String date);
 

@@ -15,9 +15,11 @@ import java.util.Map;
 public class OpdAppointmentController {
 
     private final OpdAppointmentRepository repository;
+    private final com.hms.Backend.receptionist.service.PatientAppointmentService appointmentService;
 
-    public OpdAppointmentController(OpdAppointmentRepository repository) {
+    public OpdAppointmentController(OpdAppointmentRepository repository, com.hms.Backend.receptionist.service.PatientAppointmentService appointmentService) {
         this.repository = repository;
+        this.appointmentService = appointmentService;
     }
 
     @GetMapping
@@ -53,6 +55,11 @@ public class OpdAppointmentController {
         }
         if (appointment.getRoomNo() == null || appointment.getRoomNo().trim().isEmpty()) {
             appointment.setRoomNo("OPD Room");
+        }
+
+        // Auto-assign shared Appointment ID (e.g. API26) across Consultation & OPD
+        if (appointment.getAppointmentId() == null || appointment.getAppointmentId().trim().isEmpty() || !appointment.getAppointmentId().startsWith("API")) {
+            appointment.setAppointmentId(appointmentService.getNextAppointmentId());
         }
 
         appointment.setCreatedAt(LocalDateTime.now());

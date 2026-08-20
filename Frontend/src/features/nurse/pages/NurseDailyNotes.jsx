@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import nurseService, { getDailyNotes, createDailyNote } from "../../../services/nurseService";
 import NurseLayout from "../component/layout/NurseLayout";
 import Modal from "../component/common/Modal";
-import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import { FileText, Save, Clock, AlertCircle, Eye, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import DOMPurify from "dompurify";
@@ -20,7 +20,9 @@ export default function NurseDailyNotes() {
   const [viewModal, setViewModal] = useState({ open: false, record: null });
   const [currentTime, setCurrentTime] = useState(new Date());
   
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState("");
   const [isDirty, setIsDirty] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -83,15 +85,17 @@ export default function NurseDailyNotes() {
   };
 
   const handleSave = async () => {
+    setFormError("");
     if (nurseContext?.dutyContextStatus && nurseContext.dutyContextStatus !== "ACTIVE") {
-      return toast.error("You must be on active duty to save ward logs.");
+      setFormError("You must be on active duty to save ward logs.");
+      return;
     }
 
     const htmlContent = editorRef.current?.innerHTML || "";
     // Quick frontend check for meaningful content
     const textContent = htmlContent.replace(/<[^>]*>/g, "").trim().replace(/&nbsp;/g, "");
     if (!textContent) {
-      toast.error("Please write a meaningful ward log before saving.");
+      setFormError("Please write a meaningful ward log before saving.");
       return;
     }
 
@@ -147,6 +151,12 @@ export default function NurseDailyNotes() {
             </div>
           </div>
         </div>
+
+        {formError && (
+          <div className="rounded-xl px-5 py-3 text-xs font-bold border bg-red-50 border-red-200 text-red-700">
+            {formError}
+          </div>
+        )}
 
         {/* Editor Section */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 relative">
@@ -406,7 +416,7 @@ export default function NurseDailyNotes() {
         </Modal>
 
         {/* Dirty Form Confirmation Modal */}
-        <AdminConfirmModal
+        <NurseConfirmModal
           open={showConfirm}
           title="Clear unsaved ward log?"
           message="Your entered ward log has not been saved. Are you sure you want to clear it?"

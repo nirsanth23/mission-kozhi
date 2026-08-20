@@ -6,6 +6,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import toast from "react-hot-toast";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseSurgeryHistory from "./HeadNurseSurgeryHistory";
+import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
 
 export default function SurgeryHistory() {
   const navigate = useNavigate();
@@ -62,6 +63,13 @@ export default function SurgeryHistory() {
     
     return matchesPatient && matchesSurgeon;
   });
+
+  const {
+    currentPage,
+    itemsPerPage,
+    setCurrentPage,
+    setItemsPerPage
+  } = usePagination(filteredSurgeries, 10);
 
   return (
     <NurseLayout>
@@ -145,7 +153,7 @@ export default function SurgeryHistory() {
                       </tr>
                    </thead>
                    <tbody className="divide-y divide-gray-100">
-                      {filteredSurgeries.map((item, idx) => {
+                      {paginateData(filteredSurgeries, currentPage, itemsPerPage).map((item, idx) => {
                          const { surgery, ward } = item;
                          
                          const formatDateTime = (dt) => {
@@ -237,9 +245,20 @@ export default function SurgeryHistory() {
                          );
                       })}
                    </tbody>
-                </table>
-             </div>
-          </div>
+                 </table>
+              </div>
+              {filteredSurgeries.length > 0 && (
+                <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+                  <Pagination
+                    currentPage={currentPage}
+                    totalItems={filteredSurgeries.length}
+                    itemsPerPage={itemsPerPage}
+                    onPageChange={setCurrentPage}
+                    onPageSizeChange={setItemsPerPage}
+                  />
+                </div>
+              )}
+           </div>
         )}
       </div>
     </NurseLayout>

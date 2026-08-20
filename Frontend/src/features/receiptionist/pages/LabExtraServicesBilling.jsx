@@ -3,8 +3,9 @@ import { Search, ListFilter, Eye, X, FileDown } from "lucide-react";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
 import { getAuthHeaders } from "../services/receptionistService";
+import Pagination from "../../../utils/pagination.jsx";
 
 export default function LabExtraServicesBilling({ onUpdate }) {
   const [activeTab, setActiveTab] = useState("Lab Test"); // "Lab Test" or "Nurse Services"
@@ -14,6 +15,8 @@ export default function LabExtraServicesBilling({ onUpdate }) {
   const [statusFilter, setStatusFilter] = useState("All");
   const [dateFilter, setDateFilter] = useState("");
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   // View modal states
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
@@ -206,6 +209,12 @@ export default function LabExtraServicesBilling({ onUpdate }) {
     return matchesSearch && matchesStatus && matchesDate;
   });
 
+  const totalPages = Math.ceil(filteredTransactions.length / rowsPerPage) || 1;
+  const paginatedTransactions = filteredTransactions.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage
+  );
+
   return (
     <div className="lg:col-span-12 bg-white border border-[#C5C5D4] rounded-[12px] shadow-[0_4px_6px_rgba(0,0,0,0.05)] flex flex-col">
       <div className="p-6 border-b border-[#C5C5D4] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -255,53 +264,28 @@ export default function LabExtraServicesBilling({ onUpdate }) {
           <div className="relative">
             <button
               onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-              className="flex items-center justify-center border border-[#C5C5D4] rounded-[8px] bg-white h-[34px] px-3 gap-2 text-[#0B1C30] hover:bg-gray-50 transition cursor-pointer"
-              title="Filters"
+              className="flex items-center justify-center border border-[#C5C5D4] rounded-[8px] bg-white h-[34px] px-3 text-[#0B1C30] hover:bg-gray-50 transition cursor-pointer gap-2"
             >
               <ListFilter size={15} className="text-[#0B1C30]" />
               <span className="text-[12px] font-medium">Filters</span>
             </button>
 
             {isFilterDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg p-3 z-50">
-                <div className="mb-3">
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Status</p>
-                  <select 
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="w-full text-[12px] font-medium border border-[#C5C5D4] rounded px-2 py-1.5 outline-none focus:border-[#061E8A] bg-white"
-                  >
-                    <option value="All">All Statuses</option>
+              <div className="absolute right-0 mt-2 w-64 bg-white border border-gray-200 rounded-lg shadow-lg py-2 px-3 z-50 flex flex-col gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-gray-500 uppercase">Date</label>
+                  <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="w-full mt-1 h-8 px-2 border rounded text-xs" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-gray-500 uppercase">Status</label>
+                  <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full mt-1 h-8 px-2 border rounded text-xs">
+                    <option value="All">All</option>
                     <option value="Paid">Paid</option>
                     <option value="Pending">Pending</option>
                     <option value="Declined">Declined</option>
                   </select>
                 </div>
-                {activeTab === "Lab Test" && (
-                  <div>
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Date</p>
-                    <input 
-                      type="date"
-                      value={dateFilter}
-                      onChange={(e) => setDateFilter(e.target.value)}
-                      className="w-full text-[12px] font-medium border border-[#C5C5D4] rounded px-2 py-1.5 outline-none focus:border-[#061E8A] bg-white"
-                    />
-                  </div>
-                )}
-                <div className="mt-3 flex items-center justify-between">
-                  <button 
-                    onClick={() => { setStatusFilter("All"); setDateFilter(""); setIsFilterDropdownOpen(false); }}
-                    className="text-[11px] font-semibold text-gray-500 hover:text-gray-800 transition cursor-pointer"
-                  >
-                    Clear All
-                  </button>
-                  <button 
-                    onClick={() => setIsFilterDropdownOpen(false)}
-                    className="bg-[#001261] text-white text-[11px] font-bold px-3 py-1.5 rounded hover:opacity-90 transition cursor-pointer"
-                  >
-                    Apply
-                  </button>
-                </div>
+                <button onClick={() => { setDateFilter(""); setStatusFilter("All"); setIsFilterDropdownOpen(false); }} className="w-full bg-gray-100 text-gray-700 py-1.5 rounded text-xs font-semibold hover:bg-gray-200 mt-1 cursor-pointer">Clear & Close</button>
               </div>
             )}
           </div>
@@ -314,16 +298,14 @@ export default function LabExtraServicesBilling({ onUpdate }) {
             <tr className="bg-[#001261] text-white">
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Invoice ID</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Patient Name</th>
-              
               {activeTab === "Lab Test" ? (
                 <>
-                  <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Doctor Name</th>
+                  <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Doctor</th>
                   <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Test Name</th>
                 </>
               ) : (
-                <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Nurse Name</th>
+                <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Nurse In-Charge</th>
               )}
-
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Date</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Method</th>
               <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Amount</th>
@@ -341,20 +323,19 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                   </div>
                 </td>
               </tr>
-            ) : filteredTransactions.length === 0 ? (
+            ) : paginatedTransactions.length === 0 ? (
               <tr>
                 <td colSpan={activeTab === "Lab Test" ? 9 : 8} className="px-6 py-8 text-center text-sm text-gray-500 font-medium">
                   No transactions found matching criteria.
                 </td>
               </tr>
             ) : (
-              filteredTransactions.map(tx => (
+              paginatedTransactions.map(tx => (
                 <tr key={tx.id} className="hover:bg-slate-50 transition-colors text-[14px]">
                   <td className="px-6 py-4 text-[#454652] font-semibold">{tx.invoiceId || "-"}</td>
                   <td className="px-6 py-4">
                     <span className="font-semibold text-[#0B1C30] leading-tight">{tx.patientName}</span>
                   </td>
-                  
                   {activeTab === "Lab Test" ? (
                     <>
                       <td className="px-6 py-4 text-[#454652]">
@@ -365,7 +346,6 @@ export default function LabExtraServicesBilling({ onUpdate }) {
                   ) : (
                     <td className="px-6 py-4 text-[#454652]">{tx.nurseName || "N/A"}</td>
                   )}
-
                   <td className="px-6 py-4 text-[#454652] text-[12px] whitespace-nowrap">
                     {tx.date ? new Date(tx.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
                   </td>
@@ -401,6 +381,19 @@ export default function LabExtraServicesBilling({ onUpdate }) {
           </tbody>
         </table>
       </div>
+
+      {/* Pagination */}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={filteredTransactions.length}
+        rowsPerPage={rowsPerPage}
+        onPageChange={(p) => setCurrentPage(p)}
+        onRowsPerPageChange={(size) => { setRowsPerPage(size); setCurrentPage(1); }}
+        rowsPerPageOptions={[5, 10, 20, 50]}
+        itemLabel="TRANSACTIONS"
+        className="rounded-b-[12px]"
+      />
 
       {/* View Details Modal */}
       {isViewModalOpen && selectedTx && (

@@ -13,7 +13,7 @@ import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import HeadNurseWardBeds from "./HeadNurseWardBeds";
-import AdminConfirmModal from "../../admin/components/AdminConfirmModal";
+import NurseConfirmModal from "../component/common/NurseConfirmModal";
 
 export default function NurseBedWard() {
   const {  assignmentType , nurseContext } = useNurseProfile();
@@ -832,7 +832,7 @@ function NurseBedWardInternal() {
           </div>
         </div>
       )}
-      <AdminConfirmModal
+      <NurseConfirmModal
         open={!!cancelAdmissionTarget}
         title="Cancel Bed Admission"
         message={`Are you sure you want to cancel the admission for ${cancelAdmissionTarget?.patient}? This will delete the admission record and set the bed status to Available.`}

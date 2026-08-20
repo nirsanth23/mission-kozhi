@@ -44,21 +44,28 @@ function ValidateRelease() {
   });
 
   // Fetch pending queue
-  const fetchQueue = async () => {
+  const fetchQueue = async (showLoading = true) => {
     try {
-      setListLoading(true);
+      if (showLoading) setListLoading(true);
       const data = await getPendingValidation();
       setPendingItems(data);
     } catch (error) {
       console.error('Error fetching pending validations:', error);
     } finally {
-      setListLoading(false);
+      if (showLoading) setListLoading(false);
     }
   };
 
   useEffect(() => {
     if (!itemId) {
       fetchQueue();
+      
+      // Setup background polling every 10 seconds
+      const interval = setInterval(() => {
+        fetchQueue(false);
+      }, 10000);
+      
+      return () => clearInterval(interval);
     }
   }, [itemId]);
 

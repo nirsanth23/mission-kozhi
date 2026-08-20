@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Search, MapPin, AlertCircle, Clock, CheckCircle2, XCircle, MoreVertical, Send, Car, ChevronDown, Edit, Trash, Filter } from 'lucide-react';
-import Swal from 'sweetalert2';
+import { Search, MapPin, AlertCircle, Clock, CheckCircle2, XCircle, MoreVertical, Send, Car, ChevronDown, Edit, Trash, Filter, ListFilter } from 'lucide-react';
+import Swal from '../../../utils/customSwal.js';
 import { getAuthHeaders as getRecAuthHeaders } from '../services/receptionistService';
+import Pagination from '../../../utils/pagination.jsx';
 
 export default function Ambulance() {
   const [activeVehicles, setActiveVehicles] = useState(0);
@@ -23,12 +24,18 @@ export default function Ambulance() {
   const [showFilters, setShowFilters] = useState(false);
   const [filterDate, setFilterDate] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   // Admin Data State
   const [activeVehiclesList, setActiveVehiclesList] = useState([]);
   const [availableDriversList, setAvailableDriversList] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [isLoadingBookings, setIsLoadingBookings] = useState(true);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterDate, filterStatus]);
 
   // Auth helper
   const getAuthHeaders = () => {
@@ -328,6 +335,12 @@ export default function Ambulance() {
     return true;
   });
 
+  const totalBookingPages = Math.ceil(filteredBookings.length / rowsPerPage) || 1;
+  const paginatedBookings = filteredBookings.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage
+  );
+
   const isFormIncomplete = !patientName.trim() || !emergencyLevel || !selectedVehicle || !selectedDriver || !pickupPoint.trim() || !destination.trim();
 
   return (
@@ -510,48 +523,54 @@ export default function Ambulance() {
         {/* Right Column: Bookings Table */}
         <div className="flex-1 flex flex-col gap-6">
           <div className="bg-white rounded-[12px] border border-[#E2E8F0] shadow-sm flex flex-col h-full overflow-hidden">
-            <div className="flex items-center justify-between p-6 border-b border-[#E2E8F0]">
-              <h2 className="text-[18px] font-bold text-[#0F172A]">Active &amp; Historical Bookings</h2>
+            <div className="px-6 py-4 flex justify-between items-center bg-white border-b border-[#E2E8F0]">
+              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Inter',sans-serif]">Active &amp; Historical Bookings</h2>
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setShowFilters(!showFilters)}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 border rounded-lg text-xs font-semibold transition-all shadow-2xs cursor-pointer ${
+                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Inter',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${
                     showFilters || filterDate || filterStatus
-                      ? "bg-[#061E8A]/10 border-[#061E8A]/30 text-[#061E8A]"
-                      : "border-slate-200 text-slate-700 bg-white hover:bg-slate-50"
+                      ? "border-[#061E8A] bg-[#F0F4FF]"
+                      : "border-[#C5C5D4]"
                   }`}
                 >
-                  <Filter size={14} className={showFilters || filterDate || filterStatus ? "text-[#061E8A]" : "text-slate-500"} />
-                  <span>Filters</span>
-                  {(filterDate || filterStatus) && (
-                    <span className="w-2 h-2 rounded-full bg-[#061E8A]"></span>
-                  )}
+                  <ListFilter size={14} className="text-[#454652]" />
+                  Filter
                 </button>
               </div>
             </div>
 
             {showFilters && (
-              <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex gap-4 animate-in fade-in duration-150">
-                <div className="flex-1">
-                  <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Date</label>
-                  <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} className="w-full h-[38px] border border-[#CBD5E1] rounded-[8px] px-3 text-[13px] outline-none focus:border-[#2563EB]" />
+              <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E5E7EB] flex items-end gap-4 flex-wrap">
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Date</label>
+                  <input
+                    type="date"
+                    value={filterDate}
+                    onChange={e => setFilterDate(e.target.value)}
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[150px] cursor-pointer"
+                  />
                 </div>
-                <div className="flex-1">
-                  <label className="block text-[12px] font-semibold text-[#1E293B] mb-1.5">Status</label>
-                  <div className="relative">
-                    <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="w-full h-[38px] border border-[#CBD5E1] rounded-[8px] pl-3 pr-10 text-[13px] outline-none focus:border-[#2563EB] bg-white appearance-none">
-                      <option value="">All Statuses</option>
-                      <option value="Requested">Requested</option>
-                      <option value="Assigned">Assigned / In Transit</option>
-                      <option value="Completed">Completed</option>
-                      <option value="Cancelled">Cancelled</option>
-                    </select>
-                    <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] pointer-events-none" />
-                  </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Status</label>
+                  <select
+                    value={filterStatus}
+                    onChange={e => setFilterStatus(e.target.value)}
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="Requested">Requested</option>
+                    <option value="Assigned">Assigned / In Transit</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
                 </div>
-                <div className="flex items-end">
-                  <button onClick={() => { setFilterDate(''); setFilterStatus(''); }} className="h-[38px] px-4 text-[13px] font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer">Clear</button>
-                </div>
+                <button
+                  onClick={() => { setFilterDate(''); setFilterStatus(''); }}
+                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Inter',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
+                >
+                  Clear
+                </button>
               </div>
             )}
 
@@ -571,12 +590,12 @@ export default function Ambulance() {
                     <tr>
                       <td colSpan="5" className="py-8 text-center text-[#64748B] text-[14px]">Loading bookings...</td>
                     </tr>
-                  ) : filteredBookings.length === 0 ? (
+                  ) : paginatedBookings.length === 0 ? (
                     <tr>
                       <td colSpan="5" className="py-8 text-center text-[#64748B] text-[14px]">No bookings found.</td>
                     </tr>
                   ) : (
-                    filteredBookings.map((booking, idx) => (
+                    paginatedBookings.map((booking, idx) => (
                       <tr key={booking.id || idx} className="border-b border-[#E2E8F0] hover:bg-[#F8FAFC] transition-colors">
                         <td className="py-4 px-6 text-[14px] font-bold text-[#2563EB]">
                           {booking.bookingId || (`AMB${booking.id}`)}
@@ -602,13 +621,17 @@ export default function Ambulance() {
             </div>
 
             {/* Pagination footer */}
-            <div className="p-4 border-t border-[#E2E8F0] bg-[#F8FAFC] flex justify-between items-center text-[13px] text-[#64748B]">
-              <span>Showing 1-{Math.min(10, filteredBookings.length)} of {filteredBookings.length} entries</span>
-              <div className="flex gap-1">
-                <button className="w-7 h-7 flex items-center justify-center border border-[#E2E8F0] rounded bg-white hover:bg-gray-50 text-gray-500 font-bold">&lt;</button>
-                <button className="w-7 h-7 flex items-center justify-center border border-[#E2E8F0] rounded bg-white hover:bg-gray-50 text-gray-500 font-bold">&gt;</button>
-              </div>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalBookingPages}
+              totalItems={filteredBookings.length}
+              rowsPerPage={rowsPerPage}
+              onPageChange={(p) => setCurrentPage(p)}
+              onRowsPerPageChange={(size) => { setRowsPerPage(size); setCurrentPage(1); }}
+              rowsPerPageOptions={[5, 10, 20, 50]}
+              itemLabel="BOOKINGS"
+              className="border-t border-[#E2E8F0] rounded-b-2xl"
+            />
           </div>
         </div>
       </div>

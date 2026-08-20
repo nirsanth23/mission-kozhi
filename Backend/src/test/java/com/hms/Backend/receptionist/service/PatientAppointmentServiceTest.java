@@ -36,6 +36,7 @@ public class PatientAppointmentServiceTest {
     @Mock private DoctorRepository doctorRepository;
     @Mock private DoctorDutyConsultationRepository dutyConsultationRepository;
     @Mock private AdminServiceOtherPricingRepository otherPricingRepository;
+    @Mock private com.hms.Backend.receptionist.repository.OpdAppointmentRepository opdAppointmentRepository;
 
     @Test
     void testGetNextAppointmentId_Empty_ReturnsAPI1() {

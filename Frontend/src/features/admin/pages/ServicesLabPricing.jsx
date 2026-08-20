@@ -92,33 +92,41 @@ function generateTestCode(name, pricingData) {
 }
 
 function mapApiSectionToUi(section) {
+  const isLabSection = section.category === "LAB" || (!section.category && section.sectionKey !== "nursing-services" && section.sectionKey !== "nursing_services");
   return {
     sectionKey: section.sectionKey || toSectionKey(section.title),
     title: section.title,
     category: section.category,
     icon: getSectionIcon(section.title),
-    items: (section.items || []).map((item) => {
-      let parsedParams = [];
-      if (item.parameterSchema) {
-        try {
-          parsedParams = JSON.parse(item.parameterSchema);
-        } catch (e) {
-          parsedParams = [];
+    items: (section.items || [])
+      .filter((item) => {
+        if (isLabSection && item.status && item.status.toLowerCase() !== "active") {
+          return false;
         }
-      }
-      return {
-        id: item.id,
-        name: item.name,
-        testCode: item.testCode,
-        charge: formatCharge(item.charge),
-        status: item.status || "Active",
-        displayOrder: item.displayOrder,
-        sampleType: item.sampleType || "BLOOD",
-        resultType: item.resultType || "NUMERIC",
-        parameterSchema: item.parameterSchema || "",
-        parameters: parsedParams,
-      };
-    }),
+        return true;
+      })
+      .map((item) => {
+        let parsedParams = [];
+        if (item.parameterSchema) {
+          try {
+            parsedParams = JSON.parse(item.parameterSchema);
+          } catch (e) {
+            parsedParams = [];
+          }
+        }
+        return {
+          id: item.id,
+          name: item.name,
+          testCode: item.testCode,
+          charge: formatCharge(item.charge),
+          status: item.status || "Active",
+          displayOrder: item.displayOrder,
+          sampleType: item.sampleType || "BLOOD",
+          resultType: item.resultType || "NUMERIC",
+          parameterSchema: item.parameterSchema || "",
+          parameters: parsedParams,
+        };
+      }),
   };
 }
 
@@ -489,12 +497,10 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
         {/* table */}
         <div className="overflow-y-auto flex-1 px-7 pb-2">
           {/* column headings */}
-          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
-            <span>Test Name</span>
+          <div className={`grid ${activeTab === "lab" ? "grid-cols-[1.8fr_1fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} bg-[#F4F6F8] rounded-xl px-4 py-3 mb-3 text-[13px] font-semibold text-[#1E1E1E] gap-4`}>
+            <span>{activeTab === "lab" ? "Test Name" : "Service Name"}</span>
             {activeTab === "lab" && (
-              <>
-                <span>Code</span>
-              </>
+              <span>Code</span>
             )}
             <span>Price (Rs)</span>
             <span className="text-center">Status</span>
@@ -508,18 +514,18 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
           {items.map((item, idx) => (
             <div
               key={`detail-${idx}`}
-              className={`grid ${activeTab === "lab" ? "grid-cols-[1.5fr_0.8fr_0.9fr_0.9fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
+              className={`grid ${activeTab === "lab" ? "grid-cols-[1.8fr_1fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_1.3fr_auto]"} items-center px-4 py-3 gap-4 border-b border-slate-50 last:border-0`}
             >
               <span className="text-[14px] text-[#2B3442] truncate font-semibold" title={item.name}>{item.name}</span>
               {activeTab === "lab" && (
-                <>
-                  <span className="text-[13px] text-gray-600 font-mono font-bold">{item.testCode || "-"}</span>
-                </>
+                <span className="text-[13px] text-gray-600 font-mono font-bold">{item.testCode || "-"}</span>
               )}
               <span className="text-[14px] text-[#2B3442] tabular-nums">{item.charge}</span>
-              <div className="flex justify-center">
-                <StatusBadge status={item.status} />
-              </div>
+              {activeTab !== "lab" && (
+                <div className="flex justify-center">
+                  <StatusBadge status={item.status} />
+                </div>
+              )}
               <div className="flex items-center gap-3 justify-center pr-2">
                 <button
                   type="button"

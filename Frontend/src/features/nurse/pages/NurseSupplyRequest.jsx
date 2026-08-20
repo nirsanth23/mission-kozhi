@@ -10,6 +10,8 @@ import {
   keepNurseEquipment
 } from '../../../services/nurseService';
 import { ShieldAlert, PackageSearch, RefreshCw, Search, ChevronDown, Check, RotateCcw, BookmarkCheck } from 'lucide-react';
+import { Plus, Search, RotateCcw, Box, Clock, CheckCircle, Package, Send, Loader2, AlertCircle, Check } from "lucide-react";
+import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
 import NurseLayout from '../component/layout/NurseLayout';
 import { useModal } from '../../../components/ModalProvider';
 import { useNurseProfile } from '../context/NurseProfileContext';
@@ -189,9 +191,8 @@ const NurseSupplyRequest = () => {
     return Object.values(inventoryMap).filter(item => (Number(item.totalQty) || 0) > 0);
   }, [requests, items, movements, wardInventory]);
 
-  const [requestsPage, setRequestsPage] = useState(1);
-  const [inventoryPage, setInventoryPage] = useState(1);
-  const itemsPerPage = 5;
+  const { currentPage: requestsPage, itemsPerPage: requestsItemsPerPage, setCurrentPage: setRequestsPage, setItemsPerPage: setRequestsItemsPerPage } = usePagination(requests, 5);
+  const { currentPage: inventoryPage, itemsPerPage: inventoryItemsPerPage, setCurrentPage: setInventoryPage, setItemsPerPage: setInventoryItemsPerPage } = usePagination(approvedInventory, 5);
 
   const sortedRequests = useMemo(() => {
     return [...requests].sort((a, b) => {
@@ -209,17 +210,12 @@ const NurseSupplyRequest = () => {
   }, [approvedInventory]);
 
   const paginatedRequests = useMemo(() => {
-    const startIndex = (requestsPage - 1) * itemsPerPage;
-    return sortedRequests.slice(startIndex, startIndex + itemsPerPage);
-  }, [sortedRequests, requestsPage]);
+    return paginateData(sortedRequests, requestsPage, requestsItemsPerPage);
+  }, [sortedRequests, requestsPage, requestsItemsPerPage]);
 
   const paginatedInventory = useMemo(() => {
-    const startIndex = (inventoryPage - 1) * itemsPerPage;
-    return sortedApprovedInventory.slice(startIndex, startIndex + itemsPerPage);
-  }, [sortedApprovedInventory, inventoryPage]);
-
-  const totalRequestsPages = Math.ceil(requests.length / itemsPerPage) || 1;
-  const totalInventoryPages = Math.ceil(approvedInventory.length / itemsPerPage) || 1;
+    return paginateData(sortedApprovedInventory, inventoryPage, inventoryItemsPerPage);
+  }, [sortedApprovedInventory, inventoryPage, inventoryItemsPerPage]);
 
 
   useEffect(() => {
@@ -739,27 +735,15 @@ const NurseSupplyRequest = () => {
                   </table>
 
                   {/* Pagination for Requests */}
-                  {totalRequestsPages > 1 && (
+                  {requests.length > 0 && (
                     <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
-                      <div className="text-xs text-gray-500 font-medium">
-                        Showing page {requestsPage} of {totalRequestsPages} ({requests.length} total requests)
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => setRequestsPage(prev => Math.max(prev - 1, 1))}
-                          disabled={requestsPage === 1}
-                          className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                        >
-                          Previous
-                        </button>
-                        <button
-                          onClick={() => setRequestsPage(prev => Math.min(prev + 1, totalRequestsPages))}
-                          disabled={requestsPage === totalRequestsPages}
-                          className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                        >
-                          Next
-                        </button>
-                      </div>
+                      <Pagination
+                        currentPage={requestsPage}
+                        totalItems={requests.length}
+                        itemsPerPage={requestsItemsPerPage}
+                        onPageChange={setRequestsPage}
+                        onPageSizeChange={setRequestsItemsPerPage}
+                      />
                     </div>
                   )}
                 </div>
@@ -877,27 +861,15 @@ const NurseSupplyRequest = () => {
                   </table>
 
                   {/* Pagination for Inventory */}
-                  {totalInventoryPages > 1 && (
+                  {approvedInventory.length > 0 && (
                     <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
-                      <div className="text-xs text-gray-500 font-medium">
-                        Showing page {inventoryPage} of {totalInventoryPages} ({approvedInventory.length} total items)
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => setInventoryPage(prev => Math.max(prev - 1, 1))}
-                          disabled={inventoryPage === 1}
-                          className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                        >
-                          Previous
-                        </button>
-                        <button
-                          onClick={() => setInventoryPage(prev => Math.min(prev + 1, totalInventoryPages))}
-                          disabled={inventoryPage === totalInventoryPages}
-                          className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                        >
-                          Next
-                        </button>
-                      </div>
+                      <Pagination
+                        currentPage={inventoryPage}
+                        totalItems={approvedInventory.length}
+                        itemsPerPage={inventoryItemsPerPage}
+                        onPageChange={setInventoryPage}
+                        onPageSizeChange={setInventoryItemsPerPage}
+                      />
                     </div>
                   )}
                 </div>

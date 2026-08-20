@@ -338,6 +338,7 @@ public class LabPortalServiceTest {
         when(itemRepository.findById(1L)).thenReturn(Optional.of(item));
         when(resultRepository.findByRequestItemId(1L)).thenReturn(Optional.empty());
         when(pricingRepository.findByTestCodeIgnoreCase("MCB001")).thenReturn(Optional.of(pricing));
+        when(billingRepository.findByRequestId(1L)).thenReturn(Optional.empty());
 
         LabResultSubmissionResponseDto response = labPortalService.submitResult(1L, submission, null);
 
@@ -345,6 +346,56 @@ public class LabPortalServiceTest {
         assertEquals("Result submitted for validation", response.getMessage());
         verify(resultRepository, times(1)).save(any(LabResult.class));
         verify(billingRepository, times(1)).save(any(LabTestBilling.class));
+        verify(labInventoryService, times(1)).autoDeductForCompletedTest("MCB001", 1L, TECH_USER);
+    }
+
+    @Test
+    void testSubmitResult_Idempotency() {
+        mockLoggedInUser(TECH_USER);
+
+        DoctorLabRequest request = new DoctorLabRequest();
+        request.setPatientCode("P100");
+        request.setPatientName("Alice Smith");
+        request.setDoctorName("Dr. House");
+
+        DoctorLabRequestItem item = new DoctorLabRequestItem();
+        item.setId(1L);
+        item.setStatus("PROCESSING");
+        item.setAssignedTo(TECH_USER);
+        item.setTestCode("MCB001");
+        item.setTestName("Urine Culture");
+        item.setRequest(request);
+
+        LabResultSubmissionDto submission = new LabResultSubmissionDto();
+        submission.setValueNumber(5.4);
+        submission.setUnit("mg/dL");
+        submission.setValueText("Normal");
+
+        AdminServiceLabPricing pricing = new AdminServiceLabPricing();
+        pricing.setTestCode("MCB001");
+        pricing.setCharge(BigDecimal.valueOf(150.00));
+
+        LabTestBilling existingBilling = new LabTestBilling();
+        existingBilling.setId(10L);
+        existingBilling.setAmount(BigDecimal.valueOf(150.00));
+        existingBilling.setStatus("PENDING");
+
+        LabResult existingResult = new LabResult();
+        existingResult.setId(5L);
+        existingResult.setRequestItem(item);
+        existingResult.setResultStatus(LabResultStatus.PENDING_VALIDATION);
+
+        when(itemRepository.findById(1L)).thenReturn(Optional.of(item));
+        when(resultRepository.findByRequestItemId(1L)).thenReturn(Optional.of(existingResult));
+        when(pricingRepository.findByTestCodeIgnoreCase("MCB001")).thenReturn(Optional.of(pricing));
+        when(billingRepository.findByRequestId(1L)).thenReturn(Optional.of(existingBilling));
+
+        LabResultSubmissionResponseDto response = labPortalService.submitResult(1L, submission, null);
+
+        assertNotNull(response);
+        assertEquals("Result submitted for validation", response.getMessage());
+        verify(resultRepository, times(1)).save(existingResult);
+        verify(billingRepository, times(1)).save(existingBilling);
         verify(labInventoryService, times(1)).autoDeductForCompletedTest("MCB001", 1L, TECH_USER);
     }
 

@@ -10,7 +10,8 @@ import { getAuthHeaders } from "../services/receptionistService";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
-import Swal from "sweetalert2";
+import Swal from "../../../utils/customSwal.js";
+import Pagination from "../../../utils/pagination.jsx";
 
 const STATUS_STYLES = {
   "Scheduled": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", border: "border-[#FED7AA]", dot: "bg-[#FB923C]", label: "SCHEDULED", pillBg: "bg-[#F97316]/10", pillText: "text-[#C2410C]" },
@@ -201,7 +202,8 @@ export default function AppointmentManagement() {
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const filterDropdownRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [appointmentTypeTab, setAppointmentTypeTab] = useState("Consultation"); // "Consultation" or "OPD"
 
   const [dashboard, setDashboard] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -213,6 +215,8 @@ export default function AppointmentManagement() {
   const [opdListModalOpen, setOpdListModalOpen] = useState(false);
   const [opdAppointmentsList, setOpdAppointmentsList] = useState([]);
   const [opdSearchQuery, setOpdSearchQuery] = useState("");
+  const [opdCurrentPage, setOpdCurrentPage] = useState(1);
+  const [opdRowsPerPage, setOpdRowsPerPage] = useState(10);
   const [patientsList, setPatientsList] = useState([]);
   const [doctorsList, setDoctorsList] = useState([]);
 
@@ -481,30 +485,6 @@ export default function AppointmentManagement() {
         body: JSON.stringify(payload)
       });
 
-      // Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
-      const billingPayload = {
-        patientName: opdForm.patientName,
-        doctorName: "OPD",
-        appointmentId: opdForm.patientId || "OPD-" + opdForm.appointmentNo,
-        date: todayStr,
-        amount: parseFloat(opdForm.totalAmount) || 2000.00,
-        method: opdForm.paymentMethod || "Cash",
-        status: opdForm.paymentStatus || "Paid"
-      };
-
-      try {
-        await fetch("/api/receptionist/consultation-billing", {
-          method: "POST",
-          headers: {
-            ...getAuthHeaders(),
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(billingPayload)
-        });
-      } catch (bErr) {
-        console.error("Error saving consultation billing transaction for OPD:", bErr);
-      }
-
       if (res.ok) {
         const newRecord = await res.json();
         setOpdAppointmentsList(prev => [newRecord, ...prev]);
@@ -513,9 +493,33 @@ export default function AppointmentManagement() {
         setOpdRoomModalOpen(false);
         fetchDashboard();
 
+        // Post transaction to Consultation Billing (billing page -> consultation -> consultation transactions)
+        const billingPayload = {
+          patientName: opdForm.patientName,
+          doctorName: "OPD",
+          appointmentId: newRecord.appointmentId || opdForm.patientId || "OPD-" + opdForm.appointmentNo,
+          date: todayStr,
+          amount: parseFloat(opdForm.totalAmount) || 2000.00,
+          method: opdForm.paymentMethod || "Cash",
+          status: opdForm.paymentStatus || "Paid"
+        };
+
+        try {
+          await fetch("/api/receptionist/consultation-billing", {
+            method: "POST",
+            headers: {
+              ...getAuthHeaders(),
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(billingPayload)
+          });
+        } catch (bErr) {
+          console.error("Error saving consultation billing transaction for OPD:", bErr);
+        }
+
         Swal.fire({
           title: "OPD Room Assigned & Appointment Saved!",
-          text: `OPD Appointment #${opdForm.appointmentNo} assigned to ${assignedRoom} for ${opdForm.patientName}.`,
+          text: `OPD Appointment #${opdForm.appointmentNo} (${newRecord.appointmentId || ""}) assigned to ${assignedRoom} for ${opdForm.patientName}.`,
           icon: "success",
           timer: 2500,
           showConfirmButton: false
@@ -698,7 +702,10 @@ export default function AppointmentManagement() {
     }
   };
 
-  useEffect(() => { fetchDepts(); }, []);
+  useEffect(() => { 
+    fetchDepts(); 
+    fetchOpdAppointments();
+  }, []);
   useEffect(() => { 
     fetchDashboard(); 
     fetchDoctorSchedules();
@@ -987,6 +994,53 @@ export default function AppointmentManagement() {
     });
   }, [opdAppointmentsList, opdSearchQuery]);
 
+  const totalOpdPages = Math.ceil(filteredOpdAppointments.length / opdRowsPerPage) || 1;
+  const paginatedOpdAppointments = useMemo(() => {
+    const start = (opdCurrentPage - 1) * opdRowsPerPage;
+    return filteredOpdAppointments.slice(start, start + opdRowsPerPage);
+  }, [filteredOpdAppointments, opdCurrentPage, opdRowsPerPage]);
+
+  const mainFilteredOpdAppointments = useMemo(() => {
+    let list = opdAppointmentsList || [];
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      list = list.filter(item => {
+        const pId = (item.patientId || item.patient_id || item.patient?.patientId || "").toLowerCase();
+        const pName = (item.patientName || item.patient_name || item.patient?.name || "").toLowerCase();
+        const dName = (item.doctorName || item.doctor_name || "").toLowerCase();
+        const appNo = String(item.appointmentNo || "").toLowerCase();
+        return pId.includes(q) || pName.includes(q) || dName.includes(q) || appNo.includes(q);
+      });
+    }
+    if (dateFilter) {
+      list = list.filter(item => {
+        const d = item.date || item.appointmentDate || (item.createdAt ? String(item.createdAt).slice(0, 10) : "");
+        return d === dateFilter;
+      });
+    }
+    return list;
+  }, [opdAppointmentsList, searchQuery, dateFilter]);
+
+  const mainTotalOpdPages = Math.ceil(mainFilteredOpdAppointments.length / itemsPerPage) || 1;
+  const mainPagedOpdAppointments = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return mainFilteredOpdAppointments.slice(start, start + itemsPerPage);
+  }, [mainFilteredOpdAppointments, currentPage, itemsPerPage]);
+
+  const formatOpdTime = (item) => {
+    if (item.time) return formatTime(item.time);
+    if (item.appointmentTime) return formatTime(item.appointmentTime);
+    if (item.createdAt) {
+      try {
+        const d = new Date(item.createdAt);
+        return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
+      } catch {
+        return "--:--";
+      }
+    }
+    return "--:--";
+  };
+
   const formatDisplayDate = (dateStr) => {
     if (!dateStr) return "";
     const d = new Date(dateStr.replace(/-/g, "/"));
@@ -1222,14 +1276,50 @@ export default function AppointmentManagement() {
 
           {/* All Appointments Table */}
           <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-[#F1F5F9] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div className="p-6 border-b border-[#F1F5F9] relative flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              {/* Left: Title & Count */}
               <div className="flex items-center gap-3">
-                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">All Appointments</h2>
+                <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+                  {appointmentTypeTab === "Consultation" ? "Consultation Appointments" : "OPD Appointments"}
+                </h2>
                 <span className="px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#061E8A]/10 text-[#061E8A]">
-                  {filteredAppointments.length}
+                  {appointmentTypeTab === "Consultation" ? filteredAppointments.length : mainFilteredOpdAppointments.length}
                 </span>
               </div>
 
+              {/* Middle: Consultation / OPD Tabs (Fixed in Center) */}
+              <div className="md:absolute md:left-1/2 md:-translate-x-1/2 flex bg-gray-100 rounded-[8px] p-1 border border-[#C5C5D4] w-max">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppointmentTypeTab("Consultation");
+                    setCurrentPage(1);
+                  }}
+                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-colors cursor-pointer ${
+                    appointmentTypeTab === "Consultation"
+                      ? "bg-white text-[#001261] shadow-sm"
+                      : "text-[#64748B] hover:text-[#0B1C30]"
+                  }`}
+                >
+                  Consultation
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppointmentTypeTab("OPD");
+                    setCurrentPage(1);
+                  }}
+                  className={`px-4 py-1.5 text-[13px] font-bold rounded-[6px] transition-colors cursor-pointer ${
+                    appointmentTypeTab === "OPD"
+                      ? "bg-white text-[#001261] shadow-sm"
+                      : "text-[#64748B] hover:text-[#0B1C30]"
+                  }`}
+                >
+                  OPD
+                </button>
+              </div>
+
+              {/* Right: Search & Filters */}
               <div className="flex items-center gap-3 w-full sm:w-auto">
                 {/* Search Bar */}
                 <div className="relative flex-1 sm:flex-initial">
@@ -1294,25 +1384,27 @@ export default function AppointmentManagement() {
                         )}
                       </div>
 
-                      {/* Doctor Filter */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
-                          Doctor
-                        </label>
-                        <select
-                          value={doctorFilter}
-                          onChange={(e) => {
-                            setDoctorFilter(e.target.value);
-                            setCurrentPage(1);
-                          }}
-                          className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
-                        >
-                          <option value="All">All Doctors</option>
-                          {uniqueDoctors.map(doc => (
-                            <option key={doc} value={doc}>{doc}</option>
-                          ))}
-                        </select>
-                      </div>
+                      {/* Doctor Filter (Only for Consultation) */}
+                      {appointmentTypeTab === "Consultation" && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                            Doctor
+                          </label>
+                          <select
+                            value={doctorFilter}
+                            onChange={(e) => {
+                              setDoctorFilter(e.target.value);
+                              setCurrentPage(1);
+                            }}
+                            className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
+                          >
+                            <option value="All">All Doctors</option>
+                            {uniqueDoctors.map(doc => (
+                              <option key={doc} value={doc}>{doc}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                       {/* Date Filter */}
                       <div>
@@ -1344,220 +1436,265 @@ export default function AppointmentManagement() {
                         />
                       </div>
 
-                      {/* Status Filter */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
-                          Status
-                        </label>
-                        <select
-                          value={statusFilter}
-                          onChange={(e) => {
-                            setStatusFilter(e.target.value);
-                            setCurrentPage(1);
-                          }}
-                          className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
-                        >
-                          <option value="All">All Statuses</option>
-                          <option value="Scheduled">Scheduled</option>
-                          <option value="Confirmed">Confirmed</option>
-                          <option value="Checked In">Checked In</option>
-                          <option value="Completed">Completed</option>
-                          <option value="Cancelled">Cancelled</option>
-                        </select>
-                      </div>
+                      {/* Status Filter (Only for Consultation) */}
+                      {appointmentTypeTab === "Consultation" && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
+                            Status
+                          </label>
+                          <select
+                            value={statusFilter}
+                            onChange={(e) => {
+                              setStatusFilter(e.target.value);
+                              setCurrentPage(1);
+                            }}
+                            className="w-full h-[34px] px-2.5 border border-[#C5C5D4] rounded-[6px] text-[12px] font-medium bg-white text-[#0F172A] outline-none focus:border-[#061E8A]"
+                          >
+                            <option value="All">All Statuses</option>
+                            <option value="Scheduled">Scheduled</option>
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Checked In">Checked In</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               </div>
             </div>
 
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
-                  <th className="px-6 py-3">Appt. No</th>
-                  <th className="px-6 py-3">Appt. ID</th>
-                  <th className="px-6 py-3">Patient Name</th>
-                  <th className="px-6 py-3">Dr. In Charge</th>
-                  <th className="px-6 py-3">Date</th>
-                  <th className="px-6 py-3">Time</th>
-                  <th className="px-6 py-3 text-center">Status</th>
-                  <th className="px-6 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-16 text-center">
-                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-[#061E8A] border-t-transparent" />
-                      <p className="mt-2 text-xs text-gray-400 font-medium">Loading appointments...</p>
-                    </td>
+            {/* Table Area */}
+            {appointmentTypeTab === "Consultation" ? (
+              /* Consultation Appointments Table */
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
+                    <th className="px-6 py-3">Appt. No</th>
+                    <th className="px-6 py-3">Appt. ID</th>
+                    <th className="px-6 py-3">Patient Name</th>
+                    <th className="px-6 py-3">Dr. In Charge</th>
+                    <th className="px-6 py-3">Date</th>
+                    <th className="px-6 py-3">Time</th>
+                    <th className="px-6 py-3 text-center">Status</th>
+                    <th className="px-6 py-3 text-right">Action</th>
                   </tr>
-                ) : pagedAppointments.length > 0 ? pagedAppointments.map((appt, index) => {
-                  const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
-                  const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
-                  return (
-                    <tr key={index} className="hover:bg-[#F8F9FD] transition">
-                      {/* Appt. No */}
-                      <td className="px-6 py-4">
-                        <p className="text-[12px] font-bold text-[#061E8A]">
-                          {appt.status === "Cancelled" || !appNo || appNo === "—" ? "—" : `#${appNo}`}
-                        </p>
-                      </td>
-                      {/* Appt. ID */}
-                      <td className="px-6 py-4">
-                        <p className="text-[12px] font-bold text-[#061E8A]">
-                          {appt.appointmentId || appt.id || "—"}
-                        </p>
-                      </td>
-                      {/* Patient Name */}
-                      <td className="px-6 py-4">
-                        <div>
-                          <p className="text-[13px] font-bold text-[#0F172A] leading-tight">{appt.patientName || appt.patient?.name || "—"}</p>
-                          <p className="text-[12px] font-medium text-[#64748B] mt-0.5">ID: {appt.patientId || appt.patient?.patientId || "—"}</p>
-                        </div>
-                      </td>
-                      {/* Doctor */}
-                      <td className="px-6 py-4">
-                        <p className="text-[12px] font-bold text-[#334155]">
-                          {appt.doctorName ? (appt.doctorName.startsWith("Dr.") ? appt.doctorName : `Dr. ${appt.doctorName}`) : (appt.doctor?.name ? (appt.doctor.name.startsWith("Dr.") ? appt.doctor.name : `Dr. ${appt.doctor.name}`) : "—")}
-                        </p>
-                        {(appt.department || appt.doctor?.specialization) && (
-                          <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
-                            {appt.department || appt.doctor?.specialization}
-                          </p>
-                        )}
-                      </td>
-                      {/* Date */}
-                      <td className="px-6 py-4">
-                        <p className="text-[12px] font-semibold text-[#334155]">{appt.appointmentDate || "—"}</p>
-                      </td>
-                      {/* Time */}
-                      <td className="px-6 py-4">
-                        <p className="text-[12px] font-semibold text-[#061E8A]">{formatTime(appt.appointmentTime)}</p>
-                      </td>
-                      {/* Status */}
-                      <td className="px-6 py-4 text-center">
-                        <span className={`inline-flex items-center px-3 py-[4px] rounded-full text-[12px] font-bold ${s.pillBg} ${s.pillText}`}>
-                          {appt.status === "Checked In" ? "Checked In" : (appt.status || "Unknown")}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right relative">
-                        {appt.status !== "Completed" && appt.status !== "Cancelled" && (
-                          <button
-                            onClick={e => { e.stopPropagation(); setActionMenuOpen(actionMenuOpen === index ? null : index); }}
-                            className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400"
-                          >
-                            <MoreVertical size={16} />
-                          </button>
-                        )}
-                        {actionMenuOpen === index && appt.status !== "Completed" && appt.status !== "Cancelled" && (
-                          <div className="absolute right-6 top-10 z-50 bg-white border border-gray-100 rounded-xl shadow-xl p-1 min-w-[160px]" onClick={e => e.stopPropagation()}>
-                            {appt.status !== "Checked In" && (
-                              <button
-                                onClick={() => navigate("/receptionist/patient-checkin", { state: { autoPatientId: appt.patientId || appt.patient?.patientId, source: "Appointment Management" } })}
-                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                              >
-                                Check-In
-                              </button>
-                            )}
-                            {appt.status !== "Checked In" && appt.status !== "Confirmed" && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleStatusUpdate(appt.appointmentId || appt.id, "Confirmed");
-                                  setActionMenuOpen(null);
-                                }}
-                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                              >
-                                Mark as Confirmed
-                              </button>
-                            )}
-                            {appt.status === "Confirmed" && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleStatusUpdate(appt.appointmentId || appt.id, "Scheduled");
-                                  setActionMenuOpen(null);
-                                }}
-                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                              >
-                                Mark as Scheduled
-                              </button>
-                            )}
-                            {appt.status === "Checked In" && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleStatusUpdate(appt.appointmentId || appt.id, "Completed");
-                                  setActionMenuOpen(null);
-                                }}
-                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                              >
-                                Mark as Completed
-                              </button>
-                            )}
-                            {appt.status !== "Checked In" && (
-                              <button
-                                onClick={() => navigate(`/receptionist/appointments/reschedule-cancel/${appt.appointmentId || appt.id}`)}
-                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition"
-                              >
-                                Reschedule / Cancel
-                              </button>
-                            )}
-                          </div>
-                        )}
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={8} className="px-6 py-16 text-center">
+                        <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-[#061E8A] border-t-transparent" />
+                        <p className="mt-2 text-xs text-gray-400 font-medium">Loading appointments...</p>
                       </td>
                     </tr>
-                  );
-                }) : (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-14 text-center text-gray-400 text-sm italic">
-                      No appointments match the current filters.
-                    </td>
+                  ) : pagedAppointments.length > 0 ? pagedAppointments.map((appt, index) => {
+                    const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
+                    const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
+                    return (
+                      <tr key={index} className="hover:bg-[#F8F9FD] transition">
+                        {/* Appt. No */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-bold text-[#061E8A]">
+                            {appt.status === "Cancelled" || !appNo || appNo === "—" ? "—" : `#${appNo}`}
+                          </p>
+                        </td>
+                        {/* Appt. ID */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-bold text-[#061E8A]">
+                            {appt.appointmentId || appt.id || "—"}
+                          </p>
+                        </td>
+                        {/* Patient Name */}
+                        <td className="px-6 py-4">
+                          <div>
+                            <p className="text-[13px] font-bold text-[#0F172A] leading-tight">{appt.patientName || appt.patient?.name || "—"}</p>
+                            <p className="text-[12px] font-medium text-[#64748B] mt-0.5">ID: {appt.patientId || appt.patient?.patientId || "—"}</p>
+                          </div>
+                        </td>
+                        {/* Doctor */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-bold text-[#334155]">
+                            {appt.doctorName ? (appt.doctorName.startsWith("Dr.") ? appt.doctorName : `Dr. ${appt.doctorName}`) : (appt.doctor?.name ? (appt.doctor.name.startsWith("Dr.") ? appt.doctor.name : `Dr. ${appt.doctor.name}`) : "—")}
+                          </p>
+                          {(appt.department || appt.doctor?.specialization) && (
+                            <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
+                              {appt.department || appt.doctor?.specialization}
+                            </p>
+                          )}
+                        </td>
+                        {/* Date */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-semibold text-[#334155]">{appt.appointmentDate || "—"}</p>
+                        </td>
+                        {/* Time */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-semibold text-[#061E8A]">{formatTime(appt.appointmentTime)}</p>
+                        </td>
+                        {/* Status */}
+                        <td className="px-6 py-4 text-center">
+                          <span className={`inline-flex items-center px-3 py-[4px] rounded-full text-[12px] font-bold ${s.pillBg} ${s.pillText}`}>
+                            {appt.status === "Checked In" ? "Checked In" : (appt.status || "Unknown")}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right relative">
+                          {appt.status !== "Completed" && appt.status !== "Cancelled" && (
+                            <button
+                              onClick={e => { e.stopPropagation(); setActionMenuOpen(actionMenuOpen === index ? null : index); }}
+                              className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400 cursor-pointer"
+                            >
+                              <MoreVertical size={16} />
+                            </button>
+                          )}
+                          {actionMenuOpen === index && appt.status !== "Completed" && appt.status !== "Cancelled" && (
+                            <div className="absolute right-6 top-10 z-50 bg-white border border-gray-100 rounded-xl shadow-xl p-1 min-w-[160px]" onClick={e => e.stopPropagation()}>
+                              {appt.status !== "Checked In" && (
+                                <button
+                                  onClick={() => navigate("/receptionist/patient-checkin", { state: { autoPatientId: appt.patientId || appt.patient?.patientId, source: "Appointment Management" } })}
+                                  className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
+                                >
+                                  Check-In
+                                </button>
+                              )}
+                              {appt.status !== "Checked In" && appt.status !== "Confirmed" && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleStatusUpdate(appt.appointmentId || appt.id, "Confirmed");
+                                    setActionMenuOpen(null);
+                                  }}
+                                  className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
+                                >
+                                  Mark as Confirmed
+                                </button>
+                              )}
+                              {appt.status === "Confirmed" && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleStatusUpdate(appt.appointmentId || appt.id, "Scheduled");
+                                    setActionMenuOpen(null);
+                                  }}
+                                  className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
+                                >
+                                  Mark as Scheduled
+                                </button>
+                              )}
+                              {appt.status === "Checked In" && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleStatusUpdate(appt.appointmentId || appt.id, "Completed");
+                                    setActionMenuOpen(null);
+                                  }}
+                                  className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
+                                >
+                                  Mark as Completed
+                                </button>
+                              )}
+                              {appt.status !== "Checked In" && (
+                                <button
+                                  onClick={() => navigate(`/receptionist/appointments/reschedule-cancel/${appt.appointmentId || appt.id}`)}
+                                  className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
+                                >
+                                  Reschedule / Cancel
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  }) : (
+                    <tr>
+                      <td colSpan={8} className="px-6 py-14 text-center text-gray-400 text-sm italic">
+                        No appointments match the current filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            ) : (
+              /* OPD Appointments Table */
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#061E8A] text-white text-[12px] font-semibold h-[48px]">
+                    <th className="px-6 py-3">Appt. No</th>
+                    <th className="px-6 py-3">Appt. ID</th>
+                    <th className="px-6 py-3">Patient Name</th>
+                    <th className="px-6 py-3">Patient ID</th>
+                    <th className="px-6 py-3">Date</th>
+                    <th className="px-6 py-3">Time</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-16 text-center">
+                        <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-[#061E8A] border-t-transparent" />
+                        <p className="mt-2 text-xs text-gray-400 font-medium">Loading OPD appointments...</p>
+                      </td>
+                    </tr>
+                  ) : mainPagedOpdAppointments.length > 0 ? mainPagedOpdAppointments.map((item, index) => {
+                    const rawNo = item.appointmentNo || `${index + 1}`;
+                    const appNo = String(rawNo).startsWith("#") ? rawNo : `#${rawNo}`;
+                    const apptId = item.appointmentId || (item.id ? `API${item.id}` : `API${index + 1}`);
+                    const pName = item.patientName || item.patient?.name || "Patient";
+                    const pId = item.patientId || item.patient?.patientId || `HMS-PAT-${item.id || index + 1}`;
+                    const appDate = item.date || item.appointmentDate || (item.createdAt ? String(item.createdAt).slice(0, 10) : getTodayString());
+                    const appTime = formatOpdTime(item);
+
+                    return (
+                      <tr key={item.id || item.appointmentId || index} className="hover:bg-[#F8F9FD] transition">
+                        {/* Appt. No */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-bold text-[#061E8A]">{appNo}</p>
+                        </td>
+                        {/* Appt. ID */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-bold text-[#061E8A]">{apptId}</p>
+                        </td>
+                        {/* Patient Name */}
+                        <td className="px-6 py-4">
+                          <p className="text-[14px] font-bold text-[#0B1C30]">{pName}</p>
+                        </td>
+                        {/* Patient ID */}
+                        <td className="px-6 py-4">
+                          <p className="text-[12px] font-semibold text-[#64748B]">{pId}</p>
+                        </td>
+                        {/* Date */}
+                        <td className="px-6 py-4 text-[13px] font-semibold text-[#454652] whitespace-nowrap">
+                          {appDate}
+                        </td>
+                        {/* Time */}
+                        <td className="px-6 py-4 text-[13px] font-bold text-[#061E8A] whitespace-nowrap">
+                          {appTime}
+                        </td>
+                      </tr>
+                    );
+                  }) : (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-14 text-center text-gray-400 text-sm italic">
+                        No OPD appointments match the current filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            )}
 
             {/* Pagination */}
-            {filteredAppointments.length > 0 && (
-              <div className="px-6 py-4 border-t border-[#F1F5F9] bg-[#F8FAFC] flex items-center justify-between">
-                <span className="text-[12px] text-[#64748B]">
-                  Showing <span className="font-bold text-[#0F172A]">{(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, filteredAppointments.length)}</span> of {filteredAppointments.length} entries
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] flex items-center justify-center text-[#64748B] hover:bg-white disabled:opacity-40 transition"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  {Array.from({ length: Math.min(totalPages, 5) }).map((_, i) => {
-                    const page = i + 1;
-                    return (
-                      <button
-                        key={page}
-                        onClick={() => setCurrentPage(page)}
-                        className={`w-8 h-8 rounded-lg border text-[12px] font-semibold transition ${currentPage === page
-                            ? "bg-[#061E8A] text-white border-[#061E8A]"
-                            : "bg-white border-[#E2E8F0] text-[#64748B] hover:bg-gray-50"
-                          }`}
-                      >
-                        {page}
-                      </button>
-                    );
-                  })}
-                  <button
-                    onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] flex items-center justify-center text-[#64748B] hover:bg-white disabled:opacity-40 transition"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              </div>
-            )}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={appointmentTypeTab === "Consultation" ? totalPages : mainTotalOpdPages}
+              totalItems={appointmentTypeTab === "Consultation" ? filteredAppointments.length : mainFilteredOpdAppointments.length}
+              rowsPerPage={itemsPerPage}
+              onPageChange={(p) => setCurrentPage(p)}
+              onRowsPerPageChange={(size) => { setItemsPerPage(size); setCurrentPage(1); }}
+              rowsPerPageOptions={[5, 10, 20, 50]}
+              itemLabel={appointmentTypeTab === "Consultation" ? "APPOINTMENTS" : "OPD APPOINTMENTS"}
+            />
           </div>
         </div>
       </div>
@@ -1614,14 +1751,14 @@ export default function AppointmentManagement() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
-                  {filteredOpdAppointments.length === 0 ? (
+                  {paginatedOpdAppointments.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-slate-400 font-medium">
                         No matching OPD appointments found.
                       </td>
                     </tr>
                   ) : (
-                    filteredOpdAppointments.map((item, idx) => {
+                    paginatedOpdAppointments.map((item, idx) => {
                       const pId = item.patientId || item.patient?.patientId || `HMS-PAT-${item.id || idx+1}`;
                       const pName = item.patientName || item.patient?.name || "Patient";
                       const dName = item.doctorName ? (item.doctorName.startsWith("Dr.") ? item.doctorName : `Dr. ${item.doctorName}`) : "—";
@@ -1656,6 +1793,19 @@ export default function AppointmentManagement() {
                 </tbody>
               </table>
             </div>
+
+            {/* OPD Modal Pagination */}
+            <Pagination
+              currentPage={opdCurrentPage}
+              totalPages={totalOpdPages}
+              totalItems={filteredOpdAppointments.length}
+              rowsPerPage={opdRowsPerPage}
+              onPageChange={(p) => setOpdCurrentPage(p)}
+              onRowsPerPageChange={(size) => { setOpdRowsPerPage(size); setOpdCurrentPage(1); }}
+              rowsPerPageOptions={[5, 10, 20, 50]}
+              itemLabel="OPD APPOINTMENTS"
+              className="rounded-xl border border-slate-200 mb-2"
+            />
 
             {/* Modal Footer */}
             <div className="flex items-center justify-end pt-3 border-t border-slate-100 shrink-0">
