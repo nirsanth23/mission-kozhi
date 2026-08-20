@@ -67,7 +67,7 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Inter',sans-serif]">
+    <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
       <nav className="flex-1">
         <div className="px-[26px] mb-4">
           <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-white/60">MAIN MENU</span>

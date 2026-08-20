@@ -530,8 +530,8 @@ export default function Dashboard() {
       {/* Header Section */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Receptionist Dashboard</h1>
-          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Manage front-desk operations and ensure a seamless patient experience.</p>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Poppins',sans-serif]">Receptionist Dashboard</h1>
+          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Poppins',sans-serif]">Manage front-desk operations and ensure a seamless patient experience.</p>
         </div>
       </div>
 
@@ -539,22 +539,22 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {/* 1. Total Patients Today */}
         <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">TOTAL PATIENTS TODAY</span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{counts.patients}</span>
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">TOTAL PATIENTS TODAY</span>
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">{counts.patients}</span>
         </div>
 
         {/* 2. Appointments Today */}
         <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">APPOINTMENTS TODAY</span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{counts.appointments}</span>
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">APPOINTMENTS TODAY</span>
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">{counts.appointments}</span>
         </div>
 
         {/* 3. Doctors Available (Live On-Duty with Hover Breakdown) */}
         <div className="relative group bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px] transition-all hover:bg-[#c7d3fa]/50">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">
             DOCTORS AVAILABLE
           </span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">
             {doctorAvailability.total}
           </span>
 
@@ -582,10 +582,10 @@ export default function Dashboard() {
 
         {/* 4. Pending Billings (Whole Billing Page with Hover Breakdown) */}
         <div className="relative group bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px] transition-all hover:bg-[#c7d3fa]/50">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">
+          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">
             PENDING BILLINGS
           </span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">
             {billingPendingDetails.total}
           </span>
 
@@ -626,18 +626,18 @@ export default function Dashboard() {
           <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] overflow-hidden">
             {/* Header with title and buttons */}
             <div className="px-6 py-4 flex justify-between items-center bg-white">
-              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Inter',sans-serif]">Today's Appointments</h2>
+              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Poppins',sans-serif]">Today's Appointments</h2>
               <div className="flex items-center gap-3">
                 <button 
                   onClick={() => setShowFilter(!showFilter)}
-                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Inter',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${showFilter ? 'border-[#061E8A] bg-[#F0F4FF]' : 'border-[#C5C5D4]'}`}
+                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Poppins',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${showFilter ? 'border-[#061E8A] bg-[#F0F4FF]' : 'border-[#C5C5D4]'}`}
                 >
                   <ListFilter size={14} className="text-[#454652]" />
                   Filter
                 </button>
                 <button 
                   onClick={() => navigate("/receptionist/appointments/new")}
-                  className="h-[38px] px-4 rounded-[8px] bg-[#061E8A] text-[13px] font-bold text-white leading-[20px] font-['Inter',sans-serif] hover:bg-[#041566] transition cursor-pointer border-none flex items-center gap-2"
+                  className="h-[38px] px-4 rounded-[8px] bg-[#061E8A] text-[13px] font-bold text-white leading-[20px] font-['Poppins',sans-serif] hover:bg-[#041566] transition cursor-pointer border-none flex items-center gap-2"
                 >
                   <span className="text-[16px] font-light">+</span>
                   New Appointment
@@ -649,11 +649,11 @@ export default function Dashboard() {
             {showFilter && (
               <div className="px-6 py-4 bg-[#F8FAFC] border-t border-b border-[#E5E7EB] flex items-end gap-4 flex-wrap">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Doctor</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Doctor</label>
                   <select
                     value={filters.doctor}
                     onChange={(e) => setFilters({ ...filters, doctor: e.target.value })}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
                   >
                     <option value="">All Doctors</option>
                     {[...new Set(rows.map(r => r.doctor))].map(doc => (
@@ -662,11 +662,11 @@ export default function Dashboard() {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Department</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Department</label>
                   <select
                     value={filters.department}
                     onChange={(e) => setFilters({ ...filters, department: e.target.value })}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
                   >
                     <option value="">All Departments</option>
                     {[...new Set(rows.map(r => r.department))].map(dept => (
@@ -675,11 +675,11 @@ export default function Dashboard() {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Status</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Status</label>
                   <select
                     value={filters.status}
                     onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[140px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[140px] cursor-pointer"
                   >
                     <option value="">All Statuses</option>
                     {[...new Set(rows.map(r => r.status))].map(s => (
@@ -689,7 +689,7 @@ export default function Dashboard() {
                 </div>
                 <button
                   onClick={() => setFilters({ doctor: '', department: '', status: '' })}
-                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Inter',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
+                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Poppins',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
                 >
                   Clear
                 </button>
@@ -712,12 +712,12 @@ export default function Dashboard() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-[#EFF4FF]">
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Patient Name</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Doctor</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Department</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Time</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Status</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Action</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Poppins',sans-serif]">Patient Name</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Poppins',sans-serif]">Doctor</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Poppins',sans-serif]">Department</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Poppins',sans-serif]">Time</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Poppins',sans-serif]">Status</th>
+                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Poppins',sans-serif]">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -725,13 +725,13 @@ export default function Dashboard() {
                     return (
                       <tr key={idx} className="hover:bg-[#F8F9FD] transition">
                         <td className="px-6 py-4">
-                          <span className="text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">{row.name}</span>
+                          <span className="text-[14px] font-normal text-[#0B1C30] font-['Poppins',sans-serif]">{row.name}</span>
                         </td>
-                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">Dr. {row.doctor}</td>
-                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">{row.department}</td>
-                        <td className="px-6 py-4 text-[12px] font-bold text-[#0B1C30] font-['Inter',sans-serif] whitespace-nowrap">{row.time}</td>
+                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Poppins',sans-serif]">Dr. {row.doctor}</td>
+                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Poppins',sans-serif]">{row.department}</td>
+                        <td className="px-6 py-4 text-[12px] font-bold text-[#0B1C30] font-['Poppins',sans-serif] whitespace-nowrap">{row.time}</td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center px-3 py-[3.5px] rounded-full text-[12px] font-bold font-['Inter',sans-serif]
+                          <span className={`inline-flex items-center px-3 py-[3.5px] rounded-full text-[12px] font-bold font-['Poppins',sans-serif]
                             ${row.status === 'Checked In'
                               ? 'bg-[#3B82F6]/10 text-[#1E40AF]' 
                               : row.status === 'Confirmed'
@@ -764,7 +764,7 @@ export default function Dashboard() {
                                     navigate("patient-checkin", { state: { autoPatientId: row.id, source: "Dashboard" } });
                                     setActiveDropdown(null);
                                   }}
-                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Poppins',sans-serif] bg-transparent border-none cursor-pointer"
                                 >
                                   Check in
                                 </button>
@@ -776,7 +776,7 @@ export default function Dashboard() {
                                     handleStatusUpdate(row.dbId, 'Confirmed');
                                     setActiveDropdown(null);
                                   }}
-                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Poppins',sans-serif] bg-transparent border-none cursor-pointer"
                                 >
                                   Mark as Confirmed
                                 </button>
@@ -788,7 +788,7 @@ export default function Dashboard() {
                                     handleStatusUpdate(row.dbId, 'Scheduled');
                                     setActiveDropdown(null);
                                   }}
-                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Poppins',sans-serif] bg-transparent border-none cursor-pointer"
                                 >
                                   Mark as Scheduled
                                 </button>
@@ -799,7 +799,7 @@ export default function Dashboard() {
                                   navigate(`appointments/reschedule-cancel/${row.dbId}`);
                                   setActiveDropdown(null);
                                   }}
-                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Poppins',sans-serif] bg-transparent border-none cursor-pointer"
                                 >
                                   Reschedule / Cancel
                                 </button>
@@ -843,7 +843,7 @@ export default function Dashboard() {
           <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] p-6 flex flex-col gap-6">
             {/* Header */}
             <div className="flex justify-between items-center">
-              <h2 className="text-[20px] font-bold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+              <h2 className="text-[20px] font-bold text-[#061E8A] leading-[28px] font-['Poppins',sans-serif]">
                 {calendarDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
               </h2>
               <div className="flex items-center gap-1">
@@ -896,7 +896,7 @@ export default function Dashboard() {
                 <div>
                   <div className="grid grid-cols-7 gap-2 mb-2">
                     {days.map(d => (
-                      <span key={d} className="text-center text-[12px] font-semibold text-[#454652] font-['Inter',sans-serif]">{d}</span>
+                      <span key={d} className="text-center text-[12px] font-semibold text-[#454652] font-['Poppins',sans-serif]">{d}</span>
                     ))}
                   </div>
                   <div className="grid grid-cols-7 gap-2">
@@ -904,7 +904,7 @@ export default function Dashboard() {
                       <div
                         key={idx}
                         onClick={() => day && setSelectedCalendarDay(day)}
-                        className={`py-2 flex items-center justify-center rounded-[8px] text-[12px] font-medium leading-[16px] font-['Inter',sans-serif] transition
+                        className={`py-2 flex items-center justify-center rounded-[8px] text-[12px] font-medium leading-[16px] font-['Poppins',sans-serif] transition
                           ${day === todayVal && month === todayMonth && year === todayYear
                             ? 'bg-[#061E8A] text-white font-bold shadow-[0_1px_2px_rgba(0,0,0,0.05)]' 
                             : day === selectedCalendarDay

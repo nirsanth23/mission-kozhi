@@ -703,7 +703,7 @@ export default function PatientCheckIn() {
         <div className="ci-header-left">
           {/* Breadcrumbs - Only shown when coming from Appointment Management */}
           {location.state?.source === 'Appointment Management' && (
-            <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
+            <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Poppins',sans-serif] font-medium">
               <span 
                 className="cursor-pointer hover:text-[#061E8A]" 
                 onClick={() => navigate("/receptionist/appointments")}
@@ -983,7 +983,7 @@ export default function PatientCheckIn() {
                       style={{
                         background: getStatusStyle(found.status, found.arrived).bg,
                         color: getStatusStyle(found.status, found.arrived).color,
-                        fontFamily: "'Inter', sans-serif",
+                        fontFamily: "'Poppins', sans-serif",
                         fontWeight: 700,
                         fontSize: '10px',
                         lineHeight: '15px',
@@ -1375,7 +1375,7 @@ export default function PatientCheckIn() {
           background: #F8FAFC;
           min-height: 100vh;
           padding: 32px;
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
         }
 
         /* Header */
@@ -1425,7 +1425,7 @@ export default function PatientCheckIn() {
           padding: 24px;
         }
         .ci-card-title {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 18px;
           font-weight: 600;
           line-height: 28px;
@@ -1448,7 +1448,7 @@ export default function PatientCheckIn() {
           flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
           padding: 12px 32px; border: none; background: transparent;
           font-size: 13px; font-weight: 600; color: #6B7280; cursor: pointer;
-          transition: all 0.2s; font-family: 'Inter', sans-serif;
+          transition: all 0.2s; font-family: 'Poppins', sans-serif;
           border-top: 0px solid transparent;
           border-right: 1px solid transparent;
           border-bottom: 2px solid transparent;
@@ -1476,14 +1476,14 @@ export default function PatientCheckIn() {
         .ci-search-wrap:focus-within { border-color: #061E8A; box-shadow: 0 0 0 3px rgba(6,30,138,0.07); }
         .ci-search-input {
           flex: 1; border: none; outline: none; font-size: 13px;
-          color: #111827; background: transparent; font-family: 'Inter', sans-serif;
+          color: #111827; background: transparent; font-family: 'Poppins', sans-serif;
         }
         .ci-search-input::placeholder { color: #9CA3AF; text-transform: none; }
         .ci-verify-btn {
           display: flex; align-items: center; gap: 6px;
           padding: 0 18px; height: 38px; border: none; border-radius: 8px;
           background: #061E8A; color: #fff; font-size: 13px; font-weight: 700;
-          cursor: pointer; font-family: 'Inter', sans-serif;
+          cursor: pointer; font-family: 'Poppins', sans-serif;
           transition: opacity 0.2s; white-space: nowrap;
           box-shadow: 0 2px 8px rgba(6,30,138,0.2);
         }
@@ -1501,7 +1501,7 @@ export default function PatientCheckIn() {
 
         /* Verify Card */
         .ci-section-label {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 14px;
           font-weight: 600;
           line-height: 20px;
@@ -1526,7 +1526,7 @@ export default function PatientCheckIn() {
         }
         .ci-patient-info { min-width: 160px; }
         .ci-patient-name {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 20px;
           font-weight: 700;
           line-height: 28px;
@@ -1548,7 +1548,7 @@ export default function PatientCheckIn() {
         .ci-detail-text { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
         .ci-detail-icon { color: #061E8A; margin-top: 2px; flex-shrink: 0; }
         .ci-detail-label {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 10px;
           font-weight: 600;
           line-height: 15px;
@@ -1579,7 +1579,7 @@ export default function PatientCheckIn() {
           display: flex; align-items: center; gap: 6px;
           padding: 0 18px; border: 1px solid #E5E7EB; border-radius: 8px;
           background: #fff; color: #061E8A; font-size: 13px; font-weight: 700;
-          cursor: pointer; font-family: 'Inter', sans-serif; transition: background 0.2s;
+          cursor: pointer; font-family: 'Poppins', sans-serif; transition: background 0.2s;
           height: 38px; box-sizing: border-box;
         }
         .ci-change-btn:hover { background: #F9FAFB; }
@@ -1587,7 +1587,7 @@ export default function PatientCheckIn() {
           display: flex; align-items: center; gap: 6px;
           padding: 0 18px; border: none; border-radius: 8px;
           background: #061E8A; color: #fff; font-size: 13px; font-weight: 700;
-          cursor: pointer; font-family: 'Inter', sans-serif;
+          cursor: pointer; font-family: 'Poppins', sans-serif;
           box-shadow: 0 2px 8px rgba(6,30,138,0.2); transition: opacity 0.2s;
           height: 38px; box-sizing: border-box;
         }
@@ -1601,7 +1601,7 @@ export default function PatientCheckIn() {
           background: none;
           border: none;
           color: #061E8A;
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 12px;
           font-weight: 600;
           line-height: 16px;
@@ -1616,7 +1616,7 @@ export default function PatientCheckIn() {
         .ci-table { width: 100%; border-collapse: collapse; }
         .ci-th {
           background: #F9FAFB; color: #6B7280; text-align: left;
-          padding: 0 16px; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700;
+          padding: 0 16px; font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 700;
           text-transform: uppercase; letter-spacing: 0px; white-space: nowrap;
           border-bottom: 1px solid #E5E7EB;
           height: 49.5px;
@@ -1630,7 +1630,7 @@ export default function PatientCheckIn() {
         .ci-status-pill {
           display: inline-flex; align-items: center;
           padding: 0px 8px; border-radius: 4px; height: 16px;
-          font-family: 'Inter', sans-serif; font-size: 10px;
+          font-family: 'Poppins', sans-serif; font-size: 10px;
           font-weight: 700; line-height: 16px; letter-spacing: 0px;
         }
 
@@ -1648,14 +1648,14 @@ export default function PatientCheckIn() {
         .ci-page-num {
           width: 30px; height: 30px; border-radius: 8px; border: 1px solid #E5E7EB;
           background: #fff; font-size: 12.5px; font-weight: 700; color: #6B7280;
-          cursor: pointer; transition: all 0.2s; font-family: 'Inter', sans-serif;
+          cursor: pointer; transition: all 0.2s; font-family: 'Poppins', sans-serif;
         }
         .ci-page-num:hover { background: #F3F4F6; }
         .ci-page-active { background: #061E8A !important; color: #fff !important; border-color: #061E8A !important; }
 
         /* Right Panel */
         .ci-right-title {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 18px;
           font-weight: 600;
           line-height: 28px;
@@ -1678,7 +1678,7 @@ export default function PatientCheckIn() {
           box-sizing: border-box;
         }
         .ci-token-label {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 12px;
           font-weight: 600;
           line-height: 16px;
@@ -1688,7 +1688,7 @@ export default function PatientCheckIn() {
           margin: 0;
         }
         .ci-token-number {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 50px;
           font-weight: 900;
           line-height: 60px;
@@ -1697,7 +1697,7 @@ export default function PatientCheckIn() {
           margin: 0;
         }
         .ci-token-sub {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 12px;
           font-weight: 500;
           line-height: 16px;
@@ -1710,7 +1710,7 @@ export default function PatientCheckIn() {
         .ci-meta-row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
         .ci-meta-icon { color: #061E8A; flex-shrink: 0; margin-top: 2px; }
         .ci-meta-label {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 10px;
           font-weight: 600;
           line-height: 15px;
@@ -1728,7 +1728,7 @@ export default function PatientCheckIn() {
           display: flex; align-items: center; justify-content: center; gap: 8px;
           width: 100%; height: 38px; padding: 0 16px; border: none; border-radius: 8px;
           background: #061E8A; color: #fff; font-size: 13px; font-weight: 700;
-          cursor: pointer; font-family: 'Inter', sans-serif; margin-top: 18px; margin-bottom: 8px;
+          cursor: pointer; font-family: 'Poppins', sans-serif; margin-top: 18px; margin-bottom: 8px;
           box-shadow: 0 2px 8px rgba(6,30,138,0.2); transition: opacity 0.2s;
         }
         .ci-print-btn:hover { opacity: 0.88; }
@@ -1739,7 +1739,7 @@ export default function PatientCheckIn() {
         .ci-tips-header { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
         .ci-tips-icon { font-size: 16px; }
         .ci-tips-title {
-          font-family: 'Inter', sans-serif;
+          font-family: 'Poppins', sans-serif;
           font-size: 14px;
           font-weight: 700;
           line-height: 20px;

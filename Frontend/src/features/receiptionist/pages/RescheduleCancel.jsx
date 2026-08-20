@@ -551,9 +551,9 @@ export default function RescheduleCancel() {
     }
 
     Swal.fire({
-      title: `<span style="font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 700; color: #061E8A;">Notification Preview</span>`,
+      title: `<span style="font-family: 'Poppins', sans-serif; font-size: 18px; font-weight: 700; color: #061E8A;">Notification Preview</span>`,
       html: `
-        <div style="font-family: 'Inter', sans-serif; text-align: left; margin-top: 10px;">
+        <div style="font-family: 'Poppins', sans-serif; text-align: left; margin-top: 10px;">
           <!-- Tabs -->
           <div style="display: flex; gap: 16px; margin-bottom: 16px; border-bottom: 1px solid #E2E8F0; padding-bottom: 8px;">
             <span id="sms-tab" style="font-size: 12px; font-weight: 600; color: #061E8A; border-bottom: 2px solid #061E8A; padding-bottom: 8px; cursor: pointer; transition: all 0.2s;">SMS TEMPLATE</span>
@@ -683,16 +683,16 @@ export default function RescheduleCancel() {
   };
 
   return (
-    <div className="bg-[#F8FAFC] min-h-screen p-8 font-['Inter',sans-serif]">
+    <div className="bg-[#F8FAFC] min-h-screen p-8 font-['Poppins',sans-serif]">
       {/* Header Section */}
       <div className="flex justify-between items-center mb-8">
         <div>
-          <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Inter',sans-serif] font-medium">
+          <div className="flex items-center gap-2 text-[12px] text-gray-500 mb-2 font-['Poppins',sans-serif] font-medium">
             <span className="cursor-pointer hover:text-[#061E8A]" onClick={() => navigate("/receptionist/appointments")}>Appointment Management</span>
             <span className="text-gray-300 mx-1">›</span>
             <span className="text-gray-400">Reschedule / Cancel</span>
           </div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Poppins',sans-serif]">
             Appointment Reschedule / Cancel
           </h1>
           <p className="text-[#6B7280] text-[14px] font-normal leading-[20px]">

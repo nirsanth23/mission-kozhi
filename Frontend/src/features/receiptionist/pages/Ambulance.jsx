@@ -344,7 +344,7 @@ export default function Ambulance() {
   const isFormIncomplete = !patientName.trim() || !emergencyLevel || !selectedVehicle || !selectedDriver || !pickupPoint.trim() || !destination.trim();
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Inter',sans-serif]">
+    <div className="min-h-screen bg-[#F8FAFC] p-8 font-['Poppins',sans-serif]">
       {/* Header */}
       <div className="flex justify-between items-start mb-8">
         <div>
@@ -524,11 +524,11 @@ export default function Ambulance() {
         <div className="flex-1 flex flex-col gap-6">
           <div className="bg-white rounded-[12px] border border-[#E2E8F0] shadow-sm flex flex-col h-full overflow-hidden">
             <div className="px-6 py-4 flex justify-between items-center bg-white border-b border-[#E2E8F0]">
-              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Inter',sans-serif]">Active &amp; Historical Bookings</h2>
+              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Poppins',sans-serif]">Active &amp; Historical Bookings</h2>
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setShowFilters(!showFilters)}
-                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Inter',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${
+                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Poppins',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${
                     showFilters || filterDate || filterStatus
                       ? "border-[#061E8A] bg-[#F0F4FF]"
                       : "border-[#C5C5D4]"
@@ -543,20 +543,20 @@ export default function Ambulance() {
             {showFilters && (
               <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E5E7EB] flex items-end gap-4 flex-wrap">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Date</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Date</label>
                   <input
                     type="date"
                     value={filterDate}
                     onChange={e => setFilterDate(e.target.value)}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[150px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[150px] cursor-pointer"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Status</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Status</label>
                   <select
                     value={filterStatus}
                     onChange={e => setFilterStatus(e.target.value)}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
                   >
                     <option value="">All Statuses</option>
                     <option value="Requested">Requested</option>
@@ -567,7 +567,7 @@ export default function Ambulance() {
                 </div>
                 <button
                   onClick={() => { setFilterDate(''); setFilterStatus(''); }}
-                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Inter',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
+                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Poppins',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
                 >
                   Clear
                 </button>

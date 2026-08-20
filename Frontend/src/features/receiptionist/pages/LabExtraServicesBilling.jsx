@@ -220,7 +220,7 @@ export default function LabExtraServicesBilling({ onUpdate }) {
       <div className="p-6 border-b border-[#C5C5D4] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         
         <div className="flex flex-col gap-4">
-          <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Inter',sans-serif]">
+          <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Poppins',sans-serif]">
             {activeTab === "Lab Test" ? "Lab Test Payments" : "Nurse Service Payments"}
           </h2>
           <div className="flex bg-gray-100 rounded-[8px] p-1 border border-[#C5C5D4] w-max">

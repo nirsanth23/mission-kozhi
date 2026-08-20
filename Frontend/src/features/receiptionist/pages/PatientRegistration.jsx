@@ -1173,18 +1173,18 @@ export default function PatientRegistration() {
   };
 
   return (
-    <div className="min-h-full bg-[#F8FAFC] pb-12 font-['Inter',sans-serif]">
+    <div className="min-h-full bg-[#F8FAFC] pb-12 font-['Poppins',sans-serif]">
       {/* Title Header Section */}
       <div className="px-8 py-6 flex items-center justify-between bg-[#F8FAFC]">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">New Patient Entry</h1>
-          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Complete all mandatory sections to generate a unique patient record.</p>
+          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Poppins',sans-serif]">New Patient Entry</h1>
+          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Poppins',sans-serif]">Complete all mandatory sections to generate a unique patient record.</p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenRegisteredPatientsModal}
-          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all font-['Inter',sans-serif]"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-bold rounded-lg shadow-md transition-all font-['Poppins',sans-serif]"
         >
           <Users size={18} />
           <span>Registered Patients</span>
@@ -1206,7 +1206,7 @@ export default function PatientRegistration() {
                     <User size={16} />
                   </div>
                   <div>
-                    <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Basic Information</h2>
+                    <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Poppins',sans-serif]">Basic Information</h2>
                   </div>
                 </div>
 
@@ -1375,7 +1375,7 @@ export default function PatientRegistration() {
                   <Contact size={16} />
                 </div>
                 <div>
-                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Contact Details</h2>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Poppins',sans-serif]">Contact Details</h2>
                 </div>
               </div>
 
@@ -1446,7 +1446,7 @@ export default function PatientRegistration() {
                   <PhoneCall size={16} />
                 </div>
                 <div>
-                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Inter',sans-serif]">Emergency Contact</h2>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Poppins',sans-serif]">Emergency Contact</h2>
                 </div>
               </div>
 

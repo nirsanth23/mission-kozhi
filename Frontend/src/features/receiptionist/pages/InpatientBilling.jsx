@@ -206,7 +206,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     <div className="lg:col-span-12 bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm flex flex-col">
       <div className="p-6 border-b border-[#C5C5D4] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Inter',sans-serif]">Inpatients Billing</h2>
+          <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Poppins',sans-serif]">Inpatients Billing</h2>
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
