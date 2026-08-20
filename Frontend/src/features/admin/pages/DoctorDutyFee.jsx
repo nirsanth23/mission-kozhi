@@ -974,11 +974,6 @@ export default function DoctorDutyFee() {
     if (!addSlotModal || !newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo)
       return;
 
-    if (newSlotFrom < "06:00" || newSlotTo > "22:00") {
-      customSwal.error("Time range must be between 06:00 AM (06:00) and 10:00 PM (22:00)");
-      return;
-    }
-
     const { dayIndex, slotIndex } = addSlotModal;
     const fromStr = formatTimeTo12Hour(newSlotFrom);
     const toStr = formatTimeTo12Hour(newSlotTo);
@@ -1590,8 +1585,6 @@ export default function DoctorDutyFee() {
               </label>
               <input
                 type="time"
-                min="06:00"
-                max="22:00"
                 value={newSlotFrom}
                 onChange={(e) => setNewSlotFrom(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1604,8 +1597,6 @@ export default function DoctorDutyFee() {
               </label>
               <input
                 type="time"
-                min="06:00"
-                max="22:00"
                 value={newSlotTo}
                 onChange={(e) => setNewSlotTo(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1626,10 +1617,6 @@ export default function DoctorDutyFee() {
               />
             </div>
 
-            <div className="mb-5 px-3 py-2 bg-blue-50/60 border border-blue-100/80 rounded-lg text-[11px] text-slate-600 font-medium flex items-center gap-1.5">
-              <span className="font-bold text-[#061E8A]">Note:</span> Time range must be between 06:00 AM and 10:00 PM (06:00 - 22:00).
-            </div>
-
             <div className="flex gap-3 justify-end">
               <button
                 type="button"
@@ -1645,7 +1632,7 @@ export default function DoctorDutyFee() {
               <button
                 type="button"
                 onClick={handleSaveAddedSlot}
-                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo || newSlotFrom < "06:00" || newSlotTo > "22:00"}
+                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo}
                 className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 {addSlotModal.slotIndex !== undefined ? "Save Slot" : "Add Slot"}
