@@ -148,7 +148,15 @@ function ValidateRelease() {
     if (resultDraft && resultDraft.fileUrl) {
       const loadReport = async () => {
         try {
-          const fileName = resultDraft.fileUrl.replace('/uploads/lab/', '');
+          // Handle all stored formats:
+          //   old:    "/uploads/lab/filename"
+          //   broken: "lab/filename"  (briefly stored today)
+          //   new:    "filename"
+          const rawUrl = resultDraft.fileUrl;
+          const fileName = rawUrl
+            .replace(/^\/uploads\/lab\//, '')
+            .replace(/^\/uploads\//, '')
+            .replace(/^lab\//, '');
           const blob = await downloadFile(`/api/lab/reports/file/${fileName}`);
           if (active) {
             localUrl = URL.createObjectURL(blob);

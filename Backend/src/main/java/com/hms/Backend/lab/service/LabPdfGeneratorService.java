@@ -71,12 +71,11 @@ public class LabPdfGeneratorService {
         String absoluteFilePath = Paths.get(absoluteDirPath).resolve(filename).toString();
         String relativeUrlPath = "/" + relativeDir + "/" + filename;
 
-        // Check pdf attachment
+        // Check pdf attachment — resolve using all known paths
         String attachmentPdfPath = null;
         if (data.getFileUrl() != null && data.getFileUrl().toLowerCase().endsWith(".pdf")) {
-            String relativePath = data.getFileUrl().startsWith("/") ? data.getFileUrl().substring(1) : data.getFileUrl();
-            File attachmentFile = new File(relativePath);
-            if (attachmentFile.exists()) {
+            File attachmentFile = resolveUploadFile(data.getFileUrl());
+            if (attachmentFile != null) {
                 attachmentPdfPath = attachmentFile.getAbsolutePath();
             }
         }
@@ -329,37 +328,32 @@ public class LabPdfGeneratorService {
             String summary = data.getDiagnosisSummary() != null ? data.getDiagnosisSummary() : data.getValueText();
             document.add(new Paragraph(summary != null ? summary : "No summary provided")
                     .setFontSize(10).setMarginTop(5));
-            
-            if (data.getFileUrl() != null && !data.getFileUrl().isEmpty()) {
-                try {
-                    // Resolve file url
-                    String relativePath = data.getFileUrl().startsWith("/") ? data.getFileUrl().substring(1) : data.getFileUrl();
-                    // If it's /uploads/lab/..., and baseUploadDir is "uploads", we might need to handle the overlap.
-                    // Resolve path
-                    // and result.setFileUrl("/uploads/lab/" + fileName);
-                    
-                    // Check file exists
-                    File imageFile = new File(relativePath);
-                    if (imageFile.exists()) {
-                        String lower = relativePath.toLowerCase();
-                        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")) {
-                            Image img = new Image(ImageDataFactory.create(imageFile.getAbsolutePath()));
-                            img.setMaxWidth(UnitValue.createPercentValue(80));
-                            img.setHorizontalAlignment(HorizontalAlignment.CENTER);
-                            document.add(new Paragraph("Clinical Attachment:").setBold().setFontSize(9).setMarginTop(15));
-                            document.add(img);
-                        } else if (lower.endsWith(".pdf")) {
-                            document.add(new Paragraph("Full pathology report available as separate PDF attachment.")
-                                    .setItalic().setFontSize(9).setFontColor(ColorConstants.GRAY).setMarginTop(10));
-                        }
+        }
+
+        // Embed image/PDF attachment for ALL result types
+        if (data.getFileUrl() != null && !data.getFileUrl().isEmpty()) {
+            try {
+                File imageFile = resolveUploadFile(data.getFileUrl());
+                if (imageFile != null) {
+                    String lower = imageFile.getName().toLowerCase();
+                    if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")) {
+                        Image img = new Image(ImageDataFactory.create(imageFile.getAbsolutePath()));
+                        img.setMaxWidth(UnitValue.createPercentValue(80));
+                        img.setHorizontalAlignment(HorizontalAlignment.CENTER);
+                        document.add(new Paragraph("Clinical Attachment:").setBold().setFontSize(9).setMarginTop(15));
+                        document.add(img);
+                    } else if (lower.endsWith(".pdf")) {
+                        document.add(new Paragraph("Full pathology report available as separate PDF attachment.")
+                                .setItalic().setFontSize(9).setFontColor(ColorConstants.GRAY).setMarginTop(10));
                     }
-                } catch (Exception e) {
-                    document.add(new Paragraph("Attachment link: " + data.getFileUrl())
-                            .setFontSize(8).setFontColor(ColorConstants.GRAY).setMarginTop(5));
                 }
+            } catch (Exception e) {
+                document.add(new Paragraph("Attachment: " + data.getFileUrl())
+                        .setFontSize(8).setFontColor(ColorConstants.GRAY).setMarginTop(5));
             }
         }
     }
+
 
     private void addDengueInterpretationTable(Document document) {
         document.add(new Paragraph("Interpretation :").setBold().setFontSize(10).setMarginTop(15));
@@ -528,5 +522,39 @@ public class LabPdfGeneratorService {
                 .setFontSize(13)
                 .setItalic()
                 .setFontColor(DARK_BLUE));
+    }
+
+    /**
+     * Resolves a stored fileUrl to an actual File, trying all known storage locations.
+     * Handles all stored formats:
+     *   new:    "filename.ext"
+     *   broken: "lab/filename.ext"
+     *   old:    "/uploads/lab/filename.ext"
+     */
+    private File resolveUploadFile(String fileUrl) {
+        if (fileUrl == null || fileUrl.isBlank()) return null;
+
+        // Strip known URL prefixes to get bare filename
+        String name = fileUrl
+                .replaceAll("^/uploads/lab/", "")
+                .replaceAll("^/uploads/", "")
+                .replaceAll("^lab/", "");
+
+        // Try all known locations in priority order
+        String[] candidates = {
+            Paths.get(baseUploadDir).resolve("lab").resolve(name).toString(),
+            Paths.get(baseUploadDir).resolve("lab-reports").resolve(name).toString(),
+            "uploads/lab/" + name,
+            "uploads/lab-reports/" + name,
+            name  // absolute path as-is (last resort)
+        };
+
+        for (String candidate : candidates) {
+            File f = new File(candidate);
+            if (f.exists() && f.isFile()) {
+                return f;
+            }
+        }
+        return null;
     }
 }
