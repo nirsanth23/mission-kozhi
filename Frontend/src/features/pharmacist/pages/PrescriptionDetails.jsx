@@ -121,10 +121,12 @@ export default function PrescriptionDetails() {
   const [paymentMethod, setPaymentMethod] = useState("Cash");
 
   useEffect(() => {
-    if (data?.paymentMethod || data?.paymentType) {
-      setPaymentMethod(data.paymentMethod || data.paymentType);
+    if (isDispensed || isCancelled) {
+      if (data?.paymentMethod || data?.paymentType) {
+        setPaymentMethod(data.paymentMethod || data.paymentType);
+      }
     }
-  }, [data]);
+  }, [data?.id, data?.dbId, isDispensed, isCancelled]);
 
   useEffect(() => {
     if (isDispensed || isCancelled) {
@@ -178,9 +180,9 @@ export default function PrescriptionDetails() {
         }
       }
 
-      // Fetch Prescription Details (to sync latest server state like paymentMethod)
+      // Fetch Prescription Details (to sync latest server state like paymentMethod for dispensed records)
       const rxId = data.dbId || historyId;
-      if (rxId) {
+      if (rxId && (isDispensed || isCancelled)) {
         try {
           const res = await fetch(`/api/pharmacist/prescriptions/${rxId}`, { headers });
           if (res.ok) {
@@ -196,14 +198,7 @@ export default function PrescriptionDetails() {
     };
 
     fetchDetails();
-  }, [data, historyId]);
-
-  useEffect(() => {
-    if (isDispensed) {
-      setIsVerified(true);
-      setIsPaid(true);
-    }
-  }, [isDispensed]);
+  }, [data?.pid, data?.doctorId, data?.doctorName, data?.dbId, historyId, isDispensed, isCancelled]);
 
   const getInitials = (name) => {
     if (!name) return "";
