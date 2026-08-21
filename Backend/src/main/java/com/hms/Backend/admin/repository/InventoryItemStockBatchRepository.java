@@ -10,4 +10,5 @@ import com.hms.Backend.admin.model.InventoryItemStockBatch;
 @Repository
 public interface InventoryItemStockBatchRepository extends JpaRepository<InventoryItemStockBatch, Long> {
     List<InventoryItemStockBatch> findByInventoryItemId(Long inventoryItemId);
+    List<InventoryItemStockBatch> findByBatchId(String batchId);
 }

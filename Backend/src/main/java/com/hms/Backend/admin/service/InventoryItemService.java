@@ -52,7 +52,9 @@ public class InventoryItemService {
 
     @Transactional
     public List<InventoryItem> getAllInventoryItems() {
-        List<InventoryItem> items = inventoryItemRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
+        List<InventoryItem> items = inventoryItemRepository.findAll(Sort.by(Sort.Direction.DESC, "id")).stream()
+                .filter(item -> item.getDeleted() == null || !item.getDeleted())
+                .toList();
         items.forEach(item -> {
             ensureInitialBatchExists(item);
             syncStockFromBatches(item);
@@ -292,10 +294,15 @@ public class InventoryItemService {
     @Transactional
     public void deleteInventoryItem(Long id, String reason) {
         InventoryItem item = findOrThrow(id);
-        inventoryItemRepository.delete(item);
+        item.setDeleted(true);
+        inventoryItemRepository.save(item);
+
+        List<InventoryItemStockBatch> batches = stockBatchRepository.findByInventoryItemId(item.getId());
+        batches.forEach(b -> b.setDeleted(true));
+        stockBatchRepository.saveAll(batches);
 
         DisposalRecord record = new DisposalRecord();
-        record.setRecordType("ASSET");
+        record.setRecordType("INVENTORY_ITEM");
         record.setOriginalId(item.getId());
         record.setReferenceCode(item.getSku());
         record.setItemName(item.getName());
@@ -308,6 +315,7 @@ public class InventoryItemService {
 
     private InventoryItem findOrThrow(Long id) {
         return inventoryItemRepository.findById(id)
+            .filter(item -> item.getDeleted() == null || !item.getDeleted())
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Inventory item not found"));
     }
 
@@ -319,11 +327,11 @@ public class InventoryItemService {
     }
 
     private void syncStockFromBatches(InventoryItem item) {
-        List<InventoryItemStockBatch> batches = stockBatchRepository.findByInventoryItemId(item.getId());
-        if (!batches.isEmpty()) {
-            item.setStockBatches(batches);
-            item.setStock(getActiveBatchTotal(item));
-        }
+        List<InventoryItemStockBatch> batches = stockBatchRepository.findByInventoryItemId(item.getId()).stream()
+                .filter(b -> b.getDeleted() == null || !b.getDeleted())
+                .toList();
+        item.setStockBatches(batches);
+        item.setStock(getActiveBatchTotal(item));
     }
 
     private int getActiveBatchTotal(InventoryItem item) {

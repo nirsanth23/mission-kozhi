@@ -16,10 +16,13 @@ import {
   User,
   ChevronLeft,
   ChevronRight,
-  Droplet
+  Droplet,
+  RotateCcw
 } from "lucide-react";
-import { getAllDisposals } from "../../../services/adminService";
+import { getAllDisposals, deleteDisposalRecord, restockDisposalRecord } from "../../../services/adminService";
+import customSwal from "../../../utils/customSwal";
 import Breadcrumbs from "../components/Breadcrumbs";
+import AdminConfirmModal from "../components/AdminConfirmModal";
 
 export default function DisposalDispatchManagement() {
   const [disposals, setDisposals] = useState([]);
@@ -31,6 +34,10 @@ export default function DisposalDispatchManagement() {
   const [selectedType, setSelectedType] = useState("ALL");
   const [selectedReason, setSelectedReason] = useState("ALL");
   const [selectedRecord, setSelectedRecord] = useState(null); // For detail drawer modal
+
+  // Confirmation Modals State
+  const [restockTarget, setRestockTarget] = useState(null);
+  const [hardDeleteTarget, setHardDeleteTarget] = useState(null);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -55,6 +62,46 @@ export default function DisposalDispatchManagement() {
       setError("Failed to load disposal and dispatch records.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRestockClick = (record) => {
+    if (!record) return;
+    setRestockTarget(record);
+  };
+
+  const handleHardDeleteClick = (record) => {
+    if (!record) return;
+    setHardDeleteTarget(record);
+  };
+
+  const executeRestock = async () => {
+    if (!restockTarget) return;
+    const target = restockTarget;
+    setRestockTarget(null);
+    try {
+      await restockDisposalRecord(target.id);
+      setDisposals(prev => prev.filter(d => d.id !== target.id));
+      if (selectedRecord?.id === target.id) setSelectedRecord(null);
+      customSwal.success(`"${target.itemName}" restocked successfully to active inventory.`);
+    } catch (err) {
+      console.error("Restock failed:", err);
+      customSwal.error(err.response?.data?.message || "Failed to restock item.");
+    }
+  };
+
+  const executeHardDelete = async () => {
+    if (!hardDeleteTarget) return;
+    const target = hardDeleteTarget;
+    setHardDeleteTarget(null);
+    try {
+      await deleteDisposalRecord(target.id);
+      setDisposals(prev => prev.filter(d => d.id !== target.id));
+      if (selectedRecord?.id === target.id) setSelectedRecord(null);
+      customSwal.success("Disposal record permanently deleted.");
+    } catch (err) {
+      console.error("Delete failed:", err);
+      customSwal.error(err.response?.data?.message || "Failed to permanently delete disposal record.");
     }
   };
 
@@ -525,13 +572,29 @@ export default function DisposalDispatchManagement() {
 
                     {/* Actions */}
                     <td className="py-4 px-6 text-center">
-                      <button
-                        onClick={() => setSelectedRecord(record)}
-                        className="px-3.5 py-1.5 hover:bg-[#061E8A] text-[#061E8A] hover:text-white rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
-                        title="View Details"
-                      >
-                        <Eye size={13} />
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => setSelectedRecord(record)}
+                          className="p-1.5 hover:bg-[#061E8A] text-[#061E8A] hover:text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
+                          title="View Details"
+                        >
+                          <Eye size={14} />
+                        </button>
+                        <button
+                          onClick={() => handleRestockClick(record)}
+                          className="p-1.5 hover:bg-emerald-600 text-emerald-700 bg-emerald-50 hover:text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
+                          title="Restock to original inventory"
+                        >
+                          <RotateCcw size={14} />
+                        </button>
+                        <button
+                          onClick={() => handleHardDeleteClick(record)}
+                          className="p-1.5 hover:bg-red-600 text-red-600 bg-red-50 hover:text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
+                          title="Delete permanently from database"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -724,18 +787,69 @@ export default function DisposalDispatchManagement() {
             </div>
 
             {/* Drawer Footer */}
-            <div className="p-6 border-t border-slate-100 flex gap-3 bg-slate-50">
+            <div className="p-6 border-t border-slate-100 flex items-center gap-3 bg-slate-50">
+              <button
+                onClick={() => handleRestockClick(selectedRecord)}
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+              >
+                <RotateCcw size={14} /> Restock Item
+              </button>
+              <button
+                onClick={() => handleHardDeleteClick(selectedRecord)}
+                className="py-2.5 px-4 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                title="Delete permanently"
+              >
+                <Trash2 size={14} /> Delete
+              </button>
               <button
                 onClick={() => setSelectedRecord(null)}
-                className="flex-1 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-all"
+                className="py-2.5 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer"
               >
-                Close Inspector
+                Close
               </button>
             </div>
 
           </div>
         </div>
       )}
+
+      {/* Admin Confirm Modal for Restock */}
+      <AdminConfirmModal
+        open={!!restockTarget}
+        title="Restock Item to Inventory"
+        message={
+          restockTarget ? (
+            <span>
+              Are you sure you want to restock <strong className="text-slate-800 font-bold">{restockTarget.itemName}</strong> (Reference: <code className="text-[#061E8A] font-black">{restockTarget.referenceCode || "N/A"}</code>)? This will restore the item/batch back to active inventory with updated stock totals.
+            </span>
+          ) : ""
+        }
+        confirmText="Yes, Restock Item"
+        cancelText="Cancel"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20"
+        iconType="success"
+        onConfirm={executeRestock}
+        onCancel={() => setRestockTarget(null)}
+      />
+
+      {/* Admin Confirm Modal for Hard Delete */}
+      <AdminConfirmModal
+        open={!!hardDeleteTarget}
+        title="Permanently Delete Log Record"
+        message={
+          hardDeleteTarget ? (
+            <span>
+              Are you sure you want to permanently purge the disposal log for <strong className="text-red-700 font-bold">{hardDeleteTarget.itemName}</strong>? This action cannot be undone and will permanently remove this record from the database.
+            </span>
+          ) : ""
+        }
+        confirmText="Yes, Delete Permanently"
+        cancelText="Cancel"
+        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        iconType="danger"
+        onConfirm={executeHardDelete}
+        onCancel={() => setHardDeleteTarget(null)}
+      />
 
     </div>
   );
