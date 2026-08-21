@@ -93,7 +93,7 @@ export default function Sidebar() {
             <div className="flex flex-col">
                 {/* Brand Spacer Area aligned cleanly beneath full-width Topbar wrapper */}
                 <div className="px-10 mb-4 pt-6 text-left">
-                    <span className="text-[11px] font-bold uppercase tracking-widest text-white/40">Main Menu</span>
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-white/80">Main Menu</span>
                 </div>
 
                 <nav className="flex flex-col gap-1 pr-0">
@@ -200,7 +200,7 @@ export default function Sidebar() {
                             <span className="text-sm font-bold text-white tracking-tight truncate">
                                 {profile.fullName || "Anjali Perera"}
                             </span>
-                            <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
+                            <span className="text-[10px] font-semibold text-white/80 uppercase tracking-widest mt-0.5 truncate">
                                 Pharmacist
                             </span>
                         </div>
@@ -208,7 +208,7 @@ export default function Sidebar() {
                     {/* Chevron */}
                     <ChevronDown
                         size={18}
-                        className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+                        className={`text-white/80 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
                             ${isDropdownOpen ? "rotate-180" : ""}`}
                     />
                 </div>

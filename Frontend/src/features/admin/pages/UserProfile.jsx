@@ -35,9 +35,10 @@ import {
   Camera,
   ChevronRight,
   Smartphone,
+  UploadCloud,
 } from "lucide-react";
 import customSwal from "../../../utils/customSwal.js";
-import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice } from "../../../services/adminService";
+import { getUserById, updateUserProfile, uploadFile, sendPasswordResetLink, sendOtp, verifyOtp, getUserTrustedDevices, revokeUserTrustedDevice, getAllWards, getSpecializations } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 import { getCleanImageUrl } from "../../../utils/imageUtils";
 
@@ -77,7 +78,7 @@ const DEFAULT_CONFIG = {
 };
 
 // ── Info card ─────────────────────────────────────────────────────────────────
-function InfoCard({ icon, label, value, mono = false, editableKey = null, isEditing = false, editForm = {}, setEditForm = null, readOnly = false, maxLength }) {
+function InfoCard({ icon, label, value, mono = false, editableKey = null, isEditing = false, editForm = {}, setEditForm = null, readOnly = false, maxLength, options = null }) {
   const isEditable = isEditing && editableKey && !readOnly;
 
   const handleChange = (e) => {
@@ -98,12 +99,30 @@ function InfoCard({ icon, label, value, mono = false, editableKey = null, isEdit
       <div className="min-w-0 w-full pr-2">
         <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-0.5">{label}</p>
         {isEditable ? (
-          <input
-            className="w-full text-[13.5px] font-semibold text-gray-800 bg-white border border-gray-250 rounded px-2.5 py-1 focus:outline-none focus:border-[#0A1B44] transition-colors"
-            value={editForm[editableKey] || ""}
-            onChange={handleChange}
-            maxLength={maxLength}
-          />
+          options && options.length > 0 ? (
+            <select
+              className="w-full text-[13.5px] font-semibold text-gray-800 bg-white border border-gray-250 rounded px-2.5 py-1 focus:outline-none focus:border-[#0A1B44] transition-colors cursor-pointer"
+              value={editForm[editableKey] || (options[0]?.value ?? options[0] ?? "")}
+              onChange={handleChange}
+            >
+              {options.map((opt, idx) => {
+                const optVal = typeof opt === "object" ? opt.value : opt;
+                const optLbl = typeof opt === "object" ? opt.label : opt;
+                return (
+                  <option key={idx} value={optVal}>
+                    {optLbl}
+                  </option>
+                );
+              })}
+            </select>
+          ) : (
+            <input
+              className="w-full text-[13.5px] font-semibold text-gray-800 bg-white border border-gray-250 rounded px-2.5 py-1 focus:outline-none focus:border-[#0A1B44] transition-colors"
+              value={editForm[editableKey] || ""}
+              onChange={handleChange}
+              maxLength={maxLength}
+            />
+          )
         ) : (
           <div className="flex items-center justify-between group">
             <div className={`text-[13.5px] font-semibold text-slate-800 break-all leading-snug ${mono ? "font-mono" : ""} ${isEditing && readOnly ? "text-slate-400" : ""}`}>
@@ -219,6 +238,24 @@ const UserProfile = () => {
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
   const [docModal, setDocModal] = useState({ isOpen: false, url: "", title: "" });
+  const [wardsList, setWardsList] = useState([
+    "General Ward",
+    "ICU",
+    "Emergency",
+    "Pediatrics Ward",
+    "Maternity Ward",
+    "Surgical Ward",
+    "Isolation Ward"
+  ]);
+  const [specializationList, setSpecializationList] = useState([
+    "General Medicine",
+    "Cardiology",
+    "Neurology",
+    "Pediatrics",
+    "Orthopedics",
+    "Dermatology",
+    "Psychiatry"
+  ]);
 
   // ── Inline Edit State ──
   const [isEditing, setIsEditing] = useState(false);
@@ -227,6 +264,24 @@ const UserProfile = () => {
   const [newProfilePic, setNewProfilePic] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const fileInputRef = React.useRef(null);
+  const [newNicPic, setNewNicPic] = useState(null);
+  const [nicPreviewUrl, setNicPreviewUrl] = useState(null);
+  const nicInputRef = React.useRef(null);
+
+  useEffect(() => {
+    getAllWards().then((res) => {
+      if (res && Array.isArray(res.data) && res.data.length > 0) {
+        const names = res.data.map(w => w.wardName || w.name || w).filter(Boolean);
+        if (names.length > 0) setWardsList(names);
+      }
+    }).catch(() => {});
+
+    getSpecializations().then((res) => {
+      if (res && Array.isArray(res.data) && res.data.length > 0) {
+        setSpecializationList(res.data);
+      }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -356,7 +411,7 @@ const UserProfile = () => {
   };
 
   // ── Handle Inline Edit Save ──
-  async function finalizeSaveProfile(profilePicUrl) {
+  async function finalizeSaveProfile(profilePicUrl, nicPicUrl) {
     const payload = {
       role: role,
       name: editForm.name,
@@ -364,6 +419,7 @@ const UserProfile = () => {
       phone: editForm.phone,
       phoneCode: editForm.phoneCode,
       profilePic: profilePicUrl,
+      nicImage: nicPicUrl,
       assignedLab: editForm.assignedLab,
       department: editForm.department,
       wardNumber: editForm.wardNumber,
@@ -371,10 +427,12 @@ const UserProfile = () => {
     };
 
     await updateUserProfile(id, payload);
-    setUser({ ...user, ...editForm, profilePic: profilePicUrl });
+    setUser({ ...user, ...editForm, profilePic: profilePicUrl, nicImage: nicPicUrl });
     setIsEditing(false);
     setNewProfilePic(null);
     setPreviewUrl(null);
+    setNewNicPic(null);
+    setNicPreviewUrl(null);
     customSwal.success("Profile saved successfully.");
   }
 
@@ -382,18 +440,23 @@ const UserProfile = () => {
     setSavingEdit(true);
     try {
       let profilePicUrl = editForm.profilePic;
+      let nicPicUrl = editForm.nicImage;
 
       // 1. If there's a new image, upload it first
       if (newProfilePic) {
         const uploadRes = await uploadFile(newProfilePic, "profile");
         profilePicUrl = uploadRes.url;
       }
+      if (newNicPic) {
+        const uploadRes = await uploadFile(newNicPic, "document");
+        nicPicUrl = uploadRes.url;
+      }
 
       // 1.5. If email changed, require OTP verification
       if (editForm.email !== user.email) {
         try {
           await sendOtp(editForm.email);
-          setEmailOtpModal({ open: true, email: editForm.email, otp: "", profilePicUrl });
+          setEmailOtpModal({ open: true, email: editForm.email, otp: "", profilePicUrl, nicPicUrl });
           return;
         } catch (error) {
           customSwal.error(error.response?.data?.error || 'Failed to send OTP to the new email address.');
@@ -401,7 +464,7 @@ const UserProfile = () => {
         }
       }
 
-      await finalizeSaveProfile(profilePicUrl);
+      await finalizeSaveProfile(profilePicUrl, nicPicUrl);
     } catch (err) {
       console.error("Save failed:", err);
       customSwal.error("Failed to save changes: " + (err.response?.data?.error || err.message));
@@ -419,8 +482,9 @@ const UserProfile = () => {
     try {
       await verifyOtp(emailOtpModal.email, emailOtpModal.otp.trim());
       const picUrl = emailOtpModal.profilePicUrl;
-      setEmailOtpModal({ open: false, email: "", otp: "", profilePicUrl: "" });
-      await finalizeSaveProfile(picUrl);
+      const docUrl = emailOtpModal.nicPicUrl;
+      setEmailOtpModal({ open: false, email: "", otp: "", profilePicUrl: "", nicPicUrl: "" });
+      await finalizeSaveProfile(picUrl, docUrl);
     } catch (error) {
       customSwal.error(error.response?.data?.error || "Invalid OTP");
     } finally {
@@ -433,6 +497,8 @@ const UserProfile = () => {
     setEditForm({});
     setNewProfilePic(null);
     setPreviewUrl(null);
+    setNewNicPic(null);
+    setNicPreviewUrl(null);
   }
 
   function startEditing() {
@@ -445,6 +511,14 @@ const UserProfile = () => {
     if (file) {
       setNewProfilePic(file);
       setPreviewUrl(URL.createObjectURL(file));
+    }
+  };
+
+  const handleNicChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setNewNicPic(file);
+      setNicPreviewUrl(URL.createObjectURL(file));
     }
   };
 
@@ -614,7 +688,7 @@ const UserProfile = () => {
                     <InfoCard icon={cfg.icon} label={cfg.idLabel} value={staffId} mono />
                     {role === "Doctor" && (
                       <>
-                        <InfoCard icon={<Stethoscope size={14} />} label="Specialization" value={user?.specialization} editableKey="specialization" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                        <InfoCard icon={<Stethoscope size={14} />} label="Specialization" value={user?.specialization} editableKey="specialization" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} options={specializationList} />
                         <InfoCard icon={<BadgeCheck size={14} />} label="License Number" value={user?.licenseNumber} mono editableKey="licenseNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                       </>
                     )}
@@ -629,48 +703,66 @@ const UserProfile = () => {
                     )}
                     {role === "Nurse" && (
                       <>
-                        <InfoCard icon={<Building2 size={14} />} label="Assigned Ward" value={user?.wardNumber || "General Ward"} editableKey="wardNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
+                        <InfoCard icon={<Building2 size={14} />} label="Assigned Ward" value={user?.wardNumber || "General Ward"} editableKey="wardNumber" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} options={wardsList} />
                         <InfoCard icon={<User size={14} />} label="Nurse Type" value={user?.nurseType || "Normal Nurse"} editableKey="nurseType" isEditing={isEditing} editForm={editForm} setEditForm={setEditForm} readOnly={true} />
                       </>
                     )}
 
                     {/* Document/License Display */}
                     <div className="sm:col-span-2 mt-2">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
-                        <BadgeCheck size={13} className="text-[#0A1B44]" />
-                        Uploaded Verification Documents
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center justify-between gap-1.5">
+                        <span className="flex items-center gap-1.5"><BadgeCheck size={13} className="text-[#0A1B44]" /> Uploaded Verification Documents</span>
                       </p>
-                      {user?.nicImage ? (
+                      {isEditing ? (
                         <div
-                          className="w-full h-40 rounded-xl bg-slate-50 border border-dashed border-slate-350 overflow-hidden flex items-center justify-center relative group cursor-pointer shadow-sm hover:border-[#0A1B44]/30 transition-colors"
-                          onClick={() => setDocModal({
-                            isOpen: true,
-                            url: user.nicImage,
-                            title: role === "Nurse" || role === "Receptionist" ? "NIC Document" : "License or NIC Image"
-                          })}
+                          className="w-full h-40 rounded-xl bg-slate-50 border-2 border-dashed border-[#0A1B44]/20 overflow-hidden flex flex-col items-center justify-center relative group cursor-pointer hover:bg-slate-100 transition-colors"
+                          onClick={() => nicInputRef.current?.click()}
                         >
-                          <img
-                            src={user.nicImage}
-                            alt="Verification Document"
-                            className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                          />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 ">
-                            <div className="flex flex-col items-center gap-2">
-                              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center  border border-white/30">
-                                <Maximize2 size={20} className="text-white" />
-                              </div>
-                              <span className="text-white text-[12px] font-bold tracking-wide uppercase">Click to View</span>
+                          <input type="file" className="hidden" ref={nicInputRef} onChange={handleNicChange} accept="image/*,.pdf" />
+                          {nicPreviewUrl || editForm?.nicImage ? (
+                            <img src={nicPreviewUrl || editForm.nicImage} alt="Verification" className="max-h-full max-w-full object-contain opacity-50" />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center border border-slate-200 text-slate-400 mb-2 shadow-sm group-hover:text-[#0A1B44]">
+                              <UploadCloud size={20} />
                             </div>
+                          )}
+                          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity">
+                             <span className="bg-white text-slate-800 text-[11px] font-bold px-3 py-1.5 rounded shadow-sm">Click to {nicPreviewUrl || editForm?.nicImage ? 'Change' : 'Upload'} Document</span>
                           </div>
                         </div>
                       ) : (
-                        <div className="w-full h-36 rounded-xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 gap-2 p-4">
-                          <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center border border-slate-100 shadow-sm text-slate-400">
-                            <XCircle size={18} />
+                        user?.nicImage ? (
+                          <div
+                            className="w-full h-40 rounded-xl bg-slate-50 border border-dashed border-slate-350 overflow-hidden flex items-center justify-center relative group cursor-pointer shadow-sm hover:border-[#0A1B44]/30 transition-colors"
+                            onClick={() => setDocModal({
+                              isOpen: true,
+                              url: user.nicImage,
+                              title: role === "Nurse" || role === "Receptionist" ? "NIC Document" : "License or NIC Image"
+                            })}
+                          >
+                            <img
+                              src={user.nicImage}
+                              alt="Verification Document"
+                              className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300 ">
+                              <div className="flex flex-col items-center gap-2">
+                                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center  border border-white/30">
+                                  <Maximize2 size={20} className="text-white" />
+                                </div>
+                                <span className="text-white text-[12px] font-bold tracking-wide uppercase">Click to View</span>
+                              </div>
+                            </div>
                           </div>
-                          <p className="text-[12px] font-bold text-slate-500">No verification documents uploaded</p>
-                          <p className="text-[10px] uppercase tracking-wider text-slate-405 text-center leading-normal">Register with a license/NIC image to see them here</p>
-                        </div>
+                        ) : (
+                          <div className="w-full h-36 rounded-xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 gap-2 p-4">
+                            <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center border border-slate-100 shadow-sm text-slate-400">
+                              <XCircle size={18} />
+                            </div>
+                            <p className="text-[12px] font-bold text-slate-500">No verification documents uploaded</p>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-405 text-center leading-normal">Register with a license/NIC image to see them here</p>
+                          </div>
+                        )
                       )}
                     </div>
                   </div>

@@ -148,7 +148,7 @@ export default function AdminSidebar() {
       
       <div className="py-4 px-4 flex-1">
         {/* Main Menu Label */}
-        <span className="text-[10px] font-bold text-blue-300/40 uppercase tracking-widest px-3 block mb-3">
+        <span className="text-[10px] font-bold text-blue-200/80 uppercase tracking-widest px-3 block mb-3">
           Main Menu
         </span>
 
@@ -206,7 +206,7 @@ export default function AdminSidebar() {
                 className={`p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-center mr-1 ${
                   location.pathname === "/admin/management/users"
                     ? "text-[#0A1B44] hover:bg-[#0A1B44]/10"
-                    : "text-slate-400 hover:bg-white/10 hover:text-white"
+                    : "text-white/70 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 {userMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -233,7 +233,7 @@ export default function AdminSidebar() {
                           return `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
                             isQueryMatch
                               ? "bg-white/10 text-white font-bold"
-                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                              : "text-white/70 hover:bg-white/5 hover:text-white"
                           }`;
                         }}
                       >
@@ -311,7 +311,7 @@ export default function AdminSidebar() {
                           `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
                             isActive
                               ? "bg-white/10 text-white font-bold"
-                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                              : "text-white/70 hover:bg-white/5 hover:text-white"
                           }`
                         }
                       >
@@ -378,7 +378,7 @@ export default function AdminSidebar() {
                           `flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
                             isActive
                               ? "bg-white/10 text-white font-bold"
-                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                              : "text-white/70 hover:bg-white/5 hover:text-white"
                           }`
                         }
                       >
@@ -499,7 +499,7 @@ export default function AdminSidebar() {
                           `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
                             isActive
                               ? "bg-white/10 text-white font-bold"
-                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                              : "text-white/70 hover:bg-white/5 hover:text-white"
                           }`
                         }
                       >

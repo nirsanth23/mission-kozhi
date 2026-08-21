@@ -471,6 +471,8 @@ public class UserRegistrationService {
           doctor.setPhoneCode(request.getPhoneCode());
         if (request.getProfilePic() != null)
           doctor.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null)
+          doctor.setNicImage(request.getNicImage());
         staffId = doctor.getDoctorId();
         doctorRepository.save(doctor);
         break;
@@ -503,6 +505,8 @@ public class UserRegistrationService {
           nurse.setDepartmentId(request.getDepartmentId());
         if (request.getDepartmentName() != null)
           nurse.setDepartmentName(request.getDepartmentName());
+        if (request.getNicImage() != null)
+          nurse.setNicImage(request.getNicImage());
         staffId = nurse.getNurseId();
         nurseRepository.save(nurse);
         break;
@@ -520,6 +524,8 @@ public class UserRegistrationService {
           pharmacist.setPhoneCode(request.getPhoneCode());
         if (request.getProfilePic() != null)
           pharmacist.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null)
+          pharmacist.setNicImage(request.getNicImage());
         staffId = pharmacist.getPharmacistId();
         pharmacistRepository.save(pharmacist);
         break;
@@ -539,6 +545,8 @@ public class UserRegistrationService {
           labTech.setProfilePic(request.getProfilePic());
         if (request.getAssignedLab() != null)
           labTech.setAssignedLab(request.getAssignedLab());
+        if (request.getNicImage() != null)
+          labTech.setNicImage(request.getNicImage());
         staffId = labTech.getLabTechId();
         labTechnicianRepository.save(labTech);
         break;
@@ -556,6 +564,8 @@ public class UserRegistrationService {
           receptionist.setPhoneCode(request.getPhoneCode());
         if (request.getProfilePic() != null)
           receptionist.setProfilePic(request.getProfilePic());
+        if (request.getNicImage() != null)
+          receptionist.setNicImage(request.getNicImage());
         staffId = receptionist.getReceptionistId();
         receptionistRepository.save(receptionist);
         break;
@@ -685,8 +695,8 @@ public class UserRegistrationService {
                   <!-- Header -->
                   <tr>
                     <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
-                      <img src="cid:logoImage" alt="Healing NestCare Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
-                      <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
+                      <img src="%s" alt="Healing Nest Care Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
+                      <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing Nest Care</h1>
                       <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                     </td>
                   </tr>
@@ -707,7 +717,7 @@ public class UserRegistrationService {
                   <!-- Footer -->
                   <tr>
                     <td style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;text-align:center;">
-                      <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Healing NestCare. All rights reserved.</p>
+                      <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Healing Nest Care. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -716,17 +726,19 @@ public class UserRegistrationService {
           </body>
           </html>
           """
-          .formatted(role, newEmail);
+          .formatted(com.hms.Backend.util.EmailLogoUtil.getLogoDataUri(), role, newEmail);
 
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-      helper.setFrom(fromEmail, "Healing NestCare");
+      helper.setFrom(fromEmail, "Healing Nest Care");
       helper.setTo(oldEmail);
       helper.setSubject("Security Alert: Your Email Address Was Changed");
       helper.setText(htmlBody, true);
 
       // Embed the logo inline
-      helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
+      try {
+        helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
+      } catch (Exception ignored) {}
 
       mailSender.send(message);
     } catch (Exception e) {
@@ -750,8 +762,8 @@ public class UserRegistrationService {
                     <!-- Header -->
                     <tr>
                       <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
-                        <img src="cid:logoImage" alt="Healing NestCare Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
-                        <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
+                        <img src="%s" alt="Healing Nest Care Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
+                        <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing Nest Care</h1>
                         <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                       </td>
                     </tr>
@@ -776,7 +788,7 @@ public class UserRegistrationService {
                     <!-- Footer -->
                     <tr>
                       <td style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;text-align:center;">
-                        <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Healing NestCare. All rights reserved.</p>
+                        <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Healing Nest Care. All rights reserved.</p>
                       </td>
                     </tr>
                   </table>
@@ -785,18 +797,20 @@ public class UserRegistrationService {
             </body>
             </html>
             """
-            .formatted(fullName, username, rawPassword);
+            .formatted(com.hms.Backend.util.EmailLogoUtil.getLogoDataUri(), fullName, username, rawPassword);
 
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-        helper.setFrom(fromEmail, "Healing NestCare");
+        helper.setFrom(fromEmail, "Healing Nest Care");
         helper.setTo(email);
         helper.setSubject("Welcome to HMS - Your Login Credentials");
         helper.setText(htmlBody, true);
 
         // Embed the logo inline
-        helper.addInline("logoImage",
-            new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
+        try {
+          helper.addInline("logoImage",
+              new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
+        } catch (Exception ignored) {}
 
         mailSender.send(message);
         System.out.println("Welcome email sent to " + email);

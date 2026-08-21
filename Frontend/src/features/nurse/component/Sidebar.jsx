@@ -88,7 +88,7 @@ const Sidebar = ({ variant = "full" }) => {
             {menuItems.map((item, index) => {
               if (item.isHeader) {
                 return (
-                  <li key={`header-${index}`} className="px-3.5 py-2 mt-2 text-[11px] font-bold text-blue-300/60 uppercase tracking-widest block">
+                  <li key={`header-${index}`} className="px-3.5 py-2 mt-2 text-[11px] font-bold text-blue-200/90 uppercase tracking-widest block">
                     {item.label}
                   </li>
                 );
@@ -172,7 +172,7 @@ const Sidebar = ({ variant = "full" }) => {
               <span className="text-xs font-bold text-white tracking-tight truncate">
                 {loading || !profile.name ? "Anjali Perera" : profile.name}
               </span>
-              <span className="text-[9px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
+              <span className="text-[9px] font-semibold text-white/80 uppercase tracking-widest mt-0.5 truncate">
                 {profile.role || 'NURSE'}
               </span>
             </div>
@@ -180,7 +180,7 @@ const Sidebar = ({ variant = "full" }) => {
           {/* Chevron */}
           <ChevronDown 
             size={16} 
-            className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+            className={`text-white/80 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
               ${isDropdownOpen ? "rotate-180" : ""}`}
           />
         </div>

@@ -601,7 +601,7 @@ const Layout = () => {
         {/* SIDEBAR */}
         <aside className="w-[251px] bg-[#061E8A] text-white flex flex-col shrink-0 z-10 h-full">
           <div className="px-5 pt-5 pb-1 shrink-0">
-            <div className="text-[10px] uppercase text-white/50 font-bold tracking-widest">Main Menu</div>
+            <div className="text-[10px] uppercase text-white/80 font-bold tracking-widest">Main Menu</div>
           </div>
 
           <nav className="flex flex-col gap-1 px-3.5 mt-1 shrink-0">
@@ -677,7 +677,7 @@ const Layout = () => {
                     <span className="text-sm font-bold text-white tracking-tight truncate">
                       {doctor.fullName || 'Dr. Gangaa'}
                     </span>
-                    <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
+                    <span className="text-[10px] font-semibold text-white/80 uppercase tracking-widest mt-0.5 truncate">
                       Doctor
                     </span>
                   </div>
@@ -688,7 +688,7 @@ const Layout = () => {
               {/* Chevron */}
               <ChevronDown 
                 size={18} 
-                className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+                className={`text-white/80 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
                   ${showProfileMenu ? "rotate-180" : ""}`}
               />
             </div>

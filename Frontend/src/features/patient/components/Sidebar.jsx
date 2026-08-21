@@ -79,7 +79,7 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
         {menuSections.map((section, sectionIdx) => (
           <div key={sectionIdx}>
             <div className="px-10 mb-2">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-white/40">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-white/80">
                 {section.title}
               </span>
             </div>
@@ -166,7 +166,7 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
               <span className="text-sm font-bold text-white tracking-tight truncate">
                 {patientName}
               </span>
-              <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
+              <span className="text-[10px] font-semibold text-white/80 uppercase tracking-widest mt-0.5 truncate">
                 Patient
               </span>
             </div>
@@ -174,7 +174,7 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
           {/* Chevron */}
           <ChevronDown 
             size={18} 
-            className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+            className={`text-white/80 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
               ${isDropdownOpen ? "rotate-180" : ""}`}
           />
         </div>

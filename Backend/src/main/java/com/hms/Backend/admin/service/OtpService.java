@@ -35,6 +35,7 @@ public class OtpService {
     // Save to our temporary memory storage with a 5-minute expiry
     otpStorage.put(email, new OtpDetails(otp, LocalDateTime.now().plusMinutes(5)));
 
+    String logoSrc = com.hms.Backend.util.EmailLogoUtil.getLogoDataUri();
     String htmlBody = """
         <!DOCTYPE html>
         <html>
@@ -46,8 +47,8 @@ public class OtpService {
                 <!-- Header -->
                 <tr>
                   <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
-                    <img src="cid:logoImage" alt="Healing NestCare Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
-                    <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing NestCare</h1>
+                    <img src="%s" alt="Healing Nest Care Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
+                    <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing Nest Care</h1>
                     <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                   </td>
                 </tr>
@@ -66,7 +67,7 @@ public class OtpService {
                 <!-- Footer -->
                 <tr>
                   <td style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;text-align:center;">
-                    <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Healing NestCare. All rights reserved.</p>
+                    <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Healing Nest Care. All rights reserved.</p>
                   </td>
                 </tr>
               </table>
@@ -74,18 +75,20 @@ public class OtpService {
           </table>
         </body>
         </html>
-        """.formatted(otp);
+        """.formatted(logoSrc, otp);
 
     try {
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-      helper.setFrom(fromEmail, "Healing NestCare");
+      helper.setFrom(fromEmail, "Healing Nest Care");
       helper.setTo(email);
       helper.setSubject("HMS - Verification Code");
       helper.setText(htmlBody, true);
       
       // Embed the logo inline
-      helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
+      try {
+        helper.addInline("logoImage", new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png"));
+      } catch (Exception ignored) {}
 
       mailSender.send(message);
     } catch (Exception e) {
