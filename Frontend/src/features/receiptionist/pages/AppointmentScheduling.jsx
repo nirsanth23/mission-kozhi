@@ -132,6 +132,32 @@ export default function AppointmentScheduling() {
     } catch (err) { console.error("Config fetch error:", err); }
   };
 
+  const isShiftTimePassed = (shiftEndTimeStr, targetDate = selectedDate) => {
+    if (!shiftEndTimeStr) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const checkDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), 0, 0, 0, 0);
+
+    if (checkDate < today) return true;
+    if (checkDate > today) return false;
+
+    const parts = shiftEndTimeStr.trim().split(/\s+/);
+    if (parts.length < 2) return false;
+    let [hStr, mStr] = parts[0].split(":");
+    let hours = parseInt(hStr, 10);
+    const minutes = parseInt(mStr || "0", 10);
+    const ampm = parts[1].toUpperCase();
+
+    if (ampm === "PM" && hours < 12) hours += 12;
+    if (ampm === "AM" && hours === 12) hours = 0;
+
+    const now = new Date();
+    const shiftEndTime = new Date();
+    shiftEndTime.setHours(hours, minutes, 0, 0);
+
+    return now > shiftEndTime;
+  };
+
   useEffect(() => {
     let isActive = true;
 
@@ -145,6 +171,7 @@ export default function AppointmentScheduling() {
         if (!daySchedule || daySchedule.offDuty || daySchedule.isOff) {
           if (isActive) {
             setAvailableShifts([]);
+            setSelectedTime(null);
             setIsShiftsLoading(false);
           }
           return;
@@ -189,10 +216,27 @@ export default function AppointmentScheduling() {
           })
         );
         
-        if (isActive) setAvailableShifts(shiftsWithSlots);
+        if (isActive) {
+          setAvailableShifts(shiftsWithSlots);
+          if (shiftsWithSlots.length === 1) {
+            const single = shiftsWithSlots[0];
+            const isOutOfSlots = single.remainingSlots <= 0;
+            const isPassed = isShiftTimePassed(single.to || single.from, selectedDate);
+            if (!isOutOfSlots && !isPassed) {
+              setSelectedTime(single.from);
+            } else {
+              setSelectedTime(null);
+            }
+          } else if (selectedTime && !shiftsWithSlots.some(s => s.from === selectedTime)) {
+            setSelectedTime(null);
+          }
+        }
       } catch (err) {
         console.error("Error loading doctor shifts", err);
-        if (isActive) setAvailableShifts([]);
+        if (isActive) {
+          setAvailableShifts([]);
+          setSelectedTime(null);
+        }
       } finally {
         if (isActive) setIsShiftsLoading(false);
       }
@@ -202,12 +246,24 @@ export default function AppointmentScheduling() {
       loadDoctorShifts();
     } else {
       setAvailableShifts([]);
+      setSelectedTime(null);
     }
 
     return () => {
       isActive = false;
     };
   }, [selectedDoctor, selectedDate, doctorConfig]);
+
+  useEffect(() => {
+    if (availableShifts.length === 1) {
+      const single = availableShifts[0];
+      const isOutOfSlots = single.remainingSlots <= 0;
+      const isPassed = isShiftTimePassed(single.to || single.from, selectedDate);
+      if (!isOutOfSlots && !isPassed && selectedTime !== single.from) {
+        setSelectedTime(single.from);
+      }
+    }
+  }, [availableShifts, selectedDate]);
 
   useEffect(() => {
     if (selectedTime && availableShifts.length > 0) {
@@ -383,31 +439,7 @@ export default function AppointmentScheduling() {
     return checkDate < today;
   };
 
-  const isShiftTimePassed = (shiftEndTimeStr) => {
-    if (!shiftEndTimeStr) return false;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const checkDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), 0, 0, 0, 0);
 
-    if (checkDate < today) return true;
-    if (checkDate > today) return false;
-
-    const parts = shiftEndTimeStr.trim().split(/\s+/);
-    if (parts.length < 2) return false;
-    let [hStr, mStr] = parts[0].split(":");
-    let hours = parseInt(hStr, 10);
-    const minutes = parseInt(mStr || "0", 10);
-    const ampm = parts[1].toUpperCase();
-
-    if (ampm === "PM" && hours < 12) hours += 12;
-    if (ampm === "AM" && hours === 12) hours = 0;
-
-    const now = new Date();
-    const shiftEndTime = new Date();
-    shiftEndTime.setHours(hours, minutes, 0, 0);
-
-    return now > shiftEndTime;
-  };
 
   const timeSlots = {
     "Morning (08:00 AM - 12:00 PM)": [

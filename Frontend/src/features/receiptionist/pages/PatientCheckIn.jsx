@@ -323,9 +323,11 @@ export default function PatientCheckIn() {
       const res = await fetch("/api/admin/wards", { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
-        const inpatientWards = data.filter(w => {
+        const inpatientWards = (Array.isArray(data) ? data : []).filter(w => {
           const cat = (w.clinicalAreaType || "").toUpperCase();
-          return cat === "INPATIENT_WARD" || (!cat && (w.name || "").toLowerCase().includes("ward"));
+          const isCategoryMatch = cat === "INPATIENT_WARD" || (!cat && (w.name || "").toLowerCase().includes("ward"));
+          const isActive = (w.status || "Active").toLowerCase() !== "inactive" && !w.isDeactivated;
+          return isCategoryMatch && isActive;
         });
         setAllWards(inpatientWards);
       }
