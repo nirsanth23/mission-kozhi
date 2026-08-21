@@ -1,18 +1,20 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { 
-  ClipboardList, CheckCircle, Clock, ArrowRight, UserCheck
+  ClipboardList, CheckCircle, Clock, ArrowRight, UserCheck, Stethoscope, Activity, User
 } from "lucide-react";
 import { getNurseDressingDashboardStats } from "../../../services/nurseService";
+import { getOutpatientDressingRequests } from "../api/nurseDressingRequestApi";
 import NurseLayout from "../component/layout/NurseLayout";
 import NurseDutyBlock from "../components/NurseDutyBlock";
 import { useNurseProfile } from "../context/NurseProfileContext";
 import NursePageHeader from "../components/common/NursePageHeader";
 import NurseStatCard from "../components/common/NurseStatCard";
+import NurseBadge from "../components/common/NurseBadge";
 
 export default function NurseDressingDashboard() {
   const navigate = useNavigate();
-  const { profile, nurseContext } = useNurseProfile();
+  const { profile, nurseContext, assignedWardCode } = useNurseProfile();
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -21,6 +23,9 @@ export default function NurseDressingDashboard() {
     completedToday: 0,
     activeDutyRoom: "",
   });
+  
+  const [recentRequests, setRecentRequests] = useState([]);
+  const roomName = assignedWardCode || "Dressing/Wound Care unit";
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -28,6 +33,14 @@ export default function NurseDressingDashboard() {
         const statsResponse = await getNurseDressingDashboardStats();
         if (statsResponse.data) {
           setStats(statsResponse.data);
+        }
+        
+        // Also fetch the queue to show recent items
+        if (nurseContext?.dutyContextStatus === "ACTIVE") {
+           const queueData = await getOutpatientDressingRequests(roomName);
+           // Show up to 5 pending or accepted items on dashboard
+           const activeRequests = (queueData || []).filter(r => r.status === 'Pending' || r.status === 'Accepted');
+           setRecentRequests(activeRequests.slice(0, 5));
         }
       } catch (error) {
         console.error("Error fetching dressing dashboard data:", error);
@@ -37,7 +50,7 @@ export default function NurseDressingDashboard() {
     };
 
     fetchDashboardData();
-  }, []);
+  }, [nurseContext?.dutyContextStatus, roomName]);
 
   const formatName = (name) => {
     if (!name) return "Nurse";
@@ -75,73 +88,100 @@ export default function NurseDressingDashboard() {
           <>
             {/* ================= STATISTICS CARDS ================= */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              
-              <div className="flex flex-col gap-3">
-                <NurseStatCard 
-                  label="Pending Requests"
-                  value={loading ? "—" : stats.pendingRequests}
-                  fontColor={!loading && stats.pendingRequests > 0 ? 'text-amber-500' : undefined}
-                  isOrangeBorder={!loading && stats.pendingRequests > 0}
-                  icon={ClipboardList}
-                />
-                <button 
-                  onClick={() => navigate("/nurse/dressing-requests")}
-                  className="w-full py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl shadow-sm transition-colors flex justify-center items-center gap-2"
-                >
-                  View Queue <ArrowRight size={16} />
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <NurseStatCard 
-                  label="Currently Serving"
-                  value={loading ? "—" : stats.acceptedRequests}
-                  fontColor={!loading && stats.acceptedRequests > 0 ? 'text-[#061E8A]' : undefined}
-                  isBlueBorder={!loading && stats.acceptedRequests > 0}
-                  icon={UserCheck}
-                />
-                <button 
-                  onClick={() => navigate("/nurse/dressing-requests")}
-                  className="w-full py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-semibold rounded-xl shadow-sm transition-colors flex justify-center items-center gap-2"
-                >
-                  Continue Service <ArrowRight size={16} />
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <NurseStatCard 
-                  label="Completed Today"
-                  value={loading ? "—" : stats.completedToday}
-                  fontColor={!loading && stats.completedToday > 0 ? 'text-emerald-500' : undefined}
-                  isEmeraldBorder={!loading && stats.completedToday > 0}
-                  icon={CheckCircle}
-                  trend="Resets at Midnight"
-                />
-              </div>
-
+              <NurseStatCard 
+                label="Pending Requests"
+                value={loading ? "-" : stats.pendingRequests}
+                fontColor={!loading && stats.pendingRequests > 0 ? 'text-amber-500' : undefined}
+                isOrangeBorder={!loading && stats.pendingRequests > 0}
+                icon={ClipboardList}
+              />
+              <NurseStatCard 
+                label="Currently Serving"
+                value={loading ? "-" : stats.acceptedRequests}
+                fontColor={!loading && stats.acceptedRequests > 0 ? 'text-[#061E8A]' : undefined}
+                isBlueBorder={!loading && stats.acceptedRequests > 0}
+                icon={UserCheck}
+              />
+              <NurseStatCard 
+                label="Completed Today"
+                value={loading ? "-" : stats.completedToday}
+                fontColor={!loading && stats.completedToday > 0 ? 'text-emerald-500' : undefined}
+                isEmeraldBorder={!loading && stats.completedToday > 0}
+                icon={CheckCircle}
+                trend="Resets at Midnight"
+              />
             </div>
 
-            {/* Quick Actions Row */}
-            <div className="grid grid-cols-1 mt-2">
-               <div className="bg-white rounded-2xl p-8 border border-slate-100 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
-                 <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-blue-50 to-transparent rounded-bl-full opacity-50 z-0"></div>
-                 
-                 <div className="z-10 flex-1">
-                   <h2 className="text-lg font-semibold text-slate-900 mb-1">Manage Dressing Queue</h2>
-                   <p className="text-sm text-slate-600 max-w-lg leading-relaxed">
-                     Process incoming dressing requests, update statuses, and log service charges for billing securely from the outpatient queue.
-                   </p>
+            {/* ================= RECENT REQUESTS PREVIEW ================= */}
+            <div className="mt-4 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Recent Dressing Requests</h3>
+                  <p className="text-xs text-slate-500 mt-1 font-medium">Top active requests waiting in queue</p>
+                </div>
+                <button 
+                  onClick={() => navigate("/nurse/dressing-requests")}
+                  className="px-4 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[#061E8A] text-sm font-bold rounded-lg transition-colors flex items-center gap-2"
+                >
+                  View Full Queue <ArrowRight size={16} />
+                </button>
+              </div>
+
+              {loading ? (
+                 <div className="p-12 flex justify-center items-center">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#061E8A]"></div>
                  </div>
-                 
-                 <div className="z-10 flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-                   <Link 
-                     to="/nurse/dressing-requests"
-                     className="px-6 py-3 bg-[#061E8A] hover:bg-[#04155f] text-white text-sm font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 whitespace-nowrap active:scale-[0.98]"
-                   >
-                     <ClipboardList size={18} /> Open Outpatient Dressing
-                   </Link>
-                 </div>
-               </div>
+              ) : recentRequests.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="bg-slate-50/50">
+                        <th className="py-3 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Patient</th>
+                        <th className="py-3 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Type</th>
+                        <th className="py-3 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Doctor</th>
+                        <th className="py-3 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {recentRequests.map(req => (
+                        <tr key={req.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="py-4 px-6">
+                            <div className="flex items-center gap-3">
+                               <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
+                                  <User size={14} />
+                               </div>
+                               <div>
+                                  <p className="text-sm font-bold text-slate-900">{req.patientName}</p>
+                                  <p className="text-xs text-slate-500 font-medium">ID: {req.patientId}</p>
+                               </div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md">{req.dressingType}</span>
+                          </td>
+                          <td className="py-4 px-6">
+                             <p className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                              <Stethoscope size={14} className="text-slate-400" />
+                              {req.doctorName || 'N/A'}
+                            </p>
+                          </td>
+                          <td className="py-4 px-6 text-center">
+                             <NurseBadge status={req.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-12 flex flex-col items-center justify-center text-center">
+                  <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+                    <ClipboardList className="text-slate-300" size={32} />
+                  </div>
+                  <h4 className="text-slate-700 font-bold mb-1">No Active Requests</h4>
+                  <p className="text-sm text-slate-500 max-w-sm">There are no pending or accepted dressing requests in the queue at the moment.</p>
+                </div>
+              )}
             </div>
           </>
         )}
