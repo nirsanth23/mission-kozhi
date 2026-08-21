@@ -264,11 +264,11 @@ public class AmbulanceService {
             return bookingRepository.save(booking);
         }
 
-        // Strict sequential status check
+        // Sequential status check
         boolean isValid = false;
-        if ("Requested".equalsIgnoreCase(current) && "Assigned".equalsIgnoreCase(targetStatus)) isValid = true;
+        if ("Requested".equalsIgnoreCase(current) && ("Assigned".equalsIgnoreCase(targetStatus) || "Dispatched".equalsIgnoreCase(targetStatus))) isValid = true;
         else if ("Assigned".equalsIgnoreCase(current) && "Dispatched".equalsIgnoreCase(targetStatus)) isValid = true;
-        else if ("Dispatched".equalsIgnoreCase(current) && "On the Way".equalsIgnoreCase(targetStatus)) isValid = true;
+        else if ("Dispatched".equalsIgnoreCase(current) && ("On the Way".equalsIgnoreCase(targetStatus) || "Arrived".equalsIgnoreCase(targetStatus))) isValid = true;
         else if ("On the Way".equalsIgnoreCase(current) && "Arrived".equalsIgnoreCase(targetStatus)) isValid = true;
         else if ("Arrived".equalsIgnoreCase(current) && "Completed".equalsIgnoreCase(targetStatus)) isValid = true;
 

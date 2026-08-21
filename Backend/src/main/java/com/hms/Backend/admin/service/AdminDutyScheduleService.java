@@ -939,8 +939,12 @@ public class AdminDutyScheduleService {
             try {
                 int bedNum = Integer.parseInt(bedNumStr.replaceAll("[^0-9]", ""));
                 List<Bed> beds = bedRepository.findAll();
-                for (Bed bed : beds) {
-                    if (bed.getBedNumber() == bedNum) {
+                List<Bed> matchingBeds = beds.stream()
+                    .filter(b -> b.getBedNumber() == bedNum)
+                    .collect(Collectors.toList());
+
+                if (!matchingBeds.isEmpty()) {
+                    boolean anyActive = matchingBeds.stream().anyMatch(bed -> {
                         if ("Inactive".equalsIgnoreCase(bed.getStatus())) return false;
                         if (bed.getWardId() != null) {
                             Optional<Ward> parentWard = wardRepository.findById(bed.getWardId());
@@ -948,7 +952,9 @@ public class AdminDutyScheduleService {
                                 return false;
                             }
                         }
-                    }
+                        return true;
+                    });
+                    return anyActive;
                 }
             } catch (Exception ignored) {}
         }
@@ -1075,9 +1081,20 @@ public class AdminDutyScheduleService {
         });
         if (removedDuplicates) addedAny = true;
 
-        // Remove any doctor units accidentally present
-        boolean removed = week.getUnits().removeIf(u -> u.getUnitName().contains("(") && u.getUnitName().contains(")"));
-        if (removed) addedAny = true;
+        // Remove any doctor units accidentally present or deleted OPD rooms
+        List<AdminDutyScheduleUnit> toRemove = week.getUnits().stream()
+            .filter(u -> u.getUnitName().contains("(DEP-") 
+                      || (u.getUnitName().contains("(") && u.getUnitName().contains(")"))
+                      || !opdRoomTitles.contains(u.getUnitName()))
+            .collect(Collectors.toList());
+
+        if (!toRemove.isEmpty()) {
+            for (AdminDutyScheduleUnit u : toRemove) {
+                u.setScheduleWeek(null);
+            }
+            week.getUnits().removeAll(toRemove);
+            addedAny = true;
+        }
 
         for (String title : opdRoomTitles) {
             AdminDutyScheduleUnit unit = week.getUnits().stream()
@@ -1152,9 +1169,20 @@ public class AdminDutyScheduleService {
         });
         if (removedDuplicates) addedAny = true;
 
-        // Remove any old Department units (e.g. Operation Theater A (DEP-004))
-        boolean removed = week.getUnits().removeIf(u -> u.getUnitName().contains("(DEP-") || ((u.getUnitName().contains("(") && u.getUnitName().contains(")")) && !u.getUnitName().startsWith("Room")));
-        if (removed) addedAny = true;
+        // Remove any old Department units (e.g. Operation Theater A (DEP-004)) or deleted OT rooms
+        List<AdminDutyScheduleUnit> toRemoveOt = week.getUnits().stream()
+            .filter(u -> u.getUnitName().contains("(DEP-") 
+                      || ((u.getUnitName().contains("(") && u.getUnitName().contains(")")) && !u.getUnitName().startsWith("Room"))
+                      || !otRoomTitles.contains(u.getUnitName()))
+            .collect(Collectors.toList());
+
+        if (!toRemoveOt.isEmpty()) {
+            for (AdminDutyScheduleUnit u : toRemoveOt) {
+                u.setScheduleWeek(null);
+            }
+            week.getUnits().removeAll(toRemoveOt);
+            addedAny = true;
+        }
 
         for (String title : otRoomTitles) {
             AdminDutyScheduleUnit unit = week.getUnits().stream()

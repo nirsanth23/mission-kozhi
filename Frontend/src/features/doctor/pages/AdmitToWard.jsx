@@ -46,7 +46,10 @@ export default function AdmitToWard() {
     const fetchWards = async () => {
       try {
         const response = await axios.get('/api/admin/wards', getAuthHeader());
-        setWards(response.data || []);
+        const activeWards = (response.data || []).filter(w => 
+          (w.status || 'Active').toLowerCase() !== 'inactive' && !w.isDeactivated
+        );
+        setWards(activeWards);
       } catch (err) {
         console.error('Error fetching wards:', err);
         Swal.fire('Error', 'Failed to load wards.', 'error');

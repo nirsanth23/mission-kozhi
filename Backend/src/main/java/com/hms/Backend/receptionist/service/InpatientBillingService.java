@@ -428,96 +428,6 @@ public class InpatientBillingService {
         BigDecimal icuPrice = getRoomPrice("ICU A");
         BigDecimal genPrice = getRoomPrice("Ward A");
         BigDecimal otPrice = getOperationTheaterPrice();
-
-        if (hasSurgery) {
-            // 1. Pre-Surgery Ward Stay
-            String preOpWard = null;
-            if (histories != null) {
-                for (com.hms.Backend.doctor.model.InpatientHistory h : histories) {
-                    if ("ADMITTED".equalsIgnoreCase(h.getActionType())) {
-                        preOpWard = extractWardFromHistory(h, currentWard);
-                        break;
-                    }
-                }
-            }
-            if (preOpWard == null || preOpWard.isBlank()) {
-                preOpWard = (currentWard != null && !currentWard.isBlank()) ? currentWard : "Ward A";
-            }
-
-            boolean isPreOpIcu = isIcuWard(preOpWard);
-            int preOpGenDays = isPreOpIcu ? 0 : 1;
-            int preOpIcuDays = isPreOpIcu ? 1 : 0;
-
-            // 2. Post-Surgery Ward Stay
-            String postOpWard = null;
-            boolean movedToIcu = false;
-            boolean movedToGen = false;
-
-            if (histories != null) {
-                for (com.hms.Backend.doctor.model.InpatientHistory h : histories) {
-                    if ("MOVED".equalsIgnoreCase(h.getActionType())) {
-                        String targetW = extractWardFromHistory(h, currentWard);
-                        if (isIcuWard(targetW)) movedToIcu = true;
-                        else movedToGen = true;
-                        postOpWard = targetW;
-                    }
-                }
-            }
-            if (postOpWard == null && currentWard != null) {
-                postOpWard = currentWard;
-                if (isIcuWard(postOpWard)) movedToIcu = true;
-                else movedToGen = true;
-            }
-
-            int postOpGenDays = 0;
-            int postOpIcuDays = 0;
-
-            if (movedToIcu) {
-                postOpIcuDays = 1;
-            }
-            if (movedToGen) {
-                postOpGenDays = 1;
-            }
-            if (!movedToIcu && !movedToGen) {
-                if (isIcuWard(currentWard)) postOpIcuDays = 1;
-                else postOpGenDays = 1;
-            }
-
-            // Combine Pre-op and Post-op days for same ward types
-            int totalGenDays = preOpGenDays + postOpGenDays;
-            int totalIcuDays = preOpIcuDays + postOpIcuDays;
-
-            if (totalGenDays > 0) {
-                BigDecimal total = genPrice.multiply(BigDecimal.valueOf(totalGenDays));
-                ObjectNode node = mapper.createObjectNode();
-                node.put("roomName", "General Ward Room");
-                node.put("chargePerDay", genPrice);
-                node.put("daysStayed", totalGenDays);
-                node.put("total", total);
-                arr.add(node);
-            }
-
-            // Operation Theater
-            ObjectNode otNode = mapper.createObjectNode();
-            otNode.put("roomName", "Operation Theater");
-            otNode.put("chargePerDay", otPrice);
-            otNode.put("daysStayed", 1);
-            otNode.put("total", otPrice);
-            arr.add(otNode);
-
-            if (totalIcuDays > 0) {
-                BigDecimal total = icuPrice.multiply(BigDecimal.valueOf(totalIcuDays));
-                ObjectNode node = mapper.createObjectNode();
-                node.put("roomName", "ICU Room");
-                node.put("chargePerDay", icuPrice);
-                node.put("daysStayed", totalIcuDays);
-                node.put("total", total);
-                arr.add(node);
-            }
-
-            return arr.toString();
-        }
-
         class WardSegment {
             String ward;
             LocalDateTime start;
@@ -637,6 +547,16 @@ public class InpatientBillingService {
             node.put("daysStayed", generalDays);
             node.put("total", total);
             arr.add(node);
+        }
+
+        // Operation Theater charge separately when patient had surgery
+        if (hasSurgery) {
+            ObjectNode otNode = mapper.createObjectNode();
+            otNode.put("roomName", "Operation Theater");
+            otNode.put("chargePerDay", otPrice);
+            otNode.put("daysStayed", 1);
+            otNode.put("total", otPrice);
+            arr.add(otNode);
         }
 
         if (arr.size() == 0) {
