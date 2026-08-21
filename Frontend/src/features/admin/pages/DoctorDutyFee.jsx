@@ -6,6 +6,7 @@ import AdminConfirmModal from "../components/AdminConfirmModal";
 import Breadcrumbs from "../components/Breadcrumbs";
 import { Pagination } from "../../../utils/pagination.jsx";
 import { createReceptionistNotification } from "../../receiptionist/services/receptionistNotificationService.js";
+import { sendDoctorConsultationNotification, sendDoctorUnitNotification } from "../../../services/adminService.js";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DOCTOR_DUTY_FEE_API_BASE_URL = `${API_HOST}/api/admin/doctor-duty-fee`;
@@ -55,6 +56,7 @@ export default function DoctorDutyFee() {
   const [isConfigLoading, setIsConfigLoading] = useState(true);
   const [addSlotModal, setAddSlotModal] = useState(null);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [unsentConsultation, setUnsentConsultation] = useState({});
   const [newSlotFrom, setNewSlotFrom] = useState("");
   const [newSlotTo, setNewSlotTo] = useState("");
   const [newSlotMaxSlots, setNewSlotMaxSlots] = useState("");
@@ -765,6 +767,7 @@ export default function DoctorDutyFee() {
     });
 
     setSchedule(nextSchedule);
+    setUnsentConsultation(prev => ({ ...prev, [selectedDoctor?.name]: true }));
 
     const normalizedFees = {
       consultation: normalizeCurrencyValue(
@@ -863,6 +866,7 @@ export default function DoctorDutyFee() {
 
     // Optimistic UI update: Change UI immediately before waiting for the server.
     setOverrides(prev => ({ ...prev, [key]: setOff }));
+    setUnsentConsultation(prev => ({ ...prev, [selectedDoctor?.name]: true }));
 
     try {
       const params = new URLSearchParams({
@@ -1014,6 +1018,7 @@ export default function DoctorDutyFee() {
     });
 
     setSchedule(nextSchedule);
+    setUnsentConsultation(prev => ({ ...prev, [selectedDoctor?.name]: true }));
     try {
       await upsertDoctorConfig(savedFees, nextSchedule);
 
@@ -1067,17 +1072,66 @@ export default function DoctorDutyFee() {
     setNewSlotMaxSlots("");
   };
 
+  const handleNotifyConsultation = async () => {
+    if (!selectedDoctor?.name) return;
+    try {
+      if (isEditMode) {
+        const normalizedFees = {
+          consultation: normalizeCurrencyValue(draftFees.consultation, savedFees.consultation),
+          followUp: normalizeCurrencyValue(draftFees.followUp, savedFees.followUp),
+          emergency: normalizeCurrencyValue(draftFees.emergency, savedFees.emergency),
+        };
+        await upsertDoctorConfig(normalizedFees, schedule);
+        setIsEditMode(false);
+      }
+      const weekStartStr = currentWeekStart ? currentWeekStart.toISOString().split("T")[0] : "";
+      
+      await sendDoctorConsultationNotification(
+        selectedDoctor.name,
+        selectedDoctor.specialization || "",
+        weekStartStr
+      );
+      customSwal.success("Notification Sent!", `Consultation duty notification sent to Dr. ${selectedDoctor.name}.`);
+      setUnsentConsultation(prev => ({ ...prev, [selectedDoctor.name]: false }));
+    } catch (err) {
+      console.error("Failed to notify consultation doctor:", err);
+      customSwal.error("Failed to send notification.");
+    }
+  };
+
   const activeDutyDays = Array.isArray(schedule) ? schedule.filter((day) => !day.offDuty && !day.isOff).length : 0;
   const offDutyDays = Array.isArray(schedule) ? schedule.filter((day) => day.offDuty || day.isOff).length : 0;
   const totalDutySlots = Array.isArray(schedule) ? schedule.reduce((count, day) => count + (Array.isArray(day.slots) ? day.slots.length : 0), 0) : 0;
 
   return (
     <div className="w-full min-h-full font-sans p-6 space-y-6">
+      <style>{`
+        @keyframes sendFlightWobble {
+          0%, 100% {
+            transform: translate(0, 0) rotate(0deg) scale(1);
+          }
+          20% {
+            transform: translate(2px, -3px) rotate(14deg) scale(1.12);
+          }
+          40% {
+            transform: translate(-2px, -1px) rotate(-10deg) scale(1.06);
+          }
+          60% {
+            transform: translate(3px, -4px) rotate(12deg) scale(1.14);
+          }
+          80% {
+            transform: translate(-1px, -2px) rotate(-6deg) scale(1.08);
+          }
+        }
+        .animate-send-flight {
+          animation: sendFlightWobble 1.6s ease-in-out infinite;
+        }
+      `}</style>
       {/* Header */}
       <div className="mb-6 px-6 pt-2">
         <Breadcrumbs
           items={[
-            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Duty Schedule" },
             { label: "Doctor Duty & Fees" }
           ]}
         />
@@ -1423,6 +1477,32 @@ export default function DoctorDutyFee() {
                   <ChevronRight size={16} className="stroke-[2px]" />
                 </button>
               </div>
+
+              {/* Send Notification Button on the left of Edit Icon */}
+              {(() => {
+                const isDocUnsent = Boolean(unsentConsultation[selectedDoctor?.name]);
+                return (
+                  <button
+                    type="button"
+                    onClick={handleNotifyConsultation}
+                    className={`relative p-2 rounded-xl transition-all cursor-pointer ${
+                      isDocUnsent
+                        ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 ring-2 ring-blue-400/50 hover:brightness-110"
+                        : "text-blue-500 hover:bg-blue-100/70"
+                    }`}
+                    aria-label={`Send Notifications for Dr. ${selectedDoctor?.name}`}
+                    title={isDocUnsent ? "Schedule changed! Click to send notification to doctor" : `Send weekly consultation duty notification to Dr. ${selectedDoctor?.name}`}
+                  >
+                    <Send size={18} className={isDocUnsent ? "animate-send-flight" : ""} />
+                    {isDocUnsent && (
+                      <span className="absolute -top-1 -right-1 flex h-3 w-3 pointer-events-none">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-white"></span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
 
               <button 
                 type="button" 
@@ -1872,6 +1952,29 @@ function WardDutyView({
 
   const [removeDoctorTarget, setRemoveDoctorTarget] = useState(null);
   const [conflictDoctorTarget, setConflictDoctorTarget] = useState(null);
+  const [unsentWards, setUnsentWards] = useState({});
+
+  const handleNotifyWard = async (wardKey, wardName) => {
+    try {
+      const isEditing = wardEditingIndex === wards.findIndex(w => (w.name || w.id) === (wardName || wardKey));
+      await handleSaveWard(wardKey, wardName);
+      if (isEditing) {
+        setWardEditingIndex(null);
+      }
+      const weekStartStr = currentWeekStart ? currentWeekStart.toISOString().split("T")[0] : "";
+      
+      await sendDoctorUnitNotification(
+        unitType || "ward",
+        wardName || wardKey,
+        weekStartStr
+      );
+      customSwal.success("Notification Sent!", `Duty schedule notification sent to doctors assigned to ${wardName || wardKey}.`);
+      setUnsentWards(prev => ({ ...prev, [wardKey]: false, [wardName]: false }));
+    } catch (err) {
+      console.error("Failed to notify ward doctors:", err);
+      customSwal.error("Failed to send notification.");
+    }
+  };
 
   const checkPastSlot = (dateStr) => {
     if (typeof isPastSlot === "function") {
@@ -1981,6 +2084,7 @@ function WardDutyView({
           [shift]: { ...shiftData, [dateStr]: [...existing, doctorName] },
         },
       };
+      setUnsentWards(u => ({ ...u, [wardId]: true }));
       try {
         localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
       } catch (e) {}
@@ -2019,6 +2123,7 @@ function WardDutyView({
         ...prev,
         [wardId]: { ...ward, [shift]: updatedShift },
       };
+      setUnsentWards(u => ({ ...u, [wardId]: true }));
       try {
         localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
       } catch (e) {}
@@ -2081,10 +2186,6 @@ function WardDutyView({
     } catch (e) {}
     setWardEditingIndex(null);
     customSwal.success(`${unitType} doctor assignments updated successfully.`);
-  };
-
-  const handleNotifyWard = (wardName) => {
-    customSwal.success(`Weekly schedule notification sent for ${wardName}.`);
   };
 
   const filteredDoctors = generalDoctors.filter(d =>
@@ -2179,20 +2280,46 @@ function WardDutyView({
               </div>
               <div className="flex items-center gap-2">
                 {!isDeactivated && (
-                  <button
-                    type="button"
-                    onClick={() => isEditing ? handleSaveWard(wardKey, wardName) : setWardEditingIndex(wi)}
-                    className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
-                    style={{ color: isEditing ? '#22c55e' : '#E4A812' }}
-                    aria-label={isEditing ? "Save Schedule" : `Edit ${wardName}`}
-                    title={isEditing ? "Save Schedule" : "Edit Schedule"}
-                  >
-                    {isEditing ? (
-                      <Check size={20} strokeWidth={2.5} />
-                    ) : (
-                      <Pencil size={18} />
-                    )}
-                  </button>
+                  <>
+                    {(() => {
+                      const isUnitUnsent = Boolean(unsentWards[wardKey] || unsentWards[wardName]);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleNotifyWard(wardKey, wardName)}
+                          className={`relative p-2 rounded-xl transition-all cursor-pointer ${
+                            isUnitUnsent
+                              ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 ring-2 ring-blue-400/50 hover:brightness-110"
+                              : "text-blue-500 hover:bg-blue-100/70"
+                          }`}
+                          aria-label={`Send Notifications for ${wardName}`}
+                          title={isUnitUnsent ? "Schedule changed! Click to send notification to assigned doctors" : `Send weekly duty notification for ${wardName}`}
+                        >
+                          <Send size={18} className={isUnitUnsent ? "animate-send-flight" : ""} />
+                          {isUnitUnsent && (
+                            <span className="absolute -top-1 -right-1 flex h-3 w-3 pointer-events-none">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-white"></span>
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() => isEditing ? handleSaveWard(wardKey, wardName) : setWardEditingIndex(wi)}
+                      className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+                      style={{ color: isEditing ? '#22c55e' : '#E4A812' }}
+                      aria-label={isEditing ? "Save Schedule" : `Edit ${wardName}`}
+                      title={isEditing ? "Save Schedule" : "Edit Schedule"}
+                    >
+                      {isEditing ? (
+                        <Check size={20} strokeWidth={2.5} />
+                      ) : (
+                        <Pencil size={18} />
+                      )}
+                    </button>
+                  </>
                 )}
               </div>
             </header>
@@ -2347,6 +2474,7 @@ function WardDutyView({
           generalDoctors={generalDoctors}
           wardAssignments={wardAssignments}
           setWardAssignments={setWardAssignments}
+          setUnsentWards={setUnsentWards}
           WARD_DOCTOR_ASSIGNMENTS_KEY={WARD_DOCTOR_ASSIGNMENTS_KEY}
           unitType={unitType}
           wards={wards}
@@ -2374,7 +2502,7 @@ function WardDutyView({
 
 function WardAssignDoctorModal({
   wardAddModal, setWardAddModal, generalDoctors,
-  wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY, unitType, wards,
+  wardAssignments, setWardAssignments, setUnsentWards, WARD_DOCTOR_ASSIGNMENTS_KEY, unitType, wards,
   currentWeekStart, getDateStringForDayIndex, checkPastSlot, showPastWarning,
 }) {
   const getDocId = (doc) => {
@@ -2485,6 +2613,10 @@ function WardAssignDoctorModal({
         } catch (e) {}
         return nextData;
       });
+
+      if (typeof setUnsentWards === "function") {
+        setUnsentWards(u => ({ ...u, [wardId]: true }));
+      }
 
       setWardAddModal(null);
     };

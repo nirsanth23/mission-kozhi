@@ -48,7 +48,8 @@ export default function AdminSidebar() {
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(
     location.pathname.startsWith("/admin/settings") &&
     location.pathname !== "/admin/settings/doctordutyfee" &&
-    location.pathname !== "/admin/settings/dutyschedule"
+    location.pathname !== "/admin/settings/dutyschedule" &&
+    !location.pathname.startsWith("/admin/settings/department-lab")
   );
   const [inventoryMenuOpen, setInventoryMenuOpen] = useState(
     location.pathname.startsWith("/admin/inventory-control")
@@ -120,7 +121,6 @@ export default function AdminSidebar() {
 
   const settingsSubItems = [
     { icon: Building2, label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
-    { icon: Network, label: "Department Management", path: "/admin/settings/department-lab" },
     { icon: Layers, label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },
     { icon: FlaskConical, label: "Lab Test Management", path: "/admin/settings/lab-tests" },
     { icon: Lock, label: "Security Settings", path: "/admin/settings/security" }
@@ -138,8 +138,9 @@ export default function AdminSidebar() {
     location.pathname === "/admin/settings/doctordutyfee" ||
     location.pathname === "/admin/settings/dutyschedule" ||
     location.pathname.startsWith("/admin/duty-schedule");
+  const isDepartmentActive = location.pathname.startsWith("/admin/settings/department-lab");
   const isSettingsSectionActive =
-    location.pathname.startsWith("/admin/settings") && !isDutyScheduleActive;
+    location.pathname.startsWith("/admin/settings") && !isDutyScheduleActive && !isDepartmentActive;
   const isInventorySectionActive = location.pathname.startsWith("/admin/inventory-control");
 
   return (
@@ -246,6 +247,25 @@ export default function AdminSidebar() {
             )}
           </div>
 
+          {/* Department Management */}
+          <NavLink
+            to="/admin/settings/department-lab"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive || isDepartmentActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Network size={16} className={isActive || isDepartmentActive ? "text-[#0A1B44]" : ""} />
+                <span>Department Management</span>
+              </>
+            )}
+          </NavLink>
+
           {/* Ward Management */}
           <NavLink
             to="/admin/ward"
@@ -260,6 +280,50 @@ export default function AdminSidebar() {
             <BedDouble size={16} />
             <span>Ward Management</span>
           </NavLink>
+
+          {/* Duty Schedule Collapsible Dropdown */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setDutyScheduleMenuOpen(!dutyScheduleMenuOpen)}
+              className={`flex items-center justify-between w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isDutyScheduleActive
+                  ? "text-white"
+                  : "hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <CalendarRange size={16} className={isDutyScheduleActive ? "text-[#4FC3F7]" : ""} />
+                <span>Duty Schedule</span>
+              </div>
+              {dutyScheduleMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
+
+            {dutyScheduleMenuOpen && (
+              <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
+                {dutyScheduleSubItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.label}>
+                      <NavLink
+                        to={item.path}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                            isActive
+                              ? "bg-white/10 text-white font-bold"
+                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                          }`
+                        }
+                      >
+                        <Icon size={12} />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
 
           {/* Billing & Financial Analytics */}
           <NavLink
@@ -405,50 +469,6 @@ export default function AdminSidebar() {
             <Trash2 size={16} />
             <span>Disposal Management</span>
           </NavLink>
-
-          {/* Duty Schedule Collapsible Dropdown */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setDutyScheduleMenuOpen(!dutyScheduleMenuOpen)}
-              className={`flex items-center justify-between w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                isDutyScheduleActive
-                  ? "text-white"
-                  : "hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <CalendarRange size={16} className={isDutyScheduleActive ? "text-[#4FC3F7]" : ""} />
-                <span>Duty Schedule</span>
-              </div>
-              {dutyScheduleMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-            </button>
-
-            {dutyScheduleMenuOpen && (
-              <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
-                {dutyScheduleSubItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <li key={item.label}>
-                      <NavLink
-                        to={item.path}
-                        className={({ isActive }) =>
-                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
-                            isActive
-                              ? "bg-white/10 text-white font-bold"
-                              : "text-slate-400 hover:bg-white/5 hover:text-white"
-                          }`
-                        }
-                      >
-                        <Icon size={12} />
-                        <span>{item.label}</span>
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
 
           {/* Settings Collapsible Dropdown */}
           <div>

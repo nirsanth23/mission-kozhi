@@ -264,19 +264,8 @@ export default function Dashboard() {
             );
 
             if (todayEntry && !todayEntry.isOff && !todayEntry.offDuty) {
-              let isDutyNow = false;
-              if (todayEntry.timeRange && todayEntry.timeRange.includes(" TO ")) {
-                const [fPart, tPart] = todayEntry.timeRange.split(" TO ");
-                isDutyNow = isCurrentTimeInRange(fPart, tPart, currentNow);
-              } else if (Array.isArray(todayEntry.slots) && todayEntry.slots.length > 0) {
-                isDutyNow = todayEntry.slots.some(slot => 
-                  slot.active !== false && isCurrentTimeInRange(slot.from, slot.to, currentNow)
-                );
-              } else {
-                isDutyNow = true;
-              }
-
-              if (isDutyNow) {
+              const hasValidDuty = (Array.isArray(todayEntry.slots) && todayEntry.slots.length > 0) || Boolean(todayEntry.timeRange) || (!todayEntry.isOff && !todayEntry.offDuty);
+              if (hasValidDuty) {
                 activeConsultationDocs.push({
                   name: docName.startsWith("Dr.") ? docName : `Dr. ${docName}`,
                   specialization: cfg.specialization || "Consultant"
@@ -291,34 +280,41 @@ export default function Dashboard() {
           opdRows = await opdRes.json();
         }
 
-        try {
-          const stored = localStorage.getItem("hms_ward_doctor_assignments");
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            Object.entries(parsed || {}).forEach(([uKey, sObj]) => {
-              if (uKey.toLowerCase().includes("opd") || uKey.toLowerCase().includes("room")) {
-                Object.entries(sObj || {}).forEach(([sName, dObj]) => {
-                  Object.entries(dObj || {}).forEach(([dateKey, docList]) => {
-                    (Array.isArray(docList) ? docList : []).forEach(dItem => {
-                      const dName = typeof dItem === "string" ? dItem : (dItem.doctorName || dItem.doctorId);
-                      if (dName) {
-                        opdRows.push({
-                          unitName: uKey,
-                          shiftName: sName,
-                          dutyDate: dateKey,
-                          day: currentDayName,
-                          doctorName: dName,
-                          startTime: sName.toLowerCase().includes("night") ? "12:00 PM" : "12:00 AM",
-                          endTime: sName.toLowerCase().includes("night") ? "12:00 AM" : "12:00 PM"
-                        });
-                      }
+        // Check localStorage if API has no rows
+        if (!Array.isArray(opdRows) || opdRows.length === 0) {
+          try {
+            const stored = localStorage.getItem("hms_ward_doctor_assignments");
+            if (stored) {
+              const parsed = JSON.parse(stored);
+              Object.entries(parsed || {}).forEach(([uKey, sObj]) => {
+                if (uKey.toLowerCase().includes("opd") || uKey.toLowerCase().includes("room")) {
+                  Object.entries(sObj || {}).forEach(([sName, dObj]) => {
+                    Object.entries(dObj || {}).forEach(([dateKey, docList]) => {
+                      (Array.isArray(docList) ? docList : []).forEach(dItem => {
+                        const dName = typeof dItem === "string" ? dItem : (dItem.doctorName || dItem.doctorId);
+                        if (dName) {
+                          let dayName = "";
+                          if (typeof dateKey === "string" && dateKey.includes("-")) {
+                            const parts = dateKey.split("-").map(Number);
+                            const dObjDate = new Date(parts[0], parts[1] - 1, parts[2]);
+                            dayName = dObjDate.toLocaleDateString("en-US", { weekday: "long" });
+                          }
+                          opdRows.push({
+                            unitName: uKey,
+                            shiftName: sName,
+                            dutyDate: dateKey,
+                            day: dayName,
+                            doctorName: dName
+                          });
+                        }
+                      });
                     });
                   });
-                });
-              }
-            });
-          }
-        } catch (lsErr) {}
+                }
+              });
+            }
+          } catch (lsErr) {}
+        }
 
         const seenOpd = new Set();
         (Array.isArray(opdRows) ? opdRows : []).forEach(row => {
@@ -327,42 +323,38 @@ export default function Dashboard() {
           const cleanDocName = rawName.split("(")[0].trim();
           if (seenOpd.has(cleanDocName)) return;
 
-          const shortDay = currentDayName.slice(0, 3).toUpperCase();
-          const dayVal = String(currentNow.getDate());
-          const matchesDay = row.day && (
-            row.day.toLowerCase() === currentDayName.toLowerCase() ||
-            row.day.toUpperCase().includes(shortDay)
-          );
-          const matchesDate = row.dutyDate && (
-            row.dutyDate === todayStr ||
-            row.dutyDate === dayVal ||
-            row.dutyDate.endsWith(`-${dayVal.padStart(2, '0')}`) ||
-            row.dutyDate.includes(dayVal)
-          );
-
-          if (matchesDay || matchesDate || (!row.day && !row.dutyDate)) {
-            let isDutyNow = false;
-            const hour = currentNow.getHours();
-            if (row.startTime && row.endTime) {
-              isDutyNow = isCurrentTimeInRange(row.startTime, row.endTime, currentNow);
-            } else if (row.shiftName) {
-              if (row.shiftName.toLowerCase().includes("night")) {
-                isDutyNow = hour >= 12;
-              } else {
-                isDutyNow = hour < 12;
+          // 1. Accurate Date Matching for Today's Schedule
+          let isDateMatch = false;
+          if (row.dutyDate) {
+            const dStr = String(row.dutyDate).trim();
+            if (dStr === todayStr || dStr.startsWith(todayStr)) {
+              isDateMatch = true;
+            } else if (/^\d{4}-\d{2}-\d{2}/.test(dStr) && !dStr.startsWith(todayStr)) {
+              isDateMatch = false;
+            } else if (row.day) {
+              const dayUpper = String(row.day).toUpperCase().trim();
+              const shortDay = currentDayName.slice(0, 3).toUpperCase();
+              const dayVal = String(currentNow.getDate());
+              if (dayUpper.includes(shortDay) && (dayUpper.includes(dayVal) || !/\d+/.test(dayUpper))) {
+                isDateMatch = true;
               }
-            } else {
-              isDutyNow = true;
             }
-
-            if (isDutyNow) {
-              seenOpd.add(cleanDocName);
-              activeOpdDocs.push({
-                name: cleanDocName.startsWith("Dr.") ? cleanDocName : `Dr. ${cleanDocName}`,
-                specialization: row.specialization || "OPD Doctor"
-              });
+          } else if (row.day) {
+            const dayUpper = String(row.day).toUpperCase().trim();
+            const shortDay = currentDayName.slice(0, 3).toUpperCase();
+            const dayVal = String(currentNow.getDate());
+            if (dayUpper.includes(shortDay) && (dayUpper.includes(dayVal) || !/\d+/.test(dayUpper))) {
+              isDateMatch = true;
             }
           }
+
+          if (!isDateMatch) return;
+
+          seenOpd.add(cleanDocName);
+          activeOpdDocs.push({
+            name: cleanDocName.startsWith("Dr.") ? cleanDocName : `Dr. ${cleanDocName}`,
+            specialization: row.specialization || "OPD Doctor"
+          });
         });
       } catch (docDutyErr) {
         console.error("Error fetching doctor duty schedules:", docDutyErr);
@@ -521,108 +513,116 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Main Container Grid: Left Content (KPIs + Appointments + Activity Feed) & Right Content (Calendar + Quick Access) */}
+      {/* Top 4 KPI Cards Grid (Full Width Row) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {/* 1. Total Patients Today (Navy Blue Accent) */}
+        <div className="bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#061E8A] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">TOTAL PATIENTS TODAY</span>
+            <Users size={18} className="text-[#061E8A]" />
+          </div>
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">{counts.patients}</span>
+        </div>
+
+        {/* 2. Appointments Today (Sky/Cyan Blue Accent) */}
+        <div className="bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#0284C7] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">APPOINTMENTS TODAY</span>
+            <Calendar size={18} className="text-[#0284C7]" />
+          </div>
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">{counts.appointments}</span>
+        </div>
+
+        {/* 3. Doctors Available (Emerald Green Accent with Hover Breakdown) */}
+        <div className="relative group bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#10B981] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">
+              DOCTORS AVAILABLE
+            </span>
+            <Stethoscope size={18} className="text-[#10B981]" />
+          </div>
+          <div className="flex items-baseline justify-between">
+            <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">
+              {doctorAvailability.total}
+            </span>
+            {doctorAvailability.opd === 0 && (
+              <span className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full animate-pulse">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping"></span>
+                0 OPD Doctors
+              </span>
+            )}
+          </div>
+
+          {/* Hover Popup Breakdown */}
+          <div className="absolute top-full left-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
+            <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100 flex items-center justify-between">
+              <span>On-Duty Doctors</span>
+              <span className="text-[10px] text-emerald-600 font-normal">Active Now</span>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">Consultation:</span>
+                <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                  {doctorAvailability.consultation} {doctorAvailability.consultation === 1 ? "doctor" : "doctors"}
+                </span>
+              </div>
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">OPD:</span>
+                <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                  {doctorAvailability.opd} {doctorAvailability.opd === 1 ? "doctor" : "doctors"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Pending Billings (Amber/Orange Accent with Hover Breakdown) */}
+        <div className="relative group bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#F59E0B] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">
+              PENDING BILLINGS
+            </span>
+            <CreditCard size={18} className="text-[#F59E0B]" />
+          </div>
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">
+            {billingPendingDetails.total}
+          </span>
+
+          {/* Hover Popup Breakdown */}
+          <div className="absolute top-full right-0 sm:left-0 lg:left-auto lg:right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
+            <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100 flex items-center justify-between">
+              <span>Pending Billings Breakdown</span>
+              <span className="text-[10px] text-amber-600 font-medium">To Collect</span>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">Consultation:</span>
+                <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
+                  {billingPendingDetails.consultation} {billingPendingDetails.consultation === 1 ? "pending" : "pendings"}
+                </span>
+              </div>
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">Lab & Extra Services:</span>
+                <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
+                  {billingPendingDetails.labExtra} {billingPendingDetails.labExtra === 1 ? "pending" : "pendings"}
+                </span>
+              </div>
+              <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <span className="font-semibold text-slate-700">Inpatient:</span>
+                <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
+                  {billingPendingDetails.inpatient} {billingPendingDetails.inpatient === 1 ? "pending" : "pendings"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Container Grid: Left Content (Appointments) & Right Content (Calendar + Quick Access) */}
       <div className="grid grid-cols-12 gap-6 items-start">
         
         {/* Left Column (col-span-12 lg:col-span-8 xl:col-span-9) */}
         <div className="col-span-12 lg:col-span-8 xl:col-span-9 flex flex-col gap-6">
-          
-          {/* Top 4 KPI Cards Grid (Starts at the same top line as the Date Calendar box) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-            {/* 1. Total Patients Today (Navy Blue Accent) */}
-            <div className="bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#061E8A] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">TOTAL PATIENTS TODAY</span>
-                <Users size={18} className="text-[#061E8A]" />
-              </div>
-              <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">{counts.patients}</span>
-            </div>
-
-            {/* 2. Appointments Today (Sky/Cyan Blue Accent) */}
-            <div className="bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#0284C7] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">APPOINTMENTS TODAY</span>
-                <Calendar size={18} className="text-[#0284C7]" />
-              </div>
-              <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">{counts.appointments}</span>
-            </div>
-
-            {/* 3. Doctors Available (Emerald Green Accent with Hover Breakdown) */}
-            <div className="relative group bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#10B981] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">
-                  DOCTORS AVAILABLE
-                </span>
-                <Stethoscope size={18} className="text-[#10B981]" />
-              </div>
-              <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">
-                {doctorAvailability.total}
-              </span>
-
-              {/* Hover Popup Breakdown */}
-              <div className="absolute top-full left-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
-                <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100 flex items-center justify-between">
-                  <span>On-Duty Doctors</span>
-                  <span className="text-[10px] text-emerald-600 font-normal">Active Now</span>
-                </div>
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
-                    <span className="font-semibold text-slate-700">Consultation:</span>
-                    <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                      {doctorAvailability.consultation} {doctorAvailability.consultation === 1 ? "doctor" : "doctors"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
-                    <span className="font-semibold text-slate-700">OPD:</span>
-                    <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                      {doctorAvailability.opd} {doctorAvailability.opd === 1 ? "doctor" : "doctors"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 4. Pending Billings (Amber/Orange Accent with Hover Breakdown) */}
-            <div className="relative group bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#F59E0B] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">
-                  PENDING BILLINGS
-                </span>
-                <CreditCard size={18} className="text-[#F59E0B]" />
-              </div>
-              <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">
-                {billingPendingDetails.total}
-              </span>
-
-              {/* Hover Popup Breakdown */}
-              <div className="absolute top-full right-0 sm:left-0 xl:left-auto xl:right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
-                <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100 flex items-center justify-between">
-                  <span>Pending Billings Breakdown</span>
-                  <span className="text-[10px] text-amber-600 font-medium">To Collect</span>
-                </div>
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
-                    <span className="font-semibold text-slate-700">Consultation:</span>
-                    <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
-                      {billingPendingDetails.consultation} {billingPendingDetails.consultation === 1 ? "pending" : "pendings"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
-                    <span className="font-semibold text-slate-700">Lab & Extra Services:</span>
-                    <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
-                      {billingPendingDetails.labExtra} {billingPendingDetails.labExtra === 1 ? "pending" : "pendings"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
-                    <span className="font-semibold text-slate-700">Inpatient:</span>
-                    <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
-                      {billingPendingDetails.inpatient} {billingPendingDetails.inpatient === 1 ? "pending" : "pendings"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
 
           {/* Today's Appointments Section */}
           <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] overflow-hidden">

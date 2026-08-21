@@ -44,14 +44,14 @@ public class LabTestDataSeeder implements CommandLineRunner {
 
         // ── Hematology ───────────────────────────────────────────────────────────
         seed("CBC001", "Complete Blood Count (CBC)", LabCategory.HEMATOLOGY, SampleType.BLOOD, ResultType.MULTIPLE_NUMERIC,
-            "[{\"name\":\"WBC\",\"unit\":\"x10u00b3/uL\",\"refLow\":4.5,\"refHigh\":11.0}," +
-             "{\"name\":\"RBC\",\"unit\":\"x10u2076/uL\",\"refLow\":4.5,\"refHigh\":5.9}," +
+            "[{\"name\":\"WBC\",\"unit\":\"x10\u00b3/\u00b5L\",\"refLow\":4.5,\"refHigh\":11.0}," +
+             "{\"name\":\"RBC\",\"unit\":\"x10\u2076/\u00b5L\",\"refLow\":4.5,\"refHigh\":5.9}," +
              "{\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"refLow\":13.5,\"refHigh\":17.5}," +
              "{\"name\":\"Hematocrit\",\"unit\":\"%\",\"refLow\":41.0,\"refHigh\":53.0}," +
              "{\"name\":\"MCV\",\"unit\":\"fL\",\"refLow\":80.0,\"refHigh\":100.0}," +
              "{\"name\":\"MCH\",\"unit\":\"pg\",\"refLow\":27.0,\"refHigh\":33.0}," +
              "{\"name\":\"MCHC\",\"unit\":\"g/dL\",\"refLow\":32.0,\"refHigh\":36.0}," +
-             "{\"name\":\"Platelets\",\"unit\":\"x10u00b3/uL\",\"refLow\":150.0,\"refHigh\":400.0}," +
+             "{\"name\":\"Platelets\",\"unit\":\"x10\u00b3/\u00b5L\",\"refLow\":150.0,\"refHigh\":400.0}," +
              "{\"name\":\"Neutrophils\",\"unit\":\"%\",\"refLow\":50.0,\"refHigh\":70.0}," +
              "{\"name\":\"Lymphocytes\",\"unit\":\"%\",\"refLow\":20.0,\"refHigh\":40.0}," +
              "{\"name\":\"Monocytes\",\"unit\":\"%\",\"refLow\":2.0,\"refHigh\":8.0}]");
@@ -63,7 +63,7 @@ public class LabTestDataSeeder implements CommandLineRunner {
             "[{\"name\":\"ESR\",\"unit\":\"mm/hr\",\"refLow\":2.0,\"refHigh\":20.0}]");
 
         seed("PLT004", "Platelet Count", LabCategory.HEMATOLOGY, SampleType.BLOOD, ResultType.NUMERIC,
-            "[{\"name\":\"Platelet Count\",\"unit\":\"x10u00b3/uL\",\"refLow\":150.0,\"refHigh\":400.0}]");
+            "[{\"name\":\"Platelet Count\",\"unit\":\"x10\u00b3/\u00b5L\",\"refLow\":150.0,\"refHigh\":400.0}]");
 
         // ── Biochemistry ─────────────────────────────────────────────────────────
         seed("FBS005", "Fasting Blood Sugar", LabCategory.BIOCHEMISTRY, SampleType.SERUM, ResultType.NUMERIC,

@@ -9,6 +9,10 @@ import java.time.LocalDateTime;
 public class DoctorNotificationDto {
 
     private Long id;
+    private String doctorId;
+    private String doctorName;
+    private String unitName;
+    private java.time.LocalDate weekStartDate;
     private String title;
     private String message;
     private String type;

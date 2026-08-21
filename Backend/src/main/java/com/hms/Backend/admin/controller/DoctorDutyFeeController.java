@@ -164,6 +164,32 @@ public class DoctorDutyFeeController {
         return ResponseEntity.ok(doctorDutyFeeService.getOverrides(doctorName, specialization, sDate, eDate));
     }
 
+    @PostMapping("/notify-consultation")
+    public ResponseEntity<?> notifyConsultation(
+        @RequestParam String doctorName,
+        @RequestParam String specialization,
+        @RequestParam(required = false) String weekStart
+    ) {
+        if (doctorName.trim().isEmpty() || specialization.trim().isEmpty()) {
+            return badRequest("doctorName and specialization are required");
+        }
+        doctorDutyFeeService.notifyDoctorConsultation(doctorName, specialization, weekStart);
+        return ResponseEntity.ok(Map.of("message", "Consultation duty notification sent successfully"));
+    }
+
+    @PostMapping("/notify-unit")
+    public ResponseEntity<?> notifyUnit(
+        @RequestParam String category,
+        @RequestParam String unitName,
+        @RequestParam(required = false) String weekStart
+    ) {
+        if (category.trim().isEmpty() || unitName.trim().isEmpty()) {
+            return badRequest("category and unitName are required");
+        }
+        doctorDutyFeeService.notifyDoctorUnitWeek(category, unitName, weekStart);
+        return ResponseEntity.ok(Map.of("message", "Duty notification sent successfully"));
+    }
+
     private BigDecimal toNonNegativeMoney(BigDecimal value) {
         if (value == null || value.compareTo(BigDecimal.ZERO) < 0) {
             return null;
