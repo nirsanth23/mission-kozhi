@@ -196,7 +196,7 @@ function PageShell({ children }) {
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-400/10 rounded-full blur-[100px] pointer-events-none" />
       <div className="w-full max-w-[460px] bg-white rounded-[32px] p-10 shadow-[0_25px_60px_-15px_rgba(10,30,86,0.12)] border border-white/80 relative z-10 fade-in-up">
         <div className="flex justify-center mb-8">
-          <img src={logoImage} alt="Healing NestCare" className="h-10 object-contain opacity-80" />
+          <img src={logoImage} alt="Healing Nest Care" className="h-10 object-contain opacity-80" />
         </div>
         {children}
       </div>

@@ -70,7 +70,7 @@ const Sidebar = () => {
     <aside className="h-full w-64 bg-[#061E8A] flex flex-col pt-8 pb-6 no-print overflow-hidden shadow-2xl font-['Poppins',sans-serif]">
       <nav className="flex-1 px-4">
         <div className="px-3 mb-4">
-          <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-white/60">MAIN MENU</span>
+          <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-white/80">MAIN MENU</span>
         </div>
 
         <ul className="space-y-1">
@@ -152,7 +152,7 @@ const Sidebar = () => {
             </div>
             <div className="flex flex-col min-w-0 leading-tight">
               <span className="text-sm font-bold text-white tracking-tight truncate">{profile.name}</span>
-              <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">Receptionist</span>
+              <span className="text-[10px] font-semibold text-white/80 uppercase tracking-widest mt-0.5 truncate">Receptionist</span>
             </div>
           </div>
           <ChevronDown
@@ -161,7 +161,7 @@ const Sidebar = () => {
               e.stopPropagation();
               setIsDropdownOpen((s) => !s);
             }}
-            className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2 ${isDropdownOpen ? "rotate-180" : ""}`}
+            className={`text-white/80 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2 ${isDropdownOpen ? "rotate-180" : ""}`}
           />
         </div>
       </div>

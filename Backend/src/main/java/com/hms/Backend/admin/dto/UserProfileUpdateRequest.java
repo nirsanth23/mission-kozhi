@@ -19,4 +19,5 @@ public class UserProfileUpdateRequest {
     private String departmentType;
     private Long departmentId;
     private String departmentName;
+    private String nicImage;
 }

@@ -355,7 +355,7 @@ export default function PatientRegister() {
               />
             ))}
           </div>
-          <p className="text-[11px] text-slate-400/80 font-medium tracking-wide">&copy; 2026 Healing NestCare. All rights reserved.</p>
+          <p className="text-[11px] text-slate-400/80 font-medium tracking-wide">&copy; 2026 Healing Nest Care. All rights reserved.</p>
         </div>
       </div>
 

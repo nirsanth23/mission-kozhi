@@ -244,7 +244,7 @@ export default function SplashScreen() {
             <div className="w-1 h-1 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
           </div>
           <p className="text-[10px] text-slate-600 font-medium tracking-wider">
-            © 2026 Healing NestCare. All rights reserved.
+            © 2026 Healing Nest Care. All rights reserved.
           </p>
         </div>
       </div>

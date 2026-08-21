@@ -100,7 +100,7 @@ const Sidebar = () => {
       {/* Menu Section */}
       <nav className="flex-1">
         <div className="px-10 mb-4">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-white/40">Main Menu</span>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-white/80">Main Menu</span>
         </div>
         <ul className="space-y-0.5">
           {menuItems.map((item) => {
@@ -191,7 +191,7 @@ const Sidebar = () => {
               <span className="text-sm font-bold text-white tracking-tight truncate">
                 {profile.name}
               </span>
-              <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5 truncate">
+              <span className="text-[10px] font-semibold text-white/80 uppercase tracking-widest mt-0.5 truncate">
                 Lab Tech
               </span>
             </div>
@@ -199,7 +199,7 @@ const Sidebar = () => {
           {/* Chevron */}
           <ChevronDown 
             size={18} 
-            className={`text-white/60 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
+            className={`text-white/80 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
               ${isDropdownOpen ? "rotate-180" : ""}`}
           />
         </div>
