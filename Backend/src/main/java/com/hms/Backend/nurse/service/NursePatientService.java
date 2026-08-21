@@ -402,7 +402,7 @@ public class NursePatientService {
         NursePatientResponseDto dto = new NursePatientResponseDto();
         dto.setId(reg.getPatientId());
         dto.setPatientId(reg.getPatientId());
-        dto.setPatientName(reg.getPatientName() != null ? reg.getPatientName() : "Unknown");
+        dto.setPatientName(reg.getName() != null ? reg.getName() : "Unknown");
         dto.setAge(reg.getAge() != null ? reg.getAge().toString() : "N/A");
         dto.setGender(reg.getGender() != null ? reg.getGender() : "Unknown");
         dto.setStatus("Pending");
