@@ -48,7 +48,14 @@ export default function PatientRegistration() {
   const navigate = useNavigate();
 
   const goCreateAppointment = () => {
-    navigate("/receptionist/appointments/new");
+    setSuccessOpen(false);
+    navigate("/receptionist/appointments/new", {
+      state: {
+        prefillId: lastRegistered?.id || lastRegistered?.patientId || "",
+        prefillName: lastRegistered?.name || "",
+        patient: lastRegistered
+      }
+    });
   };
 
   // Next Patient ID fetched from backend in background
