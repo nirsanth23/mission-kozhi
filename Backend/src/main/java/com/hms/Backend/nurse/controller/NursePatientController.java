@@ -912,4 +912,14 @@ public class NursePatientController {
         nurseTaskRepository.deleteById(id);
         return ResponseEntity.noContent().build();
     }
+    @PostMapping("/{patientId}/complete-opd")
+    public ResponseEntity<?> completeOpdVisit(@PathVariable String patientId) {
+        try {
+            nursePatientService.completeOpdVisit(patientId);
+            return ResponseEntity.ok(Map.of("message", "OPD Visit successfully marked as completed."));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
 }

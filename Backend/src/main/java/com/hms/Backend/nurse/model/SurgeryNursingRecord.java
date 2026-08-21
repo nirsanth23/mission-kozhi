@@ -20,68 +20,25 @@ public class SurgeryNursingRecord {
     @Column(name = "surgery_id", nullable = false, unique = true)
     private Long surgeryId;
 
-    // Safety Check
+    // Preparation & Safety
     @Column(name = "safety_check_confirmed")
     private Boolean safetyCheckConfirmed = false;
 
-    // Positioning
     @Column(name = "positioning")
     private String positioning;
     
     @Column(name = "skin_prep_completed")
     private Boolean skinPrepCompleted = false;
 
-    // Initial Count
-    @Column(name = "initial_instruments_status")
-    private String initialInstrumentsStatus; // "Correct", "Discrepancy"
+    // Simple Verification Flags
+    @Column(name = "surgical_counts_verified")
+    private Boolean surgicalCountsVerified = false;
 
-    @Column(name = "initial_sponges_status")
-    private String initialSpongesStatus;
-
-    @Column(name = "initial_needles_status")
-    private String initialNeedlesStatus;
-
-    // Final Count
-    @Column(name = "final_instruments_status")
-    private String finalInstrumentsStatus;
-
-    @Column(name = "final_sponges_status")
-    private String finalSpongesStatus;
-
-    @Column(name = "final_needles_status")
-    private String finalNeedlesStatus;
-
-    @Column(name = "count_discrepancy_note", columnDefinition = "TEXT")
-    private String countDiscrepancyNote;
-
-    // Specimens
     @Column(name = "specimen_collected")
     private Boolean specimenCollected = false;
 
-    @Column(name = "specimen_description")
-    private String specimenDescription;
-
-    @Column(name = "specimen_label_confirmed")
-    private Boolean specimenLabelConfirmed = false;
-
-    @Column(name = "specimen_collected_time")
-    private LocalDateTime specimenCollectedTime;
-
-    @Column(name = "specimen_destination")
-    private String specimenDestination;
-
-    @Column(name = "specimen_note", columnDefinition = "TEXT")
-    private String specimenNote;
-
-    // Equipment / Devices
-    @Column(name = "equipment_device_name")
-    private String equipmentDeviceName;
-
-    @Column(name = "equipment_identifier")
-    private String equipmentIdentifier;
-
-    @Column(name = "equipment_note", columnDefinition = "TEXT")
-    private String equipmentNote;
+    @Column(name = "equipment_verified")
+    private Boolean equipmentVerified = false;
 
     // Final Sign-Out
     @Column(name = "sign_out_completed")
