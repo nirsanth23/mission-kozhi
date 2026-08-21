@@ -11,14 +11,26 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
-    @Value("${jwt.secret:default_secret_key_for_local_development_32_bytes_long}")
+    // No default: a fallback secret would be published in source control, letting anyone forge an
+    // admin token. An unset jwt.secret must stop the application rather than start it insecurely.
+    @Value("${jwt.secret}")
     private String secret;
 
     @Value("${jwt.expiration:86400000}")
     private long expiration;
 
+    // HS256 requires a key of at least 256 bits; validate once at startup so a too-short secret
+    // fails immediately instead of on the first login attempt.
+    @jakarta.annotation.PostConstruct
+    void validateSecret() {
+        if (secret == null || secret.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException(
+                    "jwt.secret must be set and at least 32 bytes long. Set the JWT_SECRET environment variable.");
+        }
+    }
+
     private Key getKey() {
-        return Keys.hmacShaKeyFor(secret.getBytes());
+        return Keys.hmacShaKeyFor(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     public String generateToken(String username, String role) {

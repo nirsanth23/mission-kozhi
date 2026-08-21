@@ -1,7 +1,9 @@
 package com.hms.Backend.config;
 
+import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -39,7 +41,29 @@ public class SecurityConfig {
                                 "/", "/index.html", "/favicon.ico", "/manifest.json", "/robots.txt",
                                 "/static/**", "/assets/**", "/**/*.js", "/**/*.css", "/**/*.png", "/**/*.jpg",
                                 "/**/*.svg",
-                                "/pharmacist/**", "/pharmacist", "/error")
+                                "/error")
+                        .permitAll()
+                        // SPA navigation routes. These serve only the empty index.html shell so the React
+                        // router can boot; all data still goes through the /api/** rules below, which are
+                        // unchanged. Without these, refreshing a deep link returns 401 instead of the app.
+                        .requestMatchers(
+                                "/login", "/forgot-password", "/reset-password", "/first-login-setup",
+                                "/lab", "/lab/**",
+                                "/admin", "/admin/**",
+                                "/nurse", "/nurse/**",
+                                "/doctor", "/doctor/**",
+                                "/receptionist", "/receptionist/**",
+                                "/pharmacist", "/pharmacist/**",
+                                "/patient", "/patient/**",
+                                "/inventory", "/inventory/**",
+                                "/medicine-groups", "/medicine-groups/**",
+                                "/medicines", "/medicines/**",
+                                "/notifications", "/notifications/**",
+                                "/prescription", "/prescription/**",
+                                "/prescriptions", "/prescriptions/**",
+                                "/report-details", "/report-details/**",
+                                "/settings", "/settings/**",
+                                "/transactions", "/transactions/**")
                         .permitAll()
                         .requestMatchers(
                                 "/api/auth/**",
@@ -108,10 +132,19 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    // Comma-separated origin patterns. Defaults to local development so an unset value never breaks
+    // a developer machine; production sets app.cors.allowed-origins to the real domain(s).
+    @Value("${app.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*}")
+    private String allowedOrigins;
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        configuration.setAllowedOriginPatterns(
+                Arrays.stream(allowedOrigins.split(","))
+                        .map(String::trim)
+                        .filter(origin -> !origin.isEmpty())
+                        .toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

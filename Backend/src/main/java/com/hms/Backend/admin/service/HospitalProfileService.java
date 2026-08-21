@@ -70,6 +70,19 @@ public class HospitalProfileService {
                 String base64 = java.util.Base64.getEncoder().encodeToString(fileContent);
                 return "data:image/png;base64," + base64;
             }
+
+            // The paths above are relative to the working directory, so they only resolve when the
+            // app is started from the source tree. In a deployed environment (java -jar from
+            // /opt/hms) none of them exist and the logo silently disappears. The classpath copy
+            // ships inside the jar, so it resolves everywhere.
+            org.springframework.core.io.ClassPathResource resource =
+                    new org.springframework.core.io.ClassPathResource("static/healing_nest_logo.png");
+            if (resource.exists()) {
+                try (java.io.InputStream in = resource.getInputStream()) {
+                    String base64 = java.util.Base64.getEncoder().encodeToString(in.readAllBytes());
+                    return "data:image/png;base64," + base64;
+                }
+            }
         } catch (Exception e) {
             // Ignore
         }

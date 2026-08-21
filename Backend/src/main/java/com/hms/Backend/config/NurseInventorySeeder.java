@@ -78,7 +78,7 @@ public class NurseInventorySeeder implements CommandLineRunner {
             nurse.setStatus("Active");
             nurse.setWardNumber("Ward 4B");
             nurse.setEmail("nurse@hospital.com");
-            nurse.setPhone("+94 77 123 4567");
+            nurse.setPhone("77 123 4567");
             nurse.setNic("199512345678");
             nurse.setDob("1995-10-15");
             nurse.setPhoneCode("+94");
@@ -184,13 +184,25 @@ public class NurseInventorySeeder implements CommandLineRunner {
     }
 
     private void seedDoctor(String doctorId, String name, String spec) {
+        // nic, dob, phoneCode and licenseNumber are all declared @Column(nullable = false) on
+        // Doctor, and nic/licenseNumber are additionally unique -- so they are derived from the
+        // doctor id to stay distinct across the seeded rows. Without them the very first insert
+        // fails on the not-null constraint and startup aborts against an empty database.
+        String suffix = doctorId.substring(doctorId.lastIndexOf('-') + 1);
+
         Doctor d = new Doctor();
         d.setDoctorId(doctorId);
         d.setName(name);
         d.setSpecialization(spec);
         d.setStatus("Available");
-        d.setPhone("+94 77 123 4567");
+        // phone must NOT repeat the dialling code -- the staff tables render "{phoneCode} {phone}",
+        // so storing it in both fields displays as "+94 +94 77 123 4567".
+        d.setPhoneCode("+94");
+        d.setPhone("77 123 4567");
         d.setEmail(name.toLowerCase().replace(" ", "") + "@hospital.com");
+        d.setNic("1985" + suffix + "1234V");
+        d.setDob("1985-01-01");
+        d.setLicenseNumber("SLMC-" + suffix);
         doctorRepository.save(d);
     }
 

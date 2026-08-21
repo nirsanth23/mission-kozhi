@@ -3,11 +3,6 @@ import React, { createContext, useContext, useEffect, useMemo, useState, useCall
 import axios from "axios";
 
 const MedicineGroupContext = createContext(null);
-// Try to get the API URL from environment variables first, then fall back to common local development ports.
-const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL)
-  ? import.meta.env.VITE_API_BASE_URL
-  : 'http://localhost:8081';
-const GROUPS_API_URL = `${API_BASE.replace(/\/$/, '')}/medicine-groups`;
 
 const API_BASE_CANDIDATES = [''];
 
