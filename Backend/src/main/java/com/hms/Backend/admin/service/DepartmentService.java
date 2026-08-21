@@ -165,9 +165,9 @@ public class DepartmentService {
 
     private String normalizeStatus(String status) {
         if (status == null || status.isBlank()) {
-            return "active";
+            return "Active";
         }
-        return "inactive".equalsIgnoreCase(status) ? "inactive" : "active";
+        return "inactive".equalsIgnoreCase(status) || "Inactive".equalsIgnoreCase(status) ? "Inactive" : "Active";
     }
 
     private void validateDeactivation(Department department) {
