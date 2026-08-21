@@ -49,6 +49,9 @@ public class OpdAppointment {
     @Column(name = "payment_method", length = 50)
     private String paymentMethod = "Cash";
 
+    @Column(name = "status", length = 50)
+    private String status = "Scheduled";
+
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

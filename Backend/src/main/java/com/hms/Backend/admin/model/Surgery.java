@@ -67,6 +67,9 @@ public class Surgery {
     @Column(name = "total_duration", length = 20)
     private String totalDuration;
 
+    @Column(name = "observation_notes", columnDefinition = "TEXT")
+    private String observationNotes;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

@@ -242,12 +242,14 @@ const Layout = () => {
   useStaffInactivityTimer(undefined, '/login');
   const [doctor, setDoctor] = useState(null);
   const [loadingDoctor, setLoadingDoctor] = useState(true);
+  const [currentDuty, setCurrentDuty] = useState('');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const profileMenuRef = useRef(null);
 
   const [notifications, setNotifications] = useState([]);
   const [showNotificationsDropdown, setShowNotificationsDropdown] = useState(false);
   const notificationsRef = useRef(null);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const loadDoctorProfile = async () => {
     try {
@@ -264,6 +266,34 @@ const Layout = () => {
   useEffect(() => {
     loadDoctorProfile();
   }, []);
+
+  useEffect(() => {
+    if (!doctor) return;
+    let isMounted = true;
+    const fetchDuty = async () => {
+      try {
+        const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+        const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+        const doctorId = doctor.doctorId || doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`;
+        
+        const response = await fetch(`/api/doctor/current-duty?doctorId=${doctorId}`, { headers });
+        if (response.ok) {
+          const data = await response.json();
+          if (isMounted) setCurrentDuty(data.currentDuty);
+        } else {
+          if (isMounted) setCurrentDuty('Unassigned');
+        }
+      } catch (err) {
+        if (isMounted) setCurrentDuty('Unassigned');
+      }
+    };
+    fetchDuty();
+    const interval = setInterval(fetchDuty, 60000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [doctor]);
 
   useEffect(() => {
     const handleProfileUpdate = () => {
@@ -394,16 +424,39 @@ const Layout = () => {
     };
   }, []);
 
+  useEffect(() => {
+    let intervalId;
+    if (ongoingSurgery && ongoingSurgery.startTime) {
+      intervalId = setInterval(() => {
+        const now = new Date().getTime();
+        const diff = now - ongoingSurgery.startTime;
+        if (diff < 0) {
+          setSurgeryDurationStr('00:00:00');
+          return;
+        }
+        const h = Math.floor(diff / (1000 * 60 * 60));
+        const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const s = Math.floor((diff % (1000 * 60)) / 1000);
+        setSurgeryDurationStr(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
+      }, 1000);
+    } else {
+      setSurgeryDurationStr('');
+    }
+    return () => clearInterval(intervalId);
+  }, [ongoingSurgery]);
+
   const handleLogout = async () => {
     const { logout } = await import('../../auth/services/authService');
     await logout();
     navigate('/login');
   };
 
+  const isOPD = currentDuty && currentDuty.toLowerCase().includes('opd');
+
   const navItems = [
     { name: 'Dashboard', icon: DashboardIcon, path: '/doctor' },
     { name: 'Active Patients', icon: RosterIcon, path: '/doctor/roster' },
-    { name: 'Appointments', icon: CalendarIcon, path: '/doctor/appointments' },
+    isOPD ? { name: 'Walk-in', icon: Accessibility, path: '/doctor/walk-in' } : { name: 'Appointments', icon: CalendarIcon, path: '/doctor/appointments' },
     { name: 'Medical Reports', icon: ReportsIcon, path: '/doctor/reports' },
     { name: 'Operation Theatre', icon: OTIcon, path: '/doctor/ot' },
     { name: 'Medical Records', icon: FolderHeart, path: '/doctor/records' },

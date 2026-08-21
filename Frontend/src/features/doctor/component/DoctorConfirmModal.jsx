@@ -13,18 +13,22 @@ export default function DoctorConfirmModal({
   showReason = false,
   reasonPlaceholder = "-- Select Reason --",
   reasons = [], // Array of { value, label }
+  showInputTextarea = false,
+  textareaPlaceholder = "Enter observations and notes...",
   onConfirm,
   onCancel,
   width = "400px"
 }) {
   const [reason, setReason] = useState("");
   const [customReason, setCustomReason] = useState("");
+  const [textareaValue, setTextareaValue] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (open) {
       setReason("");
       setCustomReason("");
+      setTextareaValue("");
       setError("");
     }
   }, [open]);
@@ -44,9 +48,16 @@ export default function DoctorConfirmModal({
       }
     }
 
+    if (showInputTextarea) {
+      if (!textareaValue.trim()) {
+        setError("This field is required.");
+        return;
+      }
+    }
+
     const finalReason = showReason
       ? (reason === "Other" ? customReason.trim() : reason)
-      : "";
+      : (showInputTextarea ? textareaValue.trim() : "");
     
     if (onConfirm) onConfirm(finalReason);
   };
@@ -166,6 +177,24 @@ export default function DoctorConfirmModal({
             <div className="flex items-center gap-1.5 text-red-600 text-[10px] font-bold mt-1 bg-red-50 p-2 rounded-lg border border-red-100">
               <AlertTriangle size={12} className="shrink-0" />
               <span>{error}</span>
+            </div>
+          )}
+
+          {showInputTextarea && (
+            <div className="w-full">
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5 block">
+                Observations / Notes <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                placeholder={textareaPlaceholder}
+                value={textareaValue}
+                onChange={(e) => {
+                  setTextareaValue(e.target.value);
+                  setError("");
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-[13px] font-medium outline-none focus:border-[#061E8A] focus:bg-white transition-all text-slate-700 min-h-[120px] resize-y"
+                required
+              />
             </div>
           )}
 

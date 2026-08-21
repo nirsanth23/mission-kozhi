@@ -6,7 +6,7 @@ import {
   Activity, Heart, Thermometer, ChevronRight, Phone, Accessibility, Calendar
 } from 'lucide-react';
 import { getDoctorProfile } from '../api/doctorProfileApi';
-import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppointments } from '../api/appointmentsApi';
+import { updateDoctorAppointment, getDoctorAppointments, getTodaysRemainingAppointments, updateOpdAppointmentStatus } from '../api/appointmentsApi';
 import { createConsultationVisit, saveVisitConsultation, addVisitNote } from '../api/patientVisitsApi';
 import { dischargePatient } from '../api/inpatientApi';
 import axios from 'axios';
@@ -38,6 +38,7 @@ export default function Consultation() {
   const appointmentId = location.state?.appointmentId || (isCurrentPatient ? storedOngoing.appointmentId : null) || null;
   const fromLabel = location.state?.fromLabel || (isCurrentPatient ? storedOngoing.fromLabel : 'Appointments');
   const fromPath = location.state?.fromPath || (isCurrentPatient ? storedOngoing.fromPath : '/doctor/appointments');
+  const isOpd = location.state?.isOpd || (isCurrentPatient ? storedOngoing.isOpd : false) || false;
 
   const [visitNotes, setVisitNotes] = useState('');
   const [addingNote, setAddingNote] = useState(false);
@@ -106,35 +107,54 @@ export default function Consultation() {
     if (!activeSurgery) return;
     try {
       const isStart = action === 'start';
-      const confirmText = 'Yes';
-      const actionText = isStart ? 'Begin Surgery?' : 'Complete Surgery?';
-      
-      const result = await Swal.fire({
-        title: actionText,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonColor: isStart ? '#D97706' : '#DC2626',
-        cancelButtonColor: '#6B7280',
-        confirmButtonText: confirmText
-      });
-
-      if (result.isConfirmed) {
-        const endpoint = `/api/admin/surgeries/${activeSurgery.id}/${action}`;
-        const res = await axios.put(endpoint, {}, getAuthHeader());
-        setActiveSurgery(res.data);
+      let notes = '';
+      if (action === 'end') {
+        const result = await Swal.fire({
+          title: 'Complete Surgery?',
+          message: '<p style="margin-bottom: 12px; font-size: 14px;">Please enter your observations and notes for this surgery.</p>',
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonColor: '#DC2626',
+          cancelButtonColor: '#6B7280',
+          confirmButtonText: 'Confirm & End',
+          width: '600px',
+          showInputTextarea: true,
+          textareaPlaceholder: 'Enter observations and notes here...'
+        });
         
-        if (isStart) {
-          localStorage.setItem('ongoingSurgery', JSON.stringify({
-            patientId: id,
-            surgeryId: activeSurgery.id,
-            startTime: new Date().getTime(),
-            path: `/doctor/patients/${id}`
-          }));
+        if (result.isConfirmed) {
+          notes = result.value;
         } else {
-          localStorage.removeItem('ongoingSurgery');
+          return;
         }
-        window.dispatchEvent(new Event('surgeryStatusChanged'));
+      } else {
+        const result = await Swal.fire({
+          title: 'Begin Surgery?',
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonColor: '#D97706',
+          cancelButtonColor: '#6B7280',
+          confirmButtonText: 'Yes'
+        });
+        if (!result.isConfirmed) return;
       }
+      
+      const endpoint = `/api/admin/surgeries/${activeSurgery.id}/${action}`;
+      const payload = action === 'end' ? { observationNotes: notes } : {};
+      const res = await axios.put(endpoint, payload, getAuthHeader());
+      setActiveSurgery(res.data);
+      
+      if (isStart) {
+        localStorage.setItem('ongoingSurgery', JSON.stringify({
+          patientId: id,
+          surgeryId: activeSurgery.id,
+          startTime: new Date().getTime(),
+          path: `/doctor/patients/${id}`
+        }));
+      } else {
+        localStorage.removeItem('ongoingSurgery');
+      }
+      window.dispatchEvent(new Event('surgeryStatusChanged'));
     } catch (err) {
       console.error(`Failed to ${action} surgery`, err);
       Swal.fire('Error', `Failed to ${action} surgery. Please try again.`, 'error');
@@ -355,7 +375,14 @@ export default function Consultation() {
       }
 
       // Update appointment status
-      if (finalAppointmentId) {
+      if (isOpd && finalAppointmentId) {
+        try {
+          await updateOpdAppointmentStatus(finalAppointmentId, 'Completed');
+        } catch(e) {
+          console.error('Failed to update OPD status to Completed:', e);
+          throw e; // Throw so the outer catch can catch it and show error Swal
+        }
+      } else if (finalAppointmentId) {
         await updateDoctorAppointment(finalAppointmentId, { status: 'Completed' });
       }
 
@@ -380,7 +407,7 @@ export default function Consultation() {
         showConfirmButton: false,
       });
 
-      navigate('/doctor/patients');
+      navigate(fromPath);
     } catch (err) {
       console.error('Error ending session:', err);
       Swal.fire('Error', 'Failed to end session. Please try again.', 'error');

@@ -404,6 +404,7 @@ public class PatientTimelineService {
                     }
                 }
                 endDto.setTotalDuration(durationStr);
+                endDto.setObservationNotes(sg.getObservationNotes());
                 timeline.add(endDto);
             }
         }
