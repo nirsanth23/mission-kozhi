@@ -52,35 +52,40 @@ export default function AppointmentScheduling() {
 
   // Handle pre-filled patient from navigation state
   useEffect(() => {
-    if (state.prefillId && state.prefillName) {
-      const prefPatient = {
-        patientId: state.prefillId,
-        name: state.prefillName,
+    const targetId = state.prefillId || state.autoPatientId || state.patientId || state.patient?.patientId || state.patient?.id || state.selectedPatient?.patientId || state.selectedPatient?.id;
+    const targetName = state.prefillName || state.autoPatientName || state.patientName || state.patient?.name || state.selectedPatient?.name;
+
+    if (targetId || targetName) {
+      const prefPatient = state.patient || state.selectedPatient || {
+        patientId: targetId || "",
+        name: targetName || "",
       };
       
       const fetchPrefillPatient = async () => {
         try {
-          const res = await fetch(`/api/patients/${state.prefillId}`, {
-            headers: getAuthHeaders()
-          });
-          if (res.ok) {
-            const fullPatient = await res.json();
-            setSelectedPatient(fullPatient);
-            setPatientSearch(fullPatient.name);
-          } else {
-            setSelectedPatient(prefPatient);
-            setPatientSearch(prefPatient.name);
+          if (targetId) {
+            const res = await fetch(`/api/patients/${targetId}`, {
+              headers: getAuthHeaders()
+            });
+            if (res.ok) {
+              const fullPatient = await res.json();
+              setSelectedPatient(fullPatient);
+              setPatientSearch(fullPatient.name || targetName || "");
+              return;
+            }
           }
+          setSelectedPatient(prefPatient);
+          setPatientSearch(targetName || targetId || "");
         } catch (err) {
           console.error("Error fetching prefill patient", err);
           setSelectedPatient(prefPatient);
-          setPatientSearch(prefPatient.name);
+          setPatientSearch(targetName || targetId || "");
         }
       };
       
       fetchPrefillPatient();
     }
-  }, [state.prefillId, state.prefillName]);
+  }, [state.prefillId, state.prefillName, state.autoPatientId, state.patientId, state.selectedPatient, state.patient]);
 
   // Data Fetching
   useEffect(() => {
