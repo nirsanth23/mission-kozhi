@@ -204,6 +204,10 @@ export const getTodaysRemainingAppointments = (appointments, referenceDate = new
   return getAppointmentsForDate(appointments, referenceDate).filter((appointment) => !isCompletedOrCancelled(appointment));
 };
 
+export const updateOpdAppointmentStatus = async (id, status) => {
+  return await mutateDoctorApi('PATCH', `/api/receptionist/opd-appointments/${id}/status`, { status });
+};
+
 export const getDoctorAppointments = async (doctorCode) => {
   const path = doctorCode ? `${APPOINTMENTS_PATH}?doctorCode=${encodeURIComponent(doctorCode)}` : APPOINTMENTS_PATH;
   const response = await requestDoctorApi(path);

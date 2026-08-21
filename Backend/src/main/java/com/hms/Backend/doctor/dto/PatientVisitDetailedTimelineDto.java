@@ -44,6 +44,7 @@ public class PatientVisitDetailedTimelineDto implements Comparable<PatientVisitD
     private LocalTime surgeryActualStartTime;
     private LocalTime surgeryActualEndTime;
     private String totalDuration;
+    private String observationNotes;
 
     // Dressing details (when eventType = "dressing request")
     private String dressingType;

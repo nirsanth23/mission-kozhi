@@ -43,6 +43,7 @@ const PatientDetails = () => {
   const [loading, setLoading] = useState(true);
   const [visits, setVisits] = useState([]);
   const [latestObservation, setLatestObservation] = useState(null);
+  const [nurseVitals, setNurseVitals] = useState(null);
   const [doctorNameByCode, setDoctorNameByCode] = useState({});
   const [rosterPatients, setRosterPatients] = useState([]);
   const [ongoingConsultation, setOngoingConsultation] = useState(null);
@@ -276,21 +277,40 @@ const PatientDetails = () => {
     if (!activeSurgery) return;
     try {
       const isStart = action === 'start';
-      const confirmText = 'Yes';
-      const actionText = isStart ? 'Begin Surgery?' : 'Complete Surgery?';
-      
-      const result = await Swal.fire({
-        title: actionText,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonColor: isStart ? '#D97706' : '#DC2626',
-        cancelButtonColor: '#6B7280',
-        confirmButtonText: confirmText
-      });
-
-      if (result.isConfirmed) {
+      let notes = '';
+      if (action === 'end') {
+        const result = await Swal.fire({
+          title: 'Complete Surgery?',
+          message: '<p style="margin-bottom: 12px; font-size: 14px;">Please enter your observations and notes for this surgery.</p>',
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonColor: '#DC2626',
+          cancelButtonColor: '#6B7280',
+          confirmButtonText: 'Confirm & End',
+          width: '600px',
+          showInputTextarea: true,
+          textareaPlaceholder: 'Enter observations and notes here...'
+        });
+        
+        if (result.isConfirmed) {
+          notes = result.value;
+        } else {
+          return;
+        }
+      } else {
+        const result = await Swal.fire({
+          title: 'Begin Surgery?',
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonColor: '#D97706',
+          cancelButtonColor: '#6B7280',
+          confirmButtonText: 'Yes'
+        });
+        if (!result.isConfirmed) return;
+      }
         const endpoint = `/api/admin/surgeries/${activeSurgery.id}/${action}`;
-        const res = await axios.put(endpoint, {}, getAuthHeader());
+        const payload = action === 'end' ? { observationNotes: notes } : {};
+        const res = await axios.put(endpoint, payload, getAuthHeader());
         setActiveSurgery(res.data);
         
         if (isStart) {
@@ -311,11 +331,10 @@ const PatientDetails = () => {
           setVisits(timelineData);
         }
         window.dispatchEvent(new Event('surgeryStatusChanged'));
+      } catch (err) {
+        console.error(`Failed to ${action} surgery`, err);
+        Swal.fire('Error', `Failed to ${action} surgery. Please try again.`, 'error');
       }
-    } catch (err) {
-      console.error(`Failed to ${action} surgery`, err);
-      Swal.fire('Error', `Failed to ${action} surgery. Please try again.`, 'error');
-    }
   };
 
   useEffect(() => {
@@ -333,6 +352,23 @@ const PatientDetails = () => {
     };
 
     loadObservations();
+  }, [patient?.patientCode]);
+
+  useEffect(() => {
+    const loadNurseVitals = async () => {
+      try {
+        if (patient?.patientCode) {
+          const res = await axios.get(`/api/nurse/vitals/patient/${patient.patientCode}`, getAuthHeader());
+          if (res.data && res.data.length > 0) {
+            setNurseVitals(res.data[0]);
+          }
+        }
+      } catch (error) {
+        setNurseVitals(null);
+      }
+    };
+
+    loadNurseVitals();
   }, [patient?.patientCode]);
 
   useEffect(() => {
@@ -487,31 +523,45 @@ const PatientDetails = () => {
             </div>
 
             {/* Lower Vitals Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-gray-100 pt-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 border-t border-gray-100 pt-6">
               
-              {/* BP */}
-              <div className="bg-[#F8FAFC] rounded-2xl p-4 border border-gray-150 flex flex-col justify-between min-h-[92px]">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Blood Pressure</span>
-                  <p className="text-[20px] font-extrabold text-gray-900 mt-1 leading-none">
-                    {latestObservation?.bloodPressure || '148/92'} <span className="text-[11px] font-medium text-gray-400">mmHg</span>
-                  </p>
-                </div>
-                <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden mt-3">
-                  <div className="bg-red-400 h-full rounded-full" style={{ width: '74%' }}></div>
-                </div>
-              </div>
-
               {/* Heart Rate */}
               <div className="bg-[#F8FAFC] rounded-2xl p-4 border border-gray-150 flex flex-col justify-between min-h-[92px]">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Heart Rate</span>
-                  <p className="text-[20px] font-extrabold text-gray-900 mt-1 leading-none">
-                    {latestObservation?.heartRate || '84'} <span className="text-[11px] font-medium text-gray-400">BPM</span>
+                  <p className="text-[18px] font-extrabold text-gray-900 mt-1 leading-none">
+                    {nurseVitals?.heartRate || 'Not Recorded'} {nurseVitals?.heartRate && <span className="text-[10px] font-medium text-gray-400">BPM</span>}
                   </p>
                 </div>
-                <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden mt-3">
-                  <div className="bg-blue-400 h-full rounded-full" style={{ width: '56%' }}></div>
+              </div>
+
+              {/* Temperature */}
+              <div className="bg-[#F8FAFC] rounded-2xl p-4 border border-gray-150 flex flex-col justify-between min-h-[92px]">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Temperature</span>
+                  <p className="text-[18px] font-extrabold text-gray-900 mt-1 leading-none">
+                    {nurseVitals?.temperature || 'Not Recorded'} {nurseVitals?.temperature && <span className="text-[10px] font-medium text-gray-400">°C</span>}
+                  </p>
+                </div>
+              </div>
+
+              {/* BP */}
+              <div className="bg-[#F8FAFC] rounded-2xl p-4 border border-gray-150 flex flex-col justify-between min-h-[92px]">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Blood Pressure</span>
+                  <p className="text-[18px] font-extrabold text-gray-900 mt-1 leading-none">
+                    {nurseVitals?.bloodPressure || 'Not Recorded'} {nurseVitals?.bloodPressure && <span className="text-[10px] font-medium text-gray-400">mmHg</span>}
+                  </p>
+                </div>
+              </div>
+
+              {/* Glucose */}
+              <div className="bg-[#F8FAFC] rounded-2xl p-4 border border-gray-150 flex flex-col justify-between min-h-[92px]">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Glucose</span>
+                  <p className="text-[18px] font-extrabold text-gray-900 mt-1 leading-none">
+                    {nurseVitals?.glucose || 'Not Recorded'} {nurseVitals?.glucose && <span className="text-[10px] font-medium text-gray-400">mg/dL</span>}
+                  </p>
                 </div>
               </div>
 
@@ -519,12 +569,9 @@ const PatientDetails = () => {
               <div className="bg-[#F8FAFC] rounded-2xl p-4 border border-gray-150 flex flex-col justify-between min-h-[92px]">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">SPO2</span>
-                  <p className="text-[20px] font-extrabold text-gray-900 mt-1 leading-none">
-                    {latestObservation?.oxygenSaturation || '96'} <span className="text-[11px] font-medium text-gray-400">%</span>
+                  <p className="text-[18px] font-extrabold text-gray-900 mt-1 leading-none">
+                    {nurseVitals?.spo2 || 'Not Recorded'} {nurseVitals?.spo2 && <span className="text-[10px] font-medium text-gray-400">%</span>}
                   </p>
-                </div>
-                <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden mt-3">
-                  <div className="bg-green-400 h-full rounded-full" style={{ width: '96%' }}></div>
                 </div>
               </div>
 
