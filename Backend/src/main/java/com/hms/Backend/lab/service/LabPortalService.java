@@ -439,7 +439,7 @@ public class LabPortalService {
                 Path path = Paths.get(uploadDir).resolve("lab").resolve(fileName);
                 Files.createDirectories(path.getParent());
                 Files.copy(file.getInputStream(), path);
-                result.setFileUrl("lab/" + fileName);
+                result.setFileUrl(fileName);
             } catch (IOException e) {
                 throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store file", e);
             }
@@ -579,7 +579,7 @@ public class LabPortalService {
                 Path path = Paths.get(uploadDir).resolve("lab").resolve(fileName);
                 Files.createDirectories(path.getParent());
                 Files.copy(file.getInputStream(), path);
-                result.setFileUrl("lab/" + fileName);
+                result.setFileUrl(fileName);
             } catch (IOException e) {
                 log.warn("Failed to store draft file: {}", e.getMessage());
             }
@@ -893,14 +893,15 @@ public class LabPortalService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technician not found"));
 
         try {
-            String sigDir = "uploads/signatures";
+            String sigDir = uploadDir + "/signatures";
             Files.createDirectories(Paths.get(sigDir));
             String fileName = "sig_" + username + "_" + System.currentTimeMillis() +
                     getExtension(file.getOriginalFilename());
             Path filePath = Paths.get(sigDir).resolve(fileName);
             Files.copy(file.getInputStream(), filePath);
 
-            String relativePath = sigDir + "/" + fileName;
+            // Store only the relative portion used by the /reports/file/** endpoint
+            String relativePath = "signatures/" + fileName;
             labTech.setSignatureImage(relativePath);
             labTechnicianRepository.save(labTech);
 

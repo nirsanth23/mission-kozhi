@@ -216,13 +216,25 @@ public class LabPortalController {
             // Handle signatures path vs lab-reports path
             Path filePath;
             if (path.startsWith("signatures/")) {
+                // Try new absolute path first, then legacy relative "uploads/" path
                 filePath = Paths.get(baseUploadDir).resolve(path);
+                if (!java.nio.file.Files.exists(filePath)) {
+                    filePath = Paths.get("uploads").resolve(path);
+                }
             } else {
                 // Try lab-reports first (for generated PDFs)
                 filePath = Paths.get(baseUploadDir).resolve("lab-reports").resolve(path);
                 if (!java.nio.file.Files.exists(filePath)) {
-                    // Fallback to lab directory (for uploaded files)
+                    // Fallback to new lab directory
                     filePath = Paths.get(baseUploadDir).resolve("lab").resolve(path);
+                }
+                if (!java.nio.file.Files.exists(filePath)) {
+                    // Legacy fallback: old relative uploads/lab/ path
+                    filePath = Paths.get("uploads").resolve("lab").resolve(path);
+                }
+                if (!java.nio.file.Files.exists(filePath)) {
+                    // Legacy fallback: old relative uploads/lab-reports/ path
+                    filePath = Paths.get("uploads").resolve("lab-reports").resolve(path);
                 }
             }
             Resource resource = new UrlResource(filePath.toUri());
