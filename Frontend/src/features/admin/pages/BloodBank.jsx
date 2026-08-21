@@ -30,6 +30,7 @@ import {
 import customSwal from "../../../utils/customSwal.js";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { getAllBloodUnits, updateBloodUnit, deleteBloodUnit, getAllDonors, registerDonor, updateDonor, deleteDonor, getAllBloodRequests, updateBloodRequestStatus } from "../../../services/adminService";
+import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
 // ─── Static Data ─────────────────────────────────────────────────────────────
@@ -111,32 +112,56 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
   const [approveRequestTarget, setApproveRequestTarget] = useState(null);
   const [rejectRequestTarget, setRejectRequestTarget] = useState(null);
 
-  useEffect(() => {
-    const fetchRequests = async () => {
-      try {
-        setLoadingRequests(true);
-        const data = await getAllBloodRequests();
-        setBloodRequests(data);
-        if (fetchSamples) fetchSamples();
-      } catch (err) {
-        console.error("Failed to fetch blood requests:", err);
-      } finally {
-        setLoadingRequests(false);
-      }
-    };
-    fetchRequests();
-  }, []);
+  const fetchRequests = async (isSilent = false) => {
+    try {
+      if (!isSilent) setLoadingRequests(true);
+      const data = await getAllBloodRequests();
+      setBloodRequests(data);
+      if (fetchSamples) fetchSamples();
+    } catch (err) {
+      console.error("Failed to fetch blood requests:", err);
+    } finally {
+      if (!isSilent) setLoadingRequests(false);
+    }
+  };
+
+  const fetchDonors = async () => {
+    try {
+      const data = await getAllDonors();
+      setDonors(data || []);
+    } catch (err) {
+      console.error("Failed to load donors in DashboardTab:", err);
+    }
+  };
 
   useEffect(() => {
-    const fetchDonors = async () => {
-      try {
-        const data = await getAllDonors();
-        setDonors(data || []);
-      } catch (err) {
-        console.error("Failed to load donors in DashboardTab:", err);
+    fetchRequests(false);
+    fetchDonors();
+
+    const interval = setInterval(() => {
+      fetchRequests(true);
+      fetchDonors();
+    }, 4000);
+
+    const handleSync = () => {
+      fetchRequests(true);
+      fetchDonors();
+    };
+
+    window.addEventListener("focus", handleSync);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchRequests(true);
+        fetchDonors();
       }
     };
-    fetchDonors();
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleSync);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   const dashboardKpis = useMemo(() => {
@@ -304,9 +329,15 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
 
     try {
       await updateBloodRequestStatus(row.dbId, "Rejected", reason.trim());
+      if (row?.patient || row?.rawBloodGroup || row?.id || row?.dbId) {
+        markReadByKeyword(row.patient || row.rawBloodGroup || String(row.dbId));
+        markReadByKeyword("Blood Request");
+      }
       setBloodRequests((prev) =>
         prev.map((req) => (req.id === row.dbId ? { ...req, status: "Rejected" } : req))
       );
+      window.dispatchEvent(new Event("blood_requests_updated"));
+      window.dispatchEvent(new Event("admin_notifications_updated"));
       customSwal.success("Blood transfer request rejected successfully.");
       fetchRequests();
     } catch (err) {
@@ -342,6 +373,10 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
 
     try {
       await updateBloodRequestStatus(row.dbId, "Approved");
+      if (row?.patient || row?.rawBloodGroup || row?.id || row?.dbId) {
+        markReadByKeyword(row.patient || row.rawBloodGroup || String(row.dbId));
+        markReadByKeyword("Blood Request");
+      }
 
       // Deduct corresponding unit quantity across matching inventory samples
       let remainingToDeduct = reqQty;
@@ -372,6 +407,8 @@ function DashboardTab({ samples = [], loading, fetchSamples }) {
       setBloodRequests((prev) =>
         prev.map((req) => (req.id === row.dbId ? { ...req, status: "Approved" } : req))
       );
+      window.dispatchEvent(new Event("blood_requests_updated"));
+      window.dispatchEvent(new Event("admin_notifications_updated"));
       customSwal.success(`Blood unit transfer for ${row.patient} accepted.`);
       fetchRequests();
     } catch (err) {
@@ -1566,7 +1603,7 @@ function TransfusionHistoryTab() {
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   useEffect(() => {
     const fetchTransfusions = async () => {
@@ -1778,10 +1815,28 @@ function TransfusionHistoryTab() {
       {/* Pagination Bar */}
       {!loading && filtered.length > 0 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200/80 text-xs text-slate-500 font-semibold px-1">
-          <div>
-            Showing <span className="font-extrabold text-slate-800">{Math.min(filtered.length, (currentPage - 1) * itemsPerPage + 1)}</span> to{" "}
-            <span className="font-extrabold text-slate-800">{Math.min(filtered.length, currentPage * itemsPerPage)}</span> of{" "}
-            <span className="font-extrabold text-slate-800">{filtered.length}</span> patient records
+          <div className="flex items-center gap-3">
+            <div>
+              Showing <span className="font-extrabold text-slate-800">{Math.min(filtered.length, (currentPage - 1) * itemsPerPage + 1)}</span> to{" "}
+              <span className="font-extrabold text-slate-800">{Math.min(filtered.length, currentPage * itemsPerPage)}</span> of{" "}
+              <span className="font-extrabold text-slate-800">{filtered.length}</span> patient records
+            </div>
+            <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+              <span className="text-slate-400 font-semibold">Rows:</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="border border-slate-200 rounded-lg px-2 py-0.5 font-bold text-slate-700 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
           </div>
           <div className="flex items-center gap-1.5">
             <button
@@ -1828,19 +1883,42 @@ export default function BloodBank() {
   const [samples, setSamples] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchSamples = async () => {
+  const fetchSamples = async (isSilent = false) => {
     try {
+      if (!isSilent) setLoading(true);
       const data = await getAllBloodUnits();
       setSamples(data);
     } catch (err) {
       console.error("Failed to load blood samples:", err);
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchSamples();
+    fetchSamples(false);
+
+    const interval = setInterval(() => {
+      fetchSamples(true);
+    }, 4000);
+
+    const handleSync = () => {
+      fetchSamples(true);
+    };
+
+    window.addEventListener("focus", handleSync);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchSamples(true);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleSync);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [activeTab]);
 
   const renderTab = () => {
@@ -1855,7 +1933,7 @@ export default function BloodBank() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 p-6 font-sans">
       {/* Page Title */}
       <div className="flex items-center justify-between">
         <div>
@@ -1864,9 +1942,10 @@ export default function BloodBank() {
         </div>
         <button
           onClick={() => navigate("/admin/blood-bank/add")}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-lg text-[12px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#061E8A]/15 hover:scale-[1.02] active:scale-[0.98]"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
-          <Plus size={14} /> Add Blood Unit
+          <Plus size={14} />
+          <span>Add Blood Unit</span>
         </button>
       </div>
 

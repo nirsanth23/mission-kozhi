@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, RefreshCw, Settings as SettingsIcon } from 'lucide-react';
+import { User, Lock, Bell, Shield, Save, Camera, Eye, EyeOff, Monitor, Smartphone, History, CheckCircle2, AlertCircle, Loader2, Edit3, X, RefreshCw, Settings as SettingsIcon, FlaskConical, Clock, Truck } from 'lucide-react';
 import { getReceptionistProfile, updateReceptionistProfile, getAuthHeaders } from '../services/receptionistService';
 import { changePassword, logout, getSecurityPolicy, getMyTrustedDevices, revokeMyTrustedDevice } from '../../auth/services/authService';
 import { useNavigate } from 'react-router-dom';
@@ -35,8 +35,29 @@ const Settings = () => {
   });
 
   // Notification preferences state
-  const [notifAppt, setNotifAppt] = useState(true);
-  const [notifSound, setNotifSound] = useState(false);
+  const [notifLab, setNotifLab] = useState(() => {
+    return localStorage.getItem('recep_notif_lab') !== 'false';
+  });
+  const [notifSchedule, setNotifSchedule] = useState(() => {
+    return localStorage.getItem('recep_notif_schedule') !== 'false';
+  });
+  const [notifSound, setNotifSound] = useState(() => {
+    return localStorage.getItem('recep_notif_sound') === 'true';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('recep_notif_lab', String(notifLab));
+    window.dispatchEvent(new Event("receptionist_notifications_updated"));
+  }, [notifLab]);
+
+  useEffect(() => {
+    localStorage.setItem('recep_notif_schedule', String(notifSchedule));
+    window.dispatchEvent(new Event("receptionist_notifications_updated"));
+  }, [notifSchedule]);
+
+  useEffect(() => {
+    localStorage.setItem('recep_notif_sound', String(notifSound));
+  }, [notifSound]);
 
   // Security & Privacy settings state
   const [policyTimeout, setPolicyTimeout] = useState("30");
@@ -540,27 +561,40 @@ const Settings = () => {
                   </div>
 
                   <div className="grid gap-4 max-w-2xl">
+                    {/* 1. Doctor Lab Test Request Alerts */}
                     <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
                       <div className="flex gap-4 items-center">
-                        <Monitor className="text-[#061E8A]" size={22} />
+                        <FlaskConical className="text-[#061E8A]" size={22} />
                         <div>
-                          <p className="text-[14px] font-bold text-gray-800">New Appointment Alerts</p>
-                          <p className="text-[12px] text-gray-500">Get notified when a patient books a new appointment.</p>
+                          <p className="text-[14px] font-bold text-gray-800">Doctor Lab Test Request Alerts</p>
+                          <p className="text-[12px] text-gray-500">Get notified when a doctor requests lab tests for a patient.</p>
                         </div>
                       </div>
-                      <input type="checkbox" checked={notifAppt} onChange={() => setNotifAppt(!notifAppt)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                      <input 
+                        type="checkbox" 
+                        checked={notifLab} 
+                        onChange={() => setNotifLab(!notifLab)} 
+                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" 
+                      />
                     </div>
 
+                    {/* 2. Doctor Schedule & Slots Alerts */}
                     <div className="flex items-center justify-between p-5 bg-gray-50/50 border border-gray-100 rounded-2xl">
                       <div className="flex gap-4 items-center">
-                        <Bell className="text-[#061E8A]" size={22} />
+                        <Clock className="text-[#061E8A]" size={22} />
                         <div>
-                          <p className="text-[14px] font-bold text-gray-800">Alert Sounds</p>
-                          <p className="text-[12px] text-gray-500">Play a sound for incoming urgent notifications.</p>
+                          <p className="text-[14px] font-bold text-gray-800">Doctor Schedule & Slots Alerts</p>
+                          <p className="text-[12px] text-gray-500">Get notified when consultation doctor shift time ranges or slot counts are modified.</p>
                         </div>
                       </div>
-                      <input type="checkbox" checked={notifSound} onChange={() => setNotifSound(!notifSound)} className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" />
+                      <input 
+                        type="checkbox" 
+                        checked={notifSchedule} 
+                        onChange={() => setNotifSchedule(!notifSchedule)} 
+                        className="w-10 h-5 appearance-none bg-gray-300 rounded-full relative cursor-pointer checked:bg-[#061E8A] transition-all before:content-[''] before:absolute before:w-4 before:h-4 before:bg-white before:rounded-full before:top-0.5 before:left-0.5 before:transition-all checked:before:left-5" 
+                      />
                     </div>
+
                   </div>
                 </div>
               </div>

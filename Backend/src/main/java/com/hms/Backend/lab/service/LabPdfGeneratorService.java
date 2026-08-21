@@ -108,7 +108,9 @@ public class LabPdfGeneratorService {
         PdfWriter writer = new PdfWriter(outputPath);
         PdfDocument pdf = new PdfDocument(writer);
         Document document = new Document(pdf, PageSize.A4);
-        document.setMargins(36, 36, 36, 36);
+        // Use a large bottom margin (160pt) to ensure flowing content (images, tables)
+        // never overlaps the fixed-position dual-signature footer block at ~y=15–130.
+        document.setMargins(36, 36, 160, 36);
 
         // Premium header
         Table headerTable = new Table(UnitValue.createPercentArray(new float[]{70, 30})).useAllAvailableWidth();

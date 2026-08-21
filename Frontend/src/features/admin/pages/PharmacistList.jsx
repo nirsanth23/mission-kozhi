@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Search, Filter, Loader2, ChevronLeft, ChevronRight, ChevronDown, Plus } from "lucide-react";
 import { getAllPharmacists } from "../../../services/adminService";
 import { useNavigate, Link } from "react-router-dom";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const ITEMS_PER_PAGE = 7;
 
@@ -43,18 +44,24 @@ const PharmacistList = () => {
   const paginated = pharmacists.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
   return (
-    <div className="flex flex-col h-full -mt-2">
+    <div className="flex flex-col h-full p-6">
       {/* Page Header section */}
+      <Breadcrumbs
+        items={[
+          { label: "User & Role Management", to: "/admin/management/users" },
+          { label: "Pharmacists" }
+        ]}
+      />
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">List Pharmacists</h1>
+          <h1 className="text-2xl font-bold text-[#061E8A]">List Pharmacists</h1>
           <p className="text-sm text-gray-500 mt-1">Showing all registered pharmacists</p>
         </div>
         <button
           onClick={() => navigate("/admin/add-user?role=Pharmacist")}
-          className="flex items-center gap-2 bg-[#4FC3F7] hover:bg-sky-400 text-white px-4 py-2 rounded-md font-medium transition-colors"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
-          <Plus size={18} />
+          <Plus size={14} />
           <span>Add Pharmacist</span>
         </button>
       </div>

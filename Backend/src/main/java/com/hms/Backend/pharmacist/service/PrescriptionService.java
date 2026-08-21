@@ -94,6 +94,7 @@ public class PrescriptionService {
         dto.setStatus(p.getStatus());
         dto.setPriority(p.getPriority());
         dto.setNotes(p.getNotes());
+        dto.setPaymentMethod(p.getPaymentMethod());
         dto.setSentToPharmacyAt(p.getSentToPharmacyAt());
         dto.setUpdatedAt(p.getUpdatedAt());
 
@@ -231,6 +232,11 @@ public class PrescriptionService {
         prescription.setStatus(status);
         prescription.setUpdatedAt(LocalDateTime.now());
 
+        String paymentMethod = extractPaymentMethod(payload);
+        if (paymentMethod != null && !paymentMethod.isBlank()) {
+            prescription.setPaymentMethod(paymentMethod);
+        }
+
         BigDecimal billedAmount = extractBilledAmount(payload);
         if (billedAmount != null) {
             prescription.setBilledAmount(billedAmount);
@@ -361,6 +367,19 @@ public class PrescriptionService {
         } catch (NumberFormatException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid billedAmount value");
         }
+    }
+
+    private String extractPaymentMethod(JsonNode payload) {
+        if (payload == null) {
+            return null;
+        }
+        if (payload.hasNonNull("paymentMethod") && !payload.get("paymentMethod").asText("").isBlank()) {
+            return payload.get("paymentMethod").asText().trim();
+        }
+        if (payload.hasNonNull("paymentType") && !payload.get("paymentType").asText("").isBlank()) {
+            return payload.get("paymentType").asText().trim();
+        }
+        return null;
     }
 
     private double parseQuantity(String value) {

@@ -1,8 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send, Clock } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Plus, X, Pencil, Trash, Check, Send, Clock, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import customSwal from "../../../utils/customSwal.js";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
+import { Pagination } from "../../../utils/pagination.jsx";
+import { createReceptionistNotification } from "../../receiptionist/services/receptionistNotificationService.js";
+import { sendDoctorConsultationNotification, sendDoctorUnitNotification } from "../../../services/adminService.js";
 
 const API_HOST = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const DOCTOR_DUTY_FEE_API_BASE_URL = `${API_HOST}/api/admin/doctor-duty-fee`;
@@ -52,6 +56,7 @@ export default function DoctorDutyFee() {
   const [isConfigLoading, setIsConfigLoading] = useState(true);
   const [addSlotModal, setAddSlotModal] = useState(null);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [unsentConsultation, setUnsentConsultation] = useState({});
   const [newSlotFrom, setNewSlotFrom] = useState("");
   const [newSlotTo, setNewSlotTo] = useState("");
   const [newSlotMaxSlots, setNewSlotMaxSlots] = useState("");
@@ -68,12 +73,64 @@ export default function DoctorDutyFee() {
   const [unassignRoomTarget, setUnassignRoomTarget] = useState(null);
   const [deleteSlotTarget, setDeleteSlotTarget] = useState(null);
 
+  // Calculate the Start of the Current Week (Monday)
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => {
+    const today = new Date();
+    const day = today.getDay();
+    // Adjust to get the Monday of the current week
+    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(today);
+    monday.setDate(diff);
+    monday.setHours(0, 0, 0, 0);
+    return monday;
+  });
+
+  const getWeekRangeStr = (monday) => {
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    return `${monday.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    })} - ${sunday.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })}`;
+  };
+
+  const goToPreviousWeek = () => {
+    setCurrentWeekStart((prev) => {
+      const next = new Date(prev);
+      next.setDate(prev.getDate() - 7);
+      return next;
+    });
+  };
+
+  const goToNextWeek = () => {
+    setCurrentWeekStart((prev) => {
+      const next = new Date(prev);
+      next.setDate(prev.getDate() + 7);
+      return next;
+    });
+  };
+
+  const goToCurrentWeek = () => {
+    const today = new Date();
+    const day = today.getDay();
+    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(today);
+    monday.setDate(diff);
+    monday.setHours(0, 0, 0, 0);
+    setCurrentWeekStart(monday);
+  };
+
+  const getDateStringForDayIndex = useCallback((index) => {
+    const d = new Date(currentWeekStart);
+    d.setDate(d.getDate() + index);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, [currentWeekStart]);
+
   // View toggle: 'consultation' | 'ward' (persisted in localStorage across refreshes)
-  const [currentTime, setCurrentTime] = useState(new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
   const [activeView, setActiveView] = useState(() => {
     try {
       return localStorage.getItem("admin-doctordutyfee-activeview") || "consultation";
@@ -82,11 +139,23 @@ export default function DoctorDutyFee() {
     }
   });
 
+  const [currentTime, setCurrentTime] = useState(new Date());
+  const [wardSearchQuery, setWardSearchQuery] = useState("");
+
+  useEffect(() => {
+    setWardSearchQuery("");
+  }, [activeView, currentWeekStart]);
+
   useEffect(() => {
     try {
       localStorage.setItem("admin-doctordutyfee-activeview", activeView);
     } catch {}
   }, [activeView]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const [openCategoryDropdown, setOpenCategoryDropdown] = useState(false);
   const categoryDropdownRef = useRef(null);
@@ -133,6 +202,22 @@ export default function DoctorDutyFee() {
         }
       } catch (e) {}
 
+      // Fetch departments to check inactive departments
+      let inactiveDeptIds = new Set();
+      let inactiveDeptNames = new Set();
+      try {
+        const deptsRes = await fetch(`${API_HOST}/api/admin/departments`, { headers: getAuthHeader() });
+        if (deptsRes.ok) {
+          const allDepts = await deptsRes.json();
+          if (Array.isArray(allDepts)) {
+            inactiveDeptIds = new Set(allDepts.filter(d => d.status === "Inactive").map(d => d.id));
+            inactiveDeptNames = new Set(allDepts.filter(d => d.status === "Inactive").map(d => (d.name || "").toLowerCase()));
+          }
+        }
+      } catch (dErr) {
+        console.warn("Failed to fetch departments for inactive check", dErr);
+      }
+
       const roomList = [];
 
       // Fetch Consultation Rooms created as beds/rooms in Ward Management
@@ -149,9 +234,17 @@ export default function DoctorDutyFee() {
                   rNum = `Room ${rNum}`;
                 }
                 const match = existingRooms.find(r => r.roomNumber?.toLowerCase() === rNum.toLowerCase());
+                const isParentDeptInactive = (bed.departmentId && inactiveDeptIds.has(bed.departmentId)) ||
+                                             (bed.wardUnit && inactiveDeptNames.has(bed.wardUnit.toLowerCase())) ||
+                                             (match?.departmentId && inactiveDeptIds.has(match.departmentId));
+                const isDeactivated = isParentDeptInactive || match?.status === "Inactive" || bed.status === "Inactive";
+                const roomStatus = isDeactivated ? "Inactive" : (match?.status || bed.status || "Active");
+
                 roomList.push({
                   id: bed.id,
                   roomNumber: rNum,
+                  status: roomStatus,
+                  isDeactivated,
                   isWardRoom: true,
                   persistedInConsultationDb: !!match
                 });
@@ -164,7 +257,15 @@ export default function DoctorDutyFee() {
       // Add database-only consultation rooms
       existingRooms.forEach(room => {
         if (!roomList.some(r => r.roomNumber?.toLowerCase() === room.roomNumber?.toLowerCase())) {
-          roomList.push(room);
+          const isParentDeptInactive = room.departmentId && inactiveDeptIds.has(room.departmentId);
+          const isDeactivated = isParentDeptInactive || room.status === "Inactive";
+          const roomStatus = isDeactivated ? "Inactive" : (room.status || "Active");
+
+          roomList.push({
+            ...room,
+            status: roomStatus,
+            isDeactivated
+          });
         }
       });
 
@@ -241,63 +342,6 @@ export default function DoctorDutyFee() {
     setIsManageRoomsModalOpen(false);
     customSwal.success(roomNumber ? "Room assigned successfully" : "Room unassigned successfully");
   };
-
-  // Calculate the Start of the Current Week (Monday)
-  const [currentWeekStart, setCurrentWeekStart] = useState(() => {
-    const today = new Date();
-    const day = today.getDay();
-    // Adjust to get the Monday of the current week
-    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(today);
-    monday.setDate(diff);
-    monday.setHours(0, 0, 0, 0);
-    return monday;
-  });
-
-  const getWeekRangeStr = (monday) => {
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    return `${monday.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    })} - ${sunday.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    })}`;
-  };
-
-  const goToPreviousWeek = () => {
-    setCurrentWeekStart((prev) => {
-      const next = new Date(prev);
-      next.setDate(prev.getDate() - 7);
-      return next;
-    });
-  };
-
-  const goToNextWeek = () => {
-    setCurrentWeekStart((prev) => {
-      const next = new Date(prev);
-      next.setDate(prev.getDate() + 7);
-      return next;
-    });
-  };
-
-  const goToCurrentWeek = () => {
-    const today = new Date();
-    const day = today.getDay();
-    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(today);
-    monday.setDate(diff);
-    monday.setHours(0, 0, 0, 0);
-    setCurrentWeekStart(monday);
-  };
-
-  const getDateStringForDayIndex = useCallback((index) => {
-    const d = new Date(currentWeekStart);
-    d.setDate(d.getDate() + index);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }, [currentWeekStart]);
 
   useEffect(() => {
     if (!selectedDoctor.name || !selectedDoctor.specialization) return;
@@ -517,11 +561,30 @@ export default function DoctorDutyFee() {
     const fetchWardData = async () => {
       setIsWardsLoading(true);
       try {
+        // Fetch departments first to know which departments are Inactive
+        let inactiveDeptIds = new Set();
+        let inactiveDeptNames = new Set();
+        try {
+          const deptsRes = await fetch(`${API_HOST}/api/admin/departments`, { headers: getAuthHeader() });
+          if (deptsRes.ok) {
+            const allDepts = await deptsRes.json();
+            if (Array.isArray(allDepts)) {
+              inactiveDeptIds = new Set(allDepts.filter(d => d.status === "Inactive").map(d => d.id));
+              inactiveDeptNames = new Set(allDepts.filter(d => d.status === "Inactive").map(d => (d.name || "").toLowerCase()));
+            }
+          }
+        } catch (dErr) {
+          console.warn("Failed to fetch departments for inactive check", dErr);
+        }
+
         // Fetch wards from Ward Management API
         const wardsRes = await fetch(`${API_HOST}/api/admin/wards`, { headers: getAuthHeader() });
         if (active && wardsRes.ok) {
           const data = await wardsRes.json();
           const allWards = Array.isArray(data) ? data : [];
+          const inactiveWardIds = new Set(allWards.filter(w => w.status === "Inactive").map(w => w.id));
+          const inactiveWardNames = new Set(allWards.filter(w => w.status === "Inactive").map(w => (w.name || "").toLowerCase()));
+
           // Strictly filter ONLY wards created under "Inpatient Wards" in Ward Management
           const inpatientWards = allWards.filter(w => !w.clinicalAreaType || w.clinicalAreaType === "INPATIENT_WARD");
           setWards(inpatientWards);
@@ -532,11 +595,21 @@ export default function DoctorDutyFee() {
 
           // OPD Rooms from Wards table
           const opdFromWards = allWards.filter(w => w.clinicalAreaType === "OPD_ROOM" || w.clinicalAreaType === "OPD");
-          const opdList = opdFromWards.map(w => ({ id: w.id || `ward_${w.name}`, name: w.name }));
+          const opdList = opdFromWards.map(w => ({
+            id: w.id || `ward_${w.name}`,
+            name: w.name,
+            status: w.status,
+            isDeactivated: w.status === "Inactive"
+          }));
 
           // OT Rooms from Wards table
           const otFromWards = allWards.filter(w => w.clinicalAreaType === "OPERATION_THEATRE_ROOM" || w.clinicalAreaType === "OT_ROOM" || w.clinicalAreaType === "OT");
-          const otList = otFromWards.map(w => ({ id: w.id || `ward_${w.name}`, name: w.name }));
+          const otList = otFromWards.map(w => ({
+            id: w.id || `ward_${w.name}`,
+            name: w.name,
+            status: w.status,
+            isDeactivated: w.status === "Inactive"
+          }));
 
           // Service Rooms created as beds
           try {
@@ -547,13 +620,20 @@ export default function DoctorDutyFee() {
                 allBeds.forEach(bed => {
                   const cat = (bed.roomCategory || "").toUpperCase();
                   const roomName = `Room ${bed.bedNumber}`;
+                  const isParentDeptInactive = (bed.departmentId && inactiveDeptIds.has(bed.departmentId)) ||
+                                               (bed.wardUnit && inactiveDeptNames.has(bed.wardUnit.toLowerCase()));
+                  const isParentWardInactive = (bed.wardId && inactiveWardIds.has(bed.wardId)) ||
+                                               (bed.wardName && inactiveWardNames.has(bed.wardName.toLowerCase()));
+                  const isDeactivated = isParentDeptInactive || isParentWardInactive || bed.status === "Inactive";
+                  const roomStatus = isDeactivated ? "Inactive" : (bed.status || "Available");
+
                   if (cat === "OPD_ROOM" || cat === "OPD") {
                     if (!opdList.some(r => r.name === roomName)) {
-                      opdList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName });
+                      opdList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName, status: roomStatus, isDeactivated });
                     }
                   } else if (cat === "OPERATION_THEATRE_ROOM" || cat === "OT_ROOM" || cat === "OT") {
                     if (!otList.some(r => r.name === roomName)) {
-                      otList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName });
+                      otList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName, status: roomStatus, isDeactivated });
                     }
                   }
                 });
@@ -751,6 +831,7 @@ export default function DoctorDutyFee() {
     });
 
     setSchedule(nextSchedule);
+    setUnsentConsultation(prev => ({ ...prev, [selectedDoctor?.name]: true }));
 
     const normalizedFees = {
       consultation: normalizeCurrencyValue(
@@ -763,6 +844,21 @@ export default function DoctorDutyFee() {
 
     await upsertDoctorConfig(normalizedFees, nextSchedule);
     customSwal.success("Time slot removed successfully");
+
+    // Send notification to Receptionist
+    try {
+      const dayName = schedule[dayIndex]?.day || "Day";
+      const docName = selectedDoctor?.name || "Doctor";
+      createReceptionistNotification({
+        title: `Doctor Slot Removed: Dr. ${docName}`,
+        message: `Dr. ${docName} (${selectedDoctor?.specialization || "General"}) - ${dayName} consultation duty slot was removed.`,
+        type: "DOCTOR_SCHEDULE",
+        link: "/receptionist/doctor-schedule"
+      });
+      window.dispatchEvent(new Event("receptionist_notifications_updated"));
+    } catch (err) {
+      console.warn("Failed to notify receptionist on slot removal", err);
+    }
   };
 
   const isPastSlot = (dateInput, timeStr = null) => {
@@ -834,6 +930,7 @@ export default function DoctorDutyFee() {
 
     // Optimistic UI update: Change UI immediately before waiting for the server.
     setOverrides(prev => ({ ...prev, [key]: setOff }));
+    setUnsentConsultation(prev => ({ ...prev, [selectedDoctor?.name]: true }));
 
     try {
       const params = new URLSearchParams({
@@ -945,11 +1042,6 @@ export default function DoctorDutyFee() {
     if (!addSlotModal || !newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo)
       return;
 
-    if (newSlotFrom < "06:00" || newSlotTo > "22:00") {
-      customSwal.error("Time range must be between 06:00 AM (06:00) and 10:00 PM (22:00)");
-      return;
-    }
-
     const { dayIndex, slotIndex } = addSlotModal;
     const fromStr = formatTimeTo12Hour(newSlotFrom);
     const toStr = formatTimeTo12Hour(newSlotTo);
@@ -990,9 +1082,53 @@ export default function DoctorDutyFee() {
     });
 
     setSchedule(nextSchedule);
+    setUnsentConsultation(prev => ({ ...prev, [selectedDoctor?.name]: true }));
     try {
       await upsertDoctorConfig(savedFees, nextSchedule);
-    } catch (e) {}
+
+      // Send notification to Receptionist with detailed change tracking
+      const dayName = schedule[dayIndex]?.day || "Day";
+      const docName = selectedDoctor?.name || "Doctor";
+      const spec = selectedDoctor?.specialization || "General";
+      const oldSlot = slotIndex !== undefined ? currentDaySlots[slotIndex] : null;
+      const oldTimeStr = oldSlot ? `${oldSlot.from} - ${oldSlot.to}` : "";
+      const newTimeStr = `${fromStr} - ${toStr}`;
+      const oldSlotsNum = oldSlot ? Number(oldSlot.maxSlots || 10) : null;
+      const newSlotsNum = mSlots;
+
+      const isTimeChanged = oldSlot && (oldSlot.from !== fromStr || oldSlot.to !== toStr);
+      const isSlotsChanged = oldSlot && (oldSlotsNum !== newSlotsNum);
+
+      let notifTitle = "";
+      let notifMsg = "";
+
+      if (isTimeChanged && isSlotsChanged) {
+        notifTitle = `Doctor Schedule Time & Slots Updated: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} shift time changed from ${oldTimeStr} to ${newTimeStr}, and slots changed from ${oldSlotsNum} to ${newSlotsNum}.`;
+      } else if (isTimeChanged) {
+        notifTitle = `Doctor Schedule Time Updated: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} shift time changed from ${oldTimeStr} to ${newTimeStr} (${newSlotsNum} slots).`;
+      } else if (isSlotsChanged) {
+        notifTitle = `Doctor Schedule Slots Updated: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} shift slots changed from ${oldSlotsNum} to ${newSlotsNum} (${newTimeStr}).`;
+      } else if (!oldSlot) {
+        notifTitle = `Doctor Schedule Added: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} consultation duty slot added for ${newTimeStr} (${newSlotsNum} slots).`;
+      } else {
+        notifTitle = `Doctor Schedule Updated: Dr. ${docName}`;
+        notifMsg = `Dr. ${docName} (${spec}) - ${dayName} consultation duty slot set to ${newTimeStr} (${newSlotsNum} slots).`;
+      }
+
+      createReceptionistNotification({
+        title: notifTitle,
+        message: notifMsg,
+        type: "DOCTOR_SCHEDULE",
+        link: "/receptionist/doctor-schedule"
+      });
+      window.dispatchEvent(new Event("receptionist_notifications_updated"));
+    } catch (e) {
+      console.warn("Failed to notify receptionist on slot save", e);
+    }
 
     setAddSlotModal(null);
     setNewSlotFrom("");
@@ -1000,19 +1136,69 @@ export default function DoctorDutyFee() {
     setNewSlotMaxSlots("");
   };
 
+  const handleNotifyConsultation = async () => {
+    if (!selectedDoctor?.name) return;
+    try {
+      if (isEditMode) {
+        const normalizedFees = {
+          consultation: normalizeCurrencyValue(draftFees.consultation, savedFees.consultation),
+          followUp: normalizeCurrencyValue(draftFees.followUp, savedFees.followUp),
+          emergency: normalizeCurrencyValue(draftFees.emergency, savedFees.emergency),
+        };
+        await upsertDoctorConfig(normalizedFees, schedule);
+        setIsEditMode(false);
+      }
+      const weekStartStr = currentWeekStart ? currentWeekStart.toISOString().split("T")[0] : "";
+      
+      await sendDoctorConsultationNotification(
+        selectedDoctor.name,
+        selectedDoctor.specialization || "",
+        weekStartStr
+      );
+      customSwal.success("Notification Sent!", `Consultation duty notification sent to Dr. ${selectedDoctor.name}.`);
+      setUnsentConsultation(prev => ({ ...prev, [selectedDoctor.name]: false }));
+    } catch (err) {
+      console.error("Failed to notify consultation doctor:", err);
+      customSwal.error("Failed to send notification.");
+    }
+  };
+
   const activeDutyDays = Array.isArray(schedule) ? schedule.filter((day) => !day.offDuty && !day.isOff).length : 0;
   const offDutyDays = Array.isArray(schedule) ? schedule.filter((day) => day.offDuty || day.isOff).length : 0;
   const totalDutySlots = Array.isArray(schedule) ? schedule.reduce((count, day) => count + (Array.isArray(day.slots) ? day.slots.length : 0), 0) : 0;
 
   return (
-    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6">
+    <div className="w-full min-h-full font-sans p-6 space-y-6">
+      <style>{`
+        @keyframes sendFlightWobble {
+          0%, 100% {
+            transform: translate(0, 0) rotate(0deg) scale(1);
+          }
+          20% {
+            transform: translate(2px, -3px) rotate(14deg) scale(1.12);
+          }
+          40% {
+            transform: translate(-2px, -1px) rotate(-10deg) scale(1.06);
+          }
+          60% {
+            transform: translate(3px, -4px) rotate(12deg) scale(1.14);
+          }
+          80% {
+            transform: translate(-1px, -2px) rotate(-6deg) scale(1.08);
+          }
+        }
+        .animate-send-flight {
+          animation: sendFlightWobble 1.6s ease-in-out infinite;
+        }
+      `}</style>
       {/* Header */}
-      <div className="mb-6 px-6 pt-2">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-          <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#061E8A]">DOCTOR DUTY & FEE SETTINGS</span>
-        </div>
+      <div className="mb-6">
+        <Breadcrumbs
+          items={[
+            { label: "Duty Schedule" },
+            { label: "Doctor Duty & Fees" }
+          ]}
+        />
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
@@ -1041,7 +1227,7 @@ export default function DoctorDutyFee() {
       </div>
 
       {/* Navigation and Actions Row */}
-      <div className="px-6 mb-5">
+      <div className="mb-5">
         <div className="flex items-center justify-between">
           {/* Navigation Group (Left) */}
           {activeView !== "consultation" ? (
@@ -1074,6 +1260,30 @@ export default function DoctorDutyFee() {
               >
                 Today
               </button>
+
+              {/* Search Bar for Inpatient Wards */}
+              {activeView === "ward" && (
+                <div className="relative w-64">
+                  <input
+                    type="text"
+                    value={wardSearchQuery}
+                    onChange={(e) => setWardSearchQuery(e.target.value)}
+                    placeholder="Search ward..."
+                    className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#061E8A] focus:border-[#061E8A] text-slate-700 placeholder-slate-400 shadow-sm"
+                  />
+                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  {wardSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setWardSearchQuery("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                      title="Clear search"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <div />
@@ -1138,7 +1348,7 @@ export default function DoctorDutyFee() {
 
       {/* Doctor Selection */}
       {/* SECTION 1: DOCTOR SELECTION DROPDOWN */}
-      <div className="px-6 mb-4">
+      <div className="mb-4">
         <div className="w-full rounded-2xl bg-white px-6 py-5 shadow-sm border border-slate-200">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
@@ -1242,74 +1452,65 @@ export default function DoctorDutyFee() {
 
       {/* Main Content */}
       {/* MAIN CONTAINER FOR FEES AND SCHEDULE */}
-      <div className="grid grid-cols-[220px_1fr] gap-10 px-6 pb-6 items-start">
+      <div className="grid grid-cols-[220px_1fr] gap-10 pb-6 items-stretch">
         {/* SECTION 2: FEE CONFIGURATION (CONSULTATION, FOLLOW-UP, EMERGENCY) */}
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
-          <h3 className="text-[16px] font-bold text-[#2a2a2a] mb-4">
-            Fee Configuration
-          </h3>
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 flex flex-col justify-between h-full">
+          <div>
+            <h3 className="text-[16px] font-bold text-[#2a2a2a] mb-4">
+              Fee Configuration
+            </h3>
 
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Consultation
-            </label>
-            <input
-              type="text"
-              value={draftFees.consultation}
-              onChange={(e) =>
-                handleFeeInputChange("consultation", e.target.value)
-              }
-              onBlur={() => handleFeeInputBlur("consultation")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
+            <div className="mb-4">
+              <label className="block mb-2 text-sm text-[#242424] font-medium">
+                Consultation
+              </label>
+              <input
+                type="text"
+                value={draftFees.consultation}
+                onChange={(e) =>
+                  handleFeeInputChange("consultation", e.target.value)
+                }
+                onBlur={() => handleFeeInputBlur("consultation")}
+                className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
+              />
+            </div>
+
+            <div className="mb-4">
+              <label className="block mb-2 text-sm text-[#242424] font-medium">
+                Follow-up
+              </label>
+              <input
+                type="text"
+                value={draftFees.followUp}
+                onChange={(e) => handleFeeInputChange("followUp", e.target.value)}
+                onBlur={() => handleFeeInputBlur("followUp")}
+                className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
+              />
+            </div>
+
+            <p className="mt-4 text-[11px] leading-[1.5] text-[#5f6368]">
+              Price include local taxes. Changes will apply immediately to new
+              bookings
+            </p>
           </div>
 
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Follow-up
-            </label>
-            <input
-              type="text"
-              value={draftFees.followUp}
-              onChange={(e) => handleFeeInputChange("followUp", e.target.value)}
-              onBlur={() => handleFeeInputBlur("followUp")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
+          <div className="mt-auto pt-6">
+            <button
+              type="button"
+              onClick={handleSaveFees}
+              className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10"
+            >
+              Save Changes
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCancelFeeChanges}
+              className="w-full h-10 rounded-xl text-[15px] font-semibold border border-[#bdbdbd] bg-white text-[#1f1f1f] cursor-pointer"
+            >
+              Cancel
+            </button>
           </div>
-
-          <div className="mb-4">
-            <label className="block mb-2 text-sm text-[#242424] font-medium">
-              Emergency
-            </label>
-            <input
-              type="text"
-              value={draftFees.emergency}
-              onChange={(e) => handleFeeInputChange("emergency", e.target.value)}
-              onBlur={() => handleFeeInputBlur("emergency")}
-              className="w-full h-[38px] rounded-md border border-[#cfcfcf] bg-white px-3 text-[13px] text-[#444]"
-            />
-          </div>
-
-          <p className="mt-4 mb-4 text-[11px] leading-[1.4] text-[#5f6368]">
-            Price include local taxes. Changes will apply immediately to new
-            bookings
-          </p>
-
-          <button
-            type="button"
-            onClick={handleSaveFees}
-            className="w-full h-10 rounded-xl text-[15px] font-semibold text-white mb-3 cursor-pointer bg-[#061E8A] hover:bg-[#04155f] transition-all shadow-lg shadow-blue-900/10"
-          >
-            Save Changes
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCancelFeeChanges}
-            className="w-full h-10 rounded-xl text-[15px] font-semibold border border-[#bdbdbd] bg-white text-[#1f1f1f] cursor-pointer"
-          >
-            Cancel
-          </button>
         </div>
 
         {/* Manage Duty Schedule */}
@@ -1340,6 +1541,32 @@ export default function DoctorDutyFee() {
                   <ChevronRight size={16} className="stroke-[2px]" />
                 </button>
               </div>
+
+              {/* Send Notification Button on the left of Edit Icon */}
+              {(() => {
+                const isDocUnsent = Boolean(unsentConsultation[selectedDoctor?.name]);
+                return (
+                  <button
+                    type="button"
+                    onClick={handleNotifyConsultation}
+                    className={`relative p-2 rounded-xl transition-all cursor-pointer ${
+                      isDocUnsent
+                        ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 ring-2 ring-blue-400/50 hover:brightness-110"
+                        : "text-blue-500 hover:bg-blue-100/70"
+                    }`}
+                    aria-label={`Send Notifications for Dr. ${selectedDoctor?.name}`}
+                    title={isDocUnsent ? "Schedule changed! Click to send notification to doctor" : `Send weekly consultation duty notification to Dr. ${selectedDoctor?.name}`}
+                  >
+                    <Send size={18} className={isDocUnsent ? "animate-send-flight" : ""} />
+                    {isDocUnsent && (
+                      <span className="absolute -top-1 -right-1 flex h-3 w-3 pointer-events-none">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-white"></span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
 
               <button 
                 type="button" 
@@ -1502,8 +1729,6 @@ export default function DoctorDutyFee() {
               </label>
               <input
                 type="time"
-                min="06:00"
-                max="22:00"
                 value={newSlotFrom}
                 onChange={(e) => setNewSlotFrom(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1516,8 +1741,6 @@ export default function DoctorDutyFee() {
               </label>
               <input
                 type="time"
-                min="06:00"
-                max="22:00"
                 value={newSlotTo}
                 onChange={(e) => setNewSlotTo(e.target.value)}
                 className="w-[320px] max-w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1538,10 +1761,6 @@ export default function DoctorDutyFee() {
               />
             </div>
 
-            <div className="mb-5 px-3 py-2 bg-blue-50/60 border border-blue-100/80 rounded-lg text-[11px] text-slate-600 font-medium flex items-center gap-1.5">
-              <span className="font-bold text-[#061E8A]">Note:</span> Time range must be between 06:00 AM and 10:00 PM (06:00 - 22:00).
-            </div>
-
             <div className="flex gap-3 justify-end">
               <button
                 type="button"
@@ -1557,7 +1776,7 @@ export default function DoctorDutyFee() {
               <button
                 type="button"
                 onClick={handleSaveAddedSlot}
-                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo || newSlotFrom < "06:00" || newSlotTo > "22:00"}
+                disabled={!newSlotFrom || !newSlotTo || newSlotFrom >= newSlotTo}
                 className="px-4 py-2 text-white rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-[#061E8A] hover:bg-[#04155f] transition-all"
               >
                 {addSlotModal.slotIndex !== undefined ? "Save Slot" : "Add Slot"}
@@ -1595,7 +1814,11 @@ export default function DoctorDutyFee() {
                       <div className="flex justify-between items-start mb-3">
                         <div>
                           <h4 className="text-[14px] font-bold text-[#0F172A] truncate" title={room.roomNumber}>{room.roomNumber}</h4>
-                          {room.status === 'Occupied' ? (
+                          {room.status === 'Inactive' ? (
+                            <p className="text-[11px] font-semibold mt-1 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded inline-block text-rose-700">
+                              Deactivated
+                            </p>
+                          ) : room.status === 'Occupied' ? (
                             <p className="text-[11px] text-[#BA1A1A] font-medium mt-1 bg-[#FFDAD6] px-1.5 py-0.5 rounded inline-block whitespace-normal break-words" title={`Occupied by ${room.assignedDoctor}`}>
                               Occupied by {room.assignedDoctor}
                             </p>
@@ -1650,6 +1873,8 @@ export default function DoctorDutyFee() {
           setWardAddModal={setWardAddModal}
           wardDoctorSearch={wardDoctorSearch}
           setWardDoctorSearch={setWardDoctorSearch}
+          wardSearchQuery={wardSearchQuery}
+          setWardSearchQuery={setWardSearchQuery}
           getAuthHeader={getAuthHeader}
           API_HOST={API_HOST}
           currentWeekStart={currentWeekStart}
@@ -1771,6 +1996,7 @@ function WardDutyView({
   wardAssignments, setWardAssignments,
   wardAddModal, setWardAddModal,
   wardDoctorSearch, setWardDoctorSearch,
+  wardSearchQuery = "", setWardSearchQuery,
   unitType = "Ward",
   currentWeekStart, getWeekRangeStr,
   goToPreviousWeek, goToNextWeek,
@@ -1790,6 +2016,29 @@ function WardDutyView({
 
   const [removeDoctorTarget, setRemoveDoctorTarget] = useState(null);
   const [conflictDoctorTarget, setConflictDoctorTarget] = useState(null);
+  const [unsentWards, setUnsentWards] = useState({});
+
+  const handleNotifyWard = async (wardKey, wardName) => {
+    try {
+      const isEditing = wardEditingIndex === wards.findIndex(w => (w.name || w.id) === (wardName || wardKey));
+      await handleSaveWard(wardKey, wardName);
+      if (isEditing) {
+        setWardEditingIndex(null);
+      }
+      const weekStartStr = currentWeekStart ? currentWeekStart.toISOString().split("T")[0] : "";
+      
+      await sendDoctorUnitNotification(
+        unitType || "ward",
+        wardName || wardKey,
+        weekStartStr
+      );
+      customSwal.success("Notification Sent!", `Duty schedule notification sent to doctors assigned to ${wardName || wardKey}.`);
+      setUnsentWards(prev => ({ ...prev, [wardKey]: false, [wardName]: false }));
+    } catch (err) {
+      console.error("Failed to notify ward doctors:", err);
+      customSwal.error("Failed to send notification.");
+    }
+  };
 
   const checkPastSlot = (dateStr) => {
     if (typeof isPastSlot === "function") {
@@ -1899,6 +2148,7 @@ function WardDutyView({
           [shift]: { ...shiftData, [dateStr]: [...existing, doctorName] },
         },
       };
+      setUnsentWards(u => ({ ...u, [wardId]: true }));
       try {
         localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
       } catch (e) {}
@@ -1937,6 +2187,7 @@ function WardDutyView({
         ...prev,
         [wardId]: { ...ward, [shift]: updatedShift },
       };
+      setUnsentWards(u => ({ ...u, [wardId]: true }));
       try {
         localStorage.setItem(WARD_DOCTOR_ASSIGNMENTS_KEY, JSON.stringify(updatedWard));
       } catch (e) {}
@@ -2001,13 +2252,27 @@ function WardDutyView({
     customSwal.success(`${unitType} doctor assignments updated successfully.`);
   };
 
-  const handleNotifyWard = (wardName) => {
-    customSwal.success(`Weekly schedule notification sent for ${wardName}.`);
-  };
-
   const filteredDoctors = generalDoctors.filter(d =>
     (d.name || "").toLowerCase().includes((wardDoctorSearch || "").toLowerCase())
   );
+
+  const filteredWards = useMemo(() => {
+    if (unitType === "Ward" && wardSearchQuery?.trim()) {
+      const q = wardSearchQuery.trim().toLowerCase();
+      return wards.filter(w => (w.name || w.roomNumber || String(w.id || "")).toLowerCase().includes(q));
+    }
+    return wards;
+  }, [wards, unitType, wardSearchQuery]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
+
+  const totalItems = filteredWards.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [unitType, currentWeekStart, wardSearchQuery]);
 
   if (isWardsLoading) {
     return (
@@ -2033,48 +2298,99 @@ function WardDutyView({
     );
   }
 
+  if (filteredWards.length === 0 && wardSearchQuery?.trim()) {
+    return (
+      <div className="mx-6 h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm gap-2">
+        <p className="text-slate-500 font-medium">No wards found matching "{wardSearchQuery}"</p>
+        <button
+          type="button"
+          onClick={() => setWardSearchQuery && setWardSearchQuery("")}
+          className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer"
+        >
+          Clear Search
+        </button>
+      </div>
+    );
+  }
+
+  const paginatedWards = itemsPerPage === -1 || itemsPerPage >= totalItems
+    ? filteredWards
+    : filteredWards.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
   return (
-    <div className="px-6 flex flex-col gap-6">
-      {wards.map((ward, wi) => {
+    <div className="flex flex-col gap-6">
+      {paginatedWards.map((ward, pageIdx) => {
+        const wi = (currentPage - 1) * itemsPerPage + pageIdx;
         const wardKey = String(ward.name || ward.roomNumber || ward.id);
         const wardName = String(ward.name || ward.roomNumber || wardKey);
+        const isDeactivated = ward.status === "Inactive" || ward.isDeactivated;
         const isEditing = wardEditingIndex === wi;
         const wardData = wardAssignments[wardKey] || wardAssignments[ward.id] || {};
         const deptCode = ward.departmentCode || ward.wardCode || `DEP-${String(ward.id || (wi + 1)).padStart(3, '0')}`;
 
         return (
-          <article key={wardKey} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0">
+          <article key={wardKey} className={`rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden mx-0 ${isDeactivated ? 'bg-slate-50/50' : ''}`}>
             {/* Ward Header Bar */}
             <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/40">
               <div className="flex items-center gap-3">
-                <h3 className="text-[17px] font-semibold text-slate-800">
+                <h3 className={`text-[17px] font-semibold ${isDeactivated ? 'text-slate-500' : 'text-slate-800'}`}>
                   {wardName}
                 </h3>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
-                  {getAssignedCount(wardKey)} Staff Assigned
-                </span>
+                {isDeactivated && (
+                  <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                    Deactivated
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => isEditing ? handleSaveWard(wardKey, wardName) : setWardEditingIndex(wi)}
-                  className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
-                  style={{ color: isEditing ? '#22c55e' : '#E4A812' }}
-                  aria-label={isEditing ? "Save Schedule" : `Edit ${wardName}`}
-                  title={isEditing ? "Save Schedule" : "Edit Schedule"}
-                >
-                  {isEditing ? (
-                    <Check size={20} strokeWidth={2.5} />
-                  ) : (
-                    <Pencil size={18} />
-                  )}
-                </button>
+                {!isDeactivated && (
+                  <>
+                    {(() => {
+                      const isUnitUnsent = Boolean(unsentWards[wardKey] || unsentWards[wardName]);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleNotifyWard(wardKey, wardName)}
+                          className={`relative p-2 rounded-xl transition-all cursor-pointer ${
+                            isUnitUnsent
+                              ? "bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 ring-2 ring-blue-400/50 hover:brightness-110"
+                              : "text-blue-500 hover:bg-blue-100/70"
+                          }`}
+                          aria-label={`Send Notifications for ${wardName}`}
+                          title={isUnitUnsent ? "Schedule changed! Click to send notification to assigned doctors" : `Send weekly duty notification for ${wardName}`}
+                        >
+                          <Send size={18} className={isUnitUnsent ? "animate-send-flight" : ""} />
+                          {isUnitUnsent && (
+                            <span className="absolute -top-1 -right-1 flex h-3 w-3 pointer-events-none">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-white"></span>
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() => isEditing ? handleSaveWard(wardKey, wardName) : setWardEditingIndex(wi)}
+                      className="p-1.5 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+                      style={{ color: isEditing ? '#22c55e' : '#E4A812' }}
+                      aria-label={isEditing ? "Save Schedule" : `Edit ${wardName}`}
+                      title={isEditing ? "Save Schedule" : "Edit Schedule"}
+                    >
+                      {isEditing ? (
+                        <Check size={20} strokeWidth={2.5} />
+                      ) : (
+                        <Pencil size={18} />
+                      )}
+                    </button>
+                  </>
+                )}
               </div>
             </header>
 
             {/* Grid Table */}
             <div className="overflow-x-auto">
-              <div className="min-w-[920px]">
+              <div className={`min-w-[920px] ${isDeactivated ? 'opacity-60 pointer-events-none select-none filter blur-[0.3px]' : ''}`}>
                 {/* Table Header: TIME SLOT | MON 10 + | TUE 11 + ... */}
                 <div className="grid grid-cols-[240px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/50">
                   <div className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center">
@@ -2195,6 +2511,25 @@ function WardDutyView({
         );
       })}
 
+      {/* Pagination Controls */}
+      {totalItems > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          onItemsPerPageChange={(newSize) => {
+            const size = newSize === "All" || Number(newSize) === -1 ? totalItems : Number(newSize);
+            setItemsPerPage(size);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[5, 10, 20, 50]}
+          itemName={unitType === "ICU" ? "Units" : unitType === "OPD" || unitType === "OT" ? "Rooms" : "Wards"}
+          className="bg-white rounded-2xl border border-slate-200 shadow-sm"
+        />
+      )}
+
       {/* Assign Doctor Modal (Choose Doctor & Time Slot) */}
       {wardAddModal && (
         <WardAssignDoctorModal
@@ -2203,6 +2538,7 @@ function WardDutyView({
           generalDoctors={generalDoctors}
           wardAssignments={wardAssignments}
           setWardAssignments={setWardAssignments}
+          setUnsentWards={setUnsentWards}
           WARD_DOCTOR_ASSIGNMENTS_KEY={WARD_DOCTOR_ASSIGNMENTS_KEY}
           unitType={unitType}
           wards={wards}
@@ -2230,7 +2566,7 @@ function WardDutyView({
 
 function WardAssignDoctorModal({
   wardAddModal, setWardAddModal, generalDoctors,
-  wardAssignments, setWardAssignments, WARD_DOCTOR_ASSIGNMENTS_KEY, unitType, wards,
+  wardAssignments, setWardAssignments, setUnsentWards, WARD_DOCTOR_ASSIGNMENTS_KEY, unitType, wards,
   currentWeekStart, getDateStringForDayIndex, checkPastSlot, showPastWarning,
 }) {
   const getDocId = (doc) => {
@@ -2304,11 +2640,15 @@ function WardAssignDoctorModal({
     };
 
     Object.entries(wardAssignments || {}).forEach(([targetWardId, wardObj]) => {
+      const matchingRoom = (wards || []).find(w => String(w.id || w.name || w.roomNumber) === String(targetWardId));
+      // Skip deactivated rooms from triggering conflict warnings
+      if (matchingRoom && (matchingRoom.status === "Inactive" || matchingRoom.isDeactivated)) {
+        return;
+      }
       ALL_SHIFTS.forEach(sName => {
         const docList = (wardObj[sName] || {})[dateStr] || (wardObj[sName] || {})[dayIndex] || [];
         if (docList.some(d => isSameDoc(d, doctorRecord))) {
           conflictFound = true;
-          const matchingRoom = (wards || []).find(w => String(w.id || w.name || w.roomNumber) === String(targetWardId));
           conflictingRoomName = matchingRoom ? (matchingRoom.name || matchingRoom.roomNumber || matchingRoom.id) : targetWardId;
           conflictingShift = sName;
         }
@@ -2337,6 +2677,10 @@ function WardAssignDoctorModal({
         } catch (e) {}
         return nextData;
       });
+
+      if (typeof setUnsentWards === "function") {
+        setUnsentWards(u => ({ ...u, [wardId]: true }));
+      }
 
       setWardAddModal(null);
     };

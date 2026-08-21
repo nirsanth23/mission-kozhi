@@ -418,14 +418,14 @@ export default function AdminDashboard() {
 
     const formatRevenue = (val) => {
         return typeof val === 'number'
-            ? val.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-            : "$0";
+            ? `Rs ${val.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+            : "Rs 0";
     };
 
     const formatTarget = (val) => {
         return typeof val === 'number'
-            ? val.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-            : "$40,000";
+            ? `Rs ${val.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+            : "Rs 40,000";
     };
 
     const formatRelativeTime = (dateStr) => {
@@ -439,7 +439,7 @@ export default function AdminDashboard() {
     };
 
     return (
-        <div style={{ fontFamily: "'Poppins', sans-serif" }} className="space-y-6">
+        <div style={{ fontFamily: "'Poppins', sans-serif" }} className="space-y-6 p-6">
             {hasFetchError && (
                 <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -518,7 +518,7 @@ export default function AdminDashboard() {
                 <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-6 flex flex-col justify-between relative overflow-hidden group hover:border-emerald-200 transition-all">
                     <div>
                         <div className="flex justify-between items-start mb-3">
-                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">BED OCCUPANCY</span>
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">ROOM OCCUPANCY</span>
                             <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><BedDouble size={18} /></div>
                         </div>
                         <p className="text-3xl font-black text-slate-800 tracking-tight">{bedStats.pct}%</p>

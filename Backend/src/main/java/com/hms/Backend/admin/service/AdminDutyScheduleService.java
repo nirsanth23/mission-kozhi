@@ -13,10 +13,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Collections;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.stream.Collectors;
 
 import com.hms.Backend.admin.repository.WardRepository;
 import com.hms.Backend.admin.model.Ward;
+import com.hms.Backend.admin.model.Bed;
+import com.hms.Backend.admin.model.Department;
+import com.hms.Backend.admin.model.ConsultationRoom;
+import com.hms.Backend.admin.repository.DepartmentRepository;
+import com.hms.Backend.admin.repository.ConsultationRoomRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +54,8 @@ public class AdminDutyScheduleService {
     private final com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository;
     private final WardRepository wardRepository;
     private final com.hms.Backend.admin.repository.BedRepository bedRepository;
+    private final DepartmentRepository departmentRepository;
+    private final ConsultationRoomRepository consultationRoomRepository;
 
     public AdminDutyScheduleService(
             AdminDutyScheduleWeekRepository weekRepository,
@@ -55,7 +65,9 @@ public class AdminDutyScheduleService {
             LabTechnicianNotificationRepository labTechnicianNotificationRepository,
             com.hms.Backend.nurse.repository.NurseNotificationRepository nurseNotificationRepository,
             WardRepository wardRepository,
-            com.hms.Backend.admin.repository.BedRepository bedRepository) {
+            com.hms.Backend.admin.repository.BedRepository bedRepository,
+            DepartmentRepository departmentRepository,
+            ConsultationRoomRepository consultationRoomRepository) {
         this.weekRepository = weekRepository;
         this.doctorFeeRepository = doctorFeeRepository;
         this.doctorDutyRepository = doctorDutyRepository;
@@ -64,6 +76,8 @@ public class AdminDutyScheduleService {
         this.nurseNotificationRepository = nurseNotificationRepository;
         this.wardRepository = wardRepository;
         this.bedRepository = bedRepository;
+        this.departmentRepository = departmentRepository;
+        this.consultationRoomRepository = consultationRoomRepository;
     }
 
     /**
@@ -290,6 +304,54 @@ public class AdminDutyScheduleService {
         }
     }
 
+    private boolean isNurseCategoryMatch(String wMainCat, String wOpdType, String safeMainCat, String safeOpdType) {
+        if (wMainCat == null) wMainCat = "";
+        if (wOpdType == null) wOpdType = "";
+        if (safeMainCat == null) safeMainCat = "";
+        if (safeOpdType == null) safeOpdType = "";
+
+        if (wMainCat.equalsIgnoreCase(safeMainCat) && wOpdType.equalsIgnoreCase(safeOpdType)) {
+            return true;
+        }
+
+        // Inpatient Wards
+        boolean isWInpatient = wMainCat.equalsIgnoreCase("Inpatient (IPD)") || wMainCat.equalsIgnoreCase("STAFF_NURSE") || wMainCat.equalsIgnoreCase("INPATIENT_NURSE");
+        boolean isTargetInpatient = safeMainCat.equalsIgnoreCase("Inpatient (IPD)") || safeMainCat.equalsIgnoreCase("STAFF_NURSE") || safeMainCat.equalsIgnoreCase("INPATIENT_NURSE");
+        if (isWInpatient && isTargetInpatient) return true;
+
+        // Head Nurse
+        boolean isWHead = wMainCat.equalsIgnoreCase("Head Nurse") || wMainCat.equalsIgnoreCase("HEAD_NURSE");
+        boolean isTargetHead = safeMainCat.equalsIgnoreCase("Head Nurse") || safeMainCat.equalsIgnoreCase("HEAD_NURSE");
+        if (isWHead && isTargetHead) return true;
+
+        // Doctor Consultation
+        boolean isWCons = wMainCat.equalsIgnoreCase("CONSULTATION_NURSE") || (wMainCat.equalsIgnoreCase("Outpatient (OPD)") && wOpdType.equalsIgnoreCase("Doctor Consultation"));
+        boolean isTargetCons = safeMainCat.equalsIgnoreCase("CONSULTATION_NURSE") || (safeMainCat.equalsIgnoreCase("Outpatient (OPD)") && safeOpdType.equalsIgnoreCase("Doctor Consultation"));
+        if (isWCons && isTargetCons) return true;
+
+        // Outpatient Room Nurse
+        boolean isWOpd = wMainCat.equalsIgnoreCase("OUTPATIENT_NURSE") || wMainCat.equalsIgnoreCase("Outpatient Nurse") || (wMainCat.equalsIgnoreCase("Outpatient (OPD)") && !wOpdType.equalsIgnoreCase("Doctor Consultation"));
+        boolean isTargetOpd = safeMainCat.equalsIgnoreCase("OUTPATIENT_NURSE") || safeMainCat.equalsIgnoreCase("Outpatient Nurse") || (safeMainCat.equalsIgnoreCase("Outpatient (OPD)") && !safeOpdType.equalsIgnoreCase("Doctor Consultation"));
+        if (isWOpd && isTargetOpd) return true;
+
+        // OT Nurse
+        boolean isWOt = wMainCat.equalsIgnoreCase("OT_NURSE") || wMainCat.equalsIgnoreCase("Operation Theater");
+        boolean isTargetOt = safeMainCat.equalsIgnoreCase("OT_NURSE") || safeMainCat.equalsIgnoreCase("Operation Theater");
+        if (isWOt && isTargetOt) return true;
+
+        // ICU Nurse
+        boolean isWIcu = wMainCat.equalsIgnoreCase("ICU_NURSE") || wMainCat.equalsIgnoreCase("Intensive Care Unit (ICU)") || wMainCat.equalsIgnoreCase("ICU Unit");
+        boolean isTargetIcu = safeMainCat.equalsIgnoreCase("ICU_NURSE") || safeMainCat.equalsIgnoreCase("Intensive Care Unit (ICU)") || safeMainCat.equalsIgnoreCase("ICU Unit");
+        if (isWIcu && isTargetIcu) return true;
+
+        // Dressing Nurse
+        boolean isWDress = wMainCat.equalsIgnoreCase("DRESSING_NURSE") || wMainCat.equalsIgnoreCase("Dressing Room");
+        boolean isTargetDress = safeMainCat.equalsIgnoreCase("DRESSING_NURSE") || safeMainCat.equalsIgnoreCase("Dressing Room");
+        if (isWDress && isTargetDress) return true;
+
+        return false;
+    }
+
     private void notifyNurseUnitWeek(String weekStart, String unitName, String mainCategory, String opdType) {
         LocalDate startDate = parseWeekStart(weekStart);
         LocalDate displayStart = startDate.plusDays(1);
@@ -306,7 +368,7 @@ public class AdminDutyScheduleService {
         for (AdminDutyScheduleWeek w : allWeeks) {
             String wMainCat = w.getMainCategory() != null ? w.getMainCategory() : "";
             String wOpdType = w.getOpdType() != null ? w.getOpdType() : "";
-            if (wMainCat.equalsIgnoreCase(safeMainCat) && wOpdType.equalsIgnoreCase(safeOpdType)) {
+            if (isNurseCategoryMatch(wMainCat, wOpdType, safeMainCat, safeOpdType)) {
                 matchedWeek = w;
                 break;
             }
@@ -329,8 +391,6 @@ public class AdminDutyScheduleService {
         Map<String, List<String>> techSchedule = new HashMap<>();
         
         for (AdminDutyScheduleShift shift : unit.getShifts()) {
-            // Replace AM/PM spacing if needed, but timeStr from DB is usually "06:00 AM - 06:00 PM"
-            // The user requested "06.00 AM to 06.00 PM". Let's adapt if Head Nurse.
             String timeStr = shift.getStartTime() + (shift.getEndTime() != null && !shift.getEndTime().isEmpty() ? " - " + shift.getEndTime() : "");
             String headNurseTimeStr = shift.getStartTime().replace(":", ".") + " to " + (shift.getEndTime() != null ? shift.getEndTime().replace(":", ".") : "");
             
@@ -339,7 +399,7 @@ public class AdminDutyScheduleService {
                 String sortPrefix = assignment.getDutyDate().toString() + "_" + shift.getStartTime() + "|";
                 String shiftDesc;
                 
-                if ("Head Nurse".equals(safeMainCat) || "HEAD_NURSE".equals(safeMainCat)) {
+                if ("Head Nurse".equalsIgnoreCase(safeMainCat) || "HEAD_NURSE".equalsIgnoreCase(safeMainCat)) {
                     String monthName = startDate.plusDays(1).format(DateTimeFormatter.ofPattern("MMMM"));
                     int lastDay = startDate.plusDays(1).lengthOfMonth();
                     if (assignment.getDutyDate().getDayOfWeek() == java.time.DayOfWeek.MONDAY) {
@@ -370,14 +430,14 @@ public class AdminDutyScheduleService {
         
         String baseMessage = "";
         String contextLabel = ""; // used for "updated" message
-        if ("Head Nurse".equals(safeMainCat) || "HEAD_NURSE".equals(safeMainCat)) {
+        if ("Head Nurse".equalsIgnoreCase(safeMainCat) || "HEAD_NURSE".equalsIgnoreCase(safeMainCat)) {
             String monthName = startDate.plusDays(1).format(DateTimeFormatter.ofPattern("MMMM"));
             baseMessage = "Your monthly schedule as head nurse for " + monthName + " month:\n";
             contextLabel = "Monthly Duty Schedule";
-        } else if ("Inpatient (IPD)".equals(safeMainCat) || "STAFF_NURSE".equals(safeMainCat)) {
+        } else if ("Inpatient (IPD)".equalsIgnoreCase(safeMainCat) || "STAFF_NURSE".equalsIgnoreCase(safeMainCat)) {
             baseMessage = "You have been assigned to Ward: " + unitName + " for the week of " + weekRangeStr + ".\n\n";
             contextLabel = "Ward: " + unitName;
-        } else if ("Doctor Consultation".equals(safeOpdType) || "OUTPATIENT_NURSE".equals(safeMainCat)) {
+        } else if ("Doctor Consultation".equalsIgnoreCase(safeOpdType) || "CONSULTATION_NURSE".equalsIgnoreCase(safeMainCat)) {
             String extractDocName = unitName;
             if (extractDocName.contains(" (")) {
                 extractDocName = extractDocName.substring(0, extractDocName.indexOf(" (")).trim();
@@ -397,13 +457,16 @@ public class AdminDutyScheduleService {
             docMsg.append("For the week of ").append(weekRangeStr).append(".\n\n");
             baseMessage = docMsg.toString();
             contextLabel = "Doctor Consultation (Dr. " + extractDocName + ")";
-        } else if ("OT_NURSE".equals(safeMainCat)) {
+        } else if ("OUTPATIENT_NURSE".equalsIgnoreCase(safeMainCat) || "Outpatient Nurse".equalsIgnoreCase(safeMainCat)) {
+            baseMessage = "You have been assigned to Outpatient Room: " + unitName + " for the week of " + weekRangeStr + ".\n\n";
+            contextLabel = "Outpatient Room: " + unitName;
+        } else if ("OT_NURSE".equalsIgnoreCase(safeMainCat) || "Operation Theater".equalsIgnoreCase(safeMainCat)) {
             baseMessage = "You have been assigned to Operation Theater: " + unitName + " for the week of " + weekRangeStr + ".\n\n";
             contextLabel = "Operation Theater: " + unitName;
-        } else if ("ICU_NURSE".equals(safeMainCat)) {
+        } else if ("ICU_NURSE".equalsIgnoreCase(safeMainCat) || "Intensive Care Unit (ICU)".equalsIgnoreCase(safeMainCat)) {
             baseMessage = "You have been assigned to ICU Unit: " + unitName + " for the week of " + weekRangeStr + ".\n\n";
             contextLabel = "ICU Unit: " + unitName;
-        } else if ("DRESSING_NURSE".equals(safeMainCat)) {
+        } else if ("DRESSING_NURSE".equalsIgnoreCase(safeMainCat) || "Dressing Room".equalsIgnoreCase(safeMainCat)) {
             baseMessage = "You have been assigned to Dressing Room: " + unitName + " for the week of " + weekRangeStr + ".\n\n";
             contextLabel = "Dressing Room: " + unitName;
         } else {
@@ -471,9 +534,9 @@ public class AdminDutyScheduleService {
             n.setUnitName(unitName);
             n.setWeekStartDate(startDate);
             n.setScheduleHash("No shifts assigned");
-            n.setTitle("Updated Weekly Duty Schedule");
-            n.setType("UPDATED_SCHEDULE");
-            n.setDetail("You no longer have any shifts assigned for " + contextLabel + " for the week of " + weekRangeStr + ".");
+            n.setTitle("Duty Assignment Removed");
+            n.setType("SCHEDULE_REMOVED");
+            n.setDetail("You have been removed from your duty assignment for " + contextLabel + " for the week of " + weekRangeStr + ".");
             nurseNotificationRepository.save(n);
         }
     }
@@ -868,6 +931,113 @@ public class AdminDutyScheduleService {
         }
     }
 
+    public boolean isWardOrUnitActive(String unitName) {
+        if (unitName == null || unitName.trim().isEmpty()) return true;
+        String cleanTitle = unitName.trim();
+
+        // 1. Check exact Ward name or "WardName (DeptCode)"
+        List<Ward> allWards = wardRepository.findAll();
+        for (Ward ward : allWards) {
+            String titleWithCode = buildWardTitle(ward);
+            if (ward.getName().equalsIgnoreCase(cleanTitle) || titleWithCode.equalsIgnoreCase(cleanTitle)) {
+                return !"Inactive".equalsIgnoreCase(ward.getStatus());
+            }
+        }
+
+        // 2. Check exact Department name / code (for departments in Ward Management)
+        if (departmentRepository != null) {
+            List<Department> allDepts = departmentRepository.findAll();
+            for (Department dept : allDepts) {
+                if (dept.getName() != null && dept.getName().equalsIgnoreCase(cleanTitle)) {
+                    return !"Inactive".equalsIgnoreCase(dept.getStatus());
+                }
+                if (dept.getCode() != null && dept.getCode().equalsIgnoreCase(cleanTitle)) {
+                    return !"Inactive".equalsIgnoreCase(dept.getStatus());
+                }
+            }
+        }
+
+        // 3. Check room/bed (e.g. "Room 101" or "101" or "Room 120" or "Room 123")
+        if (cleanTitle.toLowerCase().startsWith("room ")) {
+            String bedNumStr = cleanTitle.substring(5).trim();
+            try {
+                int bedNum = Integer.parseInt(bedNumStr.replaceAll("[^0-9]", ""));
+                List<Bed> beds = bedRepository.findAll();
+                List<Department> allDepts = departmentRepository != null ? departmentRepository.findAll() : Collections.emptyList();
+                List<Ward> allWardsList = wardRepository.findAll();
+
+                List<Bed> matchingBeds = beds.stream()
+                    .filter(b -> b.getBedNumber() == bedNum)
+                    .collect(Collectors.toList());
+
+                if (!matchingBeds.isEmpty()) {
+                    boolean anyActive = matchingBeds.stream().anyMatch(bed -> {
+                        if ("Inactive".equalsIgnoreCase(bed.getStatus())) return false;
+                        
+                        if (bed.getWardId() != null) {
+                            Optional<Ward> parentWard = allWardsList.stream().filter(w -> w.getId() != null && w.getId().equals(bed.getWardId())).findFirst();
+                            if (parentWard.isPresent() && "Inactive".equalsIgnoreCase(parentWard.get().getStatus())) {
+                                return false;
+                            }
+                        }
+                        if (bed.getDepartmentId() != null) {
+                            Optional<Department> parentDept = allDepts.stream().filter(d -> d.getId() != null && d.getId().equals(bed.getDepartmentId())).findFirst();
+                            if (parentDept.isPresent() && "Inactive".equalsIgnoreCase(parentDept.get().getStatus())) {
+                                return false;
+                            }
+                        }
+                        if (bed.getWardUnit() != null && !bed.getWardUnit().trim().isEmpty()) {
+                            String unitTrim = bed.getWardUnit().trim();
+                            Optional<Department> deptByName = allDepts.stream()
+                                .filter(d -> (d.getName() != null && d.getName().equalsIgnoreCase(unitTrim)) || (d.getCode() != null && d.getCode().equalsIgnoreCase(unitTrim)))
+                                .findFirst();
+                            if (deptByName.isPresent() && "Inactive".equalsIgnoreCase(deptByName.get().getStatus())) {
+                                return false;
+                            }
+                            Optional<Ward> wardByName = allWardsList.stream()
+                                .filter(w -> (w.getName() != null && w.getName().equalsIgnoreCase(unitTrim)) || (w.getDepartmentCode() != null && w.getDepartmentCode().equalsIgnoreCase(unitTrim)))
+                                .findFirst();
+                            if (wardByName.isPresent() && "Inactive".equalsIgnoreCase(wardByName.get().getStatus())) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    });
+                    return anyActive;
+                }
+            } catch (Exception ignored) {}
+
+            // Check ConsultationRoom entity by room number
+            if (consultationRoomRepository != null) {
+                try {
+                    String roomNumStr = bedNumStr.replaceAll("[^0-9]", "");
+                    List<ConsultationRoom> consultRooms = consultationRoomRepository.findAll();
+                    List<Department> allDepts = departmentRepository != null ? departmentRepository.findAll() : Collections.emptyList();
+                    List<ConsultationRoom> matchingRooms = consultRooms.stream()
+                        .filter(r -> {
+                            if (r.getRoomNumber() == null) return false;
+                            String cleanR = r.getRoomNumber().replaceAll("[^0-9]", "");
+                            return cleanR.equals(roomNumStr) || r.getRoomNumber().equalsIgnoreCase(cleanTitle);
+                        })
+                        .collect(Collectors.toList());
+                    if (!matchingRooms.isEmpty()) {
+                        return matchingRooms.stream().anyMatch(r -> {
+                            if ("Inactive".equalsIgnoreCase(r.getStatus())) return false;
+                            if (r.getDepartmentId() != null) {
+                                Optional<Department> parentDept = allDepts.stream().filter(d -> d.getId() != null && d.getId().equals(r.getDepartmentId())).findFirst();
+                                if (parentDept.isPresent() && "Inactive".equalsIgnoreCase(parentDept.get().getStatus())) {
+                                    return false;
+                                }
+                            }
+                            return true;
+                        });
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+        return true;
+    }
+
     public Map<String, Object> mapWeekToSectionsResponse(AdminDutyScheduleWeek week, String weekStartStr) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("id", week.getId());
@@ -879,6 +1049,10 @@ public class AdminDutyScheduleService {
             sectionMap.put("title", unit.getUnitName());
             sectionMap.put("badge", unit.getBadge());
             sectionMap.put("dotColor", unit.getDotColor());
+            
+            boolean active = isWardOrUnitActive(unit.getUnitName());
+            sectionMap.put("isDeactivated", !active);
+            sectionMap.put("status", active ? "Active" : "Inactive");
             
             List<Map<String, Object>> shiftsList = new ArrayList<>();
             for (AdminDutyScheduleShift shift : unit.getShifts()) {
@@ -931,6 +1105,13 @@ public class AdminDutyScheduleService {
 
     private boolean syncMissingClinicalAreaWards(AdminDutyScheduleWeek week, String clinicalAreaType) {
         boolean addedAny = false;
+        Set<String> seenUnitNames = new HashSet<>();
+        boolean removedDuplicates = week.getUnits().removeIf(u -> {
+            String name = u.getUnitName() == null ? "" : u.getUnitName().trim().toLowerCase();
+            return !seenUnitNames.add(name);
+        });
+        if (removedDuplicates) addedAny = true;
+
         java.util.List<com.hms.Backend.admin.model.Ward> areaWards = wardRepository.findByClinicalAreaTypeIgnoreCase(clinicalAreaType);
         for (com.hms.Backend.admin.model.Ward ward : areaWards) {
             String finalTitle = buildWardTitle(ward);
@@ -969,9 +1150,28 @@ public class AdminDutyScheduleService {
             }
         }
 
-        // Remove any doctor units accidentally present
-        boolean removed = week.getUnits().removeIf(u -> u.getUnitName().contains("(") && u.getUnitName().contains(")"));
-        if (removed) addedAny = true;
+        // Deduplicate any existing units in week
+        Set<String> seenUnitNames = new HashSet<>();
+        boolean removedDuplicates = week.getUnits().removeIf(u -> {
+            String name = u.getUnitName() == null ? "" : u.getUnitName().trim().toLowerCase();
+            return !seenUnitNames.add(name);
+        });
+        if (removedDuplicates) addedAny = true;
+
+        // Remove any doctor units accidentally present or deleted OPD rooms
+        List<AdminDutyScheduleUnit> toRemove = week.getUnits().stream()
+            .filter(u -> u.getUnitName().contains("(DEP-") 
+                      || (u.getUnitName().contains("(") && u.getUnitName().contains(")"))
+                      || !opdRoomTitles.contains(u.getUnitName()))
+            .collect(Collectors.toList());
+
+        if (!toRemove.isEmpty()) {
+            for (AdminDutyScheduleUnit u : toRemove) {
+                u.setScheduleWeek(null);
+            }
+            week.getUnits().removeAll(toRemove);
+            addedAny = true;
+        }
 
         for (String title : opdRoomTitles) {
             AdminDutyScheduleUnit unit = week.getUnits().stream()
@@ -1038,9 +1238,28 @@ public class AdminDutyScheduleService {
             }
         }
 
-        // Remove any old Department units (e.g. Operation Theater A (DEP-004))
-        boolean removed = week.getUnits().removeIf(u -> u.getUnitName().contains("(DEP-") || ((u.getUnitName().contains("(") && u.getUnitName().contains(")")) && !u.getUnitName().startsWith("Room")));
-        if (removed) addedAny = true;
+        // Deduplicate any existing units in week
+        Set<String> seenUnitNames = new HashSet<>();
+        boolean removedDuplicates = week.getUnits().removeIf(u -> {
+            String name = u.getUnitName() == null ? "" : u.getUnitName().trim().toLowerCase();
+            return !seenUnitNames.add(name);
+        });
+        if (removedDuplicates) addedAny = true;
+
+        // Remove any old Department units (e.g. Operation Theater A (DEP-004)) or deleted OT rooms
+        List<AdminDutyScheduleUnit> toRemoveOt = week.getUnits().stream()
+            .filter(u -> u.getUnitName().contains("(DEP-") 
+                      || ((u.getUnitName().contains("(") && u.getUnitName().contains(")")) && !u.getUnitName().startsWith("Room"))
+                      || !otRoomTitles.contains(u.getUnitName()))
+            .collect(Collectors.toList());
+
+        if (!toRemoveOt.isEmpty()) {
+            for (AdminDutyScheduleUnit u : toRemoveOt) {
+                u.setScheduleWeek(null);
+            }
+            week.getUnits().removeAll(toRemoveOt);
+            addedAny = true;
+        }
 
         for (String title : otRoomTitles) {
             AdminDutyScheduleUnit unit = week.getUnits().stream()
@@ -1087,16 +1306,25 @@ public class AdminDutyScheduleService {
     private boolean syncMissingDressingRooms(AdminDutyScheduleWeek week) {
         boolean addedAny = false;
         List<String> dressingRoomTitles = new ArrayList<>();
+        List<Department> allDepts = departmentRepository != null ? departmentRepository.findAll() : Collections.emptyList();
+        Set<Long> validDeptIds = allDepts.stream().map(Department::getId).collect(Collectors.toSet());
+        Set<String> validDeptNames = allDepts.stream().filter(d -> d.getName() != null).map(d -> d.getName().toLowerCase().trim()).collect(Collectors.toSet());
         
         List<com.hms.Backend.admin.model.Bed> allBeds = bedRepository.findAll();
         for (com.hms.Backend.admin.model.Bed bed : allBeds) {
             if (bed.getRoomCategory() != null && 
                (bed.getRoomCategory().equalsIgnoreCase("DRESSING_ROOM") 
              || bed.getRoomCategory().equalsIgnoreCase("DRESSING"))) {
-                String rNum = String.valueOf(bed.getBedNumber()).trim();
-                String roomTitle = rNum.toLowerCase().startsWith("room") ? rNum : "Room " + rNum;
-                if (!dressingRoomTitles.contains(roomTitle)) {
-                    dressingRoomTitles.add(roomTitle);
+                
+                boolean belongsToExistingDept = (bed.getDepartmentId() != null && validDeptIds.contains(bed.getDepartmentId()))
+                    || (bed.getWardUnit() != null && validDeptNames.contains(bed.getWardUnit().toLowerCase().trim()));
+
+                if (belongsToExistingDept || (bed.getDepartmentId() == null && bed.getWardId() == null)) {
+                    String rNum = String.valueOf(bed.getBedNumber()).trim();
+                    String roomTitle = rNum.toLowerCase().startsWith("room") ? rNum : "Room " + rNum;
+                    if (!dressingRoomTitles.contains(roomTitle)) {
+                        dressingRoomTitles.add(roomTitle);
+                    }
                 }
             }
         }
@@ -1111,7 +1339,15 @@ public class AdminDutyScheduleService {
             }
         }
 
-        // Remove any old Department units (e.g. Dressing Room A (DEP-006)) or any non-dressing room units
+        // Deduplicate any existing units in week
+        Set<String> seenUnitNames = new HashSet<>();
+        boolean removedDuplicates = week.getUnits().removeIf(u -> {
+            String name = u.getUnitName() == null ? "" : u.getUnitName().trim().toLowerCase();
+            return !seenUnitNames.add(name);
+        });
+        if (removedDuplicates) addedAny = true;
+
+        // Remove any old Department units (e.g. Dressing Room A (DEP-006)) or any non-existing dressing room units (e.g. Room 118, Room 119)
         List<AdminDutyScheduleUnit> toRemove = week.getUnits().stream()
             .filter(u -> u.getUnitName().contains("(DEP-") 
                       || u.getUnitName().toLowerCase().contains("dressing room a")
@@ -1330,6 +1566,10 @@ public class AdminDutyScheduleService {
         }
         if ("Nurses".equalsIgnoreCase(staffType) && "DRESSING_NURSE".equalsIgnoreCase(mainCategory)) {
             List<String> dressingRoomTitles = new ArrayList<>();
+            List<Department> allDepts = departmentRepository != null ? departmentRepository.findAll() : Collections.emptyList();
+            Set<Long> validDeptIds = allDepts.stream().map(Department::getId).collect(Collectors.toSet());
+            Set<String> validDeptNames = allDepts.stream().filter(d -> d.getName() != null).map(d -> d.getName().toLowerCase().trim()).collect(Collectors.toSet());
+
             List<Ward> dressingWards = wardRepository.findByClinicalAreaTypeIgnoreCase("DRESSING_ROOM");
             for (Ward ward : dressingWards) {
                 dressingRoomTitles.add(buildWardTitle(ward));
@@ -1339,10 +1579,14 @@ public class AdminDutyScheduleService {
                 if (bed.getRoomCategory() != null && 
                    (bed.getRoomCategory().equalsIgnoreCase("DRESSING_ROOM") 
                  || bed.getRoomCategory().equalsIgnoreCase("DRESSING"))) {
-                    String rNum = String.valueOf(bed.getBedNumber()).trim();
-                    String roomTitle = rNum.toLowerCase().startsWith("room") ? rNum : "Room " + rNum;
-                    if (!dressingRoomTitles.contains(roomTitle)) {
-                        dressingRoomTitles.add(roomTitle);
+                    boolean belongsToExistingDept = (bed.getDepartmentId() != null && validDeptIds.contains(bed.getDepartmentId()))
+                        || (bed.getWardUnit() != null && validDeptNames.contains(bed.getWardUnit().toLowerCase().trim()));
+                    if (belongsToExistingDept || (bed.getDepartmentId() == null && bed.getWardId() == null)) {
+                        String rNum = String.valueOf(bed.getBedNumber()).trim();
+                        String roomTitle = rNum.toLowerCase().startsWith("room") ? rNum : "Room " + rNum;
+                        if (!dressingRoomTitles.contains(roomTitle)) {
+                            dressingRoomTitles.add(roomTitle);
+                        }
                     }
                 }
             }

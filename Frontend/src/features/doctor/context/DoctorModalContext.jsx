@@ -30,6 +30,8 @@ export function DoctorModalProvider({ children }) {
     showReason: false,
     reasonPlaceholder: '-- Select Reason --',
     reasons: [],
+    showInputTextarea: false,
+    textareaPlaceholder: 'Enter observations and notes...',
     onConfirm: null,
     onCancel: null
   });
@@ -54,6 +56,8 @@ export function DoctorModalProvider({ children }) {
         showReason: options.showReason || false,
         reasonPlaceholder: options.reasonPlaceholder || '-- Select Reason --',
         reasons: options.reasons || [],
+        showInputTextarea: options.showInputTextarea || false,
+        textareaPlaceholder: options.textareaPlaceholder || 'Enter observations and notes...',
         onConfirm: (reason) => {
           closeModal();
           resolve({ isConfirmed: true, value: reason });
@@ -113,6 +117,8 @@ export function DoctorModalProvider({ children }) {
         showReason={modalState.showReason}
         reasonPlaceholder={modalState.reasonPlaceholder}
         reasons={modalState.reasons}
+        showInputTextarea={modalState.showInputTextarea}
+        textareaPlaceholder={modalState.textareaPlaceholder}
         onConfirm={modalState.onConfirm}
         onCancel={modalState.onCancel}
       />

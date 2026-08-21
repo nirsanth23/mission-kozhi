@@ -32,7 +32,9 @@ import {
   deleteAdminInventoryMedicineStockBatch,
   getStockMovements
 } from "../../../services/adminService";
+import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const formatDate = (value) => {
   if (!value) return "N/A";
@@ -138,7 +140,7 @@ export default function InventoryItemDetails({
       loadedItemIdRef.current = viewingItem.id;
       if (viewingItem.stockBatches && viewingItem.stockBatches.length > 0) {
         const mappedBatches = viewingItem.stockBatches
-          .filter(b => !b.deleted)
+          .filter(b => !b.deleted && !(isReturnBatch(b.batchId) && Number(b.quantity || 0) <= 0))
           .map((b, idx) => ({
             id: b.id || idx + 1,
             date: b.manufacturingDate || new Date().toISOString().split("T")[0],
@@ -165,7 +167,13 @@ export default function InventoryItemDetails({
   const currentStock = Number(viewingItem.stock || 0);
   const isLowStock = currentStock < 100;
   const itemCode = viewingItem.sku || `SKU-${viewingItem.id}`;
-  const isMedicine = ["medicines", "medicine", "pharmacy"].includes((viewingItem.category || "").toLowerCase().trim());
+  const isPharmacyMedicine = viewingItem.source === "medicine" ||
+    (viewingItem.category || "").toLowerCase() === "pharmacy" ||
+    (viewingItem.id && String(viewingItem.id).startsWith("med-")) ||
+    viewingItem.originalMedId != null ||
+    !!viewingItem.rawItem?.dosageForm ||
+    !!viewingItem.isPharmacy;
+  const isMedicine = ["medicines", "medicine", "pharmacy"].includes((viewingItem.category || "").toLowerCase().trim()) || isPharmacyMedicine;
 
   useEffect(() => {
     let active = true;
@@ -312,6 +320,11 @@ export default function InventoryItemDetails({
       }
 
       customSwal.success(`Successfully added ${quantityVal} units to "${viewingItem.name}".`);
+
+      if (viewingItem?.name) {
+        markReadByKeyword(viewingItem.name);
+        markReadByKeyword("Low Stock");
+      }
 
       setBatches(prev => [
         {
@@ -470,7 +483,7 @@ export default function InventoryItemDetails({
       let nextBatches;
       if (serverUpdatedItem?.stockBatches?.length > 0) {
         nextBatches = serverUpdatedItem.stockBatches
-          .filter(b => !b.deleted)
+          .filter(b => !b.deleted && !(isReturnBatch(b.batchId) && Number(b.quantity || 0) <= 0))
           .map((b, idx) => ({
             id: b.id || idx + 1,
             date: b.manufacturingDate || new Date().toISOString().split("T")[0],
@@ -485,7 +498,9 @@ export default function InventoryItemDetails({
             .filter(b => b.id !== returnBatch.id)
             .map(b => b.id === primaryBatch.id ? { ...b, quantity: Number(b.quantity || 0) + returnQty } : b);
         } else {
-          nextBatches = batches.map(b => b.id === returnBatch.id ? { ...b, batchId: targetBatchId } : b);
+          nextBatches = batches
+            .filter(b => b.id !== returnBatch.id)
+            .map(b => ({ ...b, batchId: targetBatchId }));
         }
       }
 
@@ -496,6 +511,7 @@ export default function InventoryItemDetails({
       const updatedData = {
         ...viewingItem,
         ...(serverUpdatedItem || {}),
+        stockBatches: serverUpdatedItem?.stockBatches?.filter(b => !b.deleted && !(isReturnBatch(b.batchId) && Number(b.quantity || 0) <= 0)) || nextBatches,
         stock: totalStock,
         status: newStatus
       };
@@ -511,20 +527,17 @@ export default function InventoryItemDetails({
   };
 
   return (
-    <div className="bg-[#F2F4F7] min-h-screen p-8 animate-in fade-in duration-300 font-sans">
+    <div className="bg-[#F2F4F7] min-h-screen p-6 animate-in fade-in duration-300 font-sans">
 
       {/* BREADCRUMB HEADER NAV TRACK */}
-      <div className="text-xs font-bold text-slate-400 mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span
-            className="cursor-pointer hover:text-slate-600 transition-colors"
-            onClick={() => setViewingItem(null)}
-          >
-            Inventory Control
-          </span>
-          <span>/</span>
-          <span className="text-[#061E8A]">{viewingItem.name}</span>
-        </div>
+      <div className="mb-4 flex items-center justify-between">
+        <Breadcrumbs
+          className="mb-0"
+          items={[
+            { label: "Inventory", to: "/admin/inventory-control" },
+            { label: viewingItem.name }
+          ]}
+        />
 
         <button
           type="button"
@@ -554,25 +567,27 @@ export default function InventoryItemDetails({
             Catalog Code: {itemCode}
           </p>
         </div>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => handleStartEdit(viewingItem)}
-            className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl font-bold text-slate-700 text-xs shadow-xs hover:bg-slate-50 transition-colors cursor-pointer"
-          >
-            <Pencil size={14} /> Edit Records
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOrderForm({ quantity: "", expiryDate: viewingItem.expirationDate || "" });
-              setShowOrderModal(true);
-            }}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs shadow-md transition-all bg-[#F27405] hover:bg-[#d66604] text-white shadow-orange-500/10 cursor-pointer"
-          >
-            <ShoppingCart size={14} /> Order Supply
-          </button>
-        </div>
+        {!isPharmacyMedicine && (
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => handleStartEdit(viewingItem)}
+              className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl font-bold text-slate-700 text-xs shadow-xs hover:bg-slate-50 transition-colors cursor-pointer"
+            >
+              <Pencil size={14} /> Edit Records
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOrderForm({ quantity: "", expiryDate: viewingItem.expirationDate || "" });
+                setShowOrderModal(true);
+              }}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs shadow-md transition-all bg-[#F27405] hover:bg-[#d66604] text-white shadow-orange-500/10 cursor-pointer"
+            >
+              <ShoppingCart size={14} /> Order Supply
+            </button>
+          </div>
+        )}
       </div>
 
       {/* CLINICAL QUICK STATS SUMMARY PANEL BLOCKS */}
@@ -587,7 +602,7 @@ export default function InventoryItemDetails({
         />
         <StatCard
           label="UNIT COST"
-          value={`LKR ${formatCurrency(viewingItem.cost)}`}
+          value={`Rs ${formatCurrency(viewingItem.cost)}`}
           unit=""
           subtext="VALUATION COST"
           icon={<DollarSign className="text-slate-300" />}
@@ -692,7 +707,7 @@ export default function InventoryItemDetails({
                   <th className="px-4 py-3.5">Manufactured</th>
                   <th className="px-4 py-3.5">Expiration Date</th>
                   <th className="px-8 py-3.5 text-right">Batch Balance</th>
-                  <th className="px-6 py-3.5 text-center">Actions</th>
+                  {!isPharmacyMedicine && <th className="px-6 py-3.5 text-center">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 font-bold text-slate-700">
@@ -718,43 +733,51 @@ export default function InventoryItemDetails({
                           {formatDate(batch.expiryDate)} {isExpired && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-black uppercase tracking-wider">Expired</span>}
                         </td>
                         <td className="px-8 py-4 text-right text-slate-900 font-black">{Number(batch.quantity || 0).toLocaleString()} Units</td>
-                        <td className="px-6 py-4 text-center">
-                          {isReturned ? (
-                            <button
-                              type="button"
-                              onClick={() => setMergeReturnTarget(batch)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#061E8A] hover:bg-[#04155f] text-white text-[11px] font-bold transition-all shadow-xs hover:scale-105 active:scale-95 cursor-pointer"
-                              title="Mark as return and store back to main stock batch"
-                            >
-                              <RotateCcw size={12} /> Mark as Return
-                            </button>
-                          ) : (
-                            <div className="flex items-center justify-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditBatch(batch)}
-                                className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
-                                title="Edit batch row"
-                              >
-                                <PencilLine size={15} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteBatch(batch)}
-                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                                title="Delete stock batch"
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            </div>
-                          )}
-                        </td>
+                        {!isPharmacyMedicine && (
+                          <td className="px-6 py-4 text-center">
+                            {isReturned ? (
+                              Number(batch.quantity || 0) > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setMergeReturnTarget(batch)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#061E8A] hover:bg-[#04155f] text-white text-[11px] font-bold transition-all shadow-xs hover:scale-105 active:scale-95 cursor-pointer"
+                                  title="Mark as return and store back to main stock batch"
+                                >
+                                  <RotateCcw size={12} /> Mark as Return
+                                </button>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">
+                                  Merged
+                                </span>
+                              )
+                            ) : (
+                              <div className="flex items-center justify-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditBatch(batch)}
+                                  className="p-1.5 text-slate-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Edit batch row"
+                                >
+                                  <PencilLine size={15} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteBatch(batch)}
+                                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Delete stock batch"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })
                 ) : (
                   <tr>
-                    <td colSpan="5" className="px-8 py-6 text-center text-slate-400 font-semibold italic">
+                    <td colSpan={isPharmacyMedicine ? 4 : 5} className="px-8 py-6 text-center text-slate-400 font-semibold italic">
                       No active stock batches recorded.
                     </td>
                   </tr>
@@ -778,7 +801,7 @@ export default function InventoryItemDetails({
               </div>
             </div>
             <div className="space-y-2.5 text-[11px] font-bold text-slate-500 mb-5 border-b border-slate-50 pb-4">
-              <div className="flex justify-between"><span>Valuation Unit Cost</span><span className="font-extrabold text-slate-800">LKR {formatCurrency(viewingItem.cost)}</span></div>
+              <div className="flex justify-between"><span>Valuation Unit Cost</span><span className="font-extrabold text-slate-800">Rs {formatCurrency(viewingItem.cost)}</span></div>
               <div className="flex justify-between"><span>Location Aisle</span><span className="font-extrabold text-slate-800">{viewingItem.storageLocation || "Rack A-12"}</span></div>
             </div>
           </div>
@@ -811,19 +834,21 @@ export default function InventoryItemDetails({
           )}
 
           {/* Usage notes summary metadata logs wrapper */}
-          <div className="bg-white p-6 rounded-2xl shadow-xs border border-slate-100">
-            <h3 className="font-black text-slate-400 text-[10px] uppercase mb-4 tracking-wider flex items-center gap-1.5">
-              <Info size={14} /> Usage Instructions
-            </h3>
-            <div className="rounded-xl bg-slate-50 border border-slate-100 p-4 text-xs font-medium text-slate-600 leading-relaxed">
-              <div className="flex items-center gap-2 font-bold text-slate-700 mb-2 uppercase tracking-wide text-[9px] text-slate-400">
-                <User size={12} /> How to Use / Special Instructions
+          {isMedicine && (
+            <div className="bg-white p-6 rounded-2xl shadow-xs border border-slate-100">
+              <h3 className="font-black text-slate-400 text-[10px] uppercase mb-4 tracking-wider flex items-center gap-1.5">
+                <Info size={14} /> Usage Instructions
+              </h3>
+              <div className="rounded-xl bg-slate-50 border border-slate-100 p-4 text-xs font-medium text-slate-600 leading-relaxed">
+                <div className="flex items-center gap-2 font-bold text-slate-700 mb-2 uppercase tracking-wide text-[9px] text-slate-400">
+                  <User size={12} /> How to Use / Special Instructions
+                </div>
+                <p className="text-xs font-semibold leading-relaxed text-slate-600">
+                  {viewingItem.howToUse || "No special instructions provided for this medicine."}
+                </p>
               </div>
-              <p className="text-xs font-semibold leading-relaxed text-slate-600">
-                {viewingItem.howToUse || "No special instructions provided for this inventory."}
-              </p>
             </div>
-          </div>
+          )}
 
           {/* Action Buttons */}
           <div className="space-y-3 pt-2">

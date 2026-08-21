@@ -348,15 +348,15 @@ export default function AddNewMedicine() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Unit Price (LKR) <span className="text-red-500">*</span></label>
+                <label className={labelCls}>Unit Price (Rs) <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
-                    LKR
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-xs">
+                    Rs
                   </span>
                   <input
                     type="number"
                     placeholder="0.00"
-                    className={inputCls + " pl-16"}
+                    className={inputCls + " pl-10"}
                     value={form.price}
                     onChange={update("price")}
                   />
@@ -456,17 +456,17 @@ export default function AddNewMedicine() {
               </div>
 
               <div>
-                <label className={labelCls}>Contract Price (LKR) <span className="text-red-500">*</span></label>
+                <label className={labelCls}>Contract Price (Rs) <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">
-                    LKR
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-xs">
+                    Rs
                   </span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     placeholder="0.00"
-                    className={inputCls + " pl-16"}
+                    className={inputCls + " pl-10"}
                     value={form.contractPrice}
                     onChange={update("contractPrice")}
                   />

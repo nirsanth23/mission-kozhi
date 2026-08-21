@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, Sparkles, TrendingUp, Users, Clock, ArrowRight, User } from 'lucide-react';
 import { getDoctorPatients, getDoctorEmergencyPatients } from '../api/patientsApi';
+import { getDoctorRoster } from '../api/inpatientApi';
 import { getDoctorProfile } from '../api/doctorProfileApi';
 import { getDoctorAppointments, getTodaysRemainingAppointments, getTodaysAppointments } from '../api/appointmentsApi';
 import { getPatientVisits } from '../api/patientVisitsApi';
@@ -151,12 +152,46 @@ const Dashboard = () => {
     const loadAppointments = async () => {
       try {
         setLoadingAppointments(true);
-        if (!doctor?.doctorCode) {
+        const docId = doctor?.doctorId || doctor?.doctorCode || (doctor?.id ? `D${String(doctor.id).padStart(3, '0')}` : null);
+        if (!docId) {
           setAppointments([]);
           return;
         }
-        const data = await getDoctorAppointments(doctor.doctorCode);
-        setAppointments(data);
+
+        const isOPD = currentDuty && currentDuty.toLowerCase().includes('opd');
+        if (isOPD) {
+          const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
+          const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+          const response = await fetch('/api/receptionist/opd-appointments', { headers });
+          if (response.ok) {
+            const data = await response.json();
+            const today = new Date().toISOString().split('T')[0];
+            const roomStr = currentDuty.includes(': ') ? currentDuty.split(': ')[1].trim().toLowerCase() : currentDuty.trim().toLowerCase();
+            const filteredData = data.filter(app => {
+              const appRoom = (app.roomNo || '').trim().toLowerCase();
+              return (appRoom.includes(roomStr) || roomStr.includes(appRoom)) && app.date === today;
+            });
+            
+            const mapped = filteredData.map(app => ({
+              id: app.id,
+              patientCode: app.patientId,
+              name: app.patientName,
+              appointmentDate: app.date,
+              appointmentTime: app.roomNo, 
+              time: `Queue No: ${app.appointmentNo}`,
+              queueNo: parseInt(app.appointmentNo, 10) || 0,
+              status: app.status || (app.paymentStatus === 'Paid' ? 'Scheduled' : 'Pending'),
+              type: 'Walk-in'
+            }));
+            mapped.sort((a, b) => a.queueNo - b.queueNo);
+            setAppointments(mapped);
+          } else {
+            setAppointments([]);
+          }
+        } else {
+          const data = await getDoctorAppointments(docId);
+          setAppointments(data);
+        }
       } catch (loadError) {
         setAppointments([]);
       } finally {
@@ -164,7 +199,25 @@ const Dashboard = () => {
       }
     };
     loadAppointments();
-  }, [doctor?.doctorCode]);
+  }, [doctor, currentDuty]);
+
+  const [icuPatients, setIcuPatients] = useState([]);
+
+  useEffect(() => {
+    if (!doctor) return;
+    const fetchIcuPatients = async () => {
+      try {
+        const docId = doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`;
+        const data = await getDoctorRoster(docId);
+        const active = data?.active || [];
+        const icu = active.filter(p => p.ward?.toLowerCase().includes('icu') || p.ward?.toLowerCase().includes('critical'));
+        setIcuPatients(icu);
+      } catch (err) {
+        console.error('Failed to fetch ICU patients:', err);
+      }
+    };
+    fetchIcuPatients();
+  }, [doctor]);
 
   const [surgeriesCount, setSurgeriesCount] = useState(0);
   const [surgeryRoom, setSurgeryRoom] = useState('');
@@ -428,140 +481,125 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* ================= STATISTICS CARDS ================= */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        
-        {/* Today's Patient */}
-        <div className="bg-white rounded-[20px] p-5 border border-gray-100 flex flex-col justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-[130px] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)] transition-all duration-300 transform hover:-translate-y-1 relative">
-          <div className="flex justify-between items-start">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Today's Patient</h3>
-            <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
-              <Users size={16} />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-1.5 mt-auto relative z-10">
-            <span className="text-[36px] font-extrabold text-[#061E8A] leading-none">{patientsSeenCount}</span>
-          </div>
-        </div>
-
-        {/* Current Duty */}
-        <div className="bg-white rounded-[20px] p-5 border border-gray-100 flex flex-col justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-[130px] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)] transition-all duration-300 transform hover:-translate-y-1 relative">
-          <div className="flex justify-between items-start">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Current Duty</h3>
-            <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
-              <OTIcon className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex flex-col justify-end mt-auto relative z-10">
-            <span className="text-[32px] font-extrabold text-[#061E8A] leading-none">
-              {currentDuty && currentDuty.includes(': ') ? currentDuty.split(': ')[1] : currentDuty}
-            </span>
-          </div>
-          {currentDuty && currentDuty.includes(': ') && (
-            <span className="absolute bottom-5 right-5 text-[12px] font-bold text-gray-400 uppercase tracking-wider">
-              {currentDuty.split(': ')[0]}
-            </span>
-          )}
-        </div>
-
-        {/* Surgeries */}
-        <div className="bg-white rounded-[20px] p-5 border border-gray-100 flex flex-col justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-[130px] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)] transition-all duration-300 transform hover:-translate-y-1 relative overflow-hidden group">
-          <div className="flex justify-between items-start relative z-10">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Surgeries</h3>
-            <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
-              <OTIcon className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-1.5 mt-auto relative z-10">
-            <span className="text-[36px] font-extrabold text-[#061E8A] leading-none">{surgeriesCount}</span>
-          </div>
-        </div>
-
-      </div>
-
-      {/* ================= MAIN COLUMN GRID ================= */}
+      {/* ================= MAIN CONTENT ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* ================= LEFT COLUMN ================= */}
         <div className="lg:col-span-8 flex flex-col gap-6">
           
-          {/* Schedule Card */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-              <div className="flex items-center gap-3">
-                <h2 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Schedule</h2>
-                
-                {/* Custom Daily/Weekly/Monthly Tabs */}
-                <div className="flex bg-gray-50 border border-gray-150 rounded-xl p-1 shrink-0">
-                  {['Daily', 'Weekly', 'Monthly'].map(tab => (
-                    <button
-                      key={tab}
-                      onClick={() => setSelectedScheduleTab(tab)}
-                      className={`px-3.5 py-1.5 rounded-lg font-bold text-[11.5px] transition-all cursor-pointer ${
-                        selectedScheduleTab === tab
-                          ? 'bg-blue-100 text-[#061E8A]'
-                          : 'text-gray-400 hover:text-gray-600'
-                      }`}
-                    >
-                      {tab}
-                    </button>
-                  ))}
+          {/* ================= STATISTICS CARDS ================= */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            
+            {/* Current Duty */}
+            <div className="bg-white rounded-[20px] p-5 border border-gray-100 flex flex-col justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-[130px] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)] transition-all duration-300 transform hover:-translate-y-1 relative">
+              <div className="flex justify-between items-start">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Current Duty</h3>
+                <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
+                  <Clock className="w-4 h-4" />
                 </div>
               </div>
-
-              {/* Date Pagination */}
-              <div className="flex items-center gap-2">
-                <button className="w-7 h-7 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:border-gray-300 transition-colors cursor-pointer outline-none">
-                  <ChevronLeft size={16} />
-                </button>
-                <span className="text-[13px] font-extrabold text-gray-800">{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
-                <button className="w-7 h-7 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:border-gray-300 transition-colors cursor-pointer outline-none">
-                  <ChevronRight size={16} />
-                </button>
+              <div className="flex flex-col justify-end mt-auto relative z-10">
+                <span className="text-[32px] font-extrabold text-[#061E8A] leading-none">
+                  {currentDuty && currentDuty.includes(': ') ? currentDuty.split(': ')[1] : currentDuty}
+                </span>
               </div>
-            </div>
-
-            {/* Schedule Items List */}
-            <div className="flex flex-col gap-3 max-h-[352px] overflow-y-auto pr-1">
-              {displayAppointments.length === 0 ? (
-                <div className="flex items-center justify-center h-[352px] text-gray-400 text-sm font-medium">
-                  No appointments scheduled.
-                </div>
-              ) : (
-                displayAppointments.map((appt) => {
-                  const isConfirmed = appt.status === 'CONFIRMED' || appt.status === 'COMPLETED';
-                  return (
-                    <div
-                      key={appt.id}
-                      className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 border-l-4 rounded-r-2xl border border-gray-100/80 transition-all ${
-                        isConfirmed 
-                          ? 'border-l-[#061E8A] bg-[#F4F9FF]/80 hover:bg-[#F4F9FF]' 
-                          : 'border-l-gray-300 bg-gray-50/30 hover:bg-gray-50/70'
-                      }`}
-                    >
-                      <div className="flex items-start gap-4">
-                        <span className="text-[13.5px] font-bold text-gray-600 w-20 pt-0.5 shrink-0">{appt.time}</span>
-                        <div>
-                          <h4 className="font-bold text-[14px] text-[#061E8A] leading-tight">
-                            {appt.type}: {appt.name}
-                          </h4>
-                          <p className="text-xs text-gray-400 font-medium mt-1">{appt.notes}</p>
-                        </div>
-                      </div>
-                      <span className={`text-[9.5px] font-bold uppercase px-3 py-1.5 rounded-lg tracking-wider mt-3 sm:mt-0 w-fit ${
-                        isConfirmed
-                          ? 'bg-blue-100 text-[#061E8A]'
-                          : 'bg-gray-100 text-gray-500'
-                      }`}>
-                        {appt.status}
-                      </span>
-                    </div>
-                  );
-                })
+              {currentDuty && currentDuty.includes(': ') && (
+                <span className="absolute bottom-5 right-5 text-[12px] font-bold text-gray-400 uppercase tracking-wider">
+                  {currentDuty.split(': ')[0]}
+                </span>
               )}
             </div>
-          </div>
 
+            {/* Today's Patient */}
+            <div className="bg-white rounded-[20px] p-5 border border-gray-100 flex flex-col justify-between shadow-[0_2px_10px_rgba(0,0,0,0.02)] h-[130px] hover:shadow-[0_4px_15px_rgba(0,0,0,0.05)] transition-all duration-300 transform hover:-translate-y-1 relative">
+              <div className="flex justify-between items-start">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Today's Patient</h3>
+                <div className="w-8 h-8 rounded-full bg-[#EAF6FF] flex items-center justify-center text-[#061E8A]">
+                  <Users size={16} />
+                </div>
+              </div>
+              <div className="flex items-baseline gap-1.5 mt-auto relative z-10">
+                <span className="text-[36px] font-extrabold text-[#061E8A] leading-none">{patientsSeenCount}</span>
+              </div>
+            </div>
+
+          </div>
+          
+          {/* Emergency Patients Card */}
+          <div className="bg-white rounded-3xl p-6 border border-gray-200 shadow-sm flex-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-red-50 text-red-600 flex items-center justify-center">
+                  <StarOfLifeIcon className="w-4 h-4" />
+                </div>
+                <h2 className="text-[17px] font-extrabold text-gray-900 tracking-tight">Emergency Patients (ICU)</h2>
+              </div>
+            </div>
+
+            {/* Emergency Patients List */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-100">
+                    <th className="py-3 px-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider w-[35%]">Patient</th>
+                    <th className="py-3 px-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider w-[35%]">Location</th>
+                    <th className="py-3 px-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider w-[20%]">Status</th>
+                    <th className="py-3 px-4 text-[11px] font-bold text-gray-400 uppercase tracking-wider text-right w-[10%]">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {icuPatients.length === 0 ? (
+                    <tr>
+                      <td colSpan="4" className="py-12 text-center text-gray-400 font-medium text-[13px]">
+                        No patients currently in ICU.
+                      </td>
+                    </tr>
+                  ) : (
+                    icuPatients.map((patient, i) => (
+                      <tr key={i} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors group">
+                        <td className="py-4 px-4">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-9 h-9 rounded-full bg-red-50 text-red-600 font-bold flex items-center justify-center shrink-0`}>
+                              <span className="text-[11.5px] font-bold tracking-wide">{patient.avatarInitials || patient.patientName?.charAt(0)}</span>
+                            </div>
+                            <div>
+                              <h4 className="font-bold text-[13.5px] text-[#061E8A] leading-tight group-hover:text-blue-700 transition-colors">
+                                {patient.patientName}
+                              </h4>
+                              <p className="text-[11px] text-gray-400 font-medium mt-0.5">
+                                {patient.patientCode}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-4 px-4">
+                          <div className="font-bold text-gray-900 text-[13px]">
+                            {patient.ward || 'ICU'}
+                          </div>
+                          <div className="text-gray-500 text-[11px] mt-0.5 font-semibold">
+                            Room: {patient.room || patient.bed || 'Unassigned'}
+                          </div>
+                        </td>
+                        <td className="py-4 px-4">
+                          <span className="bg-red-50 text-red-600 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md border border-red-100">
+                            Critical
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 text-right">
+                          <button 
+                            onClick={() => navigate(`/doctor/inpatients/${patient.patientCode}`)}
+                            className="w-8 h-8 rounded-full border border-gray-200 flex items-center justify-center text-gray-400 hover:text-[#061E8A] hover:border-[#061E8A] hover:bg-blue-50 transition-all ml-auto outline-none cursor-pointer"
+                          >
+                            <ChevronRight size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
         </div>
 
@@ -654,13 +692,12 @@ const Dashboard = () => {
               {/* Action Button */}
               <button
                 onClick={handleNotifyNextPatient}
-                className="w-full bg-[#061E8A] hover:bg-[#0A2BA8] text-white py-3 rounded-xl font-bold text-[13px] transition-colors mt-6 shadow-md cursor-pointer outline-none"
+                className="w-full bg-[#061E8A] hover:bg-[#0A2BA8] text-white py-3 rounded-xl font-bold text-[13px] transition-colors mt-auto shadow-md cursor-pointer outline-none"
               >
                 Notify Next Patient
               </button>
             </div>
           </div>
-
 
         </div>
 

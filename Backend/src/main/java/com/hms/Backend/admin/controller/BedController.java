@@ -45,7 +45,7 @@ public class BedController {
                     .filter(b -> status.equalsIgnoreCase(b.getStatus()))
                     .filter(b -> {
                         if (!isOperationalQuery) return true; // historical queries pass through
-                        // Check parent ward status
+                        // 1. Check parent ward status (for inpatient beds)
                         Ward parentWard = null;
                         if (b.getWardId() != null) {
                             parentWard = wardRepository.findById(b.getWardId()).orElse(null);
@@ -53,8 +53,20 @@ public class BedController {
                         if (parentWard == null && b.getWardUnit() != null && !b.getWardUnit().trim().isEmpty()) {
                             parentWard = wardRepository.findByNameIgnoreCase(b.getWardUnit().trim()).orElse(null);
                         }
-                        if (parentWard == null) return true; // no parent ward reference — pass through
-                        return !"Inactive".equalsIgnoreCase(parentWard.getStatus());
+                        if (parentWard != null && "Inactive".equalsIgnoreCase(parentWard.getStatus())) {
+                            return false;
+                        }
+
+                        // 2. Check parent department status (for service rooms)
+                        Department parentDept = null;
+                        if (b.getDepartmentId() != null) {
+                            parentDept = departmentRepository.findById(b.getDepartmentId()).orElse(null);
+                        }
+                        if (parentDept != null && "Inactive".equalsIgnoreCase(parentDept.getStatus())) {
+                            return false;
+                        }
+
+                        return true;
                     })
                     .collect(java.util.stream.Collectors.toList());
         }
@@ -108,7 +120,7 @@ public class BedController {
         return bedRepository.findById(id)
                 .map(bed -> {
                     if ("Occupied".equalsIgnoreCase(bed.getStatus())) {
-                        return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room cannot be deactivated while it has an admitted patient or active occupancy."));
+                        return ResponseEntity.badRequest().body(java.util.Map.of("message", "This room is currently in use and cannot be deactivated."));
                     }
                     bed.setStatus("Inactive");
                     bedRepository.save(bed);

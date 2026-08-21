@@ -60,7 +60,7 @@ public class LabPortalService {
     private final LabEmailService labEmailService;
     private final LabTechnicianNotificationRepository notificationRepository;
 
-    @Value("${app.upload.dir:uploads/lab}")
+    @Value("${app.upload.dir:uploads}")
     private String uploadDir;
 
     // Constants for consistency
@@ -70,6 +70,7 @@ public class LabPortalService {
     private static final String STATUS_PROCESSING = "PROCESSING";
     private static final String STATUS_COMPLETED = "COMPLETED";
 
+    @Transactional(readOnly = true)
     public LabTechnicianDto getCurrentlyLoggedInTechnicianProfile() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         LabTechnician labTech = labTechnicianRepository.findByLabTechId(username)
@@ -77,6 +78,7 @@ public class LabPortalService {
         return resolveProfileDto(labTech);
     }
 
+    @Transactional(readOnly = true)
     public List<LabRequestItemDto> getLabRequests(String statusStr) {
         LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
         LabCategory category = normalizeLabCategory(profile.getAssignedLab());
@@ -218,6 +220,7 @@ public class LabPortalService {
                 .dailyVolumes(dailyVolumes);
     }
 
+    @Transactional(readOnly = true)
     public LabDashboardResponseDto getDashboardStats() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         String username = authentication.getName();
@@ -317,6 +320,7 @@ public class LabPortalService {
         return toItemDto(item);
     }
 
+    @Transactional(readOnly = true)
     public List<ActiveTestDto> getMyActiveTests() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         List<DoctorLabRequestItem> activeItems = itemRepository.findActiveTestsForTechnician(username);
@@ -432,10 +436,10 @@ public class LabPortalService {
         if (file != null && !file.isEmpty()) {
             try {
                 String fileName = UUID.randomUUID().toString() + "_" + file.getOriginalFilename();
-                Path path = Paths.get(uploadDir).resolve(fileName);
+                Path path = Paths.get(uploadDir).resolve("lab").resolve(fileName);
                 Files.createDirectories(path.getParent());
                 Files.copy(file.getInputStream(), path);
-                result.setFileUrl("/uploads/lab/" + fileName);
+                result.setFileUrl("lab/" + fileName);
             } catch (IOException e) {
                 throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store file", e);
             }
@@ -463,25 +467,34 @@ public class LabPortalService {
                 testAmount = pricingOpt.get().getCharge();
             }
 
-            LabTestBilling billing = LabTestBilling.builder()
-                    .patientCode(item.getRequest().getPatientCode())
-                    .patientName(item.getRequest().getPatientName())
-                    .doctorName(item.getRequest().getDoctorName())
-                    .testCode(item.getTestCode())
-                    .testName(item.getTestName())
-                    .labCategory(getCurrentlyLoggedInTechnicianProfile().getAssignedLab())
-                    .technicianName(getCurrentlyLoggedInTechnicianProfile().getFullName())
-                    .amount(testAmount)
-                    .status("PENDING")
-                    .billingDate(LocalDateTime.now())
-                    .requestId(item.getId())
-                    .build();
+            Optional<LabTestBilling> existingBillingOpt = billingRepository.findByRequestId(item.getId());
+            LabTestBilling billing;
+            if (existingBillingOpt.isPresent()) {
+                billing = existingBillingOpt.get();
+                billing.setAmount(testAmount);
+                billing.setTestName(item.getTestName());
+                billing.setStatus("PENDING");
+            } else {
+                billing = LabTestBilling.builder()
+                        .patientCode(item.getRequest().getPatientCode())
+                        .patientName(item.getRequest().getPatientName())
+                        .doctorName(item.getRequest().getDoctorName())
+                        .testCode(item.getTestCode())
+                        .testName(item.getTestName())
+                        .labCategory(getCurrentlyLoggedInTechnicianProfile().getAssignedLab())
+                        .technicianName(getCurrentlyLoggedInTechnicianProfile().getFullName())
+                        .amount(testAmount)
+                        .status("PENDING")
+                        .billingDate(LocalDateTime.now())
+                        .requestId(item.getId())
+                        .build();
+            }
 
             billingRepository.save(billing);
-            log.info("Lab billing record created for patient {} - test {} ({})",
+            log.info("Lab billing record updated/created for patient {} - test {} ({})",
                     item.getRequest().getPatientName(), item.getTestName(), item.getTestCode());
         } catch (Exception e) {
-            log.error("Failed to create lab billing record for item {}: {}", item.getId(), e.getMessage());
+            log.error("Failed to update/create lab billing record for item {}: {}", item.getId(), e.getMessage());
         }
 
         // PDF is NOT generated here — it is generated on validateAndRelease
@@ -563,10 +576,10 @@ public class LabPortalService {
         if (file != null && !file.isEmpty()) {
             try {
                 String fileName = UUID.randomUUID().toString() + "_" + file.getOriginalFilename();
-                Path path = Paths.get(uploadDir).resolve(fileName);
+                Path path = Paths.get(uploadDir).resolve("lab").resolve(fileName);
                 Files.createDirectories(path.getParent());
                 Files.copy(file.getInputStream(), path);
-                result.setFileUrl("/uploads/lab/" + fileName);
+                result.setFileUrl("lab/" + fileName);
             } catch (IOException e) {
                 log.warn("Failed to store draft file: {}", e.getMessage());
             }
@@ -585,6 +598,7 @@ public class LabPortalService {
      * mapped to LabResultSubmissionDto
      * for verification or pre-population.
      */
+    @Transactional(readOnly = true)
     public Map<String, Object> getDraft(Long itemId) {
         Optional<LabResult> draftOpt = resultRepository.findByRequestItemId(itemId);
 
@@ -625,6 +639,7 @@ public class LabPortalService {
         return result;
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getResultByItemId(Long itemId) {
         return resultRepository.findByRequestItemId(itemId)
                 .map(result -> {
@@ -666,6 +681,7 @@ public class LabPortalService {
                 .orElse(null);
     }
 
+    @Transactional(readOnly = true)
     public List<LabRequestItemDto> getTestsPendingValidation() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
@@ -750,7 +766,12 @@ public class LabPortalService {
                 testCategory = testOpt.get().getLabCategory().name();
             }
 
-            LabPdfReportData pdfData = buildPdfData(item, result, submissionDto, result.getSubmittedBy());
+            // Resolve the submitter's display name (not just the login ID)
+            String submitterDisplayName = labTechnicianRepository.findByLabTechId(result.getSubmittedBy())
+                    .map(t -> t.getName())
+                    .orElse(result.getSubmittedBy());
+
+            LabPdfReportData pdfData = buildPdfData(item, result, submissionDto, submitterDisplayName);
 
             // Set dual-signature fields
             pdfData.setValidatorName(validatorFullName);
@@ -892,6 +913,7 @@ public class LabPortalService {
     /**
      * Returns the current technician's signature URL/path.
      */
+    @Transactional(readOnly = true)
     public Map<String, String> getMySignature() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         LabTechnician labTech = labTechnicianRepository.findByLabTechId(username)
@@ -1192,12 +1214,14 @@ public class LabPortalService {
         return res.toString();
     }
 
+    @Transactional(readOnly = true)
     public LabRequestItemDto getRequestItemDetails(Long itemId) {
         DoctorLabRequestItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
         return toItemDto(item);
     }
 
+    @Transactional(readOnly = true)
     public LabResultTemplateDto getResultTemplate(Long itemId) {
         DoctorLabRequestItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Test not found"));
@@ -1254,6 +1278,7 @@ public class LabPortalService {
         });
 
         if (item.getAssignedTo() != null) {
+            dto.setAssignedTo(item.getAssignedTo());
             userRepository.findByUsername(item.getAssignedTo())
                     .ifPresent(u -> dto.setAssignedToName(u.getFullName()));
         }
@@ -1309,6 +1334,7 @@ public class LabPortalService {
         return resolveProfileDto(saved);
     }
 
+    @Transactional(readOnly = true)
     public List<LabAvailabilityDto> getTestsForAvailability() {
         String assignedLab = getCurrentlyLoggedInTechnicianProfile().getAssignedLab();
         LabCategory category = normalizeLabCategory(assignedLab);
@@ -1371,6 +1397,7 @@ public class LabPortalService {
                 .build();
     }
 
+    @Transactional(readOnly = true)
     public List<LabReportPdf> getMyReports(String patientCode, String fromDate, String toDate, String testName) {
         LabTechnicianDto profile = getCurrentlyLoggedInTechnicianProfile();
         String labCategory = normalizeLabCategory(profile.getAssignedLab()).name();
@@ -1427,6 +1454,7 @@ public class LabPortalService {
      * Powers the "Previous Test History" panel in the Result Entry UI.
      * Results are ordered most-recent first, capped at 10 records.
      */
+    @Transactional(readOnly = true)
     public List<LabTestHistoryDto> getTestHistory(String patientCode, String testCode) {
         List<LabResult> results = resultRepository.findHistoryByPatientCodeAndTestCode(patientCode, testCode);
         return results.stream().limit(10).map(r -> {
@@ -1437,7 +1465,7 @@ public class LabPortalService {
                     .orderId("ORD-" + item.getId())
                     .testName(item.getTestName())
                     .testCode(item.getTestCode())
-                    .resultStatus("COMPLETED")
+                    .resultStatus(r.getResultStatus().name())
                     .submittedAt(r.getSubmittedAt())
                     .orderedAt(item.getRequest().getSentToLabAt())
                     .technicianName(r.getSubmittedBy());

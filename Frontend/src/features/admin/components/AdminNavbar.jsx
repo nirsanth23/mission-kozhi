@@ -57,7 +57,7 @@ import { useHospitalLogo } from "../../../hooks/useHospitalLogo";
 // Catalog of all administrative pages and features
 const ALL_ADMIN_PAGES = [
   { title: "Dashboard", category: "Navigation", path: "/admin", description: "Admin overview & system KPI statistics", icon: LayoutDashboard, keywords: "home main analytics kpi dashboard overview" },
-  { title: "Ward & Bed Management", category: "Clinical Operations", path: "/admin/ward", description: "Live bed occupancy, inpatient wards & clinical units", icon: BedDouble, keywords: "beds rooms icu opd ward inpatient admission emergency bed clinical" },
+  { title: "Ward & Room Management", category: "Clinical Operations", path: "/admin/ward", description: "Live bed occupancy, inpatient wards & clinical units", icon: BedDouble, keywords: "beds rooms icu opd ward inpatient admission emergency bed clinical" },
   { title: "Billing & Financial Analytics", category: "Finance", path: "/admin/billing", description: "Invoices, revenue metrics, payment logs & cashier audits", icon: DollarSign, keywords: "finance invoices revenue payments cashier money billing transactions refunds receipt accounts" },
   { title: "Inventory Control", category: "Supplies & Stock", path: "/admin/inventory-control", description: "Stock balance, items, SKU tracking & stock movements", icon: Package, keywords: "stock supplies warehouse storage items catalog inventory management" },
   { title: "Add Inventory Stock", category: "Supplies & Stock", path: "/admin/inventory-control-add", description: "Receive batches & restock existing items", icon: Boxes, keywords: "restock new batch intake receive stock items" },
@@ -85,7 +85,7 @@ const ALL_ADMIN_PAGES = [
   { title: "Hospital Profile", category: "System Settings", path: "/admin/settings/hospital-profile", description: "Hospital branding, logo, contacts & general information", icon: Building2, keywords: "logo branding name address hospital profile clinic details" },
   { title: "Department Management", category: "System Settings", path: "/admin/settings/department-lab", description: "Configure clinical departments & service units", icon: Layers, keywords: "departments units wards divisions lab config" },
   { title: "Doctor Duty & Fees", category: "System Settings", path: "/admin/settings/doctordutyfee", description: "Consultation rates, emergency duty charges & doctor fees", icon: Coins, keywords: "doctor fees rates charges consultation tariff fee master" },
-  { title: "Duty Schedule Settings", category: "System Settings", path: "/admin/settings/dutyschedule", description: "Shift rosters, doctor & nurse scheduling config", icon: CalendarRange, keywords: "roster shifts duty calendar schedule shifts roster" },
+  { title: "Staff Duty Settings", category: "System Settings", path: "/admin/settings/dutyschedule", description: "Shift rosters, nurse & support staff scheduling config", icon: CalendarRange, keywords: "roster shifts staff duty calendar schedule shifts roster" },
   { title: "Service & Lab Pricing", category: "System Settings", path: "/admin/settings/servicelabpricing", description: "Diagnostic tests, procedural costs & fee master", icon: Coins, keywords: "pricing test cost lab fees tariff price master service charges" },
   { title: "Lab Test Management", category: "System Settings", path: "/admin/settings/lab-tests", description: "Configure test parameters, ranges & lab units", icon: FlaskConical, keywords: "tests pathology biochemistry parameters test ranges lab tests" },
   { title: "Security Settings", category: "System Settings", path: "/admin/settings/security", description: "Password policies, 2FA, session timeout & lockouts", icon: Lock, keywords: "password security lock lockout 2fa auth login attempts settings" }
@@ -453,7 +453,7 @@ const AdminNavbar = () => {
       .map((inv) => ({
         id: inv.id,
         title: `${inv.invoiceNumber || "Invoice"} - ${inv.patientName || "Patient"}`,
-        subtitle: `Billing • ₹${inv.totalAmount || 0} • Status: ${inv.status || "Pending"}`,
+        subtitle: `Billing • Rs ${inv.totalAmount || 0} • Status: ${inv.status || "Pending"}`,
         badge: inv.status || "Invoice",
         path: "/admin/billing"
       }));
@@ -470,7 +470,7 @@ const AdminNavbar = () => {
       .map((c) => ({
         id: c.id,
         title: `Claim #${c.claimNumber || c.id} (${c.provider || "Insurance"})`,
-        subtitle: `Patient: ${c.patientName || "N/A"} • Amount: ₹${c.claimedAmount || c.totalAmount || 0}`,
+        subtitle: `Patient: ${c.patientName || "N/A"} • Amount: Rs ${c.claimedAmount || c.totalAmount || 0}`,
         badge: c.status || "Claim",
         path: "/admin/insurance"
       }));
@@ -1181,18 +1181,20 @@ const AdminNavbar = () => {
                       onClick={async () => {
                         if (!n.read) await handleMarkRead(n.id);
                         setShowNotifDropdown(false);
-                        const titleLower = (n.title || "").toLowerCase();
-                        const msgLower = (n.message || "").toLowerCase();
-                        const isStockRequest = n.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
-                        if (isStockRequest) {
-                          navigate("/admin/inventory-control/pending-requests");
-                        } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
-                          navigate("/admin/inventory-control/reports-analytics");
+                        const targetRoute = notificationService.resolveAdminNotificationRoute(n);
+                        if (targetRoute) {
+                          navigate(targetRoute);
                         }
                       }}
                     >
                       <div className="mt-1">
-                        {n.type === "FIRST_LOGIN" ? <CheckCircle className="text-green-500" size={15} /> : <Info className="text-[#061E8A]" size={15} />}
+                        {n.type === "FIRST_LOGIN" ? (
+                          <CheckCircle className="text-green-500" size={15} />
+                        ) : n.type === "BLOOD_REQUEST" || (n.title || "").toLowerCase().includes("blood") ? (
+                          <Droplet className="text-red-500" size={15} />
+                        ) : (
+                          <Info className="text-[#061E8A]" size={15} />
+                        )}
                       </div>
                       <div className="flex-1">
                         <p className={`text-xs leading-tight ${!n.read ? "font-bold text-gray-900" : "text-gray-600"}`}>{n.title}</p>

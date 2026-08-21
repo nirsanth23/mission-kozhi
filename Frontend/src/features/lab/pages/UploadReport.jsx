@@ -5,7 +5,7 @@ import {
   MessageSquare, ChevronDown, Upload, User, Phone, Eye, Save, RefreshCw,
   RotateCcw, ArrowUpDown, ClipboardList, Clock, Zap, ArrowRight, History
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import customSwal from "../../../utils/customSwal";
 import { getMyActiveTests, submitLabResult, getResultTemplate, getTestHistory, downloadFile, saveLabDraft, getLabDraft } from '../services/labService';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -18,6 +18,17 @@ const getFlag = (val, low, high) => {
   if (v < parseFloat(low)) return 'LOW';
   if (v > parseFloat(high)) return 'HIGH';
   return 'NORMAL';
+};
+
+// Fixes malformed unicode escapes that may appear from legacy DB data
+// e.g. "x10u00b3/uL" → "x10³/µL",  "x10u2076/uL" → "x10⁶/µL"
+const formatUnit = (unit) => {
+  if (!unit) return '';
+  return unit
+    .replace(/u00b3/g, '³')
+    .replace(/u2076/g, '⁶')
+    .replace(/u00b5/g, 'µ')
+    .replace(/\/uL\b/g, '/µL');
 };
 
 const getFlagChip = (flag) => {
@@ -74,9 +85,6 @@ const formatCollectedTime = (item) => {
   return item.collectedAt ? new Date(item.collectedAt).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) : 'Today';
 };
 
-// ─── Mock Previous History (placeholder until backend supports it) ─────────
-const MOCK_HISTORY = []; // Empty — backend not ready, will show empty state
-
 // ─── Main Component ─────────────────────────────────────────────────────────
 
 function UploadReport() {
@@ -125,7 +133,7 @@ function UploadReport() {
       window.open(fullUrl, '_blank');
     } catch (error) {
       console.error('Failed to open PDF:', error);
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Error',
         text: 'Failed to open PDF. Please try again.',
@@ -321,10 +329,45 @@ function UploadReport() {
     const newErrors = {};
     if (template.resultType === 'NUMERIC' && !numericValue) newErrors.numericValue = 'Value is required';
     if (template.resultType === 'MULTIPLE_NUMERIC' && panelResults.some(p => !p.value)) newErrors.panel = 'All values are required';
-    if (template.resultType === 'POSITIVE_NEGATIVE' && !template.positiveNegativeOptions?.length && !resultValue) newErrors.resultValue = 'Result is required';
-    if (template.resultType === 'POSITIVE_NEGATIVE' && template.positiveNegativeOptions?.length > 0 && Object.values(structuredFindings).some(v => !v)) newErrors.resultValue = 'All results are required';
-    if (template.resultType === 'FILE' && !diagnosisSummary) newErrors.diagnosisSummary = 'Diagnosis summary is required';
+    if (template.resultType === 'POSITIVE_NEGATIVE') {
+      const opts = template.positiveNegativeOptions?.length ? template.positiveNegativeOptions : null;
+      if (!opts) {
+        // Single result dropdown (HIV, COVID, Hepatitis, etc.)
+        if (!resultValue) newErrors.resultValue = 'Result is required';
+      } else if (opts.length === 1) {
+        // Only one option — uses resultValue
+        if (!resultValue) newErrors.resultValue = 'Result is required';
+      } else {
+        // Multiple options — uses structuredFindings
+        const missing = opts.some(opt => !structuredFindings[opt]);
+        if (missing) newErrors.resultValue = 'All results are required';
+      }
+    }
+    
+    if (template.resultType === 'FILE') {
+      if (!diagnosisSummary) newErrors.diagnosisSummary = 'Diagnosis summary is required';
+      if (attachments.length === 0 && !file) newErrors.file = 'File attachment is required';
+    }
+    
+    if (template.resultType === 'SENSITIVITY_TABLE' && !noGrowth) {
+      if (!organism) newErrors.organism = 'Organism name is required';
+      if (template.antibiotics?.some(ab => !sensitivity[ab])) newErrors.sensitivity = 'All antibiotic sensitivities must be filled';
+    }
+    
+    if (template.resultType === 'STRUCTURED_TEXT') {
+      if (template.testCode === 'STC012' && template.positiveNegativeOptions?.some(opt => !structuredFindings[opt])) newErrors.structuredFindings = 'All findings must be marked';
+      if (template.testCode === 'PAP020') {
+        if (!structuredFindings.bethesdaClass) newErrors.bethesdaClass = 'Bethesda Classification is required';
+        if (!structuredFindings.adequacy) newErrors.adequacy = 'Specimen Adequacy is required';
+      }
+    }
+
+    if (!['NUMERIC', 'MULTIPLE_NUMERIC', 'POSITIVE_NEGATIVE', 'FILE', 'SENSITIVITY_TABLE', 'STRUCTURED_TEXT'].includes(template.resultType)) {
+      if (!valueText) newErrors.valueText = 'Result text is required';
+    }
+
     setErrors(newErrors);
+
     return Object.keys(newErrors).length === 0;
   };
 
@@ -384,22 +427,20 @@ function UploadReport() {
       const fileToUpload = attachments[0] || file;
       const response = await submitLabResult(targetItem.itemId, payload, fileToUpload || null);
 
-      Swal.fire({
+      customSwal.fire({
         icon: 'success',
         title: 'Submitted for Validation',
         text: 'Results submitted. A peer will validate and release the report.',
         timer: 2500,
         timerProgressBar: true,
         showConfirmButton: false,
-        toast: true,
-        position: 'top-end'
-      });
+        });
       navigate(`/lab/requests/${targetItem.itemId}`, {
         state: { justSubmitted: true },
         replace: true
       });
     } catch (error) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Submission Failed',
         text: 'Error: ' + (error.response?.data?.message || 'Internal server error'),
@@ -437,7 +478,7 @@ function UploadReport() {
               className={`w-full px-3 py-2 border rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 transition-all ${errors.numericValue ? 'border-red-300' : getInputBorderClass(flag)}`}
             />
           </div>
-          <div className="text-sm text-gray-500 font-medium">{p.unit}</div>
+          <div className="text-sm text-gray-500 font-medium">{formatUnit(p.unit)}</div>
           <div className="text-sm text-gray-500">{p.refLow} – {p.refHigh}</div>
           <div>{numericValue ? getFlagChip(flag) : <span className="text-gray-300 text-xs">—</span>}</div>
           <div>
@@ -492,7 +533,7 @@ function UploadReport() {
               </div>
               <div>
                 <select className="text-xs text-gray-500 bg-transparent border-none outline-none cursor-pointer font-medium">
-                  <option>{p.unit}</option>
+                  <option>{formatUnit(p.unit)}</option>
                 </select>
               </div>
               <div className="text-sm text-gray-400">{p.refLow} – {p.refHigh}</div>
@@ -530,7 +571,7 @@ function UploadReport() {
   );
 
   const renderPositiveNegativeForm = () => {
-    const options = template.positiveNegativeOptions || ['Result'];
+    const options = template.positiveNegativeOptions?.length ? template.positiveNegativeOptions : ['Result'];
     return (
       <div className="space-y-4">
         {/* Table header */}
@@ -735,6 +776,21 @@ function UploadReport() {
     </div>
   );
 
+  const renderTextForm = () => (
+    <div className="space-y-5">
+      <div className="bg-white border border-gray-100 rounded-xl p-5 space-y-2">
+        <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest">Detailed Report / Findings <span className="text-red-400">*</span></label>
+        <textarea
+          placeholder="Enter comprehensive findings..."
+          value={valueText}
+          onChange={e => setValueText(e.target.value)}
+          className={`w-full p-4 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 resize-none ${errors.valueText ? 'border-red-300 ring-red-100' : 'border-gray-200 focus:ring-blue-50 focus:border-[#061E8A]'}`}
+          rows={10}
+        />
+      </div>
+    </div>
+  );
+
   const renderFormContent = () => {
     if (!template) return null;
     switch (template.resultType) {
@@ -744,6 +800,8 @@ function UploadReport() {
       case 'SENSITIVITY_TABLE': return renderSensitivityForm();
       case 'STRUCTURED_TEXT': return renderStructuredTextForm();
       case 'FILE': return renderFileForm();
+      case 'TEXT':
+      case 'TEXT_REPORT': return renderTextForm();
       default: return null;
     }
   };
@@ -1027,7 +1085,7 @@ function UploadReport() {
                         ) : template?.resultType === 'NUMERIC' ? (
                           <>
                             <div className="text-xs font-semibold text-gray-800">{row.valueNumber ?? '-'}</div>
-                            <div className="text-xs text-gray-500">{row.unit ?? '-'}</div>
+                             <div className="text-xs text-gray-500">{formatUnit(row.unit) ?? '-'}</div>
                             <div className="text-xs">
                               {row.flag && row.flag !== 'NORMAL' ? (
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${row.flag === 'HIGH' ? 'bg-red-50 text-red-600' : 'bg-[#061E8A]/10 text-[#061E8A]'}`}>
@@ -1111,7 +1169,7 @@ function UploadReport() {
                       <div key={i} className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5">
                         <div>
                           <p className="text-xs font-bold text-gray-700">{p.parameter}</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">{p.value} {p.unit}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">{p.value} {formatUnit(p.unit)}</p>
                         </div>
                         <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider ${p.flag === 'HIGH' ? 'bg-red-500 text-white' : 'bg-orange-400 text-white'}`}>
                           {p.flag}
@@ -1122,7 +1180,7 @@ function UploadReport() {
                       <div className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2.5">
                         <div>
                           <p className="text-xs font-bold text-gray-700">{template?.parameters?.[0]?.name}</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">{numericValue} {template?.parameters?.[0]?.unit}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">{numericValue} {formatUnit(template?.parameters?.[0]?.unit)}</p>
                         </div>
                         <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider ${singleFlag === 'HIGH' ? 'bg-red-500 text-white' : 'bg-orange-400 text-white'}`}>
                           {singleFlag}
@@ -1166,9 +1224,9 @@ function UploadReport() {
                         const now = new Date();
                         setDraftSavedAt(now.toISOString());
                         setDraftRestored(false);
-                        Swal.fire({ icon: 'success', title: 'Draft Saved!', text: 'Your entries are saved. You can continue later.', timer: 2000, timerProgressBar: true, showConfirmButton: false, toast: true, position: 'top-end' });
+                        customSwal.fire({ icon: 'success', title: 'Draft Saved!', text: 'Your entries are saved. You can continue later.', timer: 2000, timerProgressBar: true, showConfirmButton: false, });
                       } catch (err) {
-                        Swal.fire({ icon: 'error', title: 'Save Failed', text: err.response?.data?.message || 'Could not save draft.', confirmButtonColor: '#061E8A' });
+                        customSwal.fire({ icon: 'error', title: 'Save Failed', text: err.response?.data?.message || 'Could not save draft.', confirmButtonColor: '#061E8A' });
                       } finally {
                         setSavingDraft(false);
                       }

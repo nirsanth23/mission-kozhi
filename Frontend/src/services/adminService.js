@@ -226,7 +226,7 @@ export const updateInventoryItemStockBatch = async (id, batchId, batchData) => {
 };
 
 export const mergeInventoryItemReturnBatch = async (id, batchId) => {
-  const response = await axios.post(`${API_BASE}/inventory/${id}/batches/${batchId}/merge-return`);
+  const response = await adminAxios.post(`${API_BASE}/inventory/${id}/batches/${batchId}/merge-return`);
   return response.data;
 };
 
@@ -335,6 +335,16 @@ export const getAllAssets = async () => {
   return response.data;
 };
 
+export const getAllAssetLogs = async () => {
+  const response = await adminAxios.get(`${API_BASE}/assets/logs`);
+  return response.data;
+};
+
+export const createAssetLog = async (data) => {
+  const response = await adminAxios.post(`${API_BASE}/assets/logs`, data);
+  return response.data;
+};
+
 export const createAsset = async (data) => {
   const response = await adminAxios.post(`${API_BASE}/assets`, data);
   return response.data;
@@ -354,6 +364,16 @@ export const deleteAsset = async (id, reason) => {
 
 export const getAllDisposals = async () => {
   const response = await adminAxios.get(`${API_BASE}/disposals`);
+  return response.data;
+};
+
+export const deleteDisposalRecord = async (id) => {
+  const response = await adminAxios.delete(`${API_BASE}/disposals/${id}`);
+  return response.data;
+};
+
+export const restockDisposalRecord = async (id) => {
+  const response = await adminAxios.post(`${API_BASE}/disposals/${id}/restock`);
   return response.data;
 };
 
@@ -400,6 +420,28 @@ export const sendUnitWeekNotification = async (staffType, unitName, weekStart, m
     }
   });
   return response;
+};
+
+export const sendDoctorConsultationNotification = async (doctorName, specialization, weekStart) => {
+  const response = await adminAxios.post('/api/admin/doctor-duty-fee/notify-consultation', null, {
+    params: {
+      doctorName,
+      specialization,
+      weekStart
+    }
+  });
+  return response.data;
+};
+
+export const sendDoctorUnitNotification = async (category, unitName, weekStart) => {
+  const response = await adminAxios.post('/api/admin/doctor-duty-fee/notify-unit', null, {
+    params: {
+      category,
+      unitName,
+      weekStart
+    }
+  });
+  return response.data;
 };
 
 export const getStockMovements = async () => {

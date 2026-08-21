@@ -516,6 +516,11 @@ export default function PatientDailyHistory() {
                       <DetailRow label="Actual End" value={s.surgeryActualEndTime ? formatTime(s.surgeryActualEndTime) : '-'} />
                       <DetailRow label="Total Duration" value={s.totalDuration ? s.totalDuration : '-'} />
                       <DetailRow label="OT Room" value={s.otRoom || '-'} />
+                      {s.observationNotes && (
+                        <div className="col-span-1 sm:col-span-2 mt-2">
+                          <DetailRow label="Observations / Notes" value={s.observationNotes} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

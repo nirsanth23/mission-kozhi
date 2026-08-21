@@ -8,7 +8,8 @@ import {
   Clock,
   Activity,
   Layers,
-  Scissors
+  Scissors,
+  RotateCcw
 } from "lucide-react";
 
 import WardSidebar from "../components/ward/WardSidebar";
@@ -58,10 +59,14 @@ const AdminWard = () => {
 
   useEffect(() => {
     fetchInitialData();
+    const interval = setInterval(() => {
+      fetchInitialData(true);
+    }, 5000);
+    return () => clearInterval(interval);
   }, []);
 
-  const fetchInitialData = async () => {
-    setLoading(true);
+  const fetchInitialData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [wardsRes, deptsRes, inpatientsRes, consultRes] = await Promise.all([
           getAllWards(), 
@@ -78,7 +83,7 @@ const AdminWard = () => {
       }));
 
       setWards(normalizedWards);
-      setDepartments((deptsRes.data || []).filter(d => d.status === "Active"));
+      setDepartments(deptsRes.data || []);
       
       let allRooms = [];
       try {
@@ -94,9 +99,7 @@ const AdminWard = () => {
         
         return {
           ...bed,
-          wardCategory: ward?.category,
-          patientName: patient?.patientName,
-          patientId: patient?.patientId
+          wardCategory: ward?.category
         };
       });
       setBeds(mergedBeds);
@@ -142,6 +145,7 @@ const AdminWard = () => {
         name: d.name,
         category: d.type,
         floor: d.floor,
+        status: d.status,
         isDepartment: true
       }));
     } else {
@@ -151,17 +155,35 @@ const AdminWard = () => {
         name: w.name,
         category: w.category,
         floor: w.floor,
+        status: w.status,
         isDepartment: false
       }));
     }
   }, [isRoomBased, filteredDepartments, filteredWards]);
 
-  // Set selected area on tab change
+  // Set selected area on tab change and update sync
   useEffect(() => {
-    if (displayAreas.length > 0 && (!selectedArea || selectedArea.category !== getRequiredDepartmentType() && !isRoomBased || isRoomBased && selectedArea.category !== getRequiredDepartmentType())) {
-      setSelectedArea(displayAreas[0]);
-    } else if (displayAreas.length === 0) {
+    if (displayAreas.length === 0) {
       setSelectedArea(null);
+      return;
+    }
+    
+    const categoryMismatch = selectedArea && (
+       (!isRoomBased && selectedArea.category !== getRequiredDepartmentType()) || 
+       (isRoomBased && selectedArea.category !== getRequiredDepartmentType())
+    );
+
+    if (!selectedArea || categoryMismatch) {
+      setSelectedArea(displayAreas[0]);
+    } else {
+      const updatedArea = displayAreas.find(a => a.id === selectedArea.id);
+      if (updatedArea) {
+         if (JSON.stringify(updatedArea) !== JSON.stringify(selectedArea)) {
+            setSelectedArea(updatedArea);
+         }
+      } else {
+         setSelectedArea(displayAreas[0]);
+      }
     }
   }, [currentClinicalAreaType, displayAreas]);
 
@@ -259,12 +281,14 @@ const AdminWard = () => {
 
     try {
       if (isDepartment) {
-        await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers });
+        await axios.patch(`${API_BASE_URL}/api/admin/settings/departments/${id}/status`, { status: 'Inactive' }, { headers });
       } else {
         await deleteWard(id);
       }
-      if (selectedArea?.realId === id) setSelectedArea(null);
-      customSwal.success(`${isDepartment ? 'Department deleted' : entityName + ' deactivated'} successfully`);
+      if (selectedArea?.realId === id) {
+        // Do not setSelectedArea(null). Let the useEffect sync it on fetchInitialData.
+      }
+      customSwal.success(`${isDepartment ? 'Department' : entityName} deactivated successfully`);
       fetchInitialData();
     } catch (error) {
       customSwal.error(error.response?.data?.message || `Failed to deactivate ${isDepartment ? 'Department' : entityName}.`);
@@ -305,15 +329,18 @@ const AdminWard = () => {
   };
 
   const handleReactivateWard = (id, name, isDepartment) => {
-    if (isDepartment) return; // Departments not soft-deleted
-    setReactivateWardTarget({ id, name });
+    setReactivateWardTarget({ id, name, isDepartment });
   };
 
   const executeReactivateWard = async () => {
     if (!reactivateWardTarget) return;
     try {
-      await reactivateWard(reactivateWardTarget.id);
-      customSwal.success(`${entityName} "${reactivateWardTarget.name}" reactivated successfully`);
+      if (reactivateWardTarget.isDepartment) {
+        await axios.patch(`${API_BASE_URL}/api/admin/settings/departments/${reactivateWardTarget.id}/status`, { status: 'Active' }, { headers });
+      } else {
+        await reactivateWard(reactivateWardTarget.id);
+      }
+      customSwal.success(`${reactivateWardTarget.isDepartment ? 'Department' : entityName} "${reactivateWardTarget.name}" reactivated successfully`);
       setReactivateWardTarget(null);
       fetchInitialData();
     } catch (error) {
@@ -383,23 +410,27 @@ const AdminWard = () => {
   const currentAreaBeds = (activeServiceRoomTab === "CONSULTATION_ROOM" ? consultationRooms : beds).filter(b => displayAreas.some(w => w.name === b.wardUnit || w.realId === b.wardId || w.realId === b.departmentId) && (isRoomBased && activeServiceRoomTab !== "CONSULTATION_ROOM" ? b.roomCategory === activeServiceRoomTab : true));
   const totalRooms = currentAreaBeds.length;
   const occupiedRooms = currentAreaBeds.filter(b => b.status === 'Occupied').length;
-  const availableRooms = currentAreaBeds.filter(b => b.status === 'Available').length;
+  const availableRooms = currentAreaBeds.filter(b => {
+    if (b.status !== 'Available') return false;
+    const parent = displayAreas.find(w => w.name === b.wardUnit || w.realId === b.wardId || w.realId === b.departmentId);
+    return !(parent && parent.status === 'Inactive');
+  }).length;
 
   if (loading) return <div className="p-8 text-center text-xs font-bold text-slate-400">Loading Clinical Areas...</div>;
 
   return (
-    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-[#F8FAFC]/50 p-2 flex flex-col gap-5">
+    <div className="max-w-[1600px] mx-auto min-h-screen pb-12 font-sans bg-[#F8FAFC]/50 p-6 flex flex-col gap-6">
       
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-800 tracking-tight">Clinical Area Management</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Manage inpatient wards, ICU units, and clinical service rooms</p>
+          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Clinical Area Management</h1>
+          <p className="text-xs text-slate-500 mt-1">Manage inpatient wards, ICU units, and clinical service rooms</p>
         </div>
         <div className="flex gap-3">
           <button 
             onClick={handleOpenAddRoomModal}
-            className="flex items-center gap-2 px-4 py-2 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-md shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <Plus size={15} /> Add {roomEntityName}
           </button>
@@ -517,14 +548,30 @@ const AdminWard = () => {
         <div className="flex-1 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
             <div>
-              <h2 className="text-sm font-bold text-slate-800">
+              <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                 {selectedArea?.name || `Select a ${entityName}`}
+                {selectedArea?.status === 'Inactive' && (
+                  <span className="text-[9px] bg-slate-200 text-slate-500 px-1.5 py-0.5 rounded-sm font-bold uppercase tracking-wider">Inactive</span>
+                )}
               </h2>
               <p className="text-[11px] text-slate-500 font-medium mt-0.5">{roomEntityName} Management</p>
             </div>
+            {selectedArea?.status === 'Inactive' && (
+              <button 
+                onClick={() => handleReactivateWard(selectedArea.realId, selectedArea.name, selectedArea.isDepartment)}
+                className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+              >
+                <RotateCcw size={14} /> Reactivate {entityName}
+              </button>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 custom-scrollbar bg-[#F8FAFC]/30">
+            {selectedArea?.status === 'Inactive' && (
+              <div className="mb-4 p-3 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-600 font-medium flex items-center gap-2">
+                This {entityName.toLowerCase()} is inactive. Its {roomEntityName.toLowerCase()}s are unavailable for new admissions until the {entityName.toLowerCase()} is reactivated.
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {filteredBeds.map(room => (
                   <RoomCard 
@@ -532,6 +579,7 @@ const AdminWard = () => {
                     room={room} 
                     onDelete={handleDeleteRoom}
                     onReactivate={handleReactivateRoom}
+                    parentStatus={selectedArea?.status}
                   />
                 ))}
             </div>
@@ -560,7 +608,7 @@ const AdminWard = () => {
                     required
                   >
                     <option value="">-- Select --</option>
-                    {filteredDepartments.map(dept => (
+                    {filteredDepartments.filter(d => d.status !== 'Inactive').map(dept => (
                       <option key={dept.id} value={dept.id}>
                         {dept.name} - {dept.code}
                       </option>
@@ -659,9 +707,9 @@ const AdminWard = () => {
       {/* Delete Ward/Department Confirmation Modal */}
       <AdminConfirmModal
         open={!!deleteWardTarget}
-        title={`${deleteWardTarget?.isDepartment ? 'Delete Department' : 'Deactivate ' + entityName}`}
-        message={`Are you sure you want to ${deleteWardTarget?.isDepartment ? 'permanently delete' : 'deactivate'} "${deleteWardTarget?.name}"? ${deleteWardTarget?.isDepartment ? 'All associated rooms and data will be affected.' : 'It will no longer accept new admissions.'}`}
-        confirmText={deleteWardTarget?.isDepartment ? 'Confirm Delete' : 'Confirm Deactivate'}
+        title={`${deleteWardTarget?.isDepartment ? 'Deactivate Department' : 'Deactivate ' + entityName}`}
+        message={`Are you sure you want to deactivate "${deleteWardTarget?.name}"? ${deleteWardTarget?.isDepartment ? 'All associated rooms will become operationally unavailable.' : 'It will no longer accept new admissions.'}`}
+        confirmText={'Confirm Deactivate'}
         cancelText="Cancel"
         confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
         iconType="danger"

@@ -27,6 +27,7 @@ public class LabRequestItemDto {
     private LocalDateTime completedAt;
 
     private String status;
+    private String assignedTo;
     private String assignedToName;
     private boolean isAvailable;
     private String barcode;

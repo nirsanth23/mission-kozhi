@@ -44,6 +44,9 @@ public class Prescription {
     @Column(name = "visit_id")
     private Long visitId;
 
+    @Column(name = "payment_method")
+    private String paymentMethod;
+
     private Boolean deleted = false;
 
     @OneToMany(mappedBy = "prescription", fetch = FetchType.EAGER)

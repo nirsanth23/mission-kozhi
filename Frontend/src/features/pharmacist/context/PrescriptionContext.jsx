@@ -130,6 +130,8 @@ function mapPrescription(p) {
     tokenNo: p.id,
     notes: p.notes,
     billedAmount: Number(p.billedAmount ?? 0),
+    paymentMethod: p.paymentMethod || p.paymentType || "Cash",
+    paymentType: p.paymentMethod || p.paymentType || "Cash",
     items: (p.items || []).map((it) => ({
       medicine: it.medicineName,
       qty: it.quantity,
@@ -171,6 +173,8 @@ function mapHistory(p) {
     doctorSpecialization: p.doctorSpecialization || "",
     doctorQualifications: p.doctorQualifications || "",
     billedAmount: Number(p.billedAmount ?? 0),
+    paymentMethod: p.paymentMethod || p.paymentType || "Cash",
+    paymentType: p.paymentMethod || p.paymentType || "Cash",
     dispensedAt,
     prescribedDate: p.sentToPharmacyAt
       ? new Date(p.sentToPharmacyAt).toLocaleDateString("en-GB")
@@ -216,22 +220,16 @@ export function PrescriptionProvider({ children }) {
     }
   };
 
-  // Load prescriptions on mount so the app shows the latest queue and history immediately.
-  useEffect(() => {
-    // Use the reload function to fetch data on mount
-    reloadPrescriptions();
-  }, []);
-
   // Reload prescriptions from server and update state so both tabs stay in sync from one call.
-  async function reloadPrescriptions() {
+  async function reloadPrescriptions(isSilent = false) {
     const header = getAuthHeader();
     if (!header) {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
       return;
     }
 
     try {
-      setLoading(true);
+      if (!isSilent) setLoading(true);
 
       const [pendingRes, finishedRes] = await Promise.all([
         requestPrescriptionApi("/pending", { headers: header }),
@@ -243,17 +241,46 @@ export function PrescriptionProvider({ children }) {
       setPatientHistory(Array.isArray(finishedRes) ? finishedRes.map(mapHistory) : []);
 
     } catch (err) {
-      setError("Failed to load prescriptions.");
+      if (!isSilent) {
+        setError("Failed to load prescriptions.");
+      }
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   }
+
+  // Load prescriptions on mount and background poll every 4 seconds
+  useEffect(() => {
+    reloadPrescriptions(false);
+
+    const interval = setInterval(() => {
+      reloadPrescriptions(true);
+    }, 4000);
+
+    const handleSync = () => {
+      reloadPrescriptions(true);
+    };
+
+    window.addEventListener("focus", handleSync);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        reloadPrescriptions(true);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleSync);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
 
   // Lookup helper to find a pending prescription by patient id for quick dispense actions.
   const getPendingByPid = (pid) => pendingPrescriptions.find((p) => p.pid === pid);
 
-  const submitDispense = async (pid, billedAmount = 0) => {
+  const submitDispense = async (pid, billedAmount = 0, paymentMethod = "Cash") => {
     const found = pendingPrescriptions.find((p) => p.pid === pid);
     if (!found) return;
 
@@ -268,6 +295,8 @@ export function PrescriptionProvider({ children }) {
         body: JSON.stringify({
           status: "DISPENSED",
           billedAmount: Number(billedAmount.toFixed(2)),
+          paymentMethod: paymentMethod || "Cash",
+          paymentType: paymentMethod || "Cash",
         }),
       });
 
@@ -275,8 +304,8 @@ export function PrescriptionProvider({ children }) {
       if (!response) {
         throw new Error("Dispense request completed without response body");
       }
-  const nowIso = new Date().toISOString();
-  const nowDate = new Date(nowIso).toLocaleDateString("en-GB");
+      const nowIso = new Date().toISOString();
+      const nowDate = new Date(nowIso).toLocaleDateString("en-GB");
 
       const finishedEntry = {
         dbId: found.dbId,
@@ -291,6 +320,8 @@ export function PrescriptionProvider({ children }) {
         doctorSpecialization: found.doctorSpecialization || "",
         doctorQualifications: found.doctorQualifications || "",
         billedAmount: Number(billedAmount.toFixed(2)),
+        paymentMethod: paymentMethod || "Cash",
+        paymentType: paymentMethod || "Cash",
         age: found.age,
         allergies: found.allergies,
         dispensedAt: nowIso,

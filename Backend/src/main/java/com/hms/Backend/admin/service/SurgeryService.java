@@ -137,9 +137,10 @@ public class SurgeryService {
         }).orElseThrow(() -> new RuntimeException("Surgery not found with id " + id));
     }
 
-    public Surgery endSurgery(Long id) {
+    public Surgery endSurgery(Long id, String notes) {
         return surgeryRepository.findById(id).map(surgery -> {
             surgery.setStatus("Completed");
+            surgery.setObservationNotes(notes);
             surgery.setActualEndTime(LocalDateTime.now());
             if (surgery.getActualStartTime() != null) {
                 long totalSeconds = ChronoUnit.SECONDS.between(surgery.getActualStartTime(), surgery.getActualEndTime());

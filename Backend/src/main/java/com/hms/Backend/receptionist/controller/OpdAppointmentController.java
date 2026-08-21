@@ -66,4 +66,16 @@ public class OpdAppointmentController {
         OpdAppointment saved = repository.save(appointment);
         return ResponseEntity.ok(saved);
     }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<OpdAppointment> updateStatus(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
+        return repository.findById(id).map(app -> {
+            String status = body.get("status");
+            if (status != null) {
+                app.setStatus(status);
+                repository.save(app);
+            }
+            return ResponseEntity.ok(app);
+        }).orElse(ResponseEntity.notFound().build());
+    }
 }

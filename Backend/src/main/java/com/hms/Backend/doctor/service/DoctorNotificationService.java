@@ -26,8 +26,21 @@ public class DoctorNotificationService {
     }
 
     @Transactional(readOnly = true)
-    // Retrieves a complete list of notifications from the system
-    public List<DoctorNotificationDto> getNotifications() {
+    // Retrieves notifications with optional filtering by doctorName or doctorId
+    public List<DoctorNotificationDto> getNotifications(String doctorName, String doctorId) {
+        if (doctorName != null && !doctorName.isBlank()) {
+            String cleanName = doctorName.trim().replaceAll("(?i)^Dr\\.\\s*", "");
+            return doctorNotificationRepository.findByDoctorNameIgnoreCaseOrderByCreatedAtDesc(cleanName)
+                .stream()
+                .map(this::toDto)
+                .toList();
+        }
+        if (doctorId != null && !doctorId.isBlank()) {
+            return doctorNotificationRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId.trim())
+                .stream()
+                .map(this::toDto)
+                .toList();
+        }
         return doctorNotificationRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
             .stream()
             .map(this::toDto)
@@ -42,6 +55,10 @@ public class DoctorNotificationService {
         }
 
         DoctorNotification notification = new DoctorNotification();
+        notification.setDoctorId(payload.getDoctorId());
+        notification.setDoctorName(payload.getDoctorName());
+        notification.setUnitName(payload.getUnitName());
+        notification.setWeekStartDate(payload.getWeekStartDate());
         notification.setTitle(payload.getTitle().trim());
         notification.setMessage(payload.getMessage().trim());
         notification.setType(normalizeType(payload.getType()));
@@ -71,6 +88,10 @@ public class DoctorNotificationService {
     private DoctorNotificationDto toDto(DoctorNotification notification) {
         DoctorNotificationDto dto = new DoctorNotificationDto();
         dto.setId(notification.getId());
+        dto.setDoctorId(notification.getDoctorId());
+        dto.setDoctorName(notification.getDoctorName());
+        dto.setUnitName(notification.getUnitName());
+        dto.setWeekStartDate(notification.getWeekStartDate());
         dto.setTitle(notification.getTitle());
         dto.setMessage(notification.getMessage());
         dto.setType(notification.getType());

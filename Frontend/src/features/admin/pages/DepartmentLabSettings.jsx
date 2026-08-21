@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { 
-  ChevronRight, 
-  Plus, 
-  X, 
-  Filter, 
-  Download, 
-  Eye, 
-  Pencil, 
-  Building2, 
-  Users, 
-  UserCheck, 
+import {
+  ChevronRight,
+  Plus,
+  X,
+  Filter,
+  Download,
+  Eye,
+  Pencil,
+  Building2,
+  Users,
+  UserCheck,
   BedDouble,
   Calendar,
   AlertCircle
@@ -18,6 +18,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import customSwal from '../../../utils/customSwal.js';
 import AdminConfirmModal from '../components/AdminConfirmModal';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -73,10 +74,10 @@ function DepartmentLabSettings() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [viewDetailsTarget, setViewDetailsTarget] = useState(null);
-  
+
   // Local state for pagination
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8; // changed from 6 to 8
+  const [itemsPerPage, setItemsPerPage] = useState(8);
 
   const fetchData = async () => {
     try {
@@ -107,7 +108,7 @@ function DepartmentLabSettings() {
 
     try {
       await axios.delete(`${API_BASE_URL}/api/admin/settings/departments/${id}`, { headers: getHeaders() });
-      
+
       // Smooth UI removal without triggering full loading state
       setDepartments(prev => prev.filter(dept => dept.id !== id));
       setStats(prev => ({
@@ -147,23 +148,18 @@ function DepartmentLabSettings() {
   const startIndex = (currentPage - 1) * itemsPerPage;
   const paginatedDepts = filteredDepartments.slice(startIndex, startIndex + itemsPerPage);
 
-  // Fallback for Insights Row (Beds feature moved to backend/stats)
-  const generalUtilization = 72;
-  const icuUtilization = 85;
-  const otUtilization = 68;
-  const avgLoad = stats.avgBedUtilization || 0;
-
   return (
-    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] px-1 py-1 overflow-y-auto">
-      
+    <section className="flex w-full flex-col gap-6 font-['Poppins',sans-serif] p-6 pb-10">
+
       {/* Header Breadcrumb & Title Row */}
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[14px] font-medium text-slate-400">
-            <Link to="/admin" className="hover:text-[#0F2E6B] transition">Main Menu</Link>
-            <ChevronRight size={14} />
-            <span className="text-slate-600">Departments</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "Settings", to: "/admin/settings/hospital-profile" },
+              { label: "Departments & Labs" }
+            ]}
+          />
           <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight mt-1">Departments</h1>
           <p className="text-[14px] text-slate-500 font-medium mt-0.5">
             Manage hospital departments, staff allocation, and unit information.
@@ -173,16 +169,16 @@ function DepartmentLabSettings() {
         <button
           type="button"
           onClick={() => navigate('/admin/settings/department-lab/add')}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0F2E6B] px-5 py-3 text-[14px] font-bold text-white shadow-sm hover:bg-[#081D47] transition active:scale-95 self-start md:self-auto cursor-pointer"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer self-start md:self-auto"
         >
-          <Plus size={16} />
-          Add New Department
+          <Plus size={14} />
+          <span>Add New Department</span>
         </button>
       </header>
 
       {/* Metrics Cards row */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        
+
         {/* Total Departments */}
         <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 flex items-center gap-4 shadow-sm hover:shadow-md transition">
           <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
@@ -222,7 +218,7 @@ function DepartmentLabSettings() {
             <BedDouble size={24} />
           </div>
           <div>
-            <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Avg Bed Utilization</p>
+            <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Avg Room Utilization</p>
             <div className="flex items-end gap-2 mt-1">
               <h3 className="text-3xl font-extrabold text-rose-500 leading-none">{stats.avgBedUtilization}%</h3>
             </div>
@@ -233,7 +229,7 @@ function DepartmentLabSettings() {
 
       {/* Main Grid Wrapper for Table and Filters */}
       <div className="bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-sm space-y-4">
-        
+
         {/* Filter controls row */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -253,15 +249,15 @@ function DepartmentLabSettings() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition cursor-pointer"
               title="Filters"
             >
               <Filter size={16} />
             </button>
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition cursor-pointer"
               title="Download Data"
             >
@@ -309,7 +305,7 @@ function DepartmentLabSettings() {
 
                 return (
                   <tr key={row.id} className="text-[13px] text-slate-600 hover:bg-slate-50/40 transition-colors">
-                    
+
                     {/* Department Code */}
                     <td className="px-6 py-4 font-semibold text-slate-500">
                       {row.code || 'N/A'}
@@ -343,11 +339,10 @@ function DepartmentLabSettings() {
 
                     {/* Status badge */}
                     <td className="px-6 py-4">
-                      <span className={`inline-flex px-3 py-1 rounded-full text-[12px] font-bold ${
-                        isActive 
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' 
+                      <span className={`inline-flex px-3 py-1 rounded-full text-[12px] font-bold ${isActive
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
                           : 'bg-rose-50 text-rose-700 border border-rose-100'
-                      }`}>
+                        }`}>
                         {isActive ? 'Active' : 'Inactive'}
                       </span>
                     </td>
@@ -391,10 +386,28 @@ function DepartmentLabSettings() {
 
         {/* Pagination Row */}
         {!loading && filteredDepartments.length > 0 && (
-          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-            <span className="text-[13px] font-semibold text-slate-400">
-              Showing {startIndex + 1}-{Math.min(startIndex + itemsPerPage, filteredDepartments.length)} of {filteredDepartments.length} departments
-            </span>
+          <div className="flex flex-col sm:flex-row items-center justify-between pt-2 border-t border-slate-100 gap-3">
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] font-semibold text-slate-400">
+                Showing {startIndex + 1}-{Math.min(startIndex + itemsPerPage, filteredDepartments.length)} of {filteredDepartments.length} departments
+              </span>
+              <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200 text-xs">
+                <span className="text-slate-400 font-semibold text-[11px]">Rows:</span>
+                <select
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="border border-slate-200 rounded-lg px-2 py-0.5 font-bold text-slate-700 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
+                >
+                  <option value={5}>5</option>
+                  <option value={8}>8</option>
+                  <option value={15}>15</option>
+                  <option value={30}>30</option>
+                </select>
+              </div>
+            </div>
             <div className="flex items-center gap-2">
               <button
                 disabled={currentPage === 1}
@@ -407,11 +420,10 @@ function DepartmentLabSettings() {
                 <button
                   key={page}
                   onClick={() => setCurrentPage(page)}
-                  className={`w-8 h-8 rounded-lg text-[13px] font-bold transition ${
-                    currentPage === page
+                  className={`w-8 h-8 rounded-lg text-[13px] font-bold transition ${currentPage === page
                       ? 'bg-[#0F2E6B] text-white shadow-sm'
                       : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                  } cursor-pointer`}
+                    } cursor-pointer`}
                 >
                   {page}
                 </button>
@@ -426,87 +438,6 @@ function DepartmentLabSettings() {
             </div>
           </div>
         )}
-
-      </div>
-
-      {/* Bottom Insights Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Department Utilization Overview */}
-        <div className="bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm lg:col-span-2 flex flex-col md:flex-row justify-between gap-6">
-          <div className="flex-1 space-y-4">
-            <h3 className="text-[16px] font-extrabold text-[#0F2E6B] uppercase tracking-wider">Department Utilization Overview</h3>
-            <div className="space-y-3">
-              {/* General Ward */}
-              <div>
-                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
-                  <span>General Ward</span>
-                  <span>{generalUtilization}%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${generalUtilization}%` }}></div>
-                </div>
-              </div>
-
-              {/* ICU Units */}
-              <div>
-                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
-                  <span>ICU Units</span>
-                  <span>{icuUtilization}%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${icuUtilization}%` }}></div>
-                </div>
-              </div>
-
-              {/* Operation Theatre */}
-              <div>
-                <div className="flex justify-between text-[13.5px] font-bold text-slate-600 mb-1">
-                  <span>Operation Theatre / Emergency</span>
-                  <span>{otUtilization}%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="bg-[#0F2E6B] h-full rounded-full" style={{ width: `${otUtilization}%` }}></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* AVG Load Ring Chart representation */}
-          <div className="flex flex-col items-center justify-center shrink-0 pr-4">
-            <div className="relative w-32 h-32 flex items-center justify-center">
-              <svg className="absolute w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="40" stroke="#f1f5f9" strokeWidth="9" fill="transparent" />
-                <circle cx="50" cy="50" r="40" stroke="#0F2E6B" strokeWidth="9" fill="transparent" 
-                        strokeDasharray="251.2" strokeDashoffset={251.2 - (251.2 * avgLoad) / 100} />
-              </svg>
-              <div className="text-center">
-                <p className="text-2xl font-black text-[#0F2E6B]">{avgLoad}%</p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase leading-none">Avg Load</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Staffing Insights Card */}
-        <div className="bg-[#0F2E6B] rounded-2xl p-6 shadow-sm text-white flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute right-0 bottom-0 opacity-10">
-            <Calendar size={180} />
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-[16px] font-extrabold uppercase tracking-wider">Staffing Insights</h3>
-            <p className="text-[13.5px] text-blue-100 font-medium leading-relaxed">
-              Currently 94% of hospital departments are fully staffed for the next shift.
-            </p>
-          </div>
-          <button 
-            type="button"
-            className="w-full mt-6 bg-white hover:bg-blue-50 text-[#0F2E6B] text-[13.5px] font-bold py-3 rounded-xl shadow-md transition active:scale-98 cursor-pointer"
-            onClick={() => navigate('/duty-schedule')}
-          >
-            View Schedules
-          </button>
-        </div>
 
       </div>
 

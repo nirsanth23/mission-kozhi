@@ -14,6 +14,7 @@ import RequestDressing from './pages/RequestDressing';
 
 import Ward from './pages/Ward';
 import Appointments from './pages/Appointments';
+import WalkIn from './pages/WalkIn';
 import Surgeries from './pages/Surgeries';
 import Settings from './pages/Settings';
 import NotificationsPage from './pages/Notifications';
@@ -52,6 +53,7 @@ function DoctorRoutes() {
       }>
         <Route index element={<Dashboard />} />
         <Route path="appointments" element={<Appointments />} />
+        <Route path="walk-in" element={<WalkIn />} />
         <Route path="surgeries" element={<Surgeries />} />
         <Route path="patients" element={<Patients />} />
         <Route path="roster" element={<ActivePatientRoster />} />

@@ -3,7 +3,9 @@ import { getAuthHeaders } from "../services/receptionistService";
 import { 
   Pencil, Trash2, ChevronLeft, ChevronRight, Check, X, 
   Calendar, UserPlus, LogIn, Search, Printer, HelpCircle,
-  MoreVertical, Filter, ListFilter, Download, AlertTriangle, ArrowRight, MoreHorizontal
+  MoreVertical, Filter, ListFilter, Download, AlertTriangle, ArrowRight, 
+  MoreHorizontal, Ambulance, CreditCard, Clock, Activity, ArrowUpRight, 
+  CheckCircle2, AlertCircle, RefreshCw, Zap, ShieldCheck, UserCheck, Stethoscope, Users
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Swal from "../../../utils/customSwal.js";
@@ -108,24 +110,21 @@ export default function Dashboard() {
   });
   const [allDoctors, setAllDoctors] = useState([]);
   const [showFilter, setShowFilter] = useState(false);
+  const [patientSearchQuery, setPatientSearchQuery] = useState("");
   const [filters, setFilters] = useState({ doctor: '', department: '', status: '' });
   const [currentPage, setCurrentPage] = useState(1);
   const [dashboardRowsPerPage, setDashboardRowsPerPage] = useState(10);
-  const [showFullCalendar, setShowFullCalendar] = useState(false);
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(new Date().getDate());
   const [calendarDate, setCalendarDate] = useState(new Date());
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [filters]);
+  }, [filters, patientSearchQuery]);
 
   const now = new Date();
   const todayYear = now.getFullYear();
   const todayMonth = now.getMonth();
   const todayVal = now.getDate();
-
-  const calendarYear = calendarDate.getFullYear();
-  const calendarMonth = calendarDate.getMonth();
 
   // Get today's date in YYYY-MM-DD format based on local time
   const getTodayString = () => {
@@ -187,7 +186,6 @@ export default function Dashboard() {
     if (fromMin <= toMin) {
       return currentMin >= fromMin && currentMin <= toMin;
     } else {
-      // Crosses midnight (e.g. 10:00 PM to 06:00 AM)
       return currentMin >= fromMin || currentMin <= toMin;
     }
   };
@@ -266,19 +264,8 @@ export default function Dashboard() {
             );
 
             if (todayEntry && !todayEntry.isOff && !todayEntry.offDuty) {
-              let isDutyNow = false;
-              if (todayEntry.timeRange && todayEntry.timeRange.includes(" TO ")) {
-                const [fPart, tPart] = todayEntry.timeRange.split(" TO ");
-                isDutyNow = isCurrentTimeInRange(fPart, tPart, currentNow);
-              } else if (Array.isArray(todayEntry.slots) && todayEntry.slots.length > 0) {
-                isDutyNow = todayEntry.slots.some(slot => 
-                  slot.active !== false && isCurrentTimeInRange(slot.from, slot.to, currentNow)
-                );
-              } else {
-                isDutyNow = true;
-              }
-
-              if (isDutyNow) {
+              const hasValidDuty = (Array.isArray(todayEntry.slots) && todayEntry.slots.length > 0) || Boolean(todayEntry.timeRange) || (!todayEntry.isOff && !todayEntry.offDuty);
+              if (hasValidDuty) {
                 activeConsultationDocs.push({
                   name: docName.startsWith("Dr.") ? docName : `Dr. ${docName}`,
                   specialization: cfg.specialization || "Consultant"
@@ -293,80 +280,81 @@ export default function Dashboard() {
           opdRows = await opdRes.json();
         }
 
-        // Also check localStorage assignments as supplement
-        try {
-          const stored = localStorage.getItem("hms_ward_doctor_assignments");
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            Object.entries(parsed || {}).forEach(([uKey, sObj]) => {
-              if (uKey.toLowerCase().includes("opd") || uKey.toLowerCase().includes("room")) {
-                Object.entries(sObj || {}).forEach(([sName, dObj]) => {
-                  Object.entries(dObj || {}).forEach(([dateKey, docList]) => {
-                    (Array.isArray(docList) ? docList : []).forEach(dItem => {
-                      const dName = typeof dItem === "string" ? dItem : (dItem.doctorName || dItem.doctorId);
-                      if (dName) {
-                        opdRows.push({
-                          unitName: uKey,
-                          shiftName: sName,
-                          dutyDate: dateKey,
-                          day: currentDayName,
-                          doctorName: dName,
-                          startTime: sName.toLowerCase().includes("night") ? "12:00 PM" : "12:00 AM",
-                          endTime: sName.toLowerCase().includes("night") ? "12:00 AM" : "12:00 PM"
-                        });
-                      }
+        // Check localStorage if API has no rows
+        if (!Array.isArray(opdRows) || opdRows.length === 0) {
+          try {
+            const stored = localStorage.getItem("hms_ward_doctor_assignments");
+            if (stored) {
+              const parsed = JSON.parse(stored);
+              Object.entries(parsed || {}).forEach(([uKey, sObj]) => {
+                if (uKey.toLowerCase().includes("opd") || uKey.toLowerCase().includes("room")) {
+                  Object.entries(sObj || {}).forEach(([sName, dObj]) => {
+                    Object.entries(dObj || {}).forEach(([dateKey, docList]) => {
+                      (Array.isArray(docList) ? docList : []).forEach(dItem => {
+                        const dName = typeof dItem === "string" ? dItem : (dItem.doctorName || dItem.doctorId);
+                        if (dName) {
+                          let dayName = "";
+                          if (typeof dateKey === "string" && dateKey.includes("-")) {
+                            const parts = dateKey.split("-").map(Number);
+                            const dObjDate = new Date(parts[0], parts[1] - 1, parts[2]);
+                            dayName = dObjDate.toLocaleDateString("en-US", { weekday: "long" });
+                          }
+                          opdRows.push({
+                            unitName: uKey,
+                            shiftName: sName,
+                            dutyDate: dateKey,
+                            day: dayName,
+                            doctorName: dName
+                          });
+                        }
+                      });
                     });
                   });
-                });
-              }
-            });
-          }
-        } catch (lsErr) {}
+                }
+              });
+            }
+          } catch (lsErr) {}
+        }
 
         const seenOpd = new Set();
         (Array.isArray(opdRows) ? opdRows : []).forEach(row => {
           const rawName = row.doctorName || row.name;
           if (!rawName) return;
-          // Normalize doctor name (e.g. "Jathuja (HMS-DOC-001)" -> "Jathuja")
           const cleanDocName = rawName.split("(")[0].trim();
           if (seenOpd.has(cleanDocName)) return;
 
-          const shortDay = currentDayName.slice(0, 3).toUpperCase();
-          const dayVal = String(currentNow.getDate());
-          const matchesDay = row.day && (
-            row.day.toLowerCase() === currentDayName.toLowerCase() ||
-            row.day.toUpperCase().includes(shortDay)
-          );
-          const matchesDate = row.dutyDate && (
-            row.dutyDate === todayStr ||
-            row.dutyDate === dayVal ||
-            row.dutyDate.endsWith(`-${dayVal.padStart(2, '0')}`) ||
-            row.dutyDate.includes(dayVal)
-          );
-
-          if (matchesDay || matchesDate || (!row.day && !row.dutyDate)) {
-            let isDutyNow = false;
-            const hour = currentNow.getHours();
-            if (row.startTime && row.endTime) {
-              isDutyNow = isCurrentTimeInRange(row.startTime, row.endTime, currentNow);
-            } else if (row.shiftName) {
-              if (row.shiftName.toLowerCase().includes("night")) {
-                isDutyNow = hour >= 12; // 12:00 PM to 12:00 AM
-              } else {
-                isDutyNow = hour < 12; // 12:00 AM to 12:00 PM
+          // 1. Accurate Date Matching for Today's Schedule
+          let isDateMatch = false;
+          if (row.dutyDate) {
+            const dStr = String(row.dutyDate).trim();
+            if (dStr === todayStr || dStr.startsWith(todayStr)) {
+              isDateMatch = true;
+            } else if (/^\d{4}-\d{2}-\d{2}/.test(dStr) && !dStr.startsWith(todayStr)) {
+              isDateMatch = false;
+            } else if (row.day) {
+              const dayUpper = String(row.day).toUpperCase().trim();
+              const shortDay = currentDayName.slice(0, 3).toUpperCase();
+              const dayVal = String(currentNow.getDate());
+              if (dayUpper.includes(shortDay) && (dayUpper.includes(dayVal) || !/\d+/.test(dayUpper))) {
+                isDateMatch = true;
               }
-            } else {
-              isDutyNow = true;
             }
-
-            if (isDutyNow) {
-              seenOpd.add(cleanDocName);
-              activeOpdDocs.push({
-                name: cleanDocName.startsWith("Dr.") ? cleanDocName : `Dr. ${cleanDocName}`,
-                specialization: row.specialization || "OPD Doctor"
-              });
+          } else if (row.day) {
+            const dayUpper = String(row.day).toUpperCase().trim();
+            const shortDay = currentDayName.slice(0, 3).toUpperCase();
+            const dayVal = String(currentNow.getDate());
+            if (dayUpper.includes(shortDay) && (dayUpper.includes(dayVal) || !/\d+/.test(dayUpper))) {
+              isDateMatch = true;
             }
           }
+
+          if (!isDateMatch) return;
+
+          seenOpd.add(cleanDocName);
+          activeOpdDocs.push({
+            name: cleanDocName.startsWith("Dr.") ? cleanDocName : `Dr. ${cleanDocName}`,
+            specialization: row.specialization || "OPD Doctor"
+          });
         });
       } catch (docDutyErr) {
         console.error("Error fetching doctor duty schedules:", docDutyErr);
@@ -381,7 +369,7 @@ export default function Dashboard() {
         opdDoctors: activeOpdDocs
       });
 
-      // 4. Fetch Whole Billing Page Pending Billings (Consultation + Lab/Extra + Inpatient)
+      // 4. Fetch Whole Billing Page Pending Billings
       let consPending = 0;
       let labPending = 0;
       let inpatPending = 0;
@@ -443,6 +431,7 @@ export default function Dashboard() {
         billingQueue: totalPendingBillings,
         pharmacyQueue: pharmacyQueueCount
       });
+
 
     } catch (err) {
       console.error("Dashboard fetch error:", err);
@@ -513,66 +502,73 @@ export default function Dashboard() {
     }
   };
 
-  const onToggleArrived = async (row) => {
-    const newStatus = !row.arrived;
-    try {
-      const res = await fetch(`/api/appointments/${row.dbId}/arrived`, {
-        method: "PATCH",
-        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify(newStatus),
-      });
-      if (res.ok) fetchDashboardData();
-    } catch (err) { console.error(err); }
-  };
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen p-8 font-sans">
       {/* Header Section */}
-      <div className="flex justify-between items-start mb-8">
+      <div className="flex justify-between items-start mb-6">
         <div>
-          <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Receptionist Dashboard</h1>
-          <p className="text-[#6B7280] text-[14px] font-normal leading-[20px] font-['Inter',sans-serif]">Manage front-desk operations and ensure a seamless patient experience.</p>
+          <h1 className="text-[28px] font-bold text-[#061E8A] leading-tight mb-1 font-['Poppins',sans-serif]">Receptionist Dashboard</h1>
+          <p className="text-[#6B7280] text-[13px] font-normal leading-normal font-['Poppins',sans-serif]">Manage front-desk operations and ensure a seamless patient experience.</p>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {/* 1. Total Patients Today */}
-        <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">TOTAL PATIENTS TODAY</span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{counts.patients}</span>
+      {/* Top 4 KPI Cards Grid (Full Width Row) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {/* 1. Total Patients Today (Navy Blue Accent) */}
+        <div className="bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#061E8A] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">TOTAL PATIENTS TODAY</span>
+            <Users size={18} className="text-[#061E8A]" />
+          </div>
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">{counts.patients}</span>
         </div>
 
-        {/* 2. Appointments Today */}
-        <div className="bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px]">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">APPOINTMENTS TODAY</span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">{counts.appointments}</span>
+        {/* 2. Appointments Today (Sky/Cyan Blue Accent) */}
+        <div className="bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#0284C7] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">APPOINTMENTS TODAY</span>
+            <Calendar size={18} className="text-[#0284C7]" />
+          </div>
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">{counts.appointments}</span>
         </div>
 
-        {/* 3. Doctors Available (Live On-Duty with Hover Breakdown) */}
-        <div className="relative group bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px] transition-all hover:bg-[#c7d3fa]/50">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">
-            DOCTORS AVAILABLE
-          </span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">
-            {doctorAvailability.total}
-          </span>
+        {/* 3. Doctors Available (Emerald Green Accent with Hover Breakdown) */}
+        <div className="relative group bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#10B981] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">
+              DOCTORS AVAILABLE
+            </span>
+            <Stethoscope size={18} className="text-[#10B981]" />
+          </div>
+          <div className="flex items-baseline justify-between">
+            <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">
+              {doctorAvailability.total}
+            </span>
+            {doctorAvailability.opd === 0 && (
+              <span className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full animate-pulse">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping"></span>
+                0 OPD Doctors
+              </span>
+            )}
+          </div>
 
           {/* Hover Popup Breakdown */}
           <div className="absolute top-full left-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
-            <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100">
+            <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100 flex items-center justify-between">
               <span>On-Duty Doctors</span>
+              <span className="text-[10px] text-emerald-600 font-normal">Active Now</span>
             </div>
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
                 <span className="font-semibold text-slate-700">Consultation:</span>
-                <span className="font-bold text-[#061E8A] bg-blue-50 px-2 py-0.5 rounded-md">
+                <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
                   {doctorAvailability.consultation} {doctorAvailability.consultation === 1 ? "doctor" : "doctors"}
                 </span>
               </div>
               <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
                 <span className="font-semibold text-slate-700">OPD:</span>
-                <span className="font-bold text-[#061E8A] bg-blue-50 px-2 py-0.5 rounded-md">
+                <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
                   {doctorAvailability.opd} {doctorAvailability.opd === 1 ? "doctor" : "doctors"}
                 </span>
               </div>
@@ -580,19 +576,23 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* 4. Pending Billings (Whole Billing Page with Hover Breakdown) */}
-        <div className="relative group bg-[#D9E2FF]/40 p-5 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-l-2 border-[#061E8A] flex flex-col justify-between h-[97px] transition-all hover:bg-[#c7d3fa]/50">
-          <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Inter',sans-serif]">
-            PENDING BILLINGS
-          </span>
-          <span className="text-3xl font-bold text-gray-900 font-['Inter',sans-serif]">
+        {/* 4. Pending Billings (Amber/Orange Accent with Hover Breakdown) */}
+        <div className="relative group bg-white p-4 rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border-y border-r border-[#C5C5D4] border-l-[4px] border-l-[#F59E0B] flex flex-col justify-between h-[96px] transition hover:shadow-md hover:bg-slate-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-500 tracking-wider uppercase font-['Poppins',sans-serif]">
+              PENDING BILLINGS
+            </span>
+            <CreditCard size={18} className="text-[#F59E0B]" />
+          </div>
+          <span className="text-3xl font-bold text-gray-900 font-['Poppins',sans-serif]">
             {billingPendingDetails.total}
           </span>
 
           {/* Hover Popup Breakdown */}
-          <div className="absolute top-full left-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
-            <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100">
+          <div className="absolute top-full right-0 sm:left-0 lg:left-auto lg:right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-40 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 transform translate-y-1 group-hover:translate-y-0">
+            <div className="text-[11px] font-bold text-slate-800 pb-2 mb-2 border-b border-slate-100 flex items-center justify-between">
               <span>Pending Billings Breakdown</span>
+              <span className="text-[10px] text-amber-600 font-medium">To Collect</span>
             </div>
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between items-center bg-slate-50 px-2.5 py-1.5 rounded-lg">
@@ -618,42 +618,63 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-12 gap-8">
-        {/* Main Content - Left Column */}
-        <div className="col-span-12 lg:col-span-9 flex flex-col gap-6">
+      {/* Main Container Grid: Left Content (Appointments) & Right Content (Calendar + Quick Access) */}
+      <div className="grid grid-cols-12 gap-6 items-start">
+        
+        {/* Left Column (col-span-12 lg:col-span-8 xl:col-span-9) */}
+        <div className="col-span-12 lg:col-span-8 xl:col-span-9 flex flex-col gap-6">
 
           {/* Today's Appointments Section */}
           <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] overflow-hidden">
-            {/* Header with title and buttons */}
-            <div className="px-6 py-4 flex justify-between items-center bg-white">
-              <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Inter',sans-serif]">Today's Appointments</h2>
+            {/* Header with title and controls */}
+            <div className="px-6 py-4 flex flex-col sm:flex-row sm:justify-between sm:items-center bg-white border-b border-gray-100 gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[18px] font-bold text-[#0B1C30] font-['Poppins',sans-serif]">Today's Appointments</h2>
+                <span className="text-xs bg-blue-50 text-[#061E8A] font-bold px-2.5 py-0.5 rounded-full border border-blue-100">
+                  {rows.length} Total
+                </span>
+              </div>
               <div className="flex items-center gap-3">
+                {/* Patient Name Search Bar */}
+                <div className="relative w-full sm:w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={15} />
+                  <input
+                    type="text"
+                    placeholder="Search by Patient Name..."
+                    value={patientSearchQuery}
+                    onChange={(e) => setPatientSearchQuery(e.target.value)}
+                    className="w-full h-[38px] pl-9 pr-8 text-[12.5px] bg-[#F8FAFC] border border-[#CBD5E1] rounded-[8px] outline-none font-['Poppins',sans-serif] text-[#0F172A] placeholder-[#6B7280] focus:border-[#061E8A] focus:bg-white transition-all"
+                  />
+                  {patientSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setPatientSearchQuery("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer p-0.5 flex items-center"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
                 <button 
                   onClick={() => setShowFilter(!showFilter)}
-                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Inter',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 ${showFilter ? 'border-[#061E8A] bg-[#F0F4FF]' : 'border-[#C5C5D4]'}`}
+                  className={`h-[38px] px-4 rounded-[8px] border bg-white text-[13px] font-semibold text-[#0B1C30] leading-[20px] font-['Poppins',sans-serif] hover:bg-[#F0F4FF] transition cursor-pointer flex items-center gap-2 shrink-0 ${showFilter ? 'border-[#061E8A] bg-[#F0F4FF]' : 'border-[#CBD5E1]'}`}
                 >
                   <ListFilter size={14} className="text-[#454652]" />
-                  Filter
-                </button>
-                <button 
-                  onClick={() => navigate("/receptionist/appointments/new")}
-                  className="h-[38px] px-4 rounded-[8px] bg-[#061E8A] text-[13px] font-bold text-white leading-[20px] font-['Inter',sans-serif] hover:bg-[#041566] transition cursor-pointer border-none flex items-center gap-2"
-                >
-                  <span className="text-[16px] font-light">+</span>
-                  New Appointment
+                  <span>Filter</span>
                 </button>
               </div>
             </div>
 
             {/* Filter Panel */}
             {showFilter && (
-              <div className="px-6 py-4 bg-[#F8FAFC] border-t border-b border-[#E5E7EB] flex items-end gap-4 flex-wrap">
+              <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E5E7EB] flex items-end gap-4 flex-wrap">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Doctor</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Doctor</label>
                   <select
                     value={filters.doctor}
                     onChange={(e) => setFilters({ ...filters, doctor: e.target.value })}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
                   >
                     <option value="">All Doctors</option>
                     {[...new Set(rows.map(r => r.doctor))].map(doc => (
@@ -662,11 +683,11 @@ export default function Dashboard() {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Department</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Department</label>
                   <select
                     value={filters.department}
                     onChange={(e) => setFilters({ ...filters, department: e.target.value })}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[160px] cursor-pointer"
                   >
                     <option value="">All Departments</option>
                     {[...new Set(rows.map(r => r.department))].map(dept => (
@@ -675,11 +696,11 @@ export default function Dashboard() {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Inter',sans-serif]">Status</label>
+                  <label className="text-[11px] font-bold text-[#454652] uppercase tracking-wider font-['Poppins',sans-serif]">Status</label>
                   <select
                     value={filters.status}
                     onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Inter',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[140px] cursor-pointer"
+                    className="h-[36px] px-3 rounded-[8px] border border-[#C5C5D4] bg-white text-[13px] font-medium text-[#0B1C30] font-['Poppins',sans-serif] outline-none focus:border-[#061E8A] transition min-w-[140px] cursor-pointer"
                   >
                     <option value="">All Statuses</option>
                     {[...new Set(rows.map(r => r.status))].map(s => (
@@ -689,7 +710,7 @@ export default function Dashboard() {
                 </div>
                 <button
                   onClick={() => setFilters({ doctor: '', department: '', status: '' })}
-                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Inter',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
+                  className="h-[36px] px-4 rounded-[8px] bg-transparent border border-[#BA1A1A] text-[#BA1A1A] text-[12px] font-bold font-['Poppins',sans-serif] hover:bg-[#FFF1F2] transition cursor-pointer"
                 >
                   Clear
                 </button>
@@ -699,6 +720,10 @@ export default function Dashboard() {
             {/* Table */}
             {(() => {
               const filteredRows = rows.filter(r => {
+                if (patientSearchQuery.trim()) {
+                  const q = patientSearchQuery.toLowerCase().trim();
+                  if (!(r.name || "").toLowerCase().includes(q)) return false;
+                }
                 if (filters.doctor && r.doctor !== filters.doctor) return false;
                 if (filters.department && r.department !== filters.department) return false;
                 if (filters.status && r.status !== filters.status) return false;
@@ -711,13 +736,13 @@ export default function Dashboard() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#EFF4FF]">
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Patient Name</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Doctor</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Department</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Time</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Status</th>
-                    <th className="px-6 py-4 text-[14px] font-semibold text-[#454652] leading-[20px] font-['Inter',sans-serif]">Action</th>
+                  <tr className="bg-[#061E8A] text-white text-[12px] font-bold uppercase tracking-wider font-['Poppins',sans-serif]">
+                    <th className="px-6 py-3.5 font-bold">Patient Name</th>
+                    <th className="px-6 py-3.5 font-bold">Doctor</th>
+                    <th className="px-6 py-3.5 font-bold">Department</th>
+                    <th className="px-6 py-3.5 font-bold">Time</th>
+                    <th className="px-6 py-3.5 font-bold">Status</th>
+                    <th className="px-6 py-3.5 font-bold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -725,13 +750,13 @@ export default function Dashboard() {
                     return (
                       <tr key={idx} className="hover:bg-[#F8F9FD] transition">
                         <td className="px-6 py-4">
-                          <span className="text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">{row.name}</span>
+                          <span className="text-[14px] font-normal text-[#0B1C30] font-['Poppins',sans-serif]">{row.name}</span>
                         </td>
-                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">Dr. {row.doctor}</td>
-                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Inter',sans-serif]">{row.department}</td>
-                        <td className="px-6 py-4 text-[12px] font-bold text-[#0B1C30] font-['Inter',sans-serif] whitespace-nowrap">{row.time}</td>
+                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Poppins',sans-serif]">Dr. {row.doctor}</td>
+                        <td className="px-6 py-4 text-[14px] font-normal text-[#0B1C30] font-['Poppins',sans-serif]">{row.department}</td>
+                        <td className="px-6 py-4 text-[12px] font-bold text-[#0B1C30] font-['Poppins',sans-serif] whitespace-nowrap">{row.time}</td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center px-3 py-[3.5px] rounded-full text-[12px] font-bold font-['Inter',sans-serif]
+                          <span className={`inline-flex items-center px-3 py-[3.5px] rounded-full text-[12px] font-bold font-['Poppins',sans-serif]
                             ${row.status === 'Checked In'
                               ? 'bg-[#3B82F6]/10 text-[#1E40AF]' 
                               : row.status === 'Confirmed'
@@ -764,7 +789,7 @@ export default function Dashboard() {
                                     navigate("patient-checkin", { state: { autoPatientId: row.id, source: "Dashboard" } });
                                     setActiveDropdown(null);
                                   }}
-                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Poppins',sans-serif] bg-transparent border-none cursor-pointer"
                                 >
                                   Check in
                                 </button>
@@ -776,7 +801,7 @@ export default function Dashboard() {
                                     handleStatusUpdate(row.dbId, 'Confirmed');
                                     setActiveDropdown(null);
                                   }}
-                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Poppins',sans-serif] bg-transparent border-none cursor-pointer"
                                 >
                                   Mark as Confirmed
                                 </button>
@@ -788,7 +813,7 @@ export default function Dashboard() {
                                     handleStatusUpdate(row.dbId, 'Scheduled');
                                     setActiveDropdown(null);
                                   }}
-                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Poppins',sans-serif] bg-transparent border-none cursor-pointer"
                                 >
                                   Mark as Scheduled
                                 </button>
@@ -799,7 +824,7 @@ export default function Dashboard() {
                                   navigate(`appointments/reschedule-cancel/${row.dbId}`);
                                   setActiveDropdown(null);
                                   }}
-                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Inter',sans-serif] bg-transparent border-none cursor-pointer"
+                                  className="w-full text-left px-4 py-2 text-[13px] text-[#374151] hover:bg-[#F3F4F6] font-['Poppins',sans-serif] bg-transparent border-none cursor-pointer"
                                 >
                                   Reschedule / Cancel
                                 </button>
@@ -811,7 +836,7 @@ export default function Dashboard() {
                   }) : (
                     <tr>
                       <td colSpan="6" className="px-6 py-10 text-center text-gray-400 text-sm italic">
-                        No appointments found for today.
+                        {patientSearchQuery ? `No appointments matching "${patientSearchQuery}".` : "No appointments found for today."}
                       </td>
                     </tr>
                   )}
@@ -835,15 +860,18 @@ export default function Dashboard() {
         );
       })()}
           </div>
+
+
         </div>
 
-        {/* Sidebar - Right Column */}
-        <div className="col-span-12 lg:col-span-3 space-y-6">
-          {/* Calendar Card */}
-          <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] p-6 flex flex-col gap-6">
+        {/* Right Column (col-span-12 lg:col-span-4 xl:col-span-3) */}
+        <div className="col-span-12 lg:col-span-4 xl:col-span-3 space-y-6">
+          
+          {/* 1. Date Calendar Box (Aligned with Top KPI Cards) */}
+          <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] p-5 flex flex-col gap-4">
             {/* Header */}
-            <div className="flex justify-between items-center">
-              <h2 className="text-[20px] font-bold text-[#061E8A] leading-[28px] font-['Inter',sans-serif]">
+            <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+              <h2 className="text-[17px] font-bold text-[#061E8A] font-['Poppins',sans-serif]">
                 {calendarDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
               </h2>
               <div className="flex items-center gap-1">
@@ -854,7 +882,7 @@ export default function Dashboard() {
                     setCalendarDate(newD);
                     setSelectedCalendarDay(1);
                   }}
-                  className="p-1 hover:bg-gray-100 rounded text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none"
+                  className="p-1 hover:bg-gray-100 rounded-md text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none transition"
                 >
                   <ChevronLeft size={18} />
                 </button>
@@ -865,7 +893,7 @@ export default function Dashboard() {
                     setCalendarDate(newD);
                     setSelectedCalendarDay(1);
                   }}
-                  className="p-1 hover:bg-gray-100 rounded text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none"
+                  className="p-1 hover:bg-gray-100 rounded-md text-gray-500 cursor-pointer flex items-center justify-center bg-transparent border-none transition"
                 >
                   <ChevronRight size={18} />
                 </button>
@@ -874,11 +902,6 @@ export default function Dashboard() {
 
             {/* Calendar Grid */}
             {(() => {
-              const now = new Date();
-              const todayYear = now.getFullYear();
-              const todayMonth = now.getMonth();
-              const todayVal = now.getDate();
-
               const year = calendarDate.getFullYear();
               const month = calendarDate.getMonth();
 
@@ -894,21 +917,21 @@ export default function Dashboard() {
 
               return (
                 <div>
-                  <div className="grid grid-cols-7 gap-2 mb-2">
+                  <div className="grid grid-cols-7 gap-1 mb-2">
                     {days.map(d => (
-                      <span key={d} className="text-center text-[12px] font-semibold text-[#454652] font-['Inter',sans-serif]">{d}</span>
+                      <span key={d} className="text-center text-[11px] font-semibold text-[#454652] font-['Poppins',sans-serif]">{d}</span>
                     ))}
                   </div>
-                  <div className="grid grid-cols-7 gap-2">
+                  <div className="grid grid-cols-7 gap-1">
                     {cells.map((day, idx) => (
                       <div
                         key={idx}
                         onClick={() => day && setSelectedCalendarDay(day)}
-                        className={`py-2 flex items-center justify-center rounded-[8px] text-[12px] font-medium leading-[16px] font-['Inter',sans-serif] transition
+                        className={`h-8 flex items-center justify-center rounded-[8px] text-[12px] font-medium font-['Poppins',sans-serif] transition
                           ${day === todayVal && month === todayMonth && year === todayYear
-                            ? 'bg-[#061E8A] text-white font-bold shadow-[0_1px_2px_rgba(0,0,0,0.05)]' 
+                            ? 'bg-[#061E8A] text-white font-bold shadow-[0_1px_2px_rgba(0,0,0,0.1)]' 
                             : day === selectedCalendarDay
-                            ? 'bg-[#E0E7FF] text-[#061E8A] font-bold ring-1 ring-[#061E8A]/50'
+                            ? 'bg-[#E0E7FF] text-[#061E8A] font-bold ring-1 ring-[#061E8A]/40'
                             : day 
                               ? 'text-[#0B1C30] hover:bg-[#F0F4FF] cursor-pointer' 
                               : ''}`}
@@ -920,6 +943,66 @@ export default function Dashboard() {
                 </div>
               );
             })()}
+          </div>
+
+          {/* 2. Quick Access Box (Right below the Date Calendar) */}
+          <div className="bg-white rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[#C5C5D4] p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-blue-50 text-[#061E8A] flex items-center justify-center">
+                  <Zap size={16} />
+                </div>
+                <h2 className="text-[16px] font-bold text-[#0B1C30] font-['Poppins',sans-serif]">Quick Access</h2>
+              </div>
+              <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">Shortcuts</span>
+            </div>
+
+            {/* 2x2 Grid of 4 Action Buttons */}
+            <div className="grid grid-cols-2 gap-2.5">
+              {/* 1. Appointment Scheduling */}
+              <button
+                onClick={() => navigate("/receptionist/appointments/new")}
+                className="flex flex-col items-center justify-center py-4 px-3 rounded-xl border border-gray-200/80 bg-slate-50/70 hover:bg-blue-50/60 hover:border-[#061E8A]/40 transition-all duration-200 group cursor-pointer shadow-xs"
+              >
+                <Calendar size={26} className="text-[#061E8A] mb-2 group-hover:scale-110 transition-all duration-200" />
+                <span className="text-[12px] font-semibold text-gray-700 group-hover:text-[#061E8A] transition text-center leading-tight">
+                  Appointments
+                </span>
+              </button>
+
+              {/* 2. Patient Check-In */}
+              <button
+                onClick={() => navigate("/receptionist/patient-checkin")}
+                className="flex flex-col items-center justify-center py-4 px-3 rounded-xl border border-gray-200/80 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-600/40 transition-all duration-200 group cursor-pointer shadow-xs"
+              >
+                <LogIn size={26} className="text-emerald-600 mb-2 group-hover:scale-110 transition-all duration-200" />
+                <span className="text-[12px] font-semibold text-gray-700 group-hover:text-emerald-700 transition text-center leading-tight">
+                  Check-In
+                </span>
+              </button>
+
+              {/* 3. Patient Registration */}
+              <button
+                onClick={() => navigate("/receptionist/registration")}
+                className="flex flex-col items-center justify-center py-4 px-3 rounded-xl border border-gray-200/80 bg-slate-50/70 hover:bg-purple-50/60 hover:border-purple-600/40 transition-all duration-200 group cursor-pointer shadow-xs"
+              >
+                <UserPlus size={26} className="text-purple-600 mb-2 group-hover:scale-110 transition-all duration-200" />
+                <span className="text-[12px] font-semibold text-gray-700 group-hover:text-purple-700 transition text-center leading-tight">
+                  Registration
+                </span>
+              </button>
+
+              {/* 4. Ambulance */}
+              <button
+                onClick={() => navigate("/receptionist/ambulance")}
+                className="flex flex-col items-center justify-center py-4 px-3 rounded-xl border border-gray-200/80 bg-slate-50/70 hover:bg-rose-50/60 hover:border-rose-600/40 transition-all duration-200 group cursor-pointer shadow-xs"
+              >
+                <Ambulance size={26} className="text-rose-600 mb-2 group-hover:scale-110 transition-all duration-200" />
+                <span className="text-[12px] font-semibold text-gray-700 group-hover:text-rose-700 transition text-center leading-tight">
+                  Ambulance
+                </span>
+              </button>
+            </div>
           </div>
 
         </div>
@@ -1027,3 +1110,4 @@ export default function Dashboard() {
     </div>
   );
 }
+

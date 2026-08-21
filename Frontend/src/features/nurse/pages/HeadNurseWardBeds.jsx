@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { BedDouble, CheckCircle2, Users, AlertTriangle, ChevronRight } from "lucide-react";
+import { BedDouble, CheckCircle2, Users, AlertTriangle, ChevronRight, LayoutDashboard } from "lucide-react";
 import { getHeadNurseDashboard, getNurseBeds, getHeadNurseOnDuty } from "../../../services/nurseService";
+import NursePageHeader from "../components/common/NursePageHeader";
+import NurseEmptyState from "../components/common/NurseEmptyState";
 
 export default function HeadNurseWardBeds() {
   const navigate = useNavigate();
@@ -110,82 +112,85 @@ export default function HeadNurseWardBeds() {
   if (loading) {
     return (
       <div className="flex justify-center items-center py-12">
-        <p className="text-[#061E8A] font-semibold animate-pulse">Loading Clinical Area Coverage...</p>
+        <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-[#061E8A] border-t-transparent"></div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight mb-2">Clinical Area & Bed Coverage</h1>
+    <div className="flex flex-col gap-6 max-w-7xl mx-auto">
+      <NursePageHeader 
+        title="Clinical Area & Room Coverage"
+        subtitle="Overview of ward occupancy and staff assignments."
+      />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-5">
         <div 
           onClick={() => setActiveTab('TOTAL_WARDS')}
-          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'TOTAL_WARDS' ? 'ring-2 ring-[#061E8A] bg-blue-50/50' : 'bg-white hover:bg-gray-50'}`}
+          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'TOTAL_WARDS' ? 'ring-2 ring-[#061E8A] bg-[#EAF6FF] border-[#061E8A]' : 'bg-white hover:bg-slate-50 border-slate-200'}`}
         >
           <div className="flex items-center gap-3 mb-2">
             <BedDouble size={18} className="text-[#061E8A]" />
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Wards</p>
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Wards</p>
           </div>
-          <p className="text-3xl font-black text-[#041B83]">{coverageStats.totalWards}</p>
+          <p className="text-3xl font-black text-[#061E8A]">{coverageStats.totalWards}</p>
         </div>
 
         <div 
           onClick={() => setActiveTab('TOTAL_BEDS')}
-          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'TOTAL_BEDS' ? 'ring-2 ring-gray-600 bg-gray-50' : 'bg-white hover:bg-gray-50'}`}
+          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'TOTAL_BEDS' ? 'ring-2 ring-slate-600 bg-slate-100 border-slate-600' : 'bg-white hover:bg-slate-50 border-slate-200'}`}
         >
           <div className="flex items-center gap-3 mb-2">
-            <BedDouble size={18} className="text-gray-600" />
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Beds</p>
+            <BedDouble size={18} className="text-slate-600" />
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Rooms</p>
           </div>
-          <p className="text-3xl font-black text-gray-800">{coverageStats.totalBeds}</p>
+          <p className="text-3xl font-black text-slate-800">{coverageStats.totalBeds}</p>
         </div>
 
         <div 
           onClick={() => setActiveTab('OCCUPIED_BEDS')}
-          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'OCCUPIED_BEDS' ? 'ring-2 ring-[#061E8A] bg-blue-50' : 'bg-blue-50 border-[#061E8A] hover:bg-blue-100/50'}`}
+          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'OCCUPIED_BEDS' ? 'ring-2 ring-blue-600 bg-blue-50 border-blue-600' : 'bg-white hover:bg-blue-50/50 border-slate-200'}`}
         >
           <div className="flex items-center gap-3 mb-2">
-            <Users size={18} className="text-[#061E8A]" />
-            <p className="text-[10px] font-bold text-[#061E8A] uppercase tracking-widest">Occupied Beds</p>
+            <Users size={18} className="text-blue-600" />
+            <p className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Occupied Rooms</p>
           </div>
-          <p className="text-3xl font-black text-[#041B83]">{coverageStats.occupiedBeds}</p>
+          <p className="text-3xl font-black text-blue-700">{coverageStats.occupiedBeds}</p>
         </div>
 
         <div 
           onClick={() => setActiveTab('AVAILABLE_BEDS')}
-          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'AVAILABLE_BEDS' ? 'ring-2 ring-green-600 bg-green-50' : 'bg-green-50 border-green-200 hover:bg-green-100/50'}`}
+          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'AVAILABLE_BEDS' ? 'ring-2 ring-emerald-600 bg-emerald-50 border-emerald-600' : 'bg-white hover:bg-emerald-50/50 border-slate-200'}`}
         >
           <div className="flex items-center gap-3 mb-2">
-            <CheckCircle2 size={18} className="text-green-600" />
-            <p className="text-[10px] font-bold text-green-700 uppercase tracking-widest">Available Beds</p>
+            <CheckCircle2 size={18} className="text-emerald-600" />
+            <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Available Rooms</p>
           </div>
-          <p className="text-3xl font-black text-green-700">{coverageStats.availableBeds}</p>
+          <p className="text-3xl font-black text-emerald-700">{coverageStats.availableBeds}</p>
         </div>
 
         <div 
           onClick={() => setActiveTab('STAFF_ASSIGNED')}
-          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'STAFF_ASSIGNED' ? 'ring-2 ring-blue-500 bg-blue-50/30' : 'bg-white hover:bg-gray-50'}`}
+          className={`rounded-2xl border p-5 shadow-sm cursor-pointer transition-all ${activeTab === 'STAFF_ASSIGNED' ? 'ring-2 ring-[#061E8A] bg-[#EAF6FF] border-[#061E8A]' : 'bg-white hover:bg-slate-50 border-slate-200'}`}
         >
           <div className="flex items-center gap-3 mb-2">
-            <Users size={18} className="text-blue-500" />
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Staff Assigned</p>
+            <Users size={18} className="text-[#061E8A]" />
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Staff Assigned</p>
           </div>
-          <p className="text-3xl font-black text-[#041B83]">{coverageStats.wardsWithStaff}</p>
-          <p className="text-xs text-gray-400 mt-1">Wards today</p>
+          <p className="text-3xl font-black text-[#061E8A]">{coverageStats.wardsWithStaff}</p>
+          <p className="text-[10px] font-semibold text-slate-500 mt-1 uppercase tracking-wider">Wards today</p>
         </div>
       </div>
 
       {/* Dynamic Detail Panel */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mt-2">
-        <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-          <h2 className="text-base font-black text-gray-900">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+          <h2 className="text-lg font-bold text-slate-800">
             {activeTab === 'TOTAL_WARDS' && "Real-Time Ward Coverage"}
             {activeTab === 'TOTAL_BEDS' && "All Facility Beds"}
-            {activeTab === 'OCCUPIED_BEDS' && "Occupied Beds Details"}
-            {activeTab === 'AVAILABLE_BEDS' && "Available Beds Details"}
+            {activeTab === 'OCCUPIED_BEDS' && "Occupied Rooms Details"}
+            {activeTab === 'AVAILABLE_BEDS' && "Available Rooms Details"}
             {activeTab === 'STAFF_ASSIGNED' && "Wards with Active Staff Today"}
           </h2>
         </div>
@@ -195,29 +200,29 @@ export default function HeadNurseWardBeds() {
           {activeTab === 'TOTAL_WARDS' && (
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-gray-50/50">
-                  <th className="py-3 px-6">Ward Code</th>
-                  <th className="py-3 px-6">Ward Name</th>
-                  <th className="py-3 px-6">Type</th>
-                  <th className="py-3 px-6 text-center">Total Beds</th>
-                  <th className="py-3 px-6 text-center">Occupied</th>
-                  <th className="py-3 px-6 text-center">Available</th>
-                  <th className="py-3 px-6 text-center">Assigned Staff</th>
+                <tr className="border-b border-slate-200 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-white">
+                  <th className="py-4 px-6">Ward Code</th>
+                  <th className="py-4 px-6">Ward Name</th>
+                  <th className="py-4 px-6">Type</th>
+                  <th className="py-4 px-6 text-center">Total Rooms</th>
+                  <th className="py-4 px-6 text-center">Occupied</th>
+                  <th className="py-4 px-6 text-center">Available</th>
+                  <th className="py-4 px-6 text-center">Assigned Staff</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-slate-100">
                 {coverageStats.coverageData.length === 0 ? (
-                  <tr><td colSpan={9} className="text-center py-8 text-xs text-gray-400 italic">No ward records found for this clinical area.</td></tr>
+                  <tr><td colSpan={7} className="py-12"><NurseEmptyState icon={LayoutDashboard} title="No Wards" description="No ward records found for this clinical area." /></td></tr>
                 ) : (
                   coverageStats.coverageData.map((row, i) => (
-                    <tr key={i} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={i} className="hover:bg-slate-50 transition-colors">
                       <td className="py-4 px-6 text-sm font-bold text-[#061E8A]">{row.wardCode}</td>
-                      <td className="py-4 px-6 text-sm font-semibold text-gray-800">{row.wardName}</td>
-                      <td className="py-4 px-6 text-xs text-gray-500">Inpatient Ward</td>
-                      <td className="py-4 px-6 text-sm text-gray-700 text-center font-medium">{row.totalBeds}</td>
-                      <td className="py-4 px-6 text-sm text-[#061E8A] text-center font-bold">{row.occupiedBeds}</td>
-                      <td className="py-4 px-6 text-sm text-green-600 text-center font-bold">{row.availableBeds}</td>
-                      <td className="py-4 px-6 text-sm text-gray-700 text-center font-medium">{row.assignedNursesCount}</td>
+                      <td className="py-4 px-6 text-sm font-semibold text-slate-800">{row.wardName}</td>
+                      <td className="py-4 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">Inpatient Ward</td>
+                      <td className="py-4 px-6 text-sm text-slate-700 text-center font-bold">{row.totalBeds}</td>
+                      <td className="py-4 px-6 text-sm text-blue-600 text-center font-bold">{row.occupiedBeds}</td>
+                      <td className="py-4 px-6 text-sm text-emerald-600 text-center font-bold">{row.availableBeds}</td>
+                      <td className="py-4 px-6 text-sm text-slate-700 text-center font-bold">{row.assignedNursesCount}</td>
                     </tr>
                   ))
                 )}
@@ -229,33 +234,33 @@ export default function HeadNurseWardBeds() {
           {['TOTAL_BEDS', 'OCCUPIED_BEDS', 'AVAILABLE_BEDS'].includes(activeTab) && (
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-gray-50/50">
-                  <th className="py-3 px-6">Bed Number</th>
-                  <th className="py-3 px-6">Ward Code</th>
-                  <th className="py-3 px-6">Room Type</th>
-                  <th className="py-3 px-6">Status</th>
-                  <th className="py-3 px-6">Patient Name</th>
+                <tr className="border-b border-slate-200 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-white">
+                  <th className="py-4 px-6">Room Number</th>
+                  <th className="py-4 px-6">Ward Code</th>
+                  <th className="py-4 px-6">Room Type</th>
+                  <th className="py-4 px-6 text-center">Status</th>
+                  <th className="py-4 px-6">Patient Name</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-slate-100">
                 {filteredBeds.length === 0 ? (
-                  <tr><td colSpan={5} className="text-center py-8 text-xs text-gray-400 italic">No beds found matching this filter.</td></tr>
+                  <tr><td colSpan={5} className="py-12"><NurseEmptyState icon={BedDouble} title="No Beds" description="No beds found matching this filter." /></td></tr>
                 ) : (
                   filteredBeds.map((b, i) => (
-                    <tr key={i} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="py-4 px-6 text-sm font-bold text-[#061E8A]">{b.bedNumber}</td>
-                      <td className="py-4 px-6 text-sm text-gray-800">{b.wardUnit}</td>
-                      <td className="py-4 px-6 text-xs text-gray-500">{b.roomType || 'General'}</td>
-                      <td className="py-4 px-6">
-                        <span className={`px-2 py-1 rounded text-xs font-bold ${
-                          (b.status || '').toLowerCase() === 'occupied' ? 'bg-blue-50 text-blue-700' :
-                          (b.status || '').toLowerCase() === 'available' || (b.status || '').toLowerCase() === 'vacant' ? 'bg-green-50 text-green-700' :
-                          'bg-gray-50 text-gray-700'
+                    <tr key={i} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-4 px-6 text-sm font-bold text-slate-900">{b.bedNumber}</td>
+                      <td className="py-4 px-6 text-sm font-semibold text-slate-700">{b.wardUnit}</td>
+                      <td className="py-4 px-6 text-xs font-semibold text-slate-500">{b.roomType || 'General'}</td>
+                      <td className="py-4 px-6 text-center">
+                        <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider inline-block ${
+                          (b.status || '').toLowerCase() === 'occupied' ? 'bg-blue-100 text-blue-800' :
+                          (b.status || '').toLowerCase() === 'available' || (b.status || '').toLowerCase() === 'vacant' ? 'bg-emerald-100 text-emerald-800' :
+                          'bg-slate-100 text-slate-700'
                         }`}>
                           {b.status || 'Unknown'}
                         </span>
                       </td>
-                      <td className="py-4 px-6 text-sm text-gray-700">{b.patientName || <span className="text-gray-400 italic">--</span>}</td>
+                      <td className="py-4 px-6 text-sm font-semibold text-slate-700">{b.patientName || <span className="text-slate-400 italic">--</span>}</td>
                     </tr>
                   ))
                 )}
@@ -267,26 +272,26 @@ export default function HeadNurseWardBeds() {
           {activeTab === 'STAFF_ASSIGNED' && (
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-100 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-gray-50/50">
-                  <th className="py-3 px-6">Ward Code</th>
-                  <th className="py-3 px-6">Date</th>
-                  <th className="py-3 px-6">Shift</th>
-                  <th className="py-3 px-6 text-center">Nurse Count</th>
-                  <th className="py-3 px-6">Assigned Nurses (ID - Name)</th>
+                <tr className="border-b border-slate-200 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-white">
+                  <th className="py-4 px-6">Ward Code</th>
+                  <th className="py-4 px-6">Date</th>
+                  <th className="py-4 px-6">Shift</th>
+                  <th className="py-4 px-6 text-center">Nurse Count</th>
+                  <th className="py-4 px-6">Assigned Nurses (ID - Name)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className="divide-y divide-slate-100">
                 {staffAssignedGroups.length === 0 ? (
-                  <tr><td colSpan={5} className="text-center py-8 text-xs text-gray-400 italic">No staff assigned today.</td></tr>
+                  <tr><td colSpan={5} className="py-12"><NurseEmptyState icon={Users} title="No Staff" description="No staff assigned today." /></td></tr>
                 ) : (
                   staffAssignedGroups.map((g, i) => (
-                    <tr key={i} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={i} className="hover:bg-slate-50 transition-colors">
                       <td className="py-4 px-6 text-sm font-bold text-[#061E8A]">{g.wardCode}</td>
-                      <td className="py-4 px-6 text-sm text-gray-800">{todayStr}</td>
-                      <td className="py-4 px-6 text-sm text-gray-800">{g.shiftLabel || `Shift ${g.shiftId}`}</td>
-                      <td className="py-4 px-6 text-sm text-gray-700 text-center font-bold">{g.nurses.length}</td>
-                      <td className="py-4 px-6 text-xs text-gray-600">
-                        <ul className="list-disc pl-4">
+                      <td className="py-4 px-6 text-sm font-semibold text-slate-700">{todayStr}</td>
+                      <td className="py-4 px-6 text-sm font-bold text-slate-800">{g.shiftLabel || `Shift ${g.shiftId}`}</td>
+                      <td className="py-4 px-6 text-sm text-slate-700 text-center font-bold">{g.nurses.length}</td>
+                      <td className="py-4 px-6 text-xs font-semibold text-slate-600">
+                        <ul className="list-disc pl-4 space-y-1">
                           {g.nurses.map((n, idx) => (
                             <li key={idx}>
                               {n.id} - {n.name}

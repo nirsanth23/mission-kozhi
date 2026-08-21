@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import customSwal from "../../../utils/customSwal.js";
 import * as adminService from "../../../services/adminService";
 import Swal from 'sweetalert2';
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const AddUserRole = () => {
   const navigate = useNavigate();
@@ -353,17 +354,16 @@ const AddUserRole = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4">
+    <div className="max-w-4xl mx-auto space-y-6 p-6 font-sans">
       {/* Aligned Breadcrumbs and Title */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <div className="flex items-center gap-2 text-[13px] font-semibold text-gray-400">
-            <Link to="/admin/management/users" className="hover:text-[#0A1B44] transition-colors cursor-pointer">
-              User & Role Management
-            </Link>
-            <ChevronRight size={12} className="text-gray-300" />
-            <span className="text-gray-600">Add User Role</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "User & Role Management", to: "/admin/management/users" },
+              { label: "Add New Staff Member" }
+            ]}
+          />
           <h1 className="text-2xl font-bold text-[#061E8A] mt-1">Add New User Role</h1>
           <p className="text-[13px] text-gray-500 mt-1">Register a new staff member into the system</p>
         </div>
@@ -836,16 +836,17 @@ const AddUserRole = () => {
               <button
                 type="button"
                 onClick={() => navigate("/admin")}
-                className="px-6 py-2.5 border border-gray-350 text-gray-700 rounded-[10px] text-[14px] font-semibold hover:bg-gray-50 transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-600 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading || uploading.profile || uploading.license || uploading.nic}
-                className="px-8 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-[10px] text-[14px] font-bold shadow-lg shadow-[#061E8A]/10 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] text-white rounded-xl text-xs font-bold shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                {loading ? <Loader2 size={16} className="animate-spin" /> : `Register ${role}`}
+                {loading ? <Loader2 size={14} className="animate-spin" /> : null}
+                <span>{`Register ${role}`}</span>
               </button>
             </div>
 

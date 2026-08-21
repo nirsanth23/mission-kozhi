@@ -47,7 +47,7 @@ const Sidebar = ({ variant = "full" }) => {
     { icon: LayoutGrid, label: "Dashboard", path: "/nurse" },
     { icon: UserPlus, label: "Admissions", path: "/nurse/admissions" },
     { icon: UserPlus, label: "Ward Admission", path: "/nurse/ward-admission" },
-    { icon: BedDouble, label: isIcuNurse ? "ICU Beds" : "Ward & Beds", path: "/nurse/beds" },
+    { icon: BedDouble, label: isIcuNurse ? "ICU Rooms" : "Ward & Beds", path: "/nurse/beds" },
     { icon: Scissors, label: "OT Schedule", path: "/nurse/ot-schedule" },
     { icon: HeartPulse, label: "Intraoperative Care", path: "/nurse/intraoperative-care" },
     { icon: History, label: "Surgery History", path: "/nurse/surgery-history" },

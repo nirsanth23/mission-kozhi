@@ -60,6 +60,30 @@ public class AdminNotificationController {
         }
     }
 
+    @PutMapping("/mark-read-by-keyword")
+    public ResponseEntity<?> markReadByKeyword(@RequestParam String keyword) {
+        try {
+            if (keyword == null || keyword.trim().isEmpty()) {
+                return ResponseEntity.ok().build();
+            }
+            List<AdminNotification> unread = notificationRepository.findByIsReadOrderByCreatedAtDesc(false);
+            String lower = keyword.trim().toLowerCase();
+            List<AdminNotification> toUpdate = unread.stream()
+                .filter(n -> (n.getTitle() != null && n.getTitle().toLowerCase().contains(lower)) ||
+                             (n.getMessage() != null && n.getMessage().toLowerCase().contains(lower)) ||
+                             (n.getRelatedUserId() != null && n.getRelatedUserId().toLowerCase().contains(lower)))
+                .peek(n -> n.setRead(true))
+                .toList();
+            if (!toUpdate.isEmpty()) {
+                notificationRepository.saveAll(toUpdate);
+            }
+            return ResponseEntity.ok().build();
+        } catch (Exception ex) {
+            System.err.println("Failed to mark notifications read by keyword: " + ex.getMessage());
+            return ResponseEntity.internalServerError().body(ex.getMessage());
+        }
+    }
+
     @PutMapping("/{id}/read")
     public ResponseEntity<?> markAsRead(@PathVariable Long id) {
         return notificationRepository.findById(id)

@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import customSwal from "../../../utils/customSwal.js";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
+import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
+import Breadcrumbs from "../components/Breadcrumbs";
 import {
   Search,
   Filter,
@@ -106,16 +108,16 @@ export default function SupplierManagement() {
   const handleCountryCodeChange = (code) => {
     setError("");
     setSelectedCountryCode(code);
-    
+
     const cleanCC = code.replace("+", "");
     const config = COUNTRY_PHONE_CONFIG[cleanCC];
     const maxLength = config ? config.length : (15 - cleanCC.length);
-    
+
     const digitsOnly = localPhone.replace(/\D/g, "");
     if (digitsOnly.length > maxLength) {
       const countryName = config ? config.name : "this country code";
       setError(`For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`);
-      
+
       let keptDigits = 0;
       let truncated = "";
       for (let i = 0; i < localPhone.length; i++) {
@@ -151,7 +153,7 @@ export default function SupplierManagement() {
     if (digitsOnly.length > maxLength) {
       const countryName = config ? config.name : "this country code";
       setError(`For ${countryName} (+${cleanCC}), the phone number cannot exceed ${maxLength} digits.`);
-      
+
       let keptDigits = 0;
       let truncated = "";
       for (let i = 0; i < sanitized.length; i++) {
@@ -200,12 +202,37 @@ export default function SupplierManagement() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
-  // Load suppliers on mount
+  // Load suppliers on mount and poll in background
   useEffect(() => {
-    fetchSuppliers();
+    fetchSuppliers?.();
     fetchSupplierRequests?.();
+
+    const interval = setInterval(() => {
+      fetchSuppliers?.();
+      fetchSupplierRequests?.();
+    }, 4000);
+
+    const handleSync = () => {
+      fetchSuppliers?.();
+      fetchSupplierRequests?.();
+    };
+
+    window.addEventListener("focus", handleSync);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchSuppliers?.();
+        fetchSupplierRequests?.();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleSync);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [fetchSuppliers, fetchSupplierRequests]);
 
   // Get list of unique categories for the filter dropdown
@@ -403,7 +430,7 @@ export default function SupplierManagement() {
   const paginatedSuppliers = useMemo(() => {
     const startIdx = (currentPage - 1) * itemsPerPage;
     return filteredSuppliers.slice(startIdx, startIdx + itemsPerPage);
-  }, [filteredSuppliers, currentPage]);
+  }, [filteredSuppliers, currentPage, itemsPerPage]);
 
   useEffect(() => {
     // Reset to page 1 if search/filter changes the dataset size significantly
@@ -458,16 +485,16 @@ export default function SupplierManagement() {
     const labelCls = "text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2 block";
 
     return (
-      <div className="space-y-6 animate-in fade-in duration-300">
+      <div className="space-y-6 animate-in fade-in duration-300 p-6 font-sans">
         {/* Breadcrumb & Header Title Section */}
         <div>
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
-            <span>Inventory</span>
-            <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="cursor-pointer hover:underline text-slate-400 font-medium" onClick={() => setIsModalOpen(false)}>Supplier Directory</span>
-            <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#061E8A] font-black">{editingSupplier ? "Edit Supplier" : "Register Supplier"}</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "Inventory", to: "/admin/inventory-control" },
+              { label: "Supplier Management", to: "/admin/inventory-control/suppliers" },
+              { label: editingSupplier ? "Edit Supplier Details" : "Register New Supplier" }
+            ]}
+          />
           <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight mt-1">
             {editingSupplier ? "Edit Supplier Details" : "Register New Supplier"}
           </h1>
@@ -520,12 +547,11 @@ export default function SupplierManagement() {
                   <label className={labelCls}>Categories Supplied <span className="text-red-500">*</span></label>
                   <div className="relative">
                     <div
-                      className={`flex flex-wrap gap-1.5 items-center w-full rounded-lg border bg-slate-50 px-3 py-1.5 text-sm outline-none transition-all min-h-[42px] ${
-                        isInputFocused ? "border-[#061E8A] bg-white ring-2 ring-[#061E8A]/10" : "border-slate-200"
-                      }`}
+                      className={`flex flex-wrap gap-1.5 items-center w-full rounded-lg border bg-slate-50 px-3 py-1.5 text-sm outline-none transition-all min-h-[42px] ${isInputFocused ? "border-[#061E8A] bg-white ring-2 ring-[#061E8A]/10" : "border-slate-200"
+                        }`}
                     >
                       <Tag size={16} className="text-slate-400 shrink-0" />
-                      
+
                       {/* Selected category chips */}
                       {selectedCategories.map((cat, idx) => (
                         <span
@@ -663,7 +689,7 @@ export default function SupplierManagement() {
                       </select>
                       <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
                         <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                          <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/>
+                          <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
                         </svg>
                       </div>
                     </div>
@@ -755,6 +781,10 @@ export default function SupplierManagement() {
 
     try {
       await approveSupplierRequest(req.id);
+      if (req?.name) {
+        markReadByKeyword(req.name);
+        markReadByKeyword("Supplier");
+      }
       customSwal.success(`Supplier "${req.name}" is now active in the directory.`);
       fetchSuppliers();
       fetchSupplierRequests?.();
@@ -775,6 +805,10 @@ export default function SupplierManagement() {
 
     try {
       await rejectSupplierRequest(req.id);
+      if (req?.name) {
+        markReadByKeyword(req.name);
+        markReadByKeyword("Supplier");
+      }
       customSwal.success(`Supplier request for "${req.name}" rejected.`);
       fetchSupplierRequests?.();
     } catch (e) {
@@ -785,335 +819,348 @@ export default function SupplierManagement() {
 
   return (
     <>
-      <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Breadcrumb & Header Title Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1 select-none">
-            <span>Inventory</span>
-            <span className="text-[9px] text-slate-300">&#9658;</span>
-            <span className="text-[#061E8A]">Supplier Directory</span>
+      <div className="space-y-6 animate-in fade-in duration-300 p-6 font-sans">
+        {/* Breadcrumb & Header Title Section */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <Breadcrumbs
+              items={[
+                { label: "Inventory", to: "/admin/inventory-control" },
+                { label: "Supplier Management" }
+              ]}
+            />
+            <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
+              Supplier Management
+            </h1>
           </div>
-          <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">
-            Supplier Management
-          </h1>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleExportCSV}
+              className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
+            >
+              <Download size={14} className="text-[#061E8A]" />
+              <span>Export Data</span>
+            </button>
+            <button
+              onClick={handleOpenAddModal}
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            >
+              <Plus size={14} />
+              <span>Add New Supplier</span>
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleExportCSV}
-            className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
-          >
-            <Download size={14} className="text-[#061E8A]" />
-            <span>Export Data</span>
-          </button>
-          <button
-            onClick={handleOpenAddModal}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-          >
-            <Plus size={14} />
-            <span>Add New Supplier</span>
-          </button>
+
+        {/* Metrics Row */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <SupplierStatCard
+            label="Total Suppliers"
+            value={metrics.total}
+            trend="+1.2% this month"
+            trendColor="text-emerald-500"
+            isBlueBorder
+          />
+          <SupplierStatCard
+            label="Active Contracts"
+            value={metrics.active}
+            trend={`${metrics.active} suppliers active`}
+            isBlueBorder
+            trendColor="text-emerald-500"
+          />
+          <SupplierStatCard
+            label="Pending Verifications"
+            value={metrics.pending.toString().padStart(2, "0")}
+            trend="Requires action"
+            trendColor={metrics.pending > 0 ? "text-orange-500 font-bold animate-pulse" : ""}
+            isOrangeBorder={metrics.pending > 0}
+          />
         </div>
-      </div>
 
-      {/* Metrics Row: 4 cards matching Figma values */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-        <SupplierStatCard
-          label="Total Suppliers"
-          value={metrics.total}
-          trend="+1.2% this month"
-          trendColor="text-emerald-500"
-          isBlueBorder
-        />
-        <SupplierStatCard
-          label="Active Contracts"
-          value={metrics.active}
-          trend={`${metrics.active} suppliers active`}
-          isBlueBorder
-          trendColor="text-emerald-500"
-        />
-        <SupplierStatCard
-          label="Pending Verifications"
-          value={metrics.pending.toString().padStart(2, "0")}
-          trend="Requires action"
-          trendColor={metrics.pending > 0 ? "text-orange-500 font-bold animate-pulse" : ""}
-          isOrangeBorder={metrics.pending > 0}
-        />
-        <SupplierStatCard
-          label="Last Procurement Value"
-          value="$1.2M"
-          trend="Updated today"
-          isBlueBorder
-        />
-      </div>
+        {/* Supplier Management Container */}
+        <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
+          {/* Toolbar Header */}
+          <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 gap-4 border-b border-slate-100">
+            <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider select-none">
+              Supplier Management
+            </h2>
 
-      {/* Supplier Directory Container */}
-      <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
-        {/* Toolbar Header */}
-        <div className="flex flex-col md:flex-row items-center justify-between px-6 py-4 gap-4 border-b border-slate-100">
-          <h2 className="text-xs font-black text-[#061E8A] uppercase tracking-wider select-none">
-            Supplier Directory
-          </h2>
+            {/* Controls: Search, Category Filter */}
+            <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+              <div className="relative w-full md:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                <input
+                  type="text"
+                  placeholder="Search supplier, contact, email..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700 font-medium"
+                />
+              </div>
 
-          {/* Controls: Search, Category Filter */}
-          <div className="flex items-center gap-3 w-full md:w-auto justify-end">
-            <div className="relative w-full md:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-              <input
-                type="text"
-                placeholder="Search supplier, contact, email..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700 font-medium"
-              />
-            </div>
-
-            <div className="relative">
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="appearance-none flex items-center gap-1.5 pl-3 pr-8 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-750 bg-white hover:bg-slate-50 transition-all cursor-pointer h-[32px] outline-none"
-              >
-                {categoriesList.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              <div className="absolute pointer-events-none right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                <Filter size={11} />
+              <div className="relative">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="appearance-none flex items-center gap-1.5 pl-3 pr-8 py-1.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-750 bg-white hover:bg-slate-50 transition-all cursor-pointer h-[32px] outline-none"
+                >
+                  {categoriesList.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+                <div className="absolute pointer-events-none right-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  <Filter size={11} />
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Supplier Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider select-none">
-                <th className="py-3 px-6">Supplier </th>
-                <th className="py-3 px-6">Contact Details</th>
-                <th className="py-3 px-6">Categories Supplied</th>
-                <th className="py-3 px-6">Status</th>
-                <th className="py-3 px-6 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 text-xs text-gray-700">
-              {paginatedSuppliers.length === 0 ? (
-                <tr>
-                  <td colSpan="5" className="py-12 text-center text-gray-400 font-medium bg-white">
-                    No suppliers found matching the selected filters.
-                  </td>
+          {/* Supplier Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider select-none">
+                  <th className="py-3 px-6">Supplier </th>
+                  <th className="py-3 px-6">Contact Details</th>
+                  <th className="py-3 px-6">Categories Supplied</th>
+                  <th className="py-3 px-6">Status</th>
+                  <th className="py-3 px-6 text-center">Actions</th>
                 </tr>
-              ) : (
-                paginatedSuppliers.map((supplier, idx) => (
-                  <tr key={supplier.id || idx} className="hover:bg-slate-50/50 transition-colors bg-white">
-                    {/* Supplier Name with Avatar Initial Badge */}
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 ${getInitialsBadgeColor(
-                            supplier.name
-                          )}`}
-                        >
-                          {getInitials(supplier.name)}
-                        </div>
-                        <div>
-                          <p className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">
-                            {supplier.name}
-                          </p>
-                          <p className="text-[10px] text-gray-400 mt-1 font-semibold">
-                            {supplier.id ? `ID: SUP-${supplier.id.toString().padStart(4, "0")}` : "ID: MOCK"}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Contact details */}
-                    <td className="py-4 px-6 font-semibold text-gray-650">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 text-gray-500 font-medium text-[11px]">
-                          <Mail size={12} className="text-gray-450 shrink-0" />
-                          <span>{supplier.email}</span>
-                        </div>
-                        {supplier.phone && (
-                          <div className="flex items-center gap-1.5 text-gray-400 font-medium text-[10px]">
-                            <Phone size={11} className="text-gray-450 shrink-0" />
-                            <span>{supplier.phone}</span>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Categories tag list */}
-                    <td className="py-4 px-6">
-                      <div className="flex flex-wrap gap-1.5 max-w-[280px]">
-                        {(supplier.category || "")
-                          .split(",")
-                          .map((cat) => cat.trim())
-                          .filter((cat) => cat.length > 0)
-                          .map((cat, i) => (
-                            <span
-                              key={i}
-                              className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-[#061E8A]"
-                            >
-                              {cat}
-                            </span>
-                          ))}
-                      </div>
-                    </td>
-
-                    {/* Status badge pill */}
-                    <td className="py-4 px-6">
-                      <span
-                        className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${(supplier.status || "").toUpperCase() === "ACTIVE"
-                          ? "bg-[#0D7A5F] text-white"
-                          : (supplier.status || "").toUpperCase() === "PENDING"
-                            ? "bg-orange-50 text-orange-500 border border-orange-100"
-                            : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
-                          }`}
-                      >
-                        {supplier.status}
-                      </span>
-                    </td>
-
-                    {/* Action buttons */}
-                    <td className="py-4 px-6">
-                      <div className="flex items-center justify-center gap-3">
-                        <button
-                          onClick={() => setViewingSupplier(supplier)}
-                          className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
-                          title="View Details"
-                        >
-                          <Eye size={13} />
-                        </button>
-                        <button
-                          onClick={() => handleOpenEditModal(supplier)}
-                          className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
-                          title="Edit Supplier"
-                        >
-                          <Edit2 size={13} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(supplier)}
-                          className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all cursor-pointer"
-                          title="Delete Supplier"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-xs text-gray-700">
+                {paginatedSuppliers.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="py-12 text-center text-gray-400 font-medium bg-white">
+                      No suppliers found matching the selected filters.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  paginatedSuppliers.map((supplier, idx) => (
+                    <tr key={supplier.id || idx} className="hover:bg-slate-50/50 transition-colors bg-white">
+                      {/* Supplier Name with Avatar Initial Badge */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 ${getInitialsBadgeColor(
+                              supplier.name
+                            )}`}
+                          >
+                            {getInitials(supplier.name)}
+                          </div>
+                          <div>
+                            <p className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">
+                              {supplier.name}
+                            </p>
+                            <p className="text-[10px] text-gray-400 mt-1 font-semibold">
+                              {supplier.id ? `ID: SUP-${supplier.id.toString().padStart(4, "0")}` : "ID: MOCK"}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
 
-        {/* Table Pagination */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-white">
-          <p className="text-[11px] text-gray-400 font-bold select-none">
-            Showing {Math.min(totalItems, (currentPage - 1) * itemsPerPage + 1)}-
-            {Math.min(totalItems, currentPage * itemsPerPage)} of {totalItems} suppliers
-          </p>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === 1 ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
-                }`}
-            >
-              <ChevronLeft size={13} />
-            </button>
-            {Array.from({ length: totalPages }).map((_, idx) => (
+                      {/* Contact details */}
+                      <td className="py-4 px-6 font-semibold text-gray-650">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 text-gray-500 font-medium text-[11px]">
+                            <Mail size={12} className="text-gray-450 shrink-0" />
+                            <span>{supplier.email}</span>
+                          </div>
+                          {supplier.phone && (
+                            <div className="flex items-center gap-1.5 text-gray-400 font-medium text-[10px]">
+                              <Phone size={11} className="text-gray-450 shrink-0" />
+                              <span>{supplier.phone}</span>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Categories tag list */}
+                      <td className="py-4 px-6">
+                        <div className="flex flex-wrap gap-1.5 max-w-[280px]">
+                          {(supplier.category || "")
+                            .split(",")
+                            .map((cat) => cat.trim())
+                            .filter((cat) => cat.length > 0)
+                            .map((cat, i) => (
+                              <span
+                                key={i}
+                                className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-[#061E8A]"
+                              >
+                                {cat}
+                              </span>
+                            ))}
+                        </div>
+                      </td>
+
+                      {/* Status badge pill */}
+                      <td className="py-4 px-6">
+                        <span
+                          className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide ${(supplier.status || "").toUpperCase() === "ACTIVE"
+                            ? "bg-[#0D7A5F] text-white"
+                            : (supplier.status || "").toUpperCase() === "PENDING"
+                              ? "bg-orange-50 text-orange-500 border border-orange-100"
+                              : "bg-[#FFEBEE] text-[#D84B4B] border border-red-100"
+                            }`}
+                        >
+                          {supplier.status}
+                        </span>
+                      </td>
+
+                      {/* Action buttons */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center justify-center gap-3">
+                          <button
+                            onClick={() => setViewingSupplier(supplier)}
+                            className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                            title="View Details"
+                          >
+                            <Eye size={13} />
+                          </button>
+                          <button
+                            onClick={() => handleOpenEditModal(supplier)}
+                            className="p-1.5 text-gray-400 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
+                            title="Edit Supplier"
+                          >
+                            <Edit2 size={13} />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(supplier)}
+                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all cursor-pointer"
+                            title="Delete Supplier"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Table Pagination */}
+          <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-gray-100 bg-white gap-3">
+            <div className="flex items-center gap-3">
+              <p className="text-[11px] text-gray-400 font-bold select-none">
+                Showing {Math.min(totalItems, (currentPage - 1) * itemsPerPage + 1)}-
+                {Math.min(totalItems, currentPage * itemsPerPage)} of {totalItems} suppliers
+              </p>
+              <div className="flex items-center gap-1.5 pl-2 border-l border-gray-200 text-xs">
+                <span className="text-gray-400 font-bold text-[11px]">Rows:</span>
+                <select
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="border border-gray-200 rounded-lg px-2 py-0.5 font-bold text-gray-700 bg-white cursor-pointer focus:outline-none focus:border-[#061E8A]"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
               <button
-                key={idx}
-                onClick={() => setCurrentPage(idx + 1)}
-                className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === idx + 1
-                  ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20"
-                  : "border border-gray-200 text-gray-600 hover:bg-slate-50"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === 1 ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
                   }`}
               >
-                {idx + 1}
+                <ChevronLeft size={13} />
               </button>
-            ))}
-            <button
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === totalPages ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
-                }`}
-            >
-              <ChevronRight size={13} />
-            </button>
+              {Array.from({ length: totalPages }).map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setCurrentPage(idx + 1)}
+                  className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === idx + 1
+                    ? "bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/20"
+                    : "border border-gray-200 text-gray-600 hover:bg-slate-50"
+                    }`}
+                >
+                  {idx + 1}
+                </button>
+              ))}
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className={`p-1.5 rounded-lg border border-gray-200 transition-all ${currentPage === totalPages ? "text-gray-250 cursor-not-allowed" : "text-gray-500 hover:bg-slate-50 cursor-pointer"
+                  }`}
+              >
+                <ChevronRight size={13} />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Bottom widget grid */}
-      <div className="grid grid-cols-1 gap-6 mt-6">
-        {/* Pending Supplier Requests */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2 text-[#061E8A] select-none">
-                <Truck size={16} className="text-[#061E8A]" />
-                <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">
-                  Pending Supplier Requests
-                </h3>
-              </div>
-              {supplierRequests.length > 0 && (
-                <span className="bg-orange-100 text-orange-700 text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
-                  {supplierRequests.length} PENDING
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
-              {supplierRequests.length === 0 ? (
-                <div className="py-12 text-center text-gray-400 font-medium flex flex-col items-center justify-center gap-2">
-                  <CheckCircle size={24} className="text-emerald-500" />
-                  <p className="text-xs">No pending supplier requests</p>
+        {/* Bottom widget grid */}
+        <div className="grid grid-cols-1 gap-6 mt-6">
+          {/* Pending Supplier Requests */}
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2 text-[#061E8A] select-none">
+                  <Truck size={16} className="text-[#061E8A]" />
+                  <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">
+                    Pending Supplier Requests
+                  </h3>
                 </div>
-              ) : (
-                supplierRequests.map((req) => (
-                  <div key={req.id} className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-slate-200 transition-all">
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <h4 className="font-bold text-xs text-[#061E8A]">
-                          {req.name}
-                        </h4>
-                        <p className="text-[10px] text-gray-400 font-semibold mt-0.5">
-                          Category: {req.category}
-                        </p>
-                        <div className="flex flex-col gap-0.5 mt-2 text-[10px] text-gray-500">
-                          <span className="font-medium">Contact: {req.contactPerson || "—"}</span>
-                          <span>Email: {req.email}</span>
-                          {req.phone && <span>Phone: {req.phone}</span>}
+                {supplierRequests.length > 0 && (
+                  <span className="bg-orange-100 text-orange-700 text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+                    {supplierRequests.length} PENDING
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
+                {supplierRequests.length === 0 ? (
+                  <div className="py-12 text-center text-gray-400 font-medium flex flex-col items-center justify-center gap-2">
+                    <CheckCircle size={24} className="text-emerald-500" />
+                    <p className="text-xs">No pending supplier requests</p>
+                  </div>
+                ) : (
+                  supplierRequests.map((req) => (
+                    <div key={req.id} className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-slate-200 transition-all">
+                      <div className="flex justify-between items-start gap-4">
+                        <div>
+                          <h4 className="font-bold text-xs text-[#061E8A]">
+                            {req.name}
+                          </h4>
+                          <p className="text-[10px] text-gray-400 font-semibold mt-0.5">
+                            Category: {req.category}
+                          </p>
+                          <div className="flex flex-col gap-0.5 mt-2 text-[10px] text-gray-500">
+                            <span className="font-medium">Contact: {req.contactPerson || "—"}</span>
+                            <span>Email: {req.email}</span>
+                            {req.phone && <span>Phone: {req.phone}</span>}
+                          </div>
+                        </div>
+                        <div className="flex flex-col gap-1.5 shrink-0">
+                          <button
+                            onClick={() => handleApproveRequest(req)}
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow-sm transition-all cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => handleRejectRequest(req)}
+                            className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-655 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
+                          >
+                            Reject
+                          </button>
                         </div>
                       </div>
-                      <div className="flex flex-col gap-1.5 shrink-0">
-                        <button
-                          onClick={() => handleApproveRequest(req)}
-                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow-sm transition-all cursor-pointer"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          onClick={() => handleRejectRequest(req)}
-                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-655 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
-                        >
-                          Reject
-                        </button>
-                      </div>
                     </div>
-                  </div>
-                ))
-              )}
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
 
       </div>

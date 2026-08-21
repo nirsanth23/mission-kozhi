@@ -32,22 +32,31 @@ import {
   FlaskConical
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
+import { getAllBloodRequests } from "../../../services/adminService";
 
 export default function AdminSidebar() {
   const location = useLocation();
 
-  // Collapsible state for submenus
   const [userMenuOpen, setUserMenuOpen] = useState(
     location.pathname.startsWith("/admin/management") || location.pathname === "/admin/add-user"
   );
+  const [dutyScheduleMenuOpen, setDutyScheduleMenuOpen] = useState(
+    location.pathname === "/admin/settings/doctordutyfee" ||
+    location.pathname === "/admin/settings/dutyschedule" ||
+    location.pathname.startsWith("/admin/duty-schedule")
+  );
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(
-    location.pathname.startsWith("/admin/settings")
+    location.pathname.startsWith("/admin/settings") &&
+    location.pathname !== "/admin/settings/doctordutyfee" &&
+    location.pathname !== "/admin/settings/dutyschedule" &&
+    !location.pathname.startsWith("/admin/settings/department-lab")
   );
   const [inventoryMenuOpen, setInventoryMenuOpen] = useState(
     location.pathname.startsWith("/admin/inventory-control")
   );
 
   const [pendingCount, setPendingCount] = useState(0);
+  const [bloodPendingCount, setBloodPendingCount] = useState(0);
 
   useEffect(() => {
     const updateCount = () => {
@@ -64,12 +73,36 @@ export default function AdminSidebar() {
       }
     };
 
+    const updateBloodCount = async () => {
+      try {
+        const reqs = await getAllBloodRequests();
+        if (Array.isArray(reqs)) {
+          const pending = reqs.filter(
+            (r) => !r.status || r.status.toLowerCase() === "pending"
+          ).length;
+          setBloodPendingCount(pending);
+        }
+      } catch (e) {
+        console.error("Failed to fetch blood requests count for sidebar:", e);
+      }
+    };
+
     updateCount();
+    updateBloodCount();
+
+    const interval = setInterval(updateBloodCount, 4000);
+
     window.addEventListener("storage", updateCount);
     window.addEventListener("hms_request_updated", updateCount);
+    window.addEventListener("blood_requests_updated", updateBloodCount);
+    window.addEventListener("admin_notifications_updated", updateBloodCount);
+
     return () => {
+      clearInterval(interval);
       window.removeEventListener("storage", updateCount);
       window.removeEventListener("hms_request_updated", updateCount);
+      window.removeEventListener("blood_requests_updated", updateBloodCount);
+      window.removeEventListener("admin_notifications_updated", updateBloodCount);
     };
   }, []);
 
@@ -81,11 +114,13 @@ export default function AdminSidebar() {
     { icon: Users, label: "Pharmacists", path: "/admin/management/users?role=Pharmacist" },
   ];
 
+  const dutyScheduleSubItems = [
+    { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
+    { icon: CalendarRange, label: "Staff Duty", path: "/admin/settings/dutyschedule" }
+  ];
+
   const settingsSubItems = [
     { icon: Building2, label: "Hospital Profile", path: "/admin/settings/hospital-profile" },
-    { icon: Network, label: "Department Management", path: "/admin/settings/department-lab" },
-    { icon: Coins, label: "Doctor Duty & Fee", path: "/admin/settings/doctordutyfee" },
-    { icon: CalendarRange, label: "Duty Schedule", path: "/admin/settings/dutyschedule" },
     { icon: Layers, label: "Service & Lab Pricing", path: "/admin/settings/servicelabpricing" },
     { icon: FlaskConical, label: "Lab Test Management", path: "/admin/settings/lab-tests" },
     { icon: Lock, label: "Security Settings", path: "/admin/settings/security" }
@@ -99,7 +134,13 @@ export default function AdminSidebar() {
   ];
 
   const isUserSectionActive = location.pathname.startsWith("/admin/management") || location.pathname === "/admin/add-user";
-  const isSettingsSectionActive = location.pathname.startsWith("/admin/settings");
+  const isDutyScheduleActive =
+    location.pathname === "/admin/settings/doctordutyfee" ||
+    location.pathname === "/admin/settings/dutyschedule" ||
+    location.pathname.startsWith("/admin/duty-schedule");
+  const isDepartmentActive = location.pathname.startsWith("/admin/settings/department-lab");
+  const isSettingsSectionActive =
+    location.pathname.startsWith("/admin/settings") && !isDutyScheduleActive && !isDepartmentActive;
   const isInventorySectionActive = location.pathname.startsWith("/admin/inventory-control");
 
   return (
@@ -206,6 +247,25 @@ export default function AdminSidebar() {
             )}
           </div>
 
+          {/* Department Management */}
+          <NavLink
+            to="/admin/settings/department-lab"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                isActive || isDepartmentActive
+                  ? "bg-white text-[#0A1B44] shadow-md shadow-black/10"
+                  : "hover:bg-white/5 hover:text-white"
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Network size={16} className={isActive || isDepartmentActive ? "text-[#0A1B44]" : ""} />
+                <span>Department Management</span>
+              </>
+            )}
+          </NavLink>
+
           {/* Ward Management */}
           <NavLink
             to="/admin/ward"
@@ -220,6 +280,50 @@ export default function AdminSidebar() {
             <BedDouble size={16} />
             <span>Ward Management</span>
           </NavLink>
+
+          {/* Duty Schedule Collapsible Dropdown */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setDutyScheduleMenuOpen(!dutyScheduleMenuOpen)}
+              className={`flex items-center justify-between w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                isDutyScheduleActive
+                  ? "text-white"
+                  : "hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <CalendarRange size={16} className={isDutyScheduleActive ? "text-[#4FC3F7]" : ""} />
+                <span>Duty Schedule</span>
+              </div>
+              {dutyScheduleMenuOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
+
+            {dutyScheduleMenuOpen && (
+              <ul className="mt-1 ml-4 pl-3 border-l border-blue-900/50 space-y-1">
+                {dutyScheduleSubItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.label}>
+                      <NavLink
+                        to={item.path}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                            isActive
+                              ? "bg-white/10 text-white font-bold"
+                              : "text-slate-400 hover:bg-white/5 hover:text-white"
+                          }`
+                        }
+                      >
+                        <Icon size={12} />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
 
           {/* Billing & Financial Analytics */}
           <NavLink
@@ -314,15 +418,26 @@ export default function AdminSidebar() {
           <NavLink
             to="/admin/blood-bank"
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              `flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 isActive
                   ? "bg-white text-[#061E8A] shadow-md shadow-black/10"
                   : "hover:bg-white/5 hover:text-white"
               }`
             }
           >
-            <Droplet size={16} />
-            <span>Blood Bank</span>
+            {({ isActive }) => (
+              <>
+                <div className="flex items-center gap-3">
+                  <Droplet size={16} className={isActive ? "text-[#061E8A]" : "text-rose-400"} />
+                  <span>Blood Bank</span>
+                </div>
+                {bloodPendingCount > 0 && (
+                  <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-xs">
+                    {bloodPendingCount}
+                  </span>
+                )}
+              </>
+            )}
           </NavLink>
 
           {/* Assets */}

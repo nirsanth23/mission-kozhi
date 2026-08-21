@@ -22,6 +22,7 @@ public interface LabResultRepository extends JpaRepository<LabResult, Long> {
            "JOIN i.request req " +
            "WHERE req.patientCode = :patientCode " +
            "AND i.testCode = :testCode " +
+           "AND r.resultStatus = com.hms.Backend.lab.model.enums.LabResultStatus.RELEASED " +
            "ORDER BY r.submittedAt DESC")
     List<LabResult> findHistoryByPatientCodeAndTestCode(
             @Param("patientCode") String patientCode,

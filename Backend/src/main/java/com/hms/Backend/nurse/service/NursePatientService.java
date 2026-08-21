@@ -198,15 +198,19 @@ public class NursePatientService {
     @Autowired
     private com.hms.Backend.doctor.repository.DressingRequestRepository dressingRequestRepository;
 
+    @Autowired
+    private com.hms.Backend.receptionist.repository.OpdAppointmentRepository opdAppointmentRepository;
+
+
     public List<NursePatientResponseDto> getOutpatientsForNurse(String nurseId) {
         try {
-            if (nurseId == null || nurseId.isEmpty() || AppConstants.STAFF_TYPE_ADMIN.equalsIgnoreCase(nurseId)) {
-                return patientRegistrationRepository.findAll().stream()
-                        .filter(p -> p != null && p.getPatientId() != null)
-                        .map(this::mapRegToDto)
-                        .filter(java.util.Objects::nonNull)
-                        .collect(Collectors.toList());
-            }
+            // First check if assigned to DRESSING
+            try {
+                com.hms.Backend.nurse.dto.NurseContextDto ctx = nurseContextService.getContextForNurse(nurseId);
+                if ("DRESSING_NURSE".equalsIgnoreCase(ctx.getAssignmentType())) {
+                    return getDressingPatientsForNurse(nurseId);
+                }
+            } catch (Exception e) {}
 
             java.time.LocalDate today = java.time.LocalDate.now();
             List<String> assignedDoctorNames = new java.util.ArrayList<>();
@@ -271,59 +275,144 @@ public class NursePatientService {
                 }
             }
 
+            List<NursePatientResponseDto> finalOutpatients = new java.util.ArrayList<>();
+            List<String> processedPatientIds = new java.util.ArrayList<>();
+
+            // 1. Fetch from Patient Appointments (Consultation)
             List<com.hms.Backend.receptionist.model.PatientAppointment> allTodayAppointments = 
                 appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(today.toString());
 
-            List<String> patientIds = new java.util.ArrayList<>();
             if (allTodayAppointments != null) {
                 for (com.hms.Backend.receptionist.model.PatientAppointment appt : allTodayAppointments) {
-                    if (appt.getDoctorName() != null && appt.getPatientId() != null) {
+                    if (appt.getDoctorName() != null) {
                         String apptDoc = appt.getDoctorName().trim().toLowerCase().replace("dr.", "").replace("dr ", "").trim();
                         boolean match = assignedDoctorNames.stream().anyMatch(d -> {
                             String assignedDoc = d.trim().toLowerCase().replace("dr.", "").replace("dr ", "").trim();
                             return apptDoc.contains(assignedDoc) || assignedDoc.contains(apptDoc) || apptDoc.equalsIgnoreCase(assignedDoc);
                         });
-                        if (match && !patientIds.contains(appt.getPatientId())) {
-                            patientIds.add(appt.getPatientId());
+                        
+                        String stat = appt.getStatus() != null ? appt.getStatus() : "";
+                        boolean isRelevantStatus = !stat.equalsIgnoreCase("Completed") && 
+                                                   !stat.equalsIgnoreCase("Cancelled") && 
+                                                   !stat.equalsIgnoreCase("Rescheduled");
+
+                        if (match && isRelevantStatus) {
+                            String pId = appt.getPatientId() != null ? appt.getPatientId() : "N/A";
+                            if (!processedPatientIds.contains(pId) || pId.equals("N/A")) {
+                                if (!pId.equals("N/A")) processedPatientIds.add(pId);
+                                
+                                java.util.Optional<com.hms.Backend.receptionist.model.PatientRegistration> regOpt = 
+                                    pId.equals("N/A") ? java.util.Optional.empty() : patientRegistrationRepository.findById(pId);
+                                
+                                NursePatientResponseDto dto;
+                                if (regOpt.isPresent()) {
+                                    dto = mapRegToDto(regOpt.get());
+                                } else {
+                                    dto = new NursePatientResponseDto();
+                                    dto.setPatientId(pId);
+                                    dto.setPatientName(appt.getPatientName() != null ? appt.getPatientName() : "Unknown");
+                                    dto.setAge("N/A");
+                                    dto.setGender("Unknown");
+                                    dto.setStatus("Pending");
+                                }
+                                
+                                // dto.setDoctorName(appt.getDoctorName());
+                                if (dto.getStatus() == null || dto.getStatus().equals("Pending")) {
+                                    dto.setStatus(stat);
+                                }
+                                
+                                // Make sure to fetch vitals status to accurately reflect the patient state
+                                if (!pId.equals("N/A")) {
+                                    List<com.hms.Backend.nurse.model.NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(pId);
+                                    if (!vitalsList.isEmpty()) {
+                                        com.hms.Backend.nurse.model.NurseVitals vitals = vitalsList.get(0);
+                                        dto.setStatus(vitals.getStatus());
+                                        dto.setLastVitalsTime(vitals.getRecordedAt() != null ? vitals.getRecordedAt().toString() : null);
+                                    }
+                                }
+                                
+                                finalOutpatients.add(dto);
+                            }
                         }
                     }
                 }
             }
 
-            List<com.hms.Backend.doctor.model.DoctorInpatient> activeInpatients = doctorInpatientRepository.findActive();
-            if (activeInpatients != null) {
-                List<String> admittedPatientIds = activeInpatients.stream()
-                    .map(com.hms.Backend.doctor.model.DoctorInpatient::getPatientId)
-                    .filter(java.util.Objects::nonNull)
-                    .collect(Collectors.toList());
-                patientIds.removeAll(admittedPatientIds);
+            // 2. Fetch from OPD Appointments (Room Based Routing)
+            try {
+                com.hms.Backend.nurse.dto.NurseContextDto ctx = nurseContextService.getContextForNurse(nurseId);
+                String assignedRoom = ctx.getAssignedWardCode();
+                if (assignedRoom != null && !assignedRoom.trim().isEmpty()) {
+                    List<com.hms.Backend.receptionist.model.OpdAppointment> roomOpds = 
+                        opdAppointmentRepository.findByRoomNoIgnoreCaseAndDate(assignedRoom.trim(), today.toString());
+                    if (roomOpds != null) {
+                        for (com.hms.Backend.receptionist.model.OpdAppointment opd : roomOpds) {
+                            String pId = opd.getPatientId();
+                            String stat = opd.getStatus() != null ? opd.getStatus() : "";
+                            boolean isRelevantStatus = !stat.equalsIgnoreCase("Completed") && 
+                                                       !stat.equalsIgnoreCase("Cancelled") && 
+                                                       !stat.equalsIgnoreCase("Rescheduled");
+                            
+                            if (pId != null && isRelevantStatus && !processedPatientIds.contains(pId)) {
+                                processedPatientIds.add(pId);
+                                java.util.Optional<com.hms.Backend.receptionist.model.PatientRegistration> regOpt = 
+                                    patientRegistrationRepository.findById(pId);
+                                    
+                                NursePatientResponseDto dto;
+                                if (regOpt.isPresent()) {
+                                    dto = mapRegToDto(regOpt.get());
+                                } else {
+                                    dto = new NursePatientResponseDto();
+                                    dto.setPatientId(pId);
+                                    dto.setPatientName("Unknown");
+                                    dto.setStatus("Pending");
+                                }
+                                
+                                if (dto.getStatus() == null || dto.getStatus().equals("Pending")) {
+                                    dto.setStatus(stat);
+                                }
+                                
+                                List<com.hms.Backend.nurse.model.NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(pId);
+                                if (!vitalsList.isEmpty()) {
+                                    com.hms.Backend.nurse.model.NurseVitals vitals = vitalsList.get(0);
+                                    dto.setStatus(vitals.getStatus());
+                                    dto.setLastVitalsTime(vitals.getRecordedAt() != null ? vitals.getRecordedAt().toString() : null);
+                                }
+
+                                finalOutpatients.add(dto);
+                            }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                System.err.println("Error fetching OPD appointments for room: " + e.getMessage());
             }
 
-            if (patientIds.isEmpty()) {
-                return java.util.Collections.emptyList();
-            }
-
-            // Optimized batch fetch for registrations
-            return patientRegistrationRepository.findByPatientIdIn(patientIds).stream()
-                    .map(this::mapRegToDto)
-                    .filter(java.util.Objects::nonNull)
-                    .collect(Collectors.toList());
+            return finalOutpatients;
+            
         } catch (Exception e) {
-            System.err.println("CRITICAL: Error in getOutpatientsForNurse: " + e.getMessage());
             e.printStackTrace();
             return java.util.Collections.emptyList();
         }
     }
 
-    private NursePatientResponseDto mapRegToDto(PatientRegistration reg) {
+
+    private NursePatientResponseDto mapRegToDto(com.hms.Backend.receptionist.model.PatientRegistration reg) {
         if (reg == null) return null;
         NursePatientResponseDto dto = new NursePatientResponseDto();
         dto.setId(reg.getPatientId());
         dto.setPatientId(reg.getPatientId());
-        dto.setPatientName(reg.getName());
+        dto.setPatientName(reg.getName() != null ? reg.getName() : "Unknown");
         dto.setAge(reg.getAge() != null ? reg.getAge().toString() : "N/A");
-        dto.setGender(reg.getGender());
-        dto.setStatus("Outpatient");
+        dto.setGender(reg.getGender() != null ? reg.getGender() : "Unknown");
+        dto.setStatus("Pending");
+        
+        List<com.hms.Backend.nurse.model.NurseVitals> vitalsList = nurseVitalsRepository.findByPatientIdOrderByRecordedAtDesc(reg.getPatientId());
+        if (!vitalsList.isEmpty()) {
+            com.hms.Backend.nurse.model.NurseVitals vitals = vitalsList.get(0);
+            dto.setStatus(vitals.getStatus());
+            dto.setLastVitalsTime(vitals.getRecordedAt() != null ? vitals.getRecordedAt().toString() : null);
+        }
         return dto;
     }
 
@@ -644,7 +733,7 @@ public class NursePatientService {
     public void assignBedToPatient(String patientId, String bedNumberStr, String token) {
         String nurseId = resolveNurseId(token);
         com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
-        String assignedWard = context.getTargetName();
+        String assignedWard = context.getAssignedWardCode();
         if (assignedWard == null || assignedWard.trim().isEmpty()) {
             throw new IllegalArgumentException("No active ward assignment for today.");
         }
@@ -700,7 +789,7 @@ public class NursePatientService {
     public void moveBedWithinWard(String patientId, String toBedStr, String token) {
         String nurseId = resolveNurseId(token);
         com.hms.Backend.nurse.dto.NurseContextDto context = nurseContextService.getContextForNurse(nurseId);
-        String assignedWard = context.getTargetName();
+        String assignedWard = context.getAssignedWardCode();
         if (assignedWard == null || assignedWard.trim().isEmpty()) {
             throw new IllegalArgumentException("No active ward assignment for today.");
         }
@@ -786,4 +875,34 @@ public class NursePatientService {
             inpatientRepository.save(receptionistInpatient);
         }
     }
+    public void completeOpdVisit(String patientId) {
+        // 1. Mark OpdAppointment as Completed
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<com.hms.Backend.receptionist.model.OpdAppointment> opds = opdAppointmentRepository.findAll();
+        boolean found = false;
+        for (com.hms.Backend.receptionist.model.OpdAppointment opd : opds) {
+            if (patientId.equals(opd.getPatientId()) && opd.getDate() != null && opd.getDate().startsWith(today.toString()) && !"Completed".equalsIgnoreCase(opd.getStatus())) {
+                opd.setStatus("Completed");
+                opdAppointmentRepository.save(opd);
+                found = true;
+            }
+        }
+        
+        // 2. Mark PatientAppointment as Completed
+        List<com.hms.Backend.receptionist.model.PatientAppointment> appts = appointmentManagementRepository.findByAppointmentDateOrderByAppointmentTimeAsc(today.toString());
+        if (appts != null) {
+            for (com.hms.Backend.receptionist.model.PatientAppointment appt : appts) {
+                if (patientId.equals(appt.getPatientId()) && !"Completed".equalsIgnoreCase(appt.getStatus())) {
+                    appt.setStatus("Completed");
+                    appointmentManagementRepository.save(appt);
+                    found = true;
+                }
+            }
+        }
+        
+        if (!found) {
+            System.out.println("No active OPD appointment found today for patient: " + patientId);
+        }
+    }
+
 }

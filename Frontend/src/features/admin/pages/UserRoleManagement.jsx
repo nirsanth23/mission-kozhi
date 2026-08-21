@@ -17,6 +17,7 @@ import {
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getAllUsers } from "../../../services/adminService";
 import { getCleanImageUrl } from "../../../utils/imageUtils";
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const ITEMS_PER_PAGE = 11;
 
@@ -257,15 +258,20 @@ export default function UserRoleManagement() {
   };
 
   return (
-    <div className="flex flex-col h-full -mt-2">
+    <div className="flex flex-col h-full p-6">
       {/* Header section */}
+      <Breadcrumbs
+        items={[
+          { label: "User & Role Management" }
+        ]}
+      />
       <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="text-[25px] font-bold text-[#061E8A]">User management</h1>
         </div>
         <button
-          onClick={() => navigate("/admin/add-user")}
-          className="flex items-center gap-2 bg-[#061E8A] hover:bg-[#04155f] text-white px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition-all animate-none"
+          onClick={() => navigate(activeTab !== "all" && activeTab !== "Deactivated" ? `/admin/add-user?role=${encodeURIComponent(activeTab)}` : "/admin/add-user")}
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
           <Plus size={14} />
           <span>Add New User</span>

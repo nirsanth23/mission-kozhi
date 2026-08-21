@@ -221,7 +221,8 @@ export default function Prescriptions() {
 
       const matchPriority = !selectedPriority || row.priority === selectedPriority;
       const matchDoctor = !selectedDoctor || row.doctor === selectedDoctor;
-      const matchPayment = !selectedPayment || row.paymentType === selectedPayment;
+      const paymentVal = String(row.paymentMethod || row.paymentType || (activeTab === "pending" ? "" : "Cash")).toLowerCase().trim();
+      const matchPayment = !selectedPayment || paymentVal === selectedPayment.toLowerCase().trim() || paymentVal.includes(selectedPayment.toLowerCase().trim());
       const rowDate = getRowDate(row);
       const matchStartDate = !startDate || rowDate >= new Date(startDate + "T00:00:00");
       const matchEndDate = !endDate || rowDate <= new Date(endDate + "T23:59:59.999");
@@ -409,7 +410,6 @@ export default function Prescriptions() {
                 >
                   <option value="">All Priorities</option>
                   <option value="CRITICAL">CRITICAL</option>
-                  <option value="URGENT">URGENT</option>
                   <option value="ROUTINE">ROUTINE</option>
                 </select>
                 <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -448,11 +448,11 @@ export default function Prescriptions() {
               <div className="relative">
                 <select
                   value={selectedPayment}
-                  onChange={(e) => setSelectedPayment(e.target.value)}
+                  onChange={(e) => { setSelectedPayment(e.target.value); setCurrentPage(1); }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 pr-9 text-[13px] font-medium text-slate-700 outline-none focus:border-[#061E8A] focus:bg-white cursor-pointer transition-all appearance-none"
                 >
                   <option value="">All Types</option>
-                  <option value="Insurance">Insurance</option>
+                  <option value="Card">Card</option>
                   <option value="Cash">Cash</option>
                 </select>
                 <svg className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">

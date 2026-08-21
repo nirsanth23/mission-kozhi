@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import customSwal from '../../../utils/customSwal.js';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -52,19 +53,15 @@ export default function AddDepartment() {
   const [formData, setFormData] = useState(emptyDepartment);
   const [loading, setLoading] = useState(isEditMode);
   const [saving, setSaving] = useState(false);
-  const [wardOptions, setWardOptions] = useState([]);
   const [staffOptions, setStaffOptions] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [wardsRes, docsRes, nursesRes] = await Promise.all([
-          axios.get(`${API_BASE_URL}/api/admin/wards`, { headers: getHeaders() }).catch(() => ({ data: [] })),
+        const [docsRes, nursesRes] = await Promise.all([
           axios.get(`${API_BASE_URL}/api/doctors`, { headers: getHeaders() }).catch(() => ({ data: [] })),
           axios.get(`${API_BASE_URL}/api/nurses`, { headers: getHeaders() }).catch(() => ({ data: [] }))
         ]);
-        
-        setWardOptions(wardsRes.data || []);
 
         let combined = [];
         if (docsRes.data && Array.isArray(docsRes.data)) {
@@ -123,29 +120,6 @@ export default function AddDepartment() {
     }));
   };
 
-  const addWardRow = () => {
-    setFormData(prev => ({
-      ...prev,
-      wards: [...prev.wards, { id: '', _tempId: Date.now() + Math.random() }]
-    }));
-  };
-
-  const removeWardRow = (identifier) => {
-    setFormData(prev => ({
-      ...prev,
-      wards: prev.wards.filter(w => (w._tempId || w.id) !== identifier)
-    }));
-  };
-
-  const updateWardRow = (identifier, newWardId) => {
-    setFormData(prev => ({
-      ...prev,
-      wards: prev.wards.map(w => 
-        (w._tempId || w.id) === identifier ? { ...w, id: newWardId } : w
-      )
-    }));
-  };
-
   const handleSave = async () => {
     if (!formData.name || !formData.code) {
       customSwal.error('Department Name and Code are required.');
@@ -181,7 +155,7 @@ export default function AddDepartment() {
 
   if (loading) {
     return (
-      <div className="flex h-[60vh] items-center justify-center">
+      <div className="flex h-[60vh] items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#0F2E6B] border-t-transparent" />
           <p className="text-sm font-semibold text-slate-500">Loading department details...</p>
@@ -191,17 +165,17 @@ export default function AddDepartment() {
   }
 
   return (
-    <div className="flex flex-col gap-6 font-['Poppins',sans-serif] pb-10">
+    <div className="flex flex-col gap-6 font-['Poppins',sans-serif] p-6 pb-10">
       {/* ── Header ── */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[14px] font-medium text-slate-400 mb-1">
-            <Link to="/admin" className="hover:text-[#0F2E6B] transition">Settings</Link>
-            <ChevronRight size={14} />
-            <Link to="/admin/settings/department-lab" className="hover:text-[#0F2E6B] transition">Departments</Link>
-            <ChevronRight size={14} />
-            <span className="text-slate-600">{isEditMode ? 'Edit Department' : 'Create New Department'}</span>
-          </div>
+          <Breadcrumbs
+            items={[
+              { label: "Settings", to: "/admin/settings/hospital-profile" },
+              { label: "Departments & Labs", to: "/admin/settings/department-lab" },
+              { label: isEditMode ? 'Edit Department' : 'Create New Department' }
+            ]}
+          />
           <div className="flex items-center gap-3">
             <button 
               onClick={() => navigate('/admin/settings/department-lab')}
@@ -216,17 +190,19 @@ export default function AddDepartment() {
         </div>
         <div className="flex items-center gap-3">
           <button 
+            type="button"
             onClick={() => navigate('/admin/settings/department-lab')}
-            className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-[14px] font-bold text-slate-600 transition hover:bg-slate-50"
+            className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-600 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 transition-all cursor-pointer"
           >
             Cancel
           </button>
           <button 
+            type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center justify-center rounded-xl bg-[#0F2E6B] px-6 py-2.5 text-[14px] font-bold text-white shadow-sm transition hover:bg-[#081D47] disabled:opacity-50"
+            className="flex items-center justify-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50"
           >
-            {saving ? 'Saving...' : 'Save Department'}
+            <span>{saving ? 'Saving...' : 'Save Department'}</span>
           </button>
         </div>
       </header>
@@ -313,61 +289,6 @@ export default function AddDepartment() {
                 />
               </div>
             </div>
-          </section>
-
-          {/* Section 5: Assign Wards */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-sm">
-            <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                <Building2 size={20} />
-              </div>
-              <div className="flex-1">
-                <h2 className="text-[16px] font-extrabold text-slate-800">5. Assign Wards</h2>
-                <p className="text-[13px] text-slate-500">Select wards to associate with this department</p>
-              </div>
-              <button 
-                onClick={addWardRow}
-                className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] font-bold text-emerald-700 transition hover:bg-emerald-100"
-              >
-                <Plus size={16} /> Add Ward
-              </button>
-            </div>
-
-            {formData.wards.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-slate-400">
-                <Building2 size={32} className="mb-3 opacity-30" />
-                <p className="text-[14px]">No wards added yet. Click 'Add Ward' to assign one.</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {formData.wards.map((ward, idx) => {
-                  const identifier = ward._tempId || ward.id;
-                  return (
-                    <div key={identifier} className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 relative">
-                      <div className="flex-1">
-                        <label className="mb-1 block text-[12px] font-bold text-slate-500">Select Ward</label>
-                        <select
-                          value={ward.id || ''}
-                          onChange={(e) => updateWardRow(identifier, e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
-                        >
-                          <option value="">-- Choose a Ward --</option>
-                          {wardOptions.map(opt => (
-                            <option key={opt.id} value={opt.id}>{opt.name} ({opt.category || 'General'})</option>
-                          ))}
-                        </select>
-                      </div>
-                      <button 
-                        onClick={() => removeWardRow(identifier)}
-                        className="mt-6 text-slate-400 hover:text-red-500 transition"
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </section>
 
         </div>
@@ -483,10 +404,10 @@ export default function AddDepartment() {
 
           {/* Working Schedule Section Removed */}
 
-          {/* Section 8: Status */}
+          {/* Section 5: Status */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm flex items-center justify-between">
             <div>
-              <h2 className="text-[15px] font-extrabold text-slate-800">8. Status</h2>
+              <h2 className="text-[15px] font-extrabold text-slate-800">5. Status</h2>
               <p className="text-[12px] text-slate-500">Department visibility</p>
             </div>
             <div className="flex items-center gap-3">

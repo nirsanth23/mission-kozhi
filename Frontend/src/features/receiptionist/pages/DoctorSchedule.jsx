@@ -482,7 +482,7 @@ export default function DoctorSchedule() {
         <div className="px-8 space-y-6">
           {/* Row 1: Heading & Subtitle */}
           <div>
-            <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Inter',sans-serif]">Doctor Schedule</h1>
+            <h1 className="text-[30px] font-bold text-[#061E8A] leading-[36px] mb-2 font-['Poppins',sans-serif]">Doctor Schedule</h1>
             <p className="text-[#6B7280] text-[14px] font-normal whitespace-nowrap">View weekly and daily doctor schedules, shifts, and slot availability details.</p>
           </div>
 

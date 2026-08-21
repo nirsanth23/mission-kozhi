@@ -6,7 +6,7 @@ import {
   RotateCcw, ArrowUpDown, ClipboardList, Clock, Zap, ArrowRight,
   ChevronLeft, X, Edit, MessageSquare
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import customSwal from '../../../utils/customSwal';
 import {
   getPendingValidation,
   validateAndRelease,
@@ -44,21 +44,28 @@ function ValidateRelease() {
   });
 
   // Fetch pending queue
-  const fetchQueue = async () => {
+  const fetchQueue = async (showLoading = true) => {
     try {
-      setListLoading(true);
+      if (showLoading) setListLoading(true);
       const data = await getPendingValidation();
       setPendingItems(data);
     } catch (error) {
       console.error('Error fetching pending validations:', error);
     } finally {
-      setListLoading(false);
+      if (showLoading) setListLoading(false);
     }
   };
 
   useEffect(() => {
     if (!itemId) {
       fetchQueue();
+      
+      // Setup background polling every 10 seconds
+      const interval = setInterval(() => {
+        fetchQueue(false);
+      }, 10000);
+      
+      return () => clearInterval(interval);
     }
   }, [itemId]);
 
@@ -77,7 +84,7 @@ function ValidateRelease() {
           setResultDraft(result);
         } catch (error) {
           console.error('Error fetching details:', error);
-          Swal.fire({
+          customSwal.fire({
             icon: 'error',
             title: 'Error',
             text: 'Could not load the test details for validation.',
@@ -100,7 +107,18 @@ function ValidateRelease() {
     if (resultDraft && resultDraft.submittedBySignature) {
       const loadSignature = async () => {
         try {
-          const blob = await downloadFile(`/api/lab/reports/file/${resultDraft.submittedBySignature}`);
+          // Build the correct API path:
+          // Stored as e.g. "uploads/signatures/sig_HMS-LAB-012_....png"
+          // Backend /reports/file/** expects path starting with "signatures/" OR a lab-reports/lab filename.
+          const rawSig = resultDraft.submittedBySignature;
+          let sigApiPath;
+          if (rawSig.includes('signatures/')) {
+            // Extract from "signatures/" onward so backend can resolve it correctly
+            sigApiPath = rawSig.substring(rawSig.indexOf('signatures/'));
+          } else {
+            sigApiPath = rawSig.includes('/') ? rawSig.split('/').pop() : rawSig;
+          }
+          const blob = await downloadFile(`/api/lab/reports/file/${sigApiPath}`);
           if (active) {
             localUrl = URL.createObjectURL(blob);
             setSignatureUrl(localUrl);
@@ -164,7 +182,7 @@ function ValidateRelease() {
 
   const handleValidateAndRelease = async () => {
     if (!allChecked) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'warning',
         title: 'Checklist Incomplete',
         text: 'Please verify and check all items in the release checklist first.',
@@ -173,18 +191,34 @@ function ValidateRelease() {
       return;
     }
 
+    const { isConfirmed } = await customSwal.fire({
+      title: 'Confirm Release',
+      text: 'This will generate the final report and email it to the patient. This cannot be undone. Continue?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#061E8A',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Continue'
+    });
+
+    if (!isConfirmed) {
+      return;
+    }
+
     try {
       setActionLoading(true);
       await validateAndRelease(itemId, validatorNotes);
-      Swal.fire({
+      // Immediately signal sidebar to refresh its pending-validation count
+      window.dispatchEvent(new Event('labPendingValidationUpdated'));
+      customSwal.fire({
         icon: 'success',
         title: 'Report Released!',
-        text: 'Laboratory report validated, generated, and patient email triggered.',
+        text: 'Laboratory report validated, generated, and sent to patient email.',
         confirmButtonColor: '#061E8A'
       });
       navigate('/lab/validate-release');
     } catch (error) {
-      Swal.fire({
+      customSwal.fire({
         icon: 'error',
         title: 'Validation Failed',
         text: error.response?.data?.message || 'Could not validate and release the report.',
@@ -196,7 +230,7 @@ function ValidateRelease() {
   };
 
   const handleReturnForCorrection = async () => {
-    const { value: notes } = await Swal.fire({
+    const { value: notes } = await customSwal.fire({
       title: 'Return for Correction',
       input: 'textarea',
       inputLabel: 'Reason for return/correction notes',
@@ -220,7 +254,7 @@ function ValidateRelease() {
         setActionLoading(true);
         // We will append the return reason as validator notes to returnForCorrection
         await returnForCorrection(itemId, notes);
-        Swal.fire({
+        customSwal.fire({
           icon: 'info',
           title: 'Returned',
           text: 'The test result has been returned to the submitter as a draft.',
@@ -228,7 +262,7 @@ function ValidateRelease() {
         });
         navigate('/lab/validate-release');
       } catch (error) {
-        Swal.fire({
+        customSwal.fire({
           icon: 'error',
           title: 'Operation Failed',
           text: error.response?.data?.message || 'Could not return the result.',
@@ -277,8 +311,8 @@ function ValidateRelease() {
 
     if (!targetItem) return null;
 
-    const signOffTime = resultDraft?.savedAt
-      ? new Date(resultDraft.savedAt).toLocaleString('en-IN', {
+    const signOffTime = (resultDraft?.submittedAt || resultDraft?.savedAt)
+      ? new Date(resultDraft.submittedAt || resultDraft.savedAt).toLocaleString('en-IN', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -724,17 +758,17 @@ function ValidateRelease() {
 
                 {/* Step 2: Result Entered */}
                 <div className="relative">
-                  <span className={`absolute -left-[31px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 bg-white ${resultDraft?.savedAt ? 'border-green-500' : 'border-gray-200'}`}>
-                    {resultDraft?.savedAt && <div className="h-1.5 w-1.5 rounded-full bg-green-500" />}
+                  <span className={`absolute -left-[31px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 bg-white ${resultDraft ? 'border-green-500' : 'border-gray-200'}`}>
+                    {resultDraft && <div className="h-1.5 w-1.5 rounded-full bg-green-500" />}
                   </span>
                   <div>
-                    <h4 className="text-[11px] font-bold text-gray-700">Result Entered</h4>
-                    <p className="text-[10px] text-gray-400 font-medium">
+                    <h4 className={`text-[11px] font-bold ${resultDraft ? 'text-gray-700' : 'text-gray-400'}`}>Result Entered</h4>
+                    <p className={`text-[10px] font-medium ${resultDraft ? 'text-gray-400' : 'text-gray-300'}`}>
                       by {resultDraft?.submittedByName || resultDraft?.submittedBy || 'Technician'}
                     </p>
-                    {resultDraft?.savedAt && (
+                    {resultDraft && (resultDraft.submittedAt || resultDraft.savedAt) && (
                       <span className="text-[9px] font-bold text-gray-500 mt-1 block">
-                        {new Date(resultDraft.savedAt).toLocaleString('en-IN', {
+                        {new Date(resultDraft.submittedAt || resultDraft.savedAt).toLocaleString('en-IN', {
                           day: '2-digit',
                           month: 'short',
                           hour: '2-digit',
@@ -746,23 +780,13 @@ function ValidateRelease() {
                   </div>
                 </div>
 
-                {/* Step 3: Result Validated */}
+                {/* Step 3: Result Validated — active/pending */}
                 <div className="relative">
                   <span className="absolute -left-[31px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-gray-200 bg-white">
                   </span>
                   <div>
-                    <h4 className="text-[11px] font-bold text-gray-400 font-semibold">Result Validated</h4>
+                    <h4 className="text-[11px] font-bold text-gray-400">Result Validated</h4>
                     <p className="text-[10px] text-gray-300 font-medium">Pending validation review</p>
-                  </div>
-                </div>
-
-                {/* Step 4: Ready for Release */}
-                <div className="relative">
-                  <span className="absolute -left-[31px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-gray-200 bg-white">
-                  </span>
-                  <div>
-                    <h4 className="text-[11px] font-bold text-gray-400 font-semibold">Ready for Release</h4>
-                    <p className="text-[10px] text-gray-300 font-medium">Report delivery queue</p>
                   </div>
                 </div>
               </div>
@@ -897,8 +921,8 @@ function ValidateRelease() {
 
                   <div>
                     <h4 className={`text-xs font-black block mb-0.5 uppercase tracking-wider ${item.priority === 'high' ? 'text-red-500' : 'text-gray-400'}`}>Test Details</h4>
-                    <div className="flex flex-col items-start gap-1">
-                      <span className={`text-sm font-bold block truncate leading-snug ${item.priority === 'high' ? 'text-red-700' : 'text-[#061E8A]'}`}>
+                    <div className="flex flex-col items-start gap-1 w-full overflow-hidden">
+                      <span className={`text-sm font-bold block truncate leading-snug w-full ${item.priority === 'high' ? 'text-red-700' : 'text-[#061E8A]'}`}>
                         {item.testName}
                       </span>
                       {item.priority === 'high' && (

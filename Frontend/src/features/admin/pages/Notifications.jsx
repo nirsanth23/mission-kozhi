@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Info, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, Search, Trash2, Droplet } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as notificationService from '../services/adminNotificationService';
 
@@ -41,17 +41,9 @@ const NotificationsPage = () => {
         console.error(e);
       }
     }
-    const titleLower = (notif.title || "").toLowerCase();
-    const msgLower = (notif.message || "").toLowerCase();
-    const isSupplierRequest = notif.type === "SUPPLIER_REQUEST" || titleLower.includes("supplier") || msgLower.includes("supplier");
-    const isStockRequest = notif.type === "STOCK_REQUEST" || titleLower.includes("request") || msgLower.includes("request");
-    
-    if (isSupplierRequest) {
-      navigate("/admin/inventory-control/suppliers");
-    } else if (isStockRequest) {
-      navigate("/admin/inventory-control/pending-requests");
-    } else if (titleLower.includes("medicine") || msgLower.includes("medicine")) {
-      navigate("/admin/inventory-control/reports-analytics");
+    const targetRoute = notificationService.resolveAdminNotificationRoute(notif);
+    if (targetRoute) {
+      navigate(targetRoute);
     }
   };
 
@@ -63,9 +55,9 @@ const NotificationsPage = () => {
   );
 
   return (
-    <div className="flex h-full flex-col gap-6 font-sans text-left">
+    <div className="flex h-full flex-col gap-6 font-sans text-left p-6">
       <div className="flex shrink-0 items-center justify-between">
-        <h1 className="text-[24px] font-bold tracking-tight text-gray-900">Notifications</h1>
+        <h1 className="text-[26px] font-extrabold tracking-tight text-[#061E8A]">Notifications</h1>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
           <input
@@ -96,11 +88,13 @@ const NotificationsPage = () => {
                 <div className="flex items-center gap-5">
                   <div
                     className={`rounded-xl p-3 ${
+                      notif.type === 'BLOOD_REQUEST' || (notif.title || '').toLowerCase().includes('blood') ? 'bg-red-100 text-red-600' :
                       notif.type === 'SUCCESS' ? 'bg-green-100 text-green-600' :
                       notif.type === 'WARNING' || notif.type === 'ALERT' ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600'
                     }`}
                   >
-                    {notif.type === 'SUCCESS' ? <CheckCircle2 size={20} /> :
+                    {notif.type === 'BLOOD_REQUEST' || (notif.title || '').toLowerCase().includes('blood') ? <Droplet size={20} /> :
+                     notif.type === 'SUCCESS' ? <CheckCircle2 size={20} /> :
                      notif.type === 'WARNING' || notif.type === 'ALERT' ? <AlertCircle size={20} /> : <Info size={20} />}
                   </div>
                   <div>

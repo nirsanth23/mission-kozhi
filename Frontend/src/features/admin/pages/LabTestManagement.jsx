@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FlaskConical, Pencil, Trash2, Plus, ChevronRight, AlertCircle, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import customSwal from '../../../utils/customSwal.js';
+import Breadcrumbs from "../components/Breadcrumbs";
 
 const STATUS_ACTIVE = "#2EB67D";
 const STATUS_INACTIVE = "#E89929";
@@ -29,7 +30,7 @@ function formatCategoryName(cat) {
 
 function generateTestCode(name, existingTests) {
   if (!name || name.trim().length < 2) return "";
-  
+
   const words = name.toUpperCase().replace(/[^A-Z ]/g, '').split(' ').filter(Boolean);
   let prefix = "";
   if (words.length >= 3) {
@@ -39,11 +40,11 @@ function generateTestCode(name, existingTests) {
   } else if (words.length === 1) {
     prefix = words[0].substring(0, 3);
   }
-  
+
   if (prefix.length < 3) {
     prefix = (prefix + "XXX").substring(0, 3);
   }
-  
+
   let maxSuffix = 20;
   if (Array.isArray(existingTests)) {
     existingTests.forEach((t) => {
@@ -58,10 +59,10 @@ function generateTestCode(name, existingTests) {
       }
     });
   }
-  
+
   const nextNum = maxSuffix + 1;
   const suffix = String(nextNum).padStart(3, '0');
-  
+
   return `${prefix}${suffix}`;
 }
 
@@ -424,15 +425,16 @@ export default function LabTestManagement() {
   const currentCategoryTests = allTests.filter(t => t.labCategory === activeTab);
 
   return (
-    <div className="w-[calc(100%+3rem)] min-h-full bg-[#F9F9F9] -mx-6 -my-6 px-6 py-6 font-sans">
+    <div className="w-full min-h-full font-sans p-6 space-y-6">
       {/* Breadcrumbs */}
-      <div className="mb-6 px-6 pt-2">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#64748B] mb-2">
-          <Link to="/admin/settings" className="hover:text-[#061E8A] transition-colors">SETTINGS</Link>
-          <ChevronRight size={14} className="text-[#CBD5E1]" />
-          <span className="text-[#061E8A]">LAB TEST CONFIGURATION</span>
-        </div>
-        
+      <div className="mb-6">
+        <Breadcrumbs
+          items={[
+            { label: "Settings", to: "/admin/settings/hospital-profile" },
+            { label: "Lab Test Catalog" }
+          ]}
+        />
+
         <div className="flex items-end justify-between mb-8">
           <div>
             <h1 className="text-[26px] font-bold text-[#061E8A] tracking-tight mb-1.5">
@@ -449,11 +451,10 @@ export default function LabTestManagement() {
                 <button
                   key={cat}
                   onClick={() => setActiveTab(cat)}
-                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${
-                    activeTab === cat
+                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${activeTab === cat
                       ? "bg-[#061E8A] text-white shadow-sm"
                       : "text-gray-500 hover:text-[#061E8A] hover:bg-slate-50"
-                  }`}
+                    }`}
                 >
                   {formatCategoryName(cat)}
                 </button>
@@ -473,7 +474,7 @@ export default function LabTestManagement() {
       </div>
 
       {/* Main Content Area */}
-      <div className="px-6 pb-8">
+      <div className="pb-8">
         {errorMsg && (
           <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-2xl flex items-center gap-2 border border-red-100 text-sm">
             <AlertCircle size={18} />
@@ -505,34 +506,34 @@ export default function LabTestManagement() {
           ) : (
             <div className="divide-y divide-gray-50">
               {currentCategoryTests.map((test) => (
-                  <div key={test.id} className="grid grid-cols-[1fr_0.7fr_0.9fr_1.1fr_2fr_0.8fr_80px] items-start px-6 py-4 gap-4 hover:bg-slate-50/50 transition-colors">
-                    <span className="text-[14px] text-gray-900 font-semibold truncate pt-0.5" title={test.name}>{test.name}</span>
-                    <span className="text-[13px] font-mono font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded w-fit mt-0.5">{test.code}</span>
-                    <span className="text-[13px] font-medium text-gray-600 pt-0.5">{test.sampleType || "BLOOD"}</span>
-                    <span className="text-[13px] font-medium text-gray-600 pt-0.5">{test.resultType || "NUMERIC"}</span>
-                    <ParamPills parameterSchema={test.parameterSchema} resultType={test.resultType} />
-                    <div className="flex justify-center pt-0.5">
-                      <StatusBadge active={test.active} />
-                    </div>
-                    <div className="flex items-center gap-3 justify-end pr-2 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEdit(test)}
-                        className="cursor-pointer hover:opacity-75 transition-opacity"
-                        aria-label="Edit"
-                      >
-                        <Pencil size={16} color="#E89929" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteConfirmItem(test)}
-                        className="cursor-pointer hover:opacity-75 transition-opacity"
-                        aria-label="Delete"
-                      >
-                        <Trash2 size={16} color="#C40E0E" />
-                      </button>
-                    </div>
+                <div key={test.id} className="grid grid-cols-[1fr_0.7fr_0.9fr_1.1fr_2fr_0.8fr_80px] items-start px-6 py-4 gap-4 hover:bg-slate-50/50 transition-colors">
+                  <span className="text-[14px] text-gray-900 font-semibold truncate pt-0.5" title={test.name}>{test.name}</span>
+                  <span className="text-[13px] font-mono font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded w-fit mt-0.5">{test.code}</span>
+                  <span className="text-[13px] font-medium text-gray-600 pt-0.5">{test.sampleType || "BLOOD"}</span>
+                  <span className="text-[13px] font-medium text-gray-600 pt-0.5">{test.resultType || "NUMERIC"}</span>
+                  <ParamPills parameterSchema={test.parameterSchema} resultType={test.resultType} />
+                  <div className="flex justify-center pt-0.5">
+                    <StatusBadge active={test.active} />
                   </div>
+                  <div className="flex items-center gap-3 justify-end pr-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(test)}
+                      className="cursor-pointer hover:opacity-75 transition-opacity"
+                      aria-label="Edit"
+                    >
+                      <Pencil size={16} color="#E89929" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteConfirmItem(test)}
+                      className="cursor-pointer hover:opacity-75 transition-opacity"
+                      aria-label="Delete"
+                    >
+                      <Trash2 size={16} color="#C40E0E" />
+                    </button>
+                  </div>
+                </div>
               ))}
             </div>
           )}

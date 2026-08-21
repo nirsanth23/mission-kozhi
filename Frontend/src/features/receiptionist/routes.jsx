@@ -16,6 +16,7 @@ import PatientCheckIn from "./pages/PatientCheckIn";
 import RescheduleCancel from "./pages/RescheduleCancel";
 
 import Billing from "./pages/Billing";
+import Notifications from "./pages/Notifications";
 
 function ReceptionistLayout() {
   useStaffInactivityTimer(undefined, '/login');
@@ -41,6 +42,7 @@ function ReceptionistLayout() {
             <Route path="ambulance" element={<Ambulance />} />
             <Route path="payments/general-fee" element={<Billing />} />
             <Route path="patient-checkin" element={<PatientCheckIn />} />
+            <Route path="notifications" element={<Notifications />} />
             <Route path="appointments/reschedule-cancel/:id" element={<RescheduleCancel />} />
           </Routes>
         </div>

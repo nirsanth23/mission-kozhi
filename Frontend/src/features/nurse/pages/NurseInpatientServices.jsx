@@ -3,15 +3,18 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 
 import {
   Search, User, Filter, Plus, Trash2, Calendar, Activity, Clock,
-  ChevronRight, ClipboardList, Stethoscope, ChevronDown, Edit, Check, X
+  ChevronRight, ClipboardList, Stethoscope, ChevronDown, Edit, Check, X,
+  ArrowLeft
 } from "lucide-react";
 import NurseLayout from "../component/layout/NurseLayout";
+import NursePageHeader from "../components/common/NursePageHeader";
+import NurseEmptyState from "../components/common/NurseEmptyState";
 import { nurseInpatientService } from "../api/nurseInpatientService";
 import { useNurseProfile } from "../context/NurseProfileContext";
-import toast from "react-hot-toast";
 import { useModal } from "../../../components/ModalProvider";
 import NurseConfirmModal from "../component/common/NurseConfirmModal";
 import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
+import { customSwal } from "../../../utils/customSwal";
 
 const VISIT_TYPES = ["Routine Round", "Emergency", "Post-Op Check", "Medication"];
 
@@ -139,13 +142,13 @@ export default function NurseInpatientServices() {
         activities: visitForm.activities,
         notes: visitForm.notes,
       });
-      toast.success("Nursing visit logged successfully!");
+      customSwal.fire({ title: 'Success', text: "Nursing visit logged successfully!", icon: 'success' });
       setVisitForm({ patientId: visitForm.patientId, visitType: "Routine Round", activities: "", notes: "" });
       loadBilling(visitForm.patientId);
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error logging visit:", error);
-      toast.error("Failed to log visit.");
+      customSwal.fire({ title: 'Error', text: "Failed to log visit.", icon: 'error' });
     }
   };
 
@@ -177,13 +180,13 @@ export default function NurseInpatientServices() {
         patientType: serviceForm.patientType,
         status: "Pending",
       });
-      toast.success(`Services logged successfully for ${serviceForm.patientType}!`);
+      customSwal.fire({ title: 'Success', text: `Services logged successfully for ${serviceForm.patientType}!`, icon: 'success' });
       setServiceForm({ ...serviceForm, selectedServices: [], quantity: 1, details: "" });
       if (serviceForm.patientType === "INPATIENT") loadBilling(serviceForm.patientId);
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error logging services:", error);
-      toast.error("Failed to log services.");
+      customSwal.fire({ title: 'Error', text: "Failed to log services.", icon: 'error' });
     }
   };
 
@@ -198,24 +201,24 @@ export default function NurseInpatientServices() {
 
     try {
       await nurseInpatientService.dischargeInpatient(ip.id);
-      toast.success("Patient discharged successfully!");
+      customSwal.fire({ title: 'Success', text: "Patient discharged successfully!", icon: 'success' });
       loadData();
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error discharging:", error);
-      toast.error("Failed to discharge patient.");
+      customSwal.fire({ title: 'Error', text: "Failed to discharge patient.", icon: 'error' });
     }
   };
 
   const onUpdateDischargeDate = async (id, newDate) => {
     try {
       await nurseInpatientService.updateDischargeDate(id, newDate);
-      toast.success("Discharge date updated!");
+      customSwal.fire({ title: 'Success', text: "Discharge date updated!", icon: 'success' });
       setEditingDischargeDate(null);
       loadData();
     } catch (error) {
       console.error("Error updating discharge date:", error);
-      toast.error("Failed to update date.");
+      customSwal.fire({ title: 'Error', text: "Failed to update date.", icon: 'error' });
     }
   };
 
@@ -230,12 +233,12 @@ export default function NurseInpatientServices() {
 
     try {
       await nurseInpatientService.reAdmitInpatient(ip.id);
-      toast.success("Patient re-admitted successfully!");
+      customSwal.fire({ title: 'Success', text: "Patient re-admitted successfully!", icon: 'success' });
       loadData();
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
     } catch (error) {
       console.error("Error re-admitting:", error);
-      toast.error("Failed to re-admit patient.");
+      customSwal.fire({ title: 'Error', text: "Failed to re-admit patient.", icon: 'error' });
     }
   };
 
@@ -245,9 +248,9 @@ export default function NurseInpatientServices() {
   }, 0);
 
   const tabs = [
-    { key: "inpatients", label: "Patient List", icon: "🏥" },
-    { key: "visit", label: "Log Visit (Inpatient Only)", icon: "📋" },
-    { key: "service", label: "Log Extra Service", icon: "💉" },
+    { key: "inpatients", label: "Patient List", icon: <User size={16} /> },
+    { key: "visit", label: "Log Visit (Inpatient Only)", icon: <ClipboardList size={16} /> },
+    { key: "service", label: "Log Extra Service", icon: <Stethoscope size={16} /> },
   ];
 
   const currentPatients = patientTypeTab === "INPATIENT" ? inpatients : outpatients;
@@ -265,121 +268,121 @@ export default function NurseInpatientServices() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 font-sans">
-        {/* Header */}
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Patient Services</h1>
-            <p className="text-sm text-gray-500 mt-1">Manage inpatient visits, extra services, billing, discharge, and re-admission.</p>
-          </div>
-          <button
-            onClick={() => navigate("/nurse/beds")}
-            className="px-4 py-2 rounded-xl border border-gray-250 text-gray-750 text-xs font-bold hover:bg-gray-50 transition"
-          >
-            ← Back to Bed Management
-          </button>
-        </div>
+      <div className="flex flex-col gap-6 max-w-7xl mx-auto">
+        <NursePageHeader 
+          title="Patient Services"
+          subtitle="Manage inpatient visits, extra services, billing, discharge, and re-admission."
+          action={
+            <button
+              onClick={() => navigate("/nurse/beds")}
+              className="px-5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-50 transition-colors shadow-sm flex items-center gap-2"
+            >
+              <ArrowLeft size={16} /> Back to Bed Management
+            </button>
+          }
+        />
 
         {/* Form Error */}
         {formError && (
-          <div className="rounded-xl px-5 py-3 text-xs font-bold border bg-red-50 border-red-200 text-red-700">
+          <div className="rounded-xl px-5 py-4 text-sm font-bold border bg-rose-50 border-rose-200 text-rose-800 shadow-sm flex items-center gap-3">
+            <X size={18} className="text-rose-600" />
             {formError}
           </div>
         )}
 
         {/* Tabs */}
-        <div className="flex bg-white p-1.5 rounded-2xl shadow-sm border border-gray-100 w-fit">
+        <div className="flex bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 w-fit">
           {tabs.map(tab => (
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-all ${activeTab === tab.key ? "bg-[#061E8A] text-white shadow-lg" : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
+              className={`flex items-center gap-2.5 px-6 py-3 rounded-xl text-xs font-bold transition-all uppercase tracking-wider ${activeTab === tab.key ? "bg-[#061E8A] text-white shadow-md" : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                 }`}
             >
-              <span>{tab.icon}</span> {tab.label}
+              {tab.icon} {tab.label}
             </button>
           ))}
         </div>
 
-        <div className="grid grid-cols-12 gap-6">
+        <div className="grid grid-cols-12 gap-6 items-start">
           {/* Main Content */}
           <div className="col-span-12 lg:col-span-8">
             {/* PATIENT LIST TAB */}
             {activeTab === "inpatients" && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-gray-100 flex items-center gap-3 flex-wrap bg-[#F5F8FF]">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[650px]">
+                <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row items-center gap-4 bg-slate-50">
                   {/* Patient Type Toggle */}
-                  <div className="flex bg-gray-100 rounded-xl p-1">
+                  <div className="flex bg-white rounded-xl p-1 border border-slate-200 shadow-sm w-full sm:w-auto">
                     {["INPATIENT", "OUTPATIENT"].map(t => (
                       <button key={t} onClick={() => { setPatientTypeTab(t); setSelectedPatient(null); }}
-                        className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${patientTypeTab === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500 hover:text-gray-700"
+                        className={`flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${patientTypeTab === t ? "bg-[#061E8A] text-white shadow" : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
                           }`}
                       >{t}</button>
                     ))}
                   </div>
-                  <div className="flex-1 relative">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <div className="flex-1 relative w-full">
+                    <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search by name or ID..."
-                      className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 outline-none focus:border-[#061E8A] text-xs"
+                      className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all text-sm font-medium text-slate-700 shadow-sm"
                     />
                   </div>
                 </div>
 
                 {isLoading ? (
-                  <div className="py-16 flex flex-col items-center justify-center">
-                    <div className="animate-spin h-8 w-8 border-4 border-[#061E8A] border-t-transparent rounded-full mb-3"></div>
-                    <p className="text-xs text-gray-400 font-bold">Loading...</p>
+                  <div className="flex-1 flex flex-col items-center justify-center">
+                    <div className="animate-spin h-8 w-8 border-4 border-[#061E8A] border-t-transparent rounded-full mb-4"></div>
+                    <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Loading patients...</p>
                   </div>
                 ) : (
-                  <div className="max-h-[500px] overflow-y-auto divide-y divide-gray-50">
+                  <div className="flex-1 overflow-y-auto divide-y divide-slate-100 bg-slate-50">
                     {paginateData(filteredPatients, currentPage, itemsPerPage).map(p => {
                       const isSelected = selectedPatient?.patientId === p.patientId;
                       return (
                         <div
                           key={p.patientId || p.id}
                           onClick={() => selectPatient(p, patientTypeTab)}
-                          className={`px-5 py-4 flex items-center justify-between cursor-pointer transition-all ${isSelected ? "bg-[#F0F3FF] border-l-4 border-l-[#061E8A]" : "hover:bg-[#FAFBFF]"
+                          className={`px-6 py-4 flex items-center justify-between cursor-pointer transition-all bg-white ${isSelected ? "border-l-4 border-l-[#061E8A] bg-[#F0F3FF] shadow-sm" : "border-l-4 border-l-transparent hover:bg-slate-50"
                             }`}
                         >
-                          <div className="flex items-center gap-4">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-xs ${isSelected ? "bg-[#061E8A]" : "bg-gray-400"
+                          <div className="flex items-center gap-5">
+                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-white font-black text-sm shadow-inner ${isSelected ? "bg-[#061E8A]" : "bg-slate-400"
                               }`}>
                               {(p.patientName || "U").charAt(0)}
                             </div>
                             <div>
-                              <p className="text-sm font-bold text-gray-800">{p.patientName || "Unknown"}</p>
-                              <p className="text-[10px] text-gray-500 font-semibold">{p.patientId}</p>
+                              <p className="text-sm font-bold text-slate-900 mb-0.5">{p.patientName || "Unknown"}</p>
+                              <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{p.patientId}</p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-4">
                             {patientTypeTab === "INPATIENT" && (
                               <>
-                                <span className="text-[10px] bg-[#F0F3FF] text-[#061E8A] px-2 py-0.5 rounded-md font-bold border border-[#D6DEFF]">
+                                <span className="text-[10px] bg-[#EAF6FF] text-[#061E8A] px-3 py-1.5 rounded-lg font-bold uppercase tracking-wider border border-blue-100 shadow-sm whitespace-nowrap">
                                   {p.room || "N/A"} / {p.bed || "N/A"}
                                 </span>
                                 {/* Status Menu */}
                                 <div className="relative">
                                   <button
                                     onClick={(e) => { e.stopPropagation(); setOpenStatusMenu(openStatusMenu === p.id ? null : p.id); }}
-                                    className={`px-2.5 py-1 rounded-full text-[9px] font-bold text-white ${p.status === "DISCHARGED" ? "bg-gray-400" : p.status === "CRITICAL" ? "bg-red-500" : "bg-emerald-500"
+                                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider text-white shadow-sm transition-colors flex items-center gap-1 ${p.status === "DISCHARGED" ? "bg-slate-400 hover:bg-slate-500" : p.status === "CRITICAL" ? "bg-rose-500 hover:bg-rose-600" : "bg-emerald-500 hover:bg-emerald-600"
                                       }`}
                                   >
-                                    {p.status || "ADMITTED"} ▾
+                                    {p.status || "ADMITTED"} <ChevronDown size={12}/>
                                   </button>
                                   {openStatusMenu === p.id && (
                                     <>
-                                      <div className="fixed inset-0 z-10" onClick={() => setOpenStatusMenu(null)} />
-                                      <div className="absolute right-0 top-full mt-1 w-36 bg-white border border-gray-100 rounded-xl shadow-xl z-30 p-1">
-                                        <button onClick={() => { onDischarge(p); setOpenStatusMenu(null); }}
-                                          className="w-full text-left px-3 py-2 text-[10px] font-bold text-red-600 hover:bg-red-50 rounded-lg">
+                                      <div className="fixed inset-0 z-10" onClick={(e) => {e.stopPropagation(); setOpenStatusMenu(null);}} />
+                                      <div className="absolute right-0 top-full mt-2 w-40 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-2 overflow-hidden">
+                                        <button onClick={(e) => { e.stopPropagation(); onDischarge(p); setOpenStatusMenu(null); }}
+                                          className="w-full text-left px-3 py-2 text-[10px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg uppercase tracking-wider transition-colors">
                                           Discharge
                                         </button>
                                         {p.status === "DISCHARGED" && (
-                                          <button onClick={() => { onReAdmit(p); setOpenStatusMenu(null); }}
-                                            className="w-full text-left px-3 py-2 text-[10px] font-bold text-[#061E8A] hover:bg-[#F0F3FF] rounded-lg">
+                                          <button onClick={(e) => { e.stopPropagation(); onReAdmit(p); setOpenStatusMenu(null); }}
+                                            className="w-full text-left px-3 py-2 text-[10px] font-bold text-[#061E8A] hover:bg-blue-50 rounded-lg uppercase tracking-wider transition-colors mt-1">
                                             Re-Admit
                                           </button>
                                         )}
@@ -389,18 +392,22 @@ export default function NurseInpatientServices() {
                                 </div>
                               </>
                             )}
-                            <ChevronRight size={14} className="text-gray-300" />
+                            <div className={`p-1.5 rounded-lg transition-colors ${isSelected ? 'bg-blue-100 text-[#061E8A]' : 'bg-slate-100 text-slate-400 group-hover:bg-slate-200'}`}>
+                               <ChevronRight size={16} />
+                            </div>
                           </div>
                         </div>
                       );
                     })}
                     {filteredPatients.length === 0 && (
-                      <div className="py-12 text-center text-gray-400 font-semibold text-xs">No patients found.</div>
+                      <div className="py-16">
+                         <NurseEmptyState icon={User} title="No Patients Found" description={`No ${patientTypeTab.toLowerCase()}s match your search.`} />
+                      </div>
                     )}
                   </div>
                 )}
                 {filteredPatients.length > 0 && !isLoading && (
-                  <div className="px-5 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+                  <div className="px-6 py-4 border-t border-slate-200 bg-slate-50">
                     <Pagination
                       currentPage={currentPage}
                       totalItems={filteredPatients.length}
@@ -415,177 +422,195 @@ export default function NurseInpatientServices() {
 
             {/* LOG VISIT TAB */}
             {activeTab === "visit" && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
-                <h3 className="font-bold text-[#061E8A] flex items-center gap-2 text-sm">
-                  <ClipboardList size={18} /> Log Nursing Visit
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 space-y-6">
+                <h3 className="font-bold text-[#061E8A] flex items-center gap-3 text-sm uppercase tracking-wider pb-4 border-b border-slate-100">
+                  <div className="p-2 bg-[#EAF6FF] rounded-lg border border-blue-100"><ClipboardList size={18} /></div> Log Nursing Visit
                 </h3>
-                <div>
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Patient (Inpatient)</label>
-                  <select
-                    value={visitForm.patientId}
-                    onChange={(e) => {
-                      const pid = e.target.value;
-                      setVisitForm(prev => ({ ...prev, patientId: pid }));
-                      const p = inpatients.find(i => i.patientId === pid);
-                      if (p) selectPatient(p, "INPATIENT");
-                    }}
-                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] text-sm"
-                  >
-                    <option value="">-- Select Patient --</option>
-                    {inpatients.map(p => (
-                      <option key={p.patientId} value={p.patientId}>{p.patientName} ({p.patientId})</option>
-                    ))}
-                  </select>
+                <div className="space-y-5">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Patient (Inpatient)</label>
+                    <select
+                      value={visitForm.patientId}
+                      onChange={(e) => {
+                        const pid = e.target.value;
+                        setVisitForm(prev => ({ ...prev, patientId: pid }));
+                        const p = inpatients.find(i => i.patientId === pid);
+                        if (p) selectPatient(p, "INPATIENT");
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all text-sm font-bold text-slate-700 shadow-sm"
+                    >
+                      <option value="">-- Select Patient --</option>
+                      {inpatients.map(p => (
+                        <option key={p.patientId} value={p.patientId}>{p.patientName} ({p.patientId})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Visit Type</label>
+                    <select
+                      value={visitForm.visitType}
+                      onChange={(e) => setVisitForm(prev => ({ ...prev, visitType: e.target.value }))}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all text-sm font-bold text-slate-700 shadow-sm"
+                    >
+                      {VISIT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Activities Performed</label>
+                    <input
+                      value={visitForm.activities}
+                      onChange={(e) => setVisitForm(prev => ({ ...prev, activities: e.target.value }))}
+                      placeholder="Vitals check, IV change..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all text-sm font-medium text-slate-700 shadow-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Notes</label>
+                    <textarea
+                      value={visitForm.notes}
+                      onChange={(e) => setVisitForm(prev => ({ ...prev, notes: e.target.value }))}
+                      placeholder="Clinical observations..."
+                      rows={4}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all resize-none text-sm font-medium text-slate-700 shadow-sm"
+                    />
+                  </div>
+                  <div className="pt-2">
+                    <button onClick={submitVisit} className="w-full bg-[#061E8A] text-white py-3.5 rounded-xl font-bold hover:bg-[#04155f] transition-colors text-sm shadow-md flex items-center justify-center gap-2">
+                      <Check size={18}/> Log Visit
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Visit Type</label>
-                  <select
-                    value={visitForm.visitType}
-                    onChange={(e) => setVisitForm(prev => ({ ...prev, visitType: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] text-sm"
-                  >
-                    {VISIT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Activities Performed</label>
-                  <input
-                    value={visitForm.activities}
-                    onChange={(e) => setVisitForm(prev => ({ ...prev, activities: e.target.value }))}
-                    placeholder="Vitals check, IV change..."
-                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Notes</label>
-                  <textarea
-                    value={visitForm.notes}
-                    onChange={(e) => setVisitForm(prev => ({ ...prev, notes: e.target.value }))}
-                    placeholder="Clinical observations..."
-                    rows={3}
-                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] resize-none text-sm"
-                  />
-                </div>
-                <button onClick={submitVisit} className="w-full bg-[#061E8A] text-white py-3 rounded-xl font-bold hover:bg-[#04155f] transition text-sm shadow-md">
-                  Log Visit
-                </button>
               </div>
             )}
 
             {/* LOG SERVICE TAB */}
             {activeTab === "service" && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
-                <h3 className="font-bold text-[#061E8A] flex items-center gap-2 text-sm">
-                  <Stethoscope size={18} /> Log Extra Service
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 space-y-6">
+                <h3 className="font-bold text-[#061E8A] flex items-center gap-3 text-sm uppercase tracking-wider pb-4 border-b border-slate-100">
+                  <div className="p-2 bg-[#EAF6FF] rounded-lg border border-blue-100"><Stethoscope size={18} /></div> Log Extra Service
                 </h3>
-                <div className="flex bg-gray-100 rounded-xl p-1 w-fit">
-                  {["INPATIENT", "OUTPATIENT"].map(t => (
-                    <button key={t} onClick={() => setServiceForm(prev => ({ ...prev, patientType: t, patientId: "" }))}
-                      className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${serviceForm.patientType === t ? "bg-[#061E8A] text-white shadow" : "text-gray-500"
-                        }`}
-                    >{t}</button>
-                  ))}
-                </div>
-                <div>
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Patient</label>
-                  <select
-                    value={serviceForm.patientId}
-                    onChange={(e) => {
-                      const pid = e.target.value;
-                      setServiceForm(prev => ({ ...prev, patientId: pid }));
-                      const p = serviceForm.patientType === "INPATIENT"
-                        ? inpatients.find(i => i.patientId === pid)
-                        : outpatients.find(i => i.patientId === pid);
-                      if (p) selectPatient(p, serviceForm.patientType);
-                    }}
-                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] text-sm"
-                  >
-                    <option value="">-- Select Patient --</option>
-                    {(serviceForm.patientType === "INPATIENT" ? inpatients : outpatients).map(p => (
-                      <option key={p.patientId} value={p.patientId}>{p.patientName || p.name} ({p.patientId})</option>
+                
+                <div className="space-y-5">
+                  <div className="flex bg-slate-50 rounded-xl p-1 w-fit border border-slate-200 shadow-sm">
+                    {["INPATIENT", "OUTPATIENT"].map(t => (
+                      <button key={t} onClick={() => setServiceForm(prev => ({ ...prev, patientType: t, patientId: "" }))}
+                        className={`px-5 py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${serviceForm.patientType === t ? "bg-[#061E8A] text-white shadow" : "text-slate-500 hover:text-slate-700"
+                          }`}
+                      >{t}</button>
                     ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Service Types</label>
-                  <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
-                    {serviceTypes.map(svc => {
-                      const isSelected = serviceForm.selectedServices.includes(svc.itemName);
-                      return (
-                        <button
-                          key={svc.itemName}
-                          onClick={() => {
-                            setServiceForm(prev => {
-                              const alreadySelected = prev.selectedServices.includes(svc.itemName);
-                              const newSelected = alreadySelected
-                                ? prev.selectedServices.filter(s => s !== svc.itemName)
-                                : [...prev.selectedServices, svc.itemName];
-                              return { ...prev, selectedServices: newSelected };
-                            });
-                          }}
-                          className={`px-3 py-2.5 rounded-lg text-[10px] font-bold text-left border transition-all flex justify-between items-center ${isSelected ? "bg-[#F0F3FF] border-[#061E8A] text-[#061E8A]" : "bg-white border-gray-100 text-gray-600 hover:border-gray-200"
-                            }`}
-                        >
-                          <span>{svc.itemName}</span>
-                          <span className="text-[9px] font-bold">Rs. {Number(svc.charge || 0).toFixed(0)}</span>
-                        </button>
-                      );
-                    })}
                   </div>
-                </div>
-                <div className="flex gap-4">
-                  <div className="flex-1">
-                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Quantity</label>
-                    <input
-                      type="number" min="1"
-                      value={serviceForm.quantity}
-                      onChange={(e) => setServiceForm(prev => ({ ...prev, quantity: parseInt(e.target.value) || 1 }))}
-                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] text-sm"
-                    />
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Patient</label>
+                    <select
+                      value={serviceForm.patientId}
+                      onChange={(e) => {
+                        const pid = e.target.value;
+                        setServiceForm(prev => ({ ...prev, patientId: pid }));
+                        const p = serviceForm.patientType === "INPATIENT"
+                          ? inpatients.find(i => i.patientId === pid)
+                          : outpatients.find(i => i.patientId === pid);
+                        if (p) selectPatient(p, serviceForm.patientType);
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all text-sm font-bold text-slate-700 shadow-sm"
+                    >
+                      <option value="">-- Select Patient --</option>
+                      {(serviceForm.patientType === "INPATIENT" ? inpatients : outpatients).map(p => (
+                        <option key={p.patientId} value={p.patientId}>{p.patientName || p.name} ({p.patientId})</option>
+                      ))}
+                    </select>
                   </div>
-                  <div className="flex-1">
-                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Total</label>
-                    <div className="bg-[#F0F3FF] border border-[#D6DEFF] rounded-xl px-4 py-3 text-sm font-bold text-[#061E8A]">
-                      Rs. {(totalSelectedPrice * serviceForm.quantity).toFixed(2)}
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Service Types</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-56 overflow-y-auto p-1">
+                      {serviceTypes.map(svc => {
+                        const isSelected = serviceForm.selectedServices.includes(svc.itemName);
+                        return (
+                          <button
+                            key={svc.itemName}
+                            onClick={() => {
+                              setServiceForm(prev => {
+                                const alreadySelected = prev.selectedServices.includes(svc.itemName);
+                                const newSelected = alreadySelected
+                                  ? prev.selectedServices.filter(s => s !== svc.itemName)
+                                  : [...prev.selectedServices, svc.itemName];
+                                return { ...prev, selectedServices: newSelected };
+                              });
+                            }}
+                            className={`px-4 py-3 rounded-xl text-xs font-bold text-left border transition-all flex justify-between items-center ${isSelected ? "bg-[#F0F3FF] border-[#061E8A] text-[#061E8A] shadow-sm ring-1 ring-[#061E8A]/20" : "bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                              }`}
+                          >
+                            <span className="truncate pr-2">{svc.itemName}</span>
+                            <span className="text-[10px] font-black whitespace-nowrap bg-white px-2 py-1 rounded-md border border-slate-100">Rs. {Number(svc.charge || 0).toFixed(0)}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
+                  <div className="flex flex-col sm:flex-row gap-5">
+                    <div className="flex-1">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Quantity</label>
+                      <input
+                        type="number" min="1"
+                        value={serviceForm.quantity}
+                        onChange={(e) => setServiceForm(prev => ({ ...prev, quantity: parseInt(e.target.value) || 1 }))}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all text-sm font-bold text-slate-700 shadow-sm"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Total Amount</label>
+                      <div className="bg-[#EAF6FF] border border-blue-200 rounded-xl px-4 py-3 text-sm font-black text-[#061E8A] shadow-sm flex items-center">
+                        Rs. {(totalSelectedPrice * serviceForm.quantity).toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Details (Optional)</label>
+                    <textarea
+                      value={serviceForm.details}
+                      onChange={(e) => setServiceForm(prev => ({ ...prev, details: e.target.value }))}
+                      placeholder="Additional details..."
+                      rows={3}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 transition-all resize-none text-sm font-medium text-slate-700 shadow-sm"
+                    />
+                  </div>
+                  <div className="pt-2">
+                    <button onClick={submitService} className="w-full bg-[#061E8A] text-white py-3.5 rounded-xl font-bold hover:bg-[#04155f] transition-colors text-sm shadow-md flex items-center justify-center gap-2">
+                      <Check size={18}/> Log Services
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block">Details</label>
-                  <textarea
-                    value={serviceForm.details}
-                    onChange={(e) => setServiceForm(prev => ({ ...prev, details: e.target.value }))}
-                    placeholder="Additional details..."
-                    rows={2}
-                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none focus:border-[#061E8A] resize-none text-sm"
-                  />
-                </div>
-                <button onClick={submitService} className="w-full bg-[#061E8A] text-white py-3 rounded-xl font-bold hover:bg-[#04155f] transition text-sm shadow-md">
-                  Log Services
-                </button>
               </div>
             )}
           </div>
 
           {/* Right Panel — Patient Info + Billing */}
           <div className="col-span-12 lg:col-span-4 space-y-6">
-            {selectedPatient && (
+            {selectedPatient ? (
               <>
                 {/* Patient Info */}
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                  <div className="flex items-center gap-3 mb-4 pb-3 border-b border-gray-100">
-                    <div className="w-10 h-10 rounded-xl bg-[#061E8A] text-white font-bold text-sm flex items-center justify-center">
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 overflow-hidden relative">
+                  <div className="absolute top-0 left-0 w-full h-2 bg-[#061E8A]" />
+                  <div className="flex items-center gap-4 mb-5 pt-2 pb-4 border-b border-slate-100">
+                    <div className="w-12 h-12 rounded-xl bg-[#061E8A] text-white font-black text-lg flex items-center justify-center shadow-inner">
                       {(selectedPatient.patientName || "U").charAt(0)}
                     </div>
                     <div>
-                      <p className="text-sm font-bold text-gray-900">{selectedPatient.patientName}</p>
-                      <p className="text-[10px] text-gray-500 font-semibold">{selectedPatient.patientId} • {selectedPatient.type}</p>
+                      <p className="text-sm font-bold text-slate-900 mb-0.5">{selectedPatient.patientName}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{selectedPatient.patientId}</span>
+                        <span className="w-1 h-1 bg-slate-300 rounded-full" />
+                        <span className="text-[10px] text-[#061E8A] bg-blue-50 px-2 py-0.5 rounded-md font-bold uppercase tracking-wider border border-blue-100">{selectedPatient.type}</span>
+                      </div>
                     </div>
                   </div>
-                  <div className="space-y-2 text-xs">
+                  <div className="space-y-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-100">
                     {selectedPatient.type === "INPATIENT" ? (
                       <>
-                        <InfoRow label="Status" value={selectedPatient.status || "ADMITTED"} />
+                        <InfoRow label="Status" value={
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider text-white ${selectedPatient.status === "DISCHARGED" ? "bg-slate-500" : selectedPatient.status === "CRITICAL" ? "bg-rose-500" : "bg-emerald-500"}`}>
+                            {selectedPatient.status || "ADMITTED"}
+                          </span>
+                        } />
                         <InfoRow label="Ward" value={selectedPatient.ward || selectedPatient.room} />
                         <InfoRow label="Room" value={selectedPatient.room} />
                         <InfoRow label="Diagnosis" value={selectedPatient.diagnosis} />
@@ -606,82 +631,98 @@ export default function NurseInpatientServices() {
                 {selectedPatient.type === "INPATIENT" && (
                   <>
                     {isBillingLoading ? (
-                      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-10 text-center">
-                        <div className="animate-spin h-6 w-6 border-4 border-[#061E8A] border-t-transparent rounded-full mx-auto mb-2"></div>
-                        <p className="text-gray-400 text-xs">Loading billing...</p>
+                      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center">
+                        <div className="animate-spin h-8 w-8 border-4 border-[#061E8A] border-t-transparent rounded-full mx-auto mb-4"></div>
+                        <p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Loading billing...</p>
                       </div>
                     ) : billing ? (
-                      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                        <h4 className="font-bold text-[#061E8A] text-sm mb-4">💰 Inpatient Billing</h4>
+                      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                        <h4 className="font-bold text-[#061E8A] text-xs uppercase tracking-wider mb-5 flex items-center gap-2">
+                          <Activity size={16}/> Inpatient Billing
+                        </h4>
+                        
                         {/* Visits */}
-                        <div className="mb-4">
-                          <div className="flex justify-between items-center mb-2">
-                            <span className="text-xs font-bold text-gray-600">Nursing Visits</span>
-                            <span className="bg-[#E8EDFF] text-[#061E8A] px-2 py-0.5 rounded-md text-[10px] font-bold">
+                        <div className="mb-5 bg-slate-50 rounded-xl p-4 border border-slate-200">
+                          <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-200">
+                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Nursing Visits</span>
+                            <span className="bg-[#EAF6FF] text-[#061E8A] border border-blue-200 px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider">
                               {billing.visitCount} visits
                             </span>
                           </div>
                           {billing.visits?.length > 0 ? (
-                            <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                            <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
                               {billing.visits.map((v, i) => (
-                                <div key={i} className="bg-[#F0F3FF] rounded-lg p-2.5 flex justify-between items-center text-[10px]">
+                                <div key={i} className="bg-white border border-blue-100 rounded-lg p-3 flex justify-between items-center text-xs shadow-sm">
                                   <div>
-                                    <div className="font-bold text-gray-800">{v.visitType}</div>
-                                    <div className="text-gray-500">{v.visitDateTime ? new Date(v.visitDateTime).toLocaleString() : ""}</div>
+                                    <div className="font-bold text-slate-800">{v.visitType}</div>
+                                    <div className="text-[10px] text-slate-500 font-semibold mt-0.5">{v.visitDateTime ? new Date(v.visitDateTime).toLocaleString() : ""}</div>
                                   </div>
-                                  <span className="font-bold text-[#061E8A]">Rs. {Number(v.fee).toFixed(2)}</span>
+                                  <span className="font-black text-[#061E8A]">Rs. {Number(v.fee).toFixed(2)}</span>
                                 </div>
                               ))}
                             </div>
                           ) : (
-                            <div className="text-[10px] text-gray-400 italic">No visits logged yet</div>
+                            <div className="text-[10px] text-slate-400 font-semibold italic text-center py-2">No visits logged yet</div>
                           )}
                         </div>
-                        <hr className="my-3 border-gray-100" />
+                        
                         {/* Services */}
-                        <div className="mb-4">
-                          <div className="flex justify-between items-center mb-2">
-                            <span className="text-xs font-bold text-gray-600">Extra Services</span>
-                            <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md text-[10px] font-bold">
+                        <div className="mb-6 bg-slate-50 rounded-xl p-4 border border-slate-200">
+                          <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-200">
+                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Extra Services</span>
+                            <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider">
                               {billing.serviceCount} services
                             </span>
                           </div>
                           {billing.services?.length > 0 ? (
-                            <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                            <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
                               {billing.services.map((s, i) => (
-                                <div key={i} className="bg-emerald-50 rounded-lg p-2.5 flex justify-between items-center text-[10px]">
+                                <div key={i} className="bg-white border border-emerald-100 rounded-lg p-3 flex justify-between items-center text-xs shadow-sm">
                                   <div>
-                                    <div className="font-bold text-gray-800">{s.serviceType}</div>
-                                    <div className="text-gray-500">Qty: {s.quantity} × Rs. {Number(s.unitPrice).toFixed(2)}</div>
+                                    <div className="font-bold text-slate-800">{s.serviceType}</div>
+                                    <div className="text-[10px] text-slate-500 font-semibold mt-0.5">Qty: {s.quantity} × Rs. {Number(s.unitPrice).toFixed(2)}</div>
                                   </div>
-                                  <span className="font-bold text-emerald-700">Rs. {Number(s.totalPrice).toFixed(2)}</span>
+                                  <span className="font-black text-emerald-700">Rs. {Number(s.totalPrice).toFixed(2)}</span>
                                 </div>
                               ))}
                             </div>
                           ) : (
-                            <div className="text-[10px] text-gray-400 italic">No services logged yet</div>
+                            <div className="text-[10px] text-slate-400 font-semibold italic text-center py-2">No services logged yet</div>
                           )}
                         </div>
+                        
                         {/* Grand Total */}
-                        <div className="bg-gradient-to-r from-[#061E8A] to-[#0D32C4] rounded-xl p-4 text-white">
-                          <div className="text-[10px] font-medium opacity-80">Nursing Subtotal</div>
-                          <div className="text-xl font-bold mt-1">Rs. {Number(billing.grandTotal || 0).toFixed(2)}</div>
+                        <div className="bg-[#061E8A] rounded-xl p-5 text-white shadow-md relative overflow-hidden">
+                          <div className="absolute -right-4 -top-4 text-white/10">
+                            <Activity size={80} />
+                          </div>
+                          <div className="relative z-10">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Nursing Subtotal</div>
+                            <div className="text-2xl font-black mt-1 tracking-wider">Rs. {Number(billing.grandTotal || 0).toFixed(2)}</div>
+                          </div>
                         </div>
                       </div>
                     ) : (
-                      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-10 text-center text-gray-400 text-xs">
-                        No billing data found for this patient.
+                      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-12 text-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                        No billing data found.
                       </div>
                     )}
                   </>
                 )}
 
                 {selectedPatient.type === "OUTPATIENT" && (
-                  <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-5 text-emerald-800 text-xs italic">
-                    ℹ️ Outpatient services are billed separately at the reception counter.
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-6 text-emerald-800 text-xs font-semibold shadow-sm flex items-start gap-3">
+                    <Activity size={20} className="text-emerald-600 shrink-0" />
+                    Outpatient services are billed separately at the main reception counter. Ensure all extra services are logged before the patient departs.
                   </div>
                 )}
               </>
+            ) : (
+              <div className="bg-slate-50 rounded-2xl border border-slate-200 border-dashed p-12 text-center h-full min-h-[400px] flex flex-col items-center justify-center">
+                 <User size={48} className="text-slate-300 mb-4" />
+                 <p className="text-sm font-bold text-slate-500">No Patient Selected</p>
+                 <p className="text-xs font-semibold text-slate-400 mt-2 max-w-[200px]">Select a patient from the list to view details and billing.</p>
+              </div>
             )}
           </div>
         </div>
@@ -692,7 +733,7 @@ export default function NurseInpatientServices() {
         message={`Are you sure you want to discharge ${confirmDischarge?.patientName}? This will free up the ward space and finalise nursing records.`}
         confirmText="Confirm Discharge"
         cancelText="Cancel"
-        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
+        confirmColor="bg-rose-600 hover:bg-rose-700 focus:ring-rose-500/20 text-white"
         iconType="danger"
         showReason={true}
         reasonPlaceholder="-- Select Reason for Discharge --"
@@ -712,7 +753,7 @@ export default function NurseInpatientServices() {
         message={`Are you sure you want to re-admit ${readmitTarget?.patientName} to the inpatient ward?`}
         confirmText="Re-admit Patient"
         cancelText="Cancel"
-        confirmColor="bg-[#10B981] hover:bg-[#059669] focus:ring-emerald-500/20"
+        confirmColor="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500/20 text-white"
         iconType="success"
         onConfirm={confirmReAdmitAction}
         onCancel={() => setReadmitTarget(null)}
@@ -724,9 +765,9 @@ export default function NurseInpatientServices() {
 
 function InfoRow({ label, value }) {
   return (
-    <div className="flex justify-between py-1.5">
-      <span className="text-gray-500">{label}</span>
-      <span className="font-bold text-gray-800">{value || "-"}</span>
+    <div className="flex justify-between items-center py-2 border-b border-slate-200/50 last:border-0">
+      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{label}</span>
+      <span className="font-bold text-slate-900 text-sm">{value || "-"}</span>
     </div>
   );
 }

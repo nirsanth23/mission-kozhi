@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, CheckCircle2, AlertTriangle, FileText, ShieldAlert, ShoppingCart, Trash2 } from 'lucide-react';
+import { Package, Plus, DollarSign, Clock, User, Clipboard, CheckCircle, CheckCircle2, AlertTriangle, FileText, ShieldAlert, ShoppingCart, Trash2, AlertCircle } from 'lucide-react';
 import { getServices, getMyServiceCharges, createServiceCharge, createBatchServiceCharges, getScopedPatients, getPatientServiceHistory } from '../api/nurseServiceChargesApi';
 import { updateDressingRequestStatus } from '../api/nurseDressingRequestApi';
 import { useNurseProfile } from '../context/NurseProfileContext';
 import NurseLayout from '../component/layout/NurseLayout';
 import NurseDutyBlock from "../components/NurseDutyBlock";
-import toast from 'react-hot-toast';
 import NurseConfirmModal from '../component/common/NurseConfirmModal';
 import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
+import NursePageHeader from '../components/common/NursePageHeader';
+import NurseEmptyState from '../components/common/NurseEmptyState';
+import { customSwal } from "../../../utils/customSwal";
 
 export default function NurseServiceCharges() {
   const location = useLocation();
@@ -170,14 +172,14 @@ export default function NurseServiceCharges() {
 
       await createBatchServiceCharges(payload);
       
-      toast.success('All service charges have been submitted and sent to Receptionist Billing.');
+      customSwal.fire({ title: 'Success', text: 'All service charges have been submitted and sent to Receptionist Billing.', icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
 
       setCart([]);
       fetchInitialData();
     } catch (err) {
       console.error(err);
-      toast.error('Failed to submit service charges');
+      customSwal.fire({ title: 'Error', text: 'Failed to submit service charges', icon: 'error' });
     } finally {
       setSubmitting(false);
     }
@@ -187,56 +189,48 @@ export default function NurseServiceCharges() {
 
   return (
     <NurseLayout>
-      <div className="flex flex-col gap-6 font-sans">
+      <div className="flex flex-col gap-6 max-w-7xl mx-auto">
 
         {/* ================= PAGE HEADER ================= */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight flex items-center gap-3">
-              <Package className="w-7 h-7 text-[#061E8A]" />
-              Nursing Service Charges
-            </h1>
-            <p className="text-sm text-slate-500 font-medium mt-1">
-              Record procedural, nursing care, and dressing charges for patient billing.
-            </p>
-          </div>
-
-        </div>
+        <NursePageHeader 
+          title="Nursing Service Charges"
+          subtitle="Record procedural, nursing care, and dressing charges for patient billing."
+        />
 
         {/* ================= NOTIFICATIONS ================= */}
         {error && (
-          <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl flex items-center gap-3 text-sm font-semibold shadow-sm animate-in fade-in">
-            <AlertTriangle size={20} className="text-rose-500 shrink-0" />
+          <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl flex items-center gap-3 text-sm font-semibold shadow-sm animate-in fade-in">
+            <AlertCircle size={20} className="text-rose-500 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {success && (
-          <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl flex items-center gap-3 text-sm font-semibold shadow-sm animate-in fade-in">
+          <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center gap-3 text-sm font-semibold shadow-sm animate-in fade-in">
             <CheckCircle2 size={20} className="text-emerald-600 shrink-0" />
             <span>{success}</span>
           </div>
         )}
 
         {role === 'HEAD_NURSE' ? (
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center max-w-lg mx-auto">
-            <div className="w-14 h-14 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
-              <ShieldAlert size={28} />
+          <div className="bg-rose-50 rounded-2xl shadow-sm border border-rose-200 p-12 text-center max-w-2xl mx-auto mt-8 flex flex-col items-center">
+            <div className="w-16 h-16 rounded-full bg-white text-rose-500 flex items-center justify-center mb-4 shadow-sm">
+              <ShieldAlert size={32} />
             </div>
-            <h2 className="text-base font-bold text-slate-800 mb-1">Access Restricted</h2>
-            <p className="text-sm text-slate-500">
+            <h2 className="text-xl font-bold text-slate-800 mb-2">Access Restricted</h2>
+            <p className="text-sm font-medium text-slate-600 max-w-md">
               Head Nurse role is configured for ward administration and oversight. Service charge logging is reserved for floor and dressing staff.
             </p>
           </div>
         ) : (
           <>
             {/* ================= SERVICE CATEGORY TABS ================= */}
-            <div className="flex items-center gap-2 bg-slate-200/70 p-1.5 rounded-2xl max-w-md">
+            <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl max-w-md border border-slate-200">
               {canSeeInpatient && (
                 <button
-                  className={`flex-1 py-2.5 px-5 text-sm font-bold rounded-xl transition-all ${activeTab === 0
+                  className={`flex-1 py-2 px-4 text-sm font-bold rounded-xl transition-all duration-200 ${activeTab === 0
                     ? 'bg-white text-[#061E8A] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'
                     }`}
                   onClick={() => setActiveTab(0)}
                 >
@@ -245,9 +239,9 @@ export default function NurseServiceCharges() {
               )}
               {canSeeOutpatient && (
                 <button
-                  className={`flex-1 py-2.5 px-5 text-sm font-bold rounded-xl transition-all ${activeTab === 1
+                  className={`flex-1 py-2 px-4 text-sm font-bold rounded-xl transition-all duration-200 ${activeTab === 1
                     ? 'bg-white text-[#061E8A] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'
                     }`}
                   onClick={() => setActiveTab(1)}
                 >
@@ -256,9 +250,9 @@ export default function NurseServiceCharges() {
               )}
               {canSeeOT && (
                 <button
-                  className={`flex-1 py-2.5 px-5 text-sm font-bold rounded-xl transition-all ${activeTab === 2
+                  className={`flex-1 py-2 px-4 text-sm font-bold rounded-xl transition-all duration-200 ${activeTab === 2
                     ? 'bg-white text-[#061E8A] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'
                     }`}
                   onClick={() => setActiveTab(2)}
                 >
@@ -269,16 +263,16 @@ export default function NurseServiceCharges() {
 
             {/* ================= MAIN ENTRY FORM CARD ================= */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-800">
+                  <h2 className="text-lg font-bold text-slate-800">
                     Record New {patientType === 'INPATIENT' ? 'Inpatient Care' : (patientType === 'OUTPATIENT' ? 'Outpatient Procedure' : 'OT Procedure')} Charge
                   </h2>
-                  <p className="text-xs font-medium text-slate-500 mt-0.5">
+                  <p className="text-xs font-semibold text-slate-500 mt-0.5">
                     Select the patient and assign approved clinical services to their running invoice.
                   </p>
                 </div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#061E8A] bg-[#EAF6FF] px-3 py-1 rounded-full">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#061E8A] bg-[#EAF6FF] px-3 py-1.5 rounded-lg border border-blue-100">
                   {patientType} Mode
                 </span>
               </div>
@@ -286,24 +280,24 @@ export default function NurseServiceCharges() {
               <div className="p-6">
                 {loading ? (
                   <div className="flex justify-center p-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#061E8A]"></div>
+                    <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-[#061E8A] border-t-transparent"></div>
                   </div>
                 ) : (
                   <form onSubmit={handleAddToCart} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
 
                       {/* Patient Select */}
                       <div className="md:col-span-6">
-                        <label className="block text-[13px] font-bold text-slate-700 mb-2">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                           Target Patient <span className="text-rose-500">*</span>
                         </label>
                         {initialPatientId ? (
-                          <div className="w-full h-12 bg-slate-50 border border-slate-200 rounded-xl px-4 flex items-center text-slate-700 text-sm font-semibold">
-                            <User className="w-5 h-5 text-[#061E8A] mr-2.5" />
+                          <div className="w-full h-12 bg-slate-50 border border-slate-200 rounded-xl px-4 flex items-center text-slate-800 text-sm font-bold">
+                            <User className="w-5 h-5 text-[#061E8A] mr-3" />
                             <span>
                               {patients.find(p => p.patientId === formData.patientId)?.patientName || "Patient"} ({formData.patientId})
                             </span>
-                            <span className="ml-auto text-xs font-bold bg-[#EAF6FF] text-[#061E8A] px-2.5 py-0.5 rounded-full">Locked</span>
+                            <span className="ml-auto text-[10px] font-bold uppercase tracking-wider bg-[#EAF6FF] text-[#061E8A] px-2.5 py-1 rounded-lg">Locked</span>
                           </div>
                         ) : (
                           <>
@@ -312,7 +306,7 @@ export default function NurseServiceCharges() {
                               value={formData.patientId}
                               onChange={handleChange}
                               disabled={submitting}
-                              className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 px-4 focus:bg-white focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A] outline-none transition-all"
+                              className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold text-slate-800 px-4 focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 outline-none transition-all"
                               required
                             >
                               <option value="">-- Choose Assigned Patient --</option>
@@ -323,7 +317,7 @@ export default function NurseServiceCharges() {
                               ))}
                             </select>
                             {patients.length === 0 && (
-                              <p className="text-xs font-semibold text-rose-500 mt-1.5">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-rose-500 mt-2">
                                 {role === 'OT_NURSE'
                                   ? "OT patient registry module has no assigned active patients currently."
                                   : "No admitted patients in your assigned ward."}
@@ -335,7 +329,7 @@ export default function NurseServiceCharges() {
 
                       {/* Service Select */}
                       <div className="md:col-span-6">
-                        <label className="block text-[13px] font-bold text-slate-700 mb-2">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                           Service Item <span className="text-rose-500">*</span>
                         </label>
                         <select
@@ -343,7 +337,7 @@ export default function NurseServiceCharges() {
                           value={formData.serviceId}
                           onChange={handleChange}
                           disabled={submitting}
-                          className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 px-4 focus:bg-white focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A] outline-none transition-all"
+                          className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold text-slate-800 px-4 focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 outline-none transition-all"
                           required
                         >
                           <option value="">-- Select Admin Master Pricing Item --</option>
@@ -353,30 +347,30 @@ export default function NurseServiceCharges() {
                             </option>
                           ))}
                         </select>
-                        {services.length === 0 && <p className="text-xs font-semibold text-rose-500 mt-1.5">No active services configured in master tariff</p>}
+                        {services.length === 0 && <p className="text-[10px] font-bold uppercase tracking-wider text-rose-500 mt-2">No active services configured in master tariff</p>}
                       </div>
 
                       {/* Unit Price */}
                       <div className="md:col-span-3">
-                        <label className="block text-[13px] font-bold text-slate-700 mb-2">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                           Unit Price
                         </label>
                         <div className="relative">
-                          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                             <DollarSign size={16} />
                           </div>
                           <input
                             type="text"
                             value={selectedService ? selectedService.charge.toFixed(2) : '0.00'}
                             readOnly
-                            className="w-full h-12 border border-slate-200 bg-slate-100/70 text-slate-700 font-bold text-sm rounded-xl pl-9 pr-4 outline-none cursor-not-allowed"
+                            className="w-full h-12 border border-slate-200 bg-slate-100 text-slate-600 font-bold text-sm rounded-xl pl-10 pr-4 outline-none cursor-not-allowed"
                           />
                         </div>
                       </div>
 
                       {/* Quantity */}
                       <div className="md:col-span-3">
-                        <label className="block text-[13px] font-bold text-slate-700 mb-2">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                           Quantity <span className="text-rose-500">*</span>
                         </label>
                         <input
@@ -387,31 +381,31 @@ export default function NurseServiceCharges() {
                           min="1"
                           disabled={submitting}
                           required
-                          className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 px-4 focus:bg-white focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A] outline-none transition-all"
+                          className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-bold text-slate-800 px-4 focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 outline-none transition-all"
                         />
                       </div>
 
                       {/* Total Amount */}
                       <div className="md:col-span-6">
-                        <label className="block text-[13px] font-bold text-slate-700 mb-2">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                           Item Total
                         </label>
                         <div className="relative">
-                          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#061E8A]">
+                          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#061E8A]">
                             <DollarSign size={18} />
                           </div>
                           <input
                             type="text"
                             value={selectedService ? (selectedService.charge * formData.quantity).toFixed(2) : '0.00'}
                             readOnly
-                            className="w-full h-12 border border-slate-200 bg-[#EAF6FF]/50 text-[#061E8A] font-black text-base rounded-xl pl-10 pr-4 outline-none cursor-not-allowed"
+                            className="w-full h-12 border border-[#061E8A]/20 bg-[#EAF6FF] text-[#061E8A] font-black text-lg rounded-xl pl-11 pr-4 outline-none cursor-not-allowed shadow-inner"
                           />
                         </div>
                       </div>
 
                       {/* Notes / Clinical Justification */}
                       <div className="md:col-span-12">
-                        <label className="block text-[13px] font-bold text-slate-700 mb-2">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                           Clinical Notes / Justification (Optional)
                         </label>
                         <textarea
@@ -421,16 +415,16 @@ export default function NurseServiceCharges() {
                           rows="2"
                           disabled={submitting}
                           placeholder="Add any specific clinical notes, dressing details, or ward reference..."
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 px-4 py-3 focus:bg-white focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A] outline-none transition-all resize-none"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-semibold text-slate-800 px-4 py-3 focus:border-[#061E8A] focus:ring-2 focus:ring-[#061E8A]/20 outline-none transition-all resize-none placeholder:text-slate-400 placeholder:font-medium"
                         ></textarea>
                       </div>
                     </div>
 
-                    <div className="flex justify-end pt-4 border-t border-slate-100">
+                    <div className="flex justify-end pt-5 border-t border-slate-100">
                       <button
                         type="submit"
                         disabled={submitting || !formData.patientId || !formData.serviceId}
-                        className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-sm py-3 px-6 rounded-xl flex items-center gap-2 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="bg-[#061E8A] hover:bg-[#04155f] text-white font-bold text-sm py-3 px-6 rounded-xl flex items-center gap-2 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Plus size={18} />
                         Add to Batch Queue
@@ -441,11 +435,11 @@ export default function NurseServiceCharges() {
 
                 {/* ================= BATCH CART ================= */}
                 {cart.length > 0 && (
-                  <div className="mt-8 pt-6 border-t border-slate-200">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                  <div className="mt-8 pt-8 border-t border-slate-200">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
                         <ShoppingCart size={18} className="text-[#061E8A]" />
-                        Ready to Post to Patient Bill ({cart.length})
+                        Ready to Post to Patient Bill <span className="bg-[#EAF6FF] text-[#061E8A] px-2 py-0.5 rounded-lg text-xs ml-1">{cart.length}</span>
                       </h3>
                     </div>
 
@@ -453,25 +447,25 @@ export default function NurseServiceCharges() {
                       <table className="w-full text-left">
                         <thead className="bg-slate-50 border-b border-slate-200">
                           <tr>
-                            <th className="p-3.5 text-xs font-bold uppercase tracking-wider text-slate-500">Service</th>
-                            <th className="p-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 text-center">Qty</th>
-                            <th className="p-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 text-right">Subtotal</th>
-                            <th className="p-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 text-center">Action</th>
+                            <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">Service</th>
+                            <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 text-center">Qty</th>
+                            <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 text-right">Subtotal</th>
+                            <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 text-center">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 bg-white">
                           {cart.map(item => (
-                            <tr key={item.id} className="hover:bg-slate-50/50 transition-colors">
-                              <td className="p-3.5">
-                                <p className="text-sm font-bold text-slate-800">{item.serviceName}</p>
-                                {item.notes && <p className="text-xs text-slate-400 truncate max-w-xs mt-0.5">{item.notes}</p>}
+                            <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                              <td className="px-6 py-4">
+                                <p className="text-sm font-bold text-slate-900">{item.serviceName}</p>
+                                {item.notes && <p className="text-[10px] font-semibold text-slate-500 truncate max-w-xs mt-1 uppercase tracking-wider">{item.notes}</p>}
                               </td>
-                              <td className="p-3.5 text-center text-sm font-bold text-slate-700">{item.quantity}</td>
-                              <td className="p-3.5 text-right text-sm font-black text-slate-800">${item.total.toFixed(2)}</td>
-                              <td className="p-3.5 text-center">
+                              <td className="px-6 py-4 text-center text-sm font-black text-[#061E8A]">{item.quantity}</td>
+                              <td className="px-6 py-4 text-right text-sm font-black text-slate-900">Rs. ${item.total.toFixed(2)}</td>
+                              <td className="px-6 py-4 text-center">
                                 <button
                                   onClick={() => handleRemoveFromCart(item.id)}
-                                  className="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 transition-colors"
+                                  className="text-rose-500 hover:text-white hover:bg-rose-500 p-2 rounded-xl transition-colors inline-flex items-center justify-center"
                                   title="Remove item"
                                 >
                                   <Trash2 size={16} />
@@ -482,9 +476,9 @@ export default function NurseServiceCharges() {
                         </tbody>
                         <tfoot className="bg-slate-50 border-t border-slate-200">
                           <tr>
-                            <td colSpan="2" className="p-3.5 text-right text-sm font-bold text-slate-600">Batch Total:</td>
-                            <td className="p-3.5 text-right text-base font-black text-[#061E8A]">
-                              ${cart.reduce((sum, item) => sum + item.total, 0).toFixed(2)}
+                            <td colSpan="2" className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-600">Batch Total:</td>
+                            <td className="px-6 py-4 text-right text-lg font-black text-[#061E8A]">
+                              Rs. ${cart.reduce((sum, item) => sum + item.total, 0).toFixed(2)}
                             </td>
                             <td></td>
                           </tr>
@@ -492,11 +486,11 @@ export default function NurseServiceCharges() {
                       </table>
                     </div>
 
-                    <div className="flex justify-end mt-4">
+                    <div className="flex justify-end mt-6">
                       <button
                         onClick={() => setConfirmCartModal(true)}
                         disabled={submitting}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 px-7 rounded-xl flex items-center gap-2 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3.5 px-8 rounded-xl flex items-center gap-2 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <CheckCircle2 size={18} />
                         {submitting ? 'Posting Charges...' : 'Confirm & Commit Charges'}
@@ -508,76 +502,67 @@ export default function NurseServiceCharges() {
             </div>
 
             {/* ================= RECENT CHARGES TABLE ================= */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <Clipboard size={18} className="text-[#061E8A]" />
-                  <h2 className="text-base font-bold text-slate-800">
+                  <Clipboard size={20} className="text-[#061E8A]" />
+                  <h2 className="text-lg font-bold text-slate-800">
                     My Recent Service Charges
                   </h2>
                 </div>
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-white px-3 py-1 rounded-lg border border-slate-200 shadow-sm">
                   {recentCharges.length} Entries
                 </span>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50/80 border-b border-slate-200">
-                      <th className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500">Date & Time</th>
-                      <th className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500">Patient</th>
-                      <th className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500">Type</th>
-                      <th className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500">Service</th>
-                      <th className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 text-center">Qty</th>
-                      <th className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 text-right">Unit Price</th>
-                      <th className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 text-right">Total</th>
-                      <th className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 text-center">Status</th>
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left">
+                  <thead className="bg-white text-slate-500 font-bold tracking-wider uppercase text-xs border-b border-slate-200">
+                    <tr>
+                      <th className="px-6 py-4">Date & Time</th>
+                      <th className="px-6 py-4">Patient</th>
+                      <th className="px-6 py-4">Type</th>
+                      <th className="px-6 py-4">Service</th>
+                      <th className="px-6 py-4 text-center">Qty</th>
+                      <th className="px-6 py-4 text-right">Unit Price</th>
+                      <th className="px-6 py-4 text-right">Total</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700">
                     {recentCharges.length === 0 ? (
                       <tr>
-                        <td colSpan="8" className="p-8 text-center text-sm font-semibold text-slate-400">
-                          No service charges recorded yet.
+                        <td colSpan="8" className="py-12">
+                           <NurseEmptyState icon={Clipboard} title="No Charges" description="No service charges recorded yet." />
                         </td>
                       </tr>
                     ) : (
                       paginateData(recentCharges, recentChargesPage, recentChargesItemsPerPage).map((charge) => (
-                        <tr key={charge.id} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="px-5 py-4 text-sm text-slate-600 font-medium">
+                        <tr key={charge.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-6 py-4 text-xs font-semibold text-slate-500">
                             <div className="flex items-center gap-1.5">
-                              <Clock size={15} className="text-slate-400" />
+                              <Clock size={14} className="text-slate-400" />
                               {charge.createdAt ? new Date(charge.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '-'}
                             </div>
                           </td>
-                          <td className="px-5 py-4">
-                            <div className="text-sm font-bold text-slate-800">{charge.patientName}</div>
-                            <div className="text-xs text-slate-400 font-medium mt-0.5 flex items-center gap-1">
-                              <User size={13} />
+                          <td className="px-6 py-4">
+                            <div className="text-sm font-bold text-slate-900">{charge.patientName}</div>
+                            <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1 flex items-center gap-1">
+                              <User size={12} className="text-slate-400" />
                               {charge.patientId}
                             </div>
                           </td>
-                          <td className="px-5 py-4">
-                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${charge.patientType === 'INPATIENT'
-                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                              : 'bg-purple-50 text-purple-700 border border-purple-200'
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${charge.patientType === 'INPATIENT'
+                              ? 'bg-[#EAF6FF] text-[#061E8A]'
+                              : 'bg-purple-50 text-purple-700'
                               }`}>
                               {charge.patientType}
                             </span>
                           </td>
-                          <td className="px-5 py-4 text-sm text-slate-800 font-semibold">{charge.serviceType}</td>
-                          <td className="px-5 py-4 text-center text-sm font-bold text-slate-700">{charge.quantity}</td>
-                          <td className="px-5 py-4 text-right text-sm text-slate-600 font-medium">${(charge.unitPrice || 0).toFixed(2)}</td>
-                          <td className="px-5 py-4 text-right text-sm font-black text-[#061E8A]">${(charge.totalPrice || 0).toFixed(2)}</td>
-                          <td className="px-5 py-4 text-center">
-                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${charge.status === 'Completed' || charge.status === 'ADDED_TO_BILL'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                              }`}>
-                              {charge.status || 'PENDING'}
-                            </span>
-                          </td>
+                          <td className="px-6 py-4 text-sm text-slate-800 font-bold">{charge.serviceType}</td>
+                          <td className="px-6 py-4 text-center text-sm font-black text-[#061E8A]">{charge.quantity}</td>
+                          <td className="px-6 py-4 text-right text-sm text-slate-600 font-semibold">Rs. ${(charge.unitPrice || 0).toFixed(2)}</td>
+                          <td className="px-6 py-4 text-right text-sm font-black text-slate-900">Rs. ${(charge.totalPrice || 0).toFixed(2)}</td>
                         </tr>
                       ))
                     )}
@@ -600,49 +585,48 @@ export default function NurseServiceCharges() {
             {/* ================= SCOPED PATIENT HISTORY ================= */}
             {formData.patientId && (
               <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100 bg-[#EAF6FF]/30 flex items-center justify-between">
+                <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <FileText size={18} className="text-[#061E8A]" />
-                    <h2 className="text-base font-bold text-slate-800">
+                    <FileText size={20} className="text-[#061E8A]" />
+                    <h2 className="text-lg font-bold text-slate-800">
                       Patient Care History — {formData.patientId}
                     </h2>
                   </div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#061E8A] bg-white px-3 py-1 rounded-full border border-blue-100">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#061E8A] bg-[#EAF6FF] px-3 py-1 rounded-lg border border-blue-100 shadow-sm">
                     Scoped Ledger
                   </span>
                 </div>
 
                 <div className="p-6">
                   {historyLoading ? (
-                    <div className="flex justify-center p-6">
-                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#061E8A]"></div>
+                    <div className="flex justify-center p-8">
+                      <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-[#061E8A] border-t-transparent"></div>
                     </div>
                   ) : patientHistory.length === 0 ? (
-                    <p className="text-sm text-slate-400 font-semibold italic text-center py-4">No past service charges found for this patient in your scope.</p>
+                    <div className="py-8">
+                       <NurseEmptyState icon={FileText} title="No History" description="No past service charges found for this patient in your scope." />
+                    </div>
                   ) : (
                     <>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         {paginateData(patientHistory, historyPage, historyItemsPerPage).map((hist) => (
-                          <div key={hist.id} className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 hover:bg-white hover:border-[#061E8A]/30 transition-all flex justify-between items-center shadow-xs">
+                          <div key={hist.id} className="border border-slate-200 rounded-2xl p-5 bg-slate-50 hover:bg-white hover:border-[#061E8A]/30 transition-colors flex justify-between items-center shadow-sm">
                           <div>
-                            <h4 className="text-sm font-bold text-slate-800">{hist.serviceType}</h4>
-                            <p className="text-xs text-slate-500 font-medium mt-0.5">
-                              Recorded by: <span className="font-semibold text-slate-700">{hist.nurseName || hist.nurseId}</span> • {hist.createdAt ? new Date(hist.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
+                            <h4 className="text-sm font-bold text-slate-900">{hist.serviceType}</h4>
+                            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1.5 flex items-center gap-1.5">
+                               <User size={12} className="text-slate-400" />
+                              Recorded by: <span className="text-[#061E8A]">{hist.nurseName || hist.nurseId}</span>
                             </p>
-                          </div>
-                          <div className="text-right">
-                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${hist.status === 'Completed' || hist.status === 'ADDED_TO_BILL'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                              }`}>
-                              {hist.status || 'PENDING'}
-                            </span>
+                            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mt-1 flex items-center gap-1.5">
+                                <Clock size={12} />
+                                {hist.createdAt ? new Date(hist.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
+                            </p>
                           </div>
                         </div>
                       ))}
                     </div>
                     {patientHistory.length > 0 && (
-                      <div className="mt-4 border-t border-slate-100 pt-4">
+                      <div className="mt-6 border-t border-slate-200 pt-6">
                         <Pagination
                           currentPage={historyPage}
                           totalItems={patientHistory.length}
@@ -665,7 +649,7 @@ export default function NurseServiceCharges() {
       <NurseConfirmModal
         open={confirmCartModal}
         title="Post Service Charges?"
-        message={`You are about to post ${cart.length} service charge${cart.length !== 1 ? 's' : ''} totalling $${cart.reduce((s, i) => s + i.total, 0).toFixed(2)} to the patient billing system. This action cannot be undone.`}
+        message={`You are about to post ${cart.length} service charge${cart.length !== 1 ? 's' : ''} totalling Rs. ${cart.reduce((s, i) => s + i.total, 0).toFixed(2)} to the patient billing system. This action cannot be undone.`}
         confirmText="Post Charges"
         cancelText="Review Cart"
         iconType="question"

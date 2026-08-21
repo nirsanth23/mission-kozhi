@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import customSwal from '../../../utils/customSwal.js';
+import Breadcrumbs from "../components/Breadcrumbs";
 import {
   getDoctors, addDoctor, updateDoctor, deleteDoctor,
 } from "../services/doctorService";
@@ -70,20 +71,26 @@ const DoctorList = () => {
   const paginated = doctors.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
   return (
-    <div className="flex flex-col h-full -mt-2">
+    <div className="flex flex-col h-full p-6">
       {/* Page Header section */}
+      <Breadcrumbs
+        items={[
+          { label: "User & Role Management", to: "/admin/management/users" },
+          { label: "Doctors" }
+        ]}
+      />
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">List Doctors</h1>
+          <h1 className="text-2xl font-bold text-[#061E8A]">List Doctors</h1>
           <p className="text-sm text-gray-500 mt-1">
             Showing the latest updated doctors. Check now
           </p>
         </div>
         <button
           onClick={() => navigate("/admin/add-user?role=Doctor")}
-          className="flex items-center gap-2 bg-[#4FC3F7] hover:bg-sky-400 text-white px-4 py-2 rounded-md font-medium transition-colors"
+          className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
-          <Plus size={18} />
+          <Plus size={14} />
           <span>Add Doctor</span>
         </button>
       </div>

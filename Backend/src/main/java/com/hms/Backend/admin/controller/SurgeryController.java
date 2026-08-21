@@ -99,9 +99,10 @@ public class SurgeryController {
     }
 
     @PutMapping("/{id}/end")
-    public ResponseEntity<?> endSurgery(@PathVariable Long id) {
+    public ResponseEntity<?> endSurgery(@PathVariable Long id, @RequestBody(required = false) java.util.Map<String, String> payload) {
         try {
-            return ResponseEntity.ok(surgeryService.endSurgery(id));
+            String notes = (payload != null && payload.containsKey("observationNotes")) ? payload.get("observationNotes") : null;
+            return ResponseEntity.ok(surgeryService.endSurgery(id, notes));
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }

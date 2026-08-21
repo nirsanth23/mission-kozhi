@@ -6,14 +6,34 @@ import {
   getMyNurseSupplyRequests,
   getNurseStockMovements,
   getNurseInventory,
-  returnNurseEquipment
+  returnNurseEquipment,
+  keepNurseEquipment
 } from '../../../services/nurseService';
-import { Plus, Search, RotateCcw, Box, Clock, CheckCircle, Package, Send, Loader2, AlertCircle, Check } from "lucide-react";
+import {
+  ShieldAlert,
+  PackageSearch,
+  RefreshCw,
+  Search,
+  ChevronDown,
+  Check,
+  RotateCcw,
+  BookmarkCheck,
+  Plus,
+  Box,
+  Clock,
+  CheckCircle,
+  Package,
+  Send,
+  Loader2,
+  AlertCircle
+} from 'lucide-react';
 import Pagination, { paginateData, usePagination } from "../../../utils/pagination";
 import NurseLayout from '../component/layout/NurseLayout';
 import { useModal } from '../../../components/ModalProvider';
 import { useNurseProfile } from '../context/NurseProfileContext';
-import toast from 'react-hot-toast';
+import NursePageHeader from '../components/common/NursePageHeader';
+import NurseEmptyState from '../components/common/NurseEmptyState';
+import { customSwal } from "../../../utils/customSwal";
 
 const SUPPLY_REQUEST_CATEGORIES = ['Equipment', 'Consumables'];
 
@@ -89,7 +109,8 @@ const NurseSupplyRequest = () => {
         .forEach(item => {
           const itemName = String(item.itemName || '').trim();
           const category = normalizeSupplyCategory(item.category);
-          const key = `${itemName.toLowerCase()}::${String(category || '').toLowerCase()}`;
+          const isKept = String(item.status || '').toLowerCase().includes('kept');
+          const key = `${itemName.toLowerCase()}::${String(category || '').toLowerCase()}::${isKept ? 'kept' : 'returnable'}`;
           const currentStock = Number(item.currentStock) || 0;
 
           if (!inventoryMap[key]) {
@@ -102,6 +123,7 @@ const NurseSupplyRequest = () => {
               category,
               unit: "Units",
               status: item.status,
+              isKept,
               location: item.location,
               sourceRows: []
             };
@@ -132,7 +154,6 @@ const NurseSupplyRequest = () => {
     const approvedList = requests.filter(req => req.status === "APPROVED");
     const inventoryMap = {};
 
-    // 1. Process all approved requests (including admin direct transfers saved as requests)
     approvedList.forEach(req => {
       if (!req.itemName) return;
       const key = req.itemName.toLowerCase().trim();
@@ -157,7 +178,6 @@ const NurseSupplyRequest = () => {
       }
     });
 
-    // 2. Process all manual stock movements from admin (avoiding duplicates already counted as approved requests)
     (movements || []).forEach(m => {
       if (!m.item) return;
       if (m.user === "Admin (Stock Transfer)") {
@@ -205,14 +225,6 @@ const NurseSupplyRequest = () => {
     });
   }, [approvedInventory]);
 
-  const returnableEquipmentItems = useMemo(() => {
-    return sortedApprovedInventory.filter(item =>
-      normalizeSupplyCategory(item.category) === 'Equipment' &&
-      (Number(item.totalQty) || 0) > 0 &&
-      item.nurseInventoryId
-    );
-  }, [sortedApprovedInventory]);
-
   const paginatedRequests = useMemo(() => {
     return paginateData(sortedRequests, requestsPage, requestsItemsPerPage);
   }, [sortedRequests, requestsPage, requestsItemsPerPage]);
@@ -236,7 +248,6 @@ const NurseSupplyRequest = () => {
   useEffect(() => {
     fetchContext();
   }, []);
-
 
   const fetchContext = async () => {
     try {
@@ -320,7 +331,7 @@ const NurseSupplyRequest = () => {
       });
 
       setSuccess('Supply request submitted successfully!');
-      toast.success('Supply request submitted successfully!');
+      customSwal.fire({ title: 'Success', text: 'Supply request submitted successfully!', icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       setFormData({
         itemId: '',
@@ -332,7 +343,6 @@ const NurseSupplyRequest = () => {
       setSelectedCategory('ALL');
       setIsDropdownOpen(false);
 
-      // Refresh requests and movements
       await fetchData();
     } catch (err) {
       setError(err.response?.data?.message || err.response?.data || 'Failed to submit request.');
@@ -389,7 +399,7 @@ const NurseSupplyRequest = () => {
       }
 
       setSuccess(`${qty} ${item.itemName} marked as returned and restocked in central inventory.`);
-      toast.success(`${qty} ${item.itemName} returned to central inventory.`);
+      customSwal.fire({ title: 'Success', text: `${qty} ${item.itemName} returned to central inventory.`, icon: 'success' });
       window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
       await fetchData();
     } catch (err) {
@@ -399,10 +409,70 @@ const NurseSupplyRequest = () => {
     }
   };
 
+  const handleKeepEquipment = async (item) => {
+    if (normalizeSupplyCategory(item.category) !== 'Equipment') {
+      setError('Only equipment can be kept in the nurse room.');
+      return;
+    }
+
+    const availableQty = Number(item.totalQty) || 0;
+    if (availableQty <= 0) {
+      setError('No equipment stock available to keep.');
+      return;
+    }
+
+    const value = await modal.prompt({
+      title: 'Keep Equipment in Room',
+      message: `Enter quantity of ${item.itemName} to store and keep in your room/ward. This will mark the equipment as dispatched (OUT) in the central stock ledger. Available: ${availableQty}`,
+      defaultValue: '1',
+      confirmText: 'Keep in Room'
+    });
+
+    if (value === null) return;
+    const qty = Number(value);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setError('Quantity must be greater than zero.');
+      return;
+    }
+    if (qty > availableQty) {
+      setError(`Cannot keep more than available stock (${availableQty}).`);
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      let remainingQty = qty;
+      const sources = item.sourceRows?.length
+        ? item.sourceRows
+        : [{ nurseInventoryId: item.nurseInventoryId, totalQty: availableQty }];
+
+      for (const source of sources) {
+        if (remainingQty <= 0) break;
+        const keepQty = Math.min(Number(source.totalQty) || 0, remainingQty);
+        if (keepQty <= 0) continue;
+        await keepNurseEquipment(source.nurseInventoryId, keepQty);
+        remainingQty -= keepQty;
+      }
+
+      setSuccess(`${qty} ${item.itemName} kept in room and marked as OUT in central stock ledger.`);
+      customSwal.fire({ title: 'Success', text: `${qty} ${item.itemName} stored in room (marked OUT in ledger).`, icon: 'success' });
+      window.dispatchEvent(new CustomEvent('nurse_notifications_updated'));
+      await fetchData();
+    } catch (err) {
+      setError(err.response?.data || 'Failed to keep equipment.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (loadingContext) {
     return (
       <NurseLayout>
-        <div className="p-6">Loading context...</div>
+        <div className="py-20 flex justify-center items-center">
+          <div className="animate-spin h-8 w-8 border-4 border-[#061E8A] border-t-transparent rounded-full"></div>
+        </div>
       </NurseLayout>
     );
   }
@@ -410,12 +480,12 @@ const NurseSupplyRequest = () => {
   if (isHeadNurseContext(context)) {
     return (
       <NurseLayout>
-        <div className="p-6">
-          <div className="bg-red-50 text-red-700 p-6 rounded-lg flex flex-col items-center justify-center text-center">
-            <ShieldAlert className="w-12 h-12 mb-4 text-red-500" />
-            <h2 className="text-xl font-bold mb-2">Access Denied</h2>
-            <p>Supply Request is not available for Head Nurse accounts.</p>
-            <p className="text-sm mt-2 opacity-80">Current Role: HEAD_NURSE</p>
+        <div className="max-w-7xl mx-auto flex flex-col gap-6">
+          <div className="bg-rose-50 text-rose-700 p-12 rounded-2xl border border-rose-200 flex flex-col items-center justify-center text-center">
+            <ShieldAlert className="w-16 h-16 mb-4 text-rose-500" />
+            <h2 className="text-2xl font-bold mb-2">Access Denied</h2>
+            <p className="font-medium text-rose-800">Supply Request is not available for Head Nurse accounts.</p>
+            <p className="text-xs font-bold uppercase tracking-wider mt-4 opacity-70">Current Role: HEAD_NURSE</p>
           </div>
         </div>
       </NurseLayout>
@@ -425,111 +495,70 @@ const NurseSupplyRequest = () => {
   return (
     <NurseLayout>
       <div className="space-y-6 max-w-7xl mx-auto">
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-[#061E8A] tracking-tight">Supply Request</h1>
-            <p className="text-gray-500 text-sm mt-1">
-              Nurse: {context.nurseName} ({context.nurseId}) | Role: {context.nurseCategory}
-              {context.assignedWard && ` | Unit: ${context.assignedWard}`}
-            </p>
-          </div>
-        </div>
+        <NursePageHeader 
+          title="Supply Request"
+          subtitle={`Nurse: ${context.nurseName} (${context.nurseId}) | Role: ${context.nurseCategory} ${context.assignedWard ? `| Unit: ${context.assignedWard}` : ''}`}
+        />
 
         {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
-            {error}
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl flex items-center gap-2">
+            <AlertCircle size={16} />
+            <span className="font-semibold text-sm">{error}</span>
           </div>
         )}
 
         {success && (
-          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
-            {success}
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl flex items-center gap-2">
+            <CheckCircle size={16} />
+            <span className="font-semibold text-sm">{success}</span>
           </div>
         )}
 
-        {returnableEquipmentItems.length > 0 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200 bg-emerald-50 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                  <RotateCcw className="w-4 h-4 text-emerald-600" />
-                  Returnable Equipment
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">Equipment received from admin that can be returned to the main store.</p>
-              </div>
-              <span className="px-3 py-1 rounded-full bg-white text-emerald-700 text-xs font-bold border border-emerald-100">
-                {returnableEquipmentItems.length} item{returnableEquipmentItems.length === 1 ? '' : 's'}
-              </span>
-            </div>
-            <div className="divide-y divide-gray-100">
-              {returnableEquipmentItems.slice(0, 4).map(item => (
-                <div key={item.nurseInventoryId} className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-gray-800">{item.itemName}</div>
-                    <div className="text-xs text-gray-500 mt-1">
-                      Available: <span className="font-bold text-[#061E8A]">{item.totalQty} {item.unit || 'Units'}</span>
-                      {item.location ? ` | ${item.location}` : ''}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleReturnEquipment(item)}
-                    disabled={loading}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
-                  >
-                    <RotateCcw size={13} />
-                    Return
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Form Section */}
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+              <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
                 <PackageSearch className="w-5 h-5 text-[#061E8A]" />
                 New Request
               </h2>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Select Item *</label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Select Item *</label>
                   <div className="relative searchable-dropdown-container">
                     <button
                       type="button"
                       onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-left bg-white focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none flex justify-between items-center transition-all duration-200"
+                      className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-left bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none flex justify-between items-center transition-all duration-200 text-sm font-medium"
                     >
                       {(() => {
                         const selectedItem = items.find(item => Number(item.id) === Number(formData.itemId));
                         return (
-                          <span className={selectedItem ? "text-gray-800 font-medium" : "text-gray-400"}>
+                          <span className={selectedItem ? "text-slate-900 font-semibold" : "text-slate-400"}>
                             {selectedItem
-                              ? `${selectedItem.name} ${selectedItem.category ? `(${selectedItem.category})` : ''} - Available: ${selectedItem.availableStock || 0} ${selectedItem.unit || ''}`
+                              ? `${selectedItem.name} ${selectedItem.category ? `(${selectedItem.category})` : ''} - Avail: ${selectedItem.availableStock || 0}`
                               : "-- Choose an item --"}
                           </span>
                         );
                       })()}
-                      <ChevronDown className="w-4 h-4 text-gray-400" />
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
                     </button>
 
                     {isDropdownOpen && (
-                      <div className="absolute z-10 mt-1.5 w-full bg-white border border-gray-200 rounded-xl shadow-xl max-h-80 overflow-hidden flex flex-col animate-in fade-in slide-in-from-top-2 duration-200">
+                      <div className="absolute z-10 mt-2 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-80 overflow-hidden flex flex-col">
                         {/* Category Tabs */}
                         {categories.length > 1 && (
-                          <div className="flex border-b border-gray-100 overflow-x-auto bg-gray-50/50 p-2 gap-1 select-none custom-scrollbar">
+                          <div className="flex border-b border-slate-100 overflow-x-auto bg-slate-50 p-2 gap-1 custom-scrollbar">
                             {categories.map(cat => (
                               <button
                                 key={cat}
                                 type="button"
                                 onClick={() => setSelectedCategory(cat)}
-                                className={`px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wide rounded-lg whitespace-nowrap transition-all duration-200 ${selectedCategory === cat
-                                  ? 'bg-[#061E8A] text-white shadow-sm shadow-[#061E8A]/10'
-                                  : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'
+                                className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg whitespace-nowrap transition-colors ${selectedCategory === cat
+                                  ? 'bg-[#061E8A] text-white'
+                                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
                                   }`}
                               >
                                 {cat}
@@ -539,20 +568,20 @@ const NurseSupplyRequest = () => {
                         )}
 
                         {/* Search Bar */}
-                        <div className="p-2 border-b border-gray-100 flex items-center gap-2 bg-white">
-                          <Search className="w-4 h-4 text-gray-400 shrink-0 ml-1" />
+                        <div className="p-3 border-b border-slate-100 flex items-center gap-2 bg-white">
+                          <Search className="w-4 h-4 text-slate-400 shrink-0" />
                           <input
                             type="text"
                             placeholder="Search items..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full text-xs py-1 outline-none bg-transparent text-gray-700 placeholder-gray-400"
+                            className="w-full text-sm py-1 outline-none bg-transparent text-slate-700 placeholder-slate-400 font-medium"
                           />
                           {searchTerm && (
                             <button
                               type="button"
                               onClick={() => setSearchTerm('')}
-                              className="text-[10px] text-gray-400 hover:text-gray-600 font-bold px-2 py-1 rounded bg-gray-50 hover:bg-gray-100 transition-all"
+                              className="text-[10px] text-slate-400 hover:text-slate-600 font-bold px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 transition-colors uppercase tracking-wider"
                             >
                               Clear
                             </button>
@@ -560,9 +589,9 @@ const NurseSupplyRequest = () => {
                         </div>
 
                         {/* Filtered Items List */}
-                        <div className="overflow-y-auto max-h-48 divide-y divide-gray-50 bg-white">
+                        <div className="overflow-y-auto max-h-48 divide-y divide-slate-50 bg-white">
                           {filteredItems.length === 0 ? (
-                            <div className="p-5 text-center text-xs text-gray-400 font-medium">
+                            <div className="p-5 text-center text-xs text-slate-400 font-medium">
                               No matching items found.
                             </div>
                           ) : (
@@ -576,18 +605,18 @@ const NurseSupplyRequest = () => {
                                     setFormData(prev => ({ ...prev, itemId: String(item.id) }));
                                     setIsDropdownOpen(false);
                                   }}
-                                  className={`w-full text-left px-4 py-2.5 text-xs flex justify-between items-center transition-all ${isChosen
-                                    ? 'bg-blue-50/80 text-[#061E8A] font-bold'
-                                    : 'hover:bg-slate-50/70 text-gray-700'
+                                  className={`w-full text-left px-4 py-3 text-xs flex justify-between items-center transition-colors ${isChosen
+                                    ? 'bg-[#EAF6FF] text-[#061E8A]'
+                                    : 'hover:bg-slate-50 text-slate-700'
                                     }`}
                                 >
                                   <div>
-                                    <div className="font-semibold text-gray-800">{item.name}</div>
-                                    <div className="text-gray-400 text-[10px] mt-0.5 font-medium">
-                                      Category: {item.category || 'General'} | Available: {item.availableStock || 0} {item.unit || ''}
+                                    <div className={`font-semibold ${isChosen ? 'text-[#061E8A]' : 'text-slate-800'}`}>{item.name}</div>
+                                    <div className="text-slate-400 text-[10px] mt-1 font-semibold uppercase tracking-wider">
+                                      Cat: {item.category || 'Gen'} | Avail: {item.availableStock || 0} {item.unit || ''}
                                     </div>
                                   </div>
-                                  {isChosen && <Check className="w-3.5 h-3.5 text-[#061E8A] shrink-0" />}
+                                  {isChosen && <Check className="w-4 h-4 text-[#061E8A] shrink-0" />}
                                 </button>
                               );
                             })
@@ -597,13 +626,13 @@ const NurseSupplyRequest = () => {
                     )}
                   </div>
                   {items.length === 0 && (
-                    <p className="text-xs text-red-500 mt-1">No inventory items available.</p>
+                    <p className="text-[10px] text-rose-500 font-bold uppercase tracking-wider mt-2">No inventory items available.</p>
                   )}
                 </div>
 
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Quantity <span className="text-red-500">*</span></label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Quantity <span className="text-rose-500">*</span></label>
                   <input
                     type="number"
                     name="quantity"
@@ -611,22 +640,22 @@ const NurseSupplyRequest = () => {
                     step="1"
                     value={formData.quantity}
                     onChange={handleInputChange}
-                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none ${formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) ? 'border-red-500' : 'border-gray-300'
+                    className={`w-full px-4 py-2.5 border rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none transition-all text-sm font-medium ${formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) ? 'border-rose-500' : 'border-slate-200'
                       }`}
                     required
                   />
                   {formData.quantity !== '' && (Number(formData.quantity) <= 0 || !Number.isInteger(Number(formData.quantity))) && (
-                    <p className="text-[10px] text-red-500 font-bold mt-1">Quantity must be a positive integer.</p>
+                    <p className="text-[10px] text-rose-500 font-bold mt-2 uppercase tracking-wider">Quantity must be a positive integer.</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Priority</label>
                   <select
                     name="priority"
                     value={formData.priority}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none"
+                    className="w-full px-4 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none transition-all text-sm font-medium text-slate-900"
                   >
                     <option value="ROUTINE">Routine</option>
                     <option value="URGENT">Urgent</option>
@@ -634,14 +663,14 @@ const NurseSupplyRequest = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Reason *</label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Reason *</label>
                   <textarea
                     name="reason"
                     rows="3"
                     value={formData.reason}
                     onChange={handleInputChange}
                     placeholder="Why is this supply needed?"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none resize-none"
+                    className="w-full px-4 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#061E8A] focus:border-[#061E8A] outline-none transition-all text-sm font-medium resize-none placeholder:text-slate-400 text-slate-900"
                     required
                   />
                 </div>
@@ -649,8 +678,9 @@ const NurseSupplyRequest = () => {
                 <button
                   type="submit"
                   disabled={loading || items.length === 0}
-                  className="w-full bg-[#061E8A] hover:bg-[#04155f] text-white font-bold py-2.5 px-4 rounded-xl transition-all shadow-sm disabled:opacity-50"
+                  className="w-full bg-[#061E8A] hover:bg-[#04155f] text-white font-bold py-3 px-4 rounded-xl transition-colors shadow-sm disabled:opacity-50 flex items-center justify-center gap-2"
                 >
+                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
                   {loading ? 'Submitting...' : 'Submit Request'}
                 </button>
               </form>
@@ -658,60 +688,59 @@ const NurseSupplyRequest = () => {
           </div>
 
           {/* Requests Table Section */}
-          <div className="lg:col-span-2">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-                <h2 className="text-lg font-semibold text-gray-800">My Requests</h2>
+          <div className="lg:col-span-2 flex flex-col gap-6">
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
+                <h2 className="text-lg font-bold text-slate-800">My Requests</h2>
               </div>
 
               {requests.length === 0 ? (
-                <div className="p-8 text-center text-gray-500">
-                  <PackageSearch className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-                  <p>No supply requests submitted yet.</p>
+                <div className="p-12">
+                  <NurseEmptyState icon={PackageSearch} title="No Requests" description="No supply requests submitted yet." />
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
-                        <th className="p-4 font-medium">Date/Time</th>
-                        <th className="p-4 font-medium">Item</th>
-                        <th className="p-4 font-medium">Qty</th>
-                        <th className="p-4 font-medium">Priority</th>
-                        <th className="p-4 font-medium">Status</th>
-                        <th className="p-4 font-medium">Remarks</th>
+                  <table className="w-full text-left">
+                    <thead className="bg-white text-slate-500 font-bold tracking-wider uppercase text-xs border-b border-slate-200">
+                      <tr>
+                        <th className="px-6 py-4">Date/Time</th>
+                        <th className="px-6 py-4">Item</th>
+                        <th className="px-6 py-4">Qty</th>
+                        <th className="px-6 py-4">Priority</th>
+                        <th className="px-6 py-4">Status</th>
+                        <th className="px-6 py-4">Remarks</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700">
                       {paginatedRequests.map((req) => (
-                        <tr key={req.id} className="hover:bg-gray-50 transition-colors">
-                          <td className="p-4 text-sm text-gray-600">
+                        <tr key={req.id} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-6 py-4 text-xs font-semibold text-slate-500">
                             {new Date(req.requestedAt).toLocaleString()}
                           </td>
-                          <td className="p-4">
-                            <div className="text-sm font-medium text-gray-800">{req.itemName}</div>
-                            <div className="text-xs text-gray-500 truncate max-w-xs" title={req.reason}>
+                          <td className="px-6 py-4">
+                            <div className="text-sm font-bold text-slate-900">{req.itemName}</div>
+                            <div className="text-[10px] font-semibold text-slate-500 truncate max-w-xs mt-0.5 uppercase tracking-wider" title={req.reason}>
                               {req.reason}
                             </div>
                           </td>
-                          <td className="p-4 text-sm text-gray-800">{req.requestedQuantity}</td>
-                          <td className="p-4">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium
-                            ${req.priority === 'URGENT' || req.priority === 'EMERGENCY' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}
+                          <td className="px-6 py-4 font-black text-[#061E8A]">{req.requestedQuantity}</td>
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider
+                            ${req.priority === 'URGENT' || req.priority === 'EMERGENCY' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}
                           `}>
                               {req.priority}
                             </span>
                           </td>
-                          <td className="p-4">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium
-                            ${req.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
-                                req.status === 'APPROVED' || req.status === 'FULFILLED' ? 'bg-green-100 text-green-800' :
-                                  req.status === 'REJECTED' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider
+                            ${req.status === 'PENDING' ? 'bg-amber-100 text-amber-800' :
+                                req.status === 'APPROVED' || req.status === 'FULFILLED' ? 'bg-emerald-100 text-emerald-800' :
+                                  req.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}
                           `}>
                               {req.status}
                             </span>
                           </td>
-                          <td className="p-4 text-sm text-gray-600 max-w-[150px] truncate" title={req.pharmacistRemarks || '-'}>
+                          <td className="px-6 py-4 text-xs text-slate-500 max-w-[150px] truncate" title={req.pharmacistRemarks || '-'}>
                             {req.pharmacistRemarks || '-'}
                           </td>
                         </tr>
@@ -721,7 +750,7 @@ const NurseSupplyRequest = () => {
 
                   {/* Pagination for Requests */}
                   {requests.length > 0 && (
-                    <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+                    <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
                       <Pagination
                         currentPage={requestsPage}
                         totalItems={requests.length}
@@ -736,70 +765,118 @@ const NurseSupplyRequest = () => {
             </div>
 
             {/* Current Inventory Section */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6">
-              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-500" />
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                  <Check className="w-5 h-5 text-emerald-500" />
                   {isOTNurse ? 'Current OT Inventory' : assignmentType === 'CONSULTATION_NURSE' ? 'Current Consultation Room Inventory' : assignmentType === 'OUTPATIENT_NURSE' ? 'Current OPD Unit Inventory' : 'Current Ward Inventory'} (Approved Stock)
                 </h2>
               </div>
 
               {approvedInventory.length === 0 ? (
-                <div className="p-8 text-center text-gray-500 text-sm">
-                  No approved inventory items allocated to this ward/unit yet.
+                <div className="p-12">
+                   <NurseEmptyState icon={Package} title="No Inventory" description="No approved inventory items allocated to this ward/unit yet." />
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
-                        <th className="p-4 font-medium">Item Name</th>
-                        <th className="p-4 font-medium">Category</th>
-                        <th className="p-4 font-medium">Stock Allocated</th>
-                        <th className="p-4 font-medium">Last Dispatched</th>
-                        <th className="p-4 font-medium text-right">Action</th>
+                  <table className="w-full text-left">
+                    <thead className="bg-white text-slate-500 font-bold tracking-wider uppercase text-xs border-b border-slate-200">
+                      <tr>
+                        <th className="px-6 py-4">Item Name</th>
+                        <th className="px-6 py-4">Category</th>
+                        <th className="px-6 py-4">Stock Allocated</th>
+                        <th className="px-6 py-4">Last Dispatched</th>
+                        <th className="px-6 py-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {paginatedInventory.map((item) => (
-                        <tr key={`${item.category}-${item.itemName}`} className="hover:bg-gray-50 transition-colors">
-                          <td className="p-4 text-sm font-bold text-gray-800">
-                            {item.itemName}
-                          </td>
-                          <td className="p-4">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
-                              {item.category || 'General'}
-                            </span>
-                          </td>
-                          <td className="p-4 text-sm font-black text-[#061E8A]">
-                            {item.totalQty} {item.unit || 'Units'}
-                          </td>
-                          <td className="p-4 text-xs text-gray-500">
-                            {item.lastApprovedAt ? new Date(item.lastApprovedAt).toLocaleString() : 'N/A'}
-                          </td>
-                          <td className="p-4 text-right">
-                            {normalizeSupplyCategory(item.category) === 'Equipment' ? (
-                              <button
-                                type="button"
-                                onClick={() => handleReturnEquipment(item)}
-                                disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#061E8A] text-white text-xs font-bold hover:bg-[#041B83] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
-                              >
-                                <RotateCcw size={13} />
-                                Return
-                              </button>
-                            ) : (
-                              <span className="text-[10px] font-semibold text-gray-400">Not returnable</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
+<tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700">
+                      {paginatedInventory.map((item) => {
+                        const isKeptItem = item.isKept || String(item.status || '').toLowerCase().includes('kept');
+                        const isEquipment = normalizeSupplyCategory(item.category) === 'Equipment';
+
+                        return (
+                          <tr key={`${item.category}-${item.itemName}-${isKeptItem ? 'kept' : 'active'}`} className="hover:bg-slate-50 transition-colors">
+                            <td className="px-6 py-4 font-bold text-slate-900">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span>{item.itemName}</span>
+                                {isKeptItem ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    <BookmarkCheck size={11} className="text-emerald-600" />
+                                    Kept in OPD Room
+                                  </span>
+                                ) : isEquipment ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
+                                    Returnable
+                                  </span>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4">
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[#EAF6FF] text-[#061E8A]">
+                                {item.category || 'General'}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 font-black">
+                              {isKeptItem ? (
+                                <div>
+                                  <span className="text-emerald-700 font-extrabold">{item.totalQty} {item.unit || 'Units'}</span>
+                                  <span className="text-[10px] font-semibold text-emerald-600 block">Stored Permanently</span>
+                                </div>
+                              ) : (
+                                <div>
+                                  <span className="text-[#061E8A] font-extrabold">{item.totalQty} {item.unit || 'Units'}</span>
+                                  {isEquipment && (
+                                    <span className="text-[10px] font-semibold text-blue-500 block">Returnable / In Rotation</span>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-xs font-semibold text-slate-500">
+                              {item.lastApprovedAt ? new Date(item.lastApprovedAt).toLocaleString() : 'N/A'}
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              {isEquipment ? (
+                                isKeptItem ? (
+                                  <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100 select-none">
+                                    Stored
+                                  </span>
+                                ) : (
+                                  <div className="flex items-center justify-end gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleKeepEquipment(item)}
+                                      disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs cursor-pointer"
+                                      title="Store and permanently keep this equipment in nurse room (Marks OUT in Admin Ledger)"
+                                    >
+                                      <BookmarkCheck size={13} />
+                                      Keep
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleReturnEquipment(item)}
+                                      disabled={!item.nurseInventoryId || loading || (Number(item.totalQty) || 0) <= 0}
+                                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#061E8A] text-white text-xs font-bold hover:bg-[#04155f] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+                                      title="Return this equipment back to central store"
+                                    >
+                                      <RotateCcw size={14} />
+                                      Return
+                                    </button>
+                                  </div>
+                                )
+                              ) : (
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Not returnable</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
 
                   {/* Pagination for Inventory */}
                   {approvedInventory.length > 0 && (
-                    <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+                    <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
                       <Pagination
                         currentPage={inventoryPage}
                         totalItems={approvedInventory.length}

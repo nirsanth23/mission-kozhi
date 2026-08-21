@@ -206,7 +206,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     <div className="lg:col-span-12 bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm flex flex-col">
       <div className="p-6 border-b border-[#C5C5D4] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Inter',sans-serif]">Inpatients Billing</h2>
+          <h2 className="text-[20px] font-semibold text-[#0B1C30] leading-[28px] font-['Poppins',sans-serif]">Inpatients Billing</h2>
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -247,15 +247,15 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
       <div className="overflow-x-auto overflow-y-auto max-h-[837px]">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-[#001261] text-white">
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Invoice ID</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Patient Name</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Admit Date</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Discharge Date</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Total Amount</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Method</th>
-              <th className="px-6 py-4 text-[12px] font-semibold tracking-wider">Status</th>
-              <th className="px-3 py-4 text-[12px] font-semibold tracking-wider text-center">Action</th>
+            <tr className="bg-[#061E8A] text-white text-[11px] font-bold uppercase tracking-wider font-['Poppins',sans-serif] whitespace-nowrap">
+              <th className="px-6 py-3.5 font-bold whitespace-nowrap">Invoice ID</th>
+              <th className="px-6 py-3.5 font-bold whitespace-nowrap">Patient Name</th>
+              <th className="px-6 py-3.5 font-bold whitespace-nowrap">Admit Date</th>
+              <th className="px-6 py-3.5 font-bold whitespace-nowrap">Discharge Date</th>
+              <th className="px-6 py-3.5 font-bold whitespace-nowrap">Total Amount</th>
+              <th className="px-6 py-3.5 font-bold whitespace-nowrap">Method</th>
+              <th className="px-6 py-3.5 font-bold whitespace-nowrap">Status</th>
+              <th className="px-3 py-3.5 font-bold text-center whitespace-nowrap">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 bg-white">
@@ -552,7 +552,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
 
                 <div className="col-span-2 border-t border-gray-100 pt-3 mt-1 flex justify-between items-center">
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
-                  <p className="text-[20px] font-bold text-[#001261]">
+                  <p className="text-[20px] font-bold text-[#061E8A]">
                     {(() => {
                       if (selectedInvoice.totalAmount && Number(selectedInvoice.totalAmount) > 0) {
                         return `Rs. ${Number(selectedInvoice.totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -592,7 +592,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                 type="button"
                 onClick={handleSavePaymentStatus}
                 disabled={isSubmitting}
-                className="px-5 py-2 bg-[#001261] rounded-lg text-sm font-bold text-white hover:opacity-90 transition disabled:bg-slate-400 cursor-pointer flex items-center gap-2"
+                className="px-5 py-2 bg-[#061E8A] rounded-lg text-sm font-bold text-white hover:opacity-90 transition disabled:bg-slate-400 cursor-pointer flex items-center gap-2"
               >
                 {isSubmitting ? "Saving..." : "Save"}
               </button>

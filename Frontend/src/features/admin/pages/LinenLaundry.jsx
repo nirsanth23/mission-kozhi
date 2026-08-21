@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getAllInventoryItems } from '../../../services/adminService';
+import Breadcrumbs from '../components/Breadcrumbs';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 export default function LinenLaundry() {
@@ -77,14 +78,14 @@ export default function LinenLaundry() {
   };
 
   return (
-    <section className="flex w-full flex-col gap-6 font-['Inter',sans-serif] px-2 py-2 overflow-y-auto">
+    <section className="flex w-full flex-col gap-6 font-['Inter',sans-serif] p-6 overflow-y-auto">
       {/* ── Header ── */}
       <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-[13px] font-medium text-slate-400">
-          <Link to="/admin" className="hover:text-[#0F2E6B] transition">Dashboard</Link>
-          <ChevronRight size={14} />
-          <span className="text-slate-600">Linen & laundry</span>
-        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Linen & Laundry" }
+          ]}
+        />
         <h1 className="text-[28px] font-extrabold text-[#0F2E6B] tracking-tight">Linen & Laundry</h1>
       </header>
 
