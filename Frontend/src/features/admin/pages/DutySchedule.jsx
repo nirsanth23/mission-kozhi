@@ -1822,7 +1822,7 @@ export default function DutySchedule() {
     <div className="w-full min-h-full font-sans p-6 space-y-6">
       
       {/* Header */}
-      <div className="mb-6 px-6 pt-2">
+      <div className="mb-6">
         <Breadcrumbs
           items={[
             { label: "Duty Schedule" },
@@ -1850,7 +1850,7 @@ export default function DutySchedule() {
 
 
       {/* Duty Tables Content */}
-      <div className="mt-4 px-6 pb-6 space-y-5">
+      <div className="mt-4 pb-6 space-y-5">
         
         {/* Navigation and Actions Row */}
         <div className="flex flex-col gap-2">
@@ -2002,7 +2002,7 @@ export default function DutySchedule() {
 
         {/* Main Content Area */}
         {isDirectoryLoading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm font-medium text-slate-500 shadow-sm mx-6">
+          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm font-medium text-slate-500 shadow-sm">
             Loading staff directory...
           </div>
         ) : isNurseDoctorOPD ? (
@@ -2144,12 +2144,12 @@ export default function DutySchedule() {
           /* STANDARD LIST VIEW FOR OTHER MODES */
           <div className="flex flex-col gap-6">
             {isScheduleLoading ? (
-              <div className="mx-6 rounded-2xl border border-slate-200 bg-white px-6 py-20 text-center text-sm font-medium text-slate-500 shadow-sm">
+              <div className="rounded-2xl border border-slate-200 bg-white px-6 py-20 text-center text-sm font-medium text-slate-500 shadow-sm">
                 <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-solid border-[#061E8A] border-r-transparent mb-3"></div>
                 <p>Syncing saved schedule...</p>
               </div>
             ) : sections.length === 0 ? (
-              <div className="mx-6 h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm">
+              <div className="h-64 flex flex-col items-center justify-center bg-white rounded-3xl border border-slate-100 shadow-sm">
                 <p className="text-slate-400 font-medium">No units found for current selection.</p>
               </div>
             ) : (

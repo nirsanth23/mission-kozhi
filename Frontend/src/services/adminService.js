@@ -226,7 +226,7 @@ export const updateInventoryItemStockBatch = async (id, batchId, batchData) => {
 };
 
 export const mergeInventoryItemReturnBatch = async (id, batchId) => {
-  const response = await axios.post(`${API_BASE}/inventory/${id}/batches/${batchId}/merge-return`);
+  const response = await adminAxios.post(`${API_BASE}/inventory/${id}/batches/${batchId}/merge-return`);
   return response.data;
 };
 
@@ -364,6 +364,16 @@ export const deleteAsset = async (id, reason) => {
 
 export const getAllDisposals = async () => {
   const response = await adminAxios.get(`${API_BASE}/disposals`);
+  return response.data;
+};
+
+export const deleteDisposalRecord = async (id) => {
+  const response = await adminAxios.delete(`${API_BASE}/disposals/${id}`);
+  return response.data;
+};
+
+export const restockDisposalRecord = async (id) => {
+  const response = await adminAxios.post(`${API_BASE}/disposals/${id}/restock`);
   return response.data;
 };
 

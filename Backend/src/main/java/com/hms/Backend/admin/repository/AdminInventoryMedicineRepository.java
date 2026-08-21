@@ -9,4 +9,6 @@ import com.hms.Backend.admin.model.AdminInventoryMedicine;
 @Repository
 public interface AdminInventoryMedicineRepository extends JpaRepository<AdminInventoryMedicine, Long> {
     Optional<AdminInventoryMedicine> findBySku(String sku);
+    Optional<AdminInventoryMedicine> findByNameIgnoreCase(String name);
+    Optional<AdminInventoryMedicine> findFirstByNameContainingIgnoreCase(String name);
 }

@@ -9,4 +9,5 @@ import com.hms.Backend.admin.model.AdminInventoryMedicineStock;
 @Repository
 public interface AdminInventoryMedicineStockRepository extends JpaRepository<AdminInventoryMedicineStock, Long> {
     List<AdminInventoryMedicineStock> findByAdminMedicineId(Long adminMedicineId);
+    List<AdminInventoryMedicineStock> findByBatchId(String batchId);
 }
