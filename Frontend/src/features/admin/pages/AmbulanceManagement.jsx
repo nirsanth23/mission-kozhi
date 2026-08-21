@@ -779,6 +779,7 @@ export default function AmbulanceManagement() {
   // Determine next forward status
   const getNextStatus = (current) => {
     if (current === "Requested") return "Dispatched";
+    if (current === "Assigned") return "Dispatched";
     if (current === "Dispatched") return "On the Way";
     if (current === "On the Way") return "Arrived";
     if (current === "Arrived") return "Completed";

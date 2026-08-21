@@ -50,7 +50,7 @@ export default function Settings() {
   } = usePharmacistPreferences();
 
   // Security & Privacy states
-  const [sessionTimeout, setSessionTimeout] = useState("30");
+  const [policyTimeout, setPolicyTimeout] = useState("30");
   const [trustedDevices, setTrustedDevices] = useState([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
   const [isMfaEnforced, setIsMfaEnforced] = useState(false);
@@ -67,7 +67,11 @@ export default function Settings() {
     const loadPolicy = async () => {
       try {
         const policy = await getSecurityPolicy();
-        if (policy?.sessionTimeout) setSessionTimeout(policy.sessionTimeout);
+        if (policy?.sessionTimeoutMinutes) {
+          setPolicyTimeout(policy.sessionTimeoutMinutes);
+        } else if (policy?.sessionTimeout) {
+          setPolicyTimeout(policy.sessionTimeout);
+        }
         
         // Determine if MFA is enforced for Pharmacist
         const enforcedRoles = policy?.mfaEnforcedRoles || "";

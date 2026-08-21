@@ -48,26 +48,75 @@ export default function Ambulance() {
 
   useEffect(() => {
     fetchInitialData();
+    const interval = setInterval(() => {
+      fetchInitialData(true);
+    }, 5000);
+    return () => clearInterval(interval);
   }, []);
 
-  const fetchInitialData = async () => {
+  const fetchInitialData = async (isSilent = false) => {
+    if (!isSilent) setIsLoadingBookings(true);
     try {
-      // 1. Fetch Active Vehicles (Exclude Inactive / Maintenance)
+      // 1. Fetch all bookings first to check currently busy vehicles & drivers
+      let allBookings = [];
+      try {
+        const bRes = await fetch("/api/admin/ambulance/bookings", { headers: getAuthHeaders() });
+        if (bRes.ok) {
+          const bData = await bRes.json();
+          allBookings = Array.isArray(bData) ? bData : [];
+          setBookings(allBookings);
+        }
+      } catch (e) {
+        console.error("Could not fetch bookings", e);
+      }
+
+      // Identify busy vehicles and drivers from active ongoing bookings (not completed & not cancelled)
+      const busyBookings = allBookings.filter(b => {
+        const s = (b.status || '').toLowerCase();
+        return s !== 'completed' && s !== 'cancelled';
+      });
+
+      const busyVehicleIds = new Set();
+      const busyVehiclePlates = new Set();
+      busyBookings.forEach(b => {
+        if (b.vehicleId) busyVehicleIds.add(Number(b.vehicleId));
+        if (b.vehicle?.id) busyVehicleIds.add(Number(b.vehicle.id));
+        if (b.vehicle?.plateNumber) busyVehiclePlates.add(String(b.vehicle.plateNumber).toUpperCase());
+        if (b.ambulanceType) {
+          const plate = String(b.ambulanceType).split('-')[0].trim().toUpperCase();
+          if (plate) busyVehiclePlates.add(plate);
+        }
+      });
+
+      const busyDriverIds = new Set();
+      const busyDriverNames = new Set();
+      busyBookings.forEach(b => {
+        if (b.driverId) busyDriverIds.add(Number(b.driverId));
+        if (b.driver?.id) busyDriverIds.add(Number(b.driver.id));
+        if (b.driver?.fullName) busyDriverNames.add(String(b.driver.fullName).toLowerCase());
+      });
+
+      // 2. Fetch Active Vehicles and exclude currently busy vehicles
       try {
         const vRes = await fetch("/api/admin/ambulance/vehicles", { headers: getAuthHeaders() });
         if (vRes.ok) {
           const vData = await vRes.json();
-          const active = (Array.isArray(vData) ? vData : []).filter(v => 
+          const activeFleet = (Array.isArray(vData) ? vData : []).filter(v => 
             (v.status || '').toUpperCase() === 'ACTIVE'
           );
-          setActiveVehiclesList(active);
-          setActiveVehicles(active.length);
+          // Only unassigned / free vehicles
+          const availableVehicles = activeFleet.filter(v => 
+            !busyVehicleIds.has(Number(v.id)) && 
+            !busyVehiclePlates.has(String(v.plateNumber || '').toUpperCase())
+          );
+          setActiveVehiclesList(availableVehicles);
+          setActiveVehicles(availableVehicles.length);
         }
       } catch (e) {
         console.error("Could not fetch active vehicles", e);
       }
 
-      // 2. Fetch Active Drivers on Shift & Available Drivers
+      // 3. Fetch Active On-Duty Drivers on Shift and exclude busy drivers
       try {
         const now = new Date();
         const offset = now.getTimezoneOffset() * 60000;
@@ -76,19 +125,16 @@ export default function Ambulance() {
         const dateStr = localNow.toISOString().split('T')[0];
         const nowTimeStr = localNow.toISOString().split('T')[1].substring(0, 8);
         
-        const localEnd = new Date(localNow.getTime() + 2 * 60 * 60 * 1000); // 2 hours window
+        const localEnd = new Date(localNow.getTime() + 2 * 60 * 60 * 1000);
         const endTimeStr = localEnd.toISOString().split('T')[1].substring(0, 8);
 
-        // Fetch available drivers (for booking assignment dropdown)
         const dRes = await fetch(`/api/admin/ambulance/drivers/available?date=${dateStr}&startTime=${nowTimeStr}&endTime=${endTimeStr}`, { headers: getAuthHeaders() });
         let availDrivers = [];
         if (dRes.ok) {
           const dData = await dRes.json();
-          availDrivers = Array.isArray(dData) ? dData : [];
-          setAvailableDriversList(availDrivers);
+          availDrivers = (Array.isArray(dData) ? dData : []).filter(d => (d.status || '').toUpperCase() === 'ACTIVE');
         }
 
-        // Fetch all drivers and today's shifts to determine total on-duty active drivers count (matching admin portal)
         const [allDriversRes, shiftsRes] = await Promise.all([
           fetch("/api/admin/ambulance/drivers", { headers: getAuthHeaders() }),
           fetch(`/api/admin/ambulance/shifts?date=${dateStr}`, { headers: getAuthHeaders() })
@@ -105,8 +151,7 @@ export default function Ambulance() {
           todayShifts = Array.isArray(sList) ? sList : [];
         }
 
-        // A driver is on active duty if they are Active and have an active shift covering the current time today
-        const onDutyDriverIds = new Set();
+        const onDutyDriversMap = new Map();
         todayShifts.forEach(shift => {
           if (shift.status && shift.status.toUpperCase() === 'CANCELLED') return;
           const sStart = (shift.startTime || '').substring(0, 8);
@@ -118,43 +163,44 @@ export default function Ambulance() {
             : (nowTimeStr >= sStart || nowTimeStr <= sEnd);
 
           if (isShiftActive) {
-            const isDriverActive = allDrivers.some(d => d.id === shift.driverId);
-            if (isDriverActive) {
-              onDutyDriverIds.add(shift.driverId);
+            const drv = allDrivers.find(d => Number(d.id) === Number(shift.driverId));
+            if (drv) {
+              onDutyDriversMap.set(Number(drv.id), drv);
             }
           }
         });
 
         availDrivers.forEach(d => {
-          if (d.id) onDutyDriverIds.add(d.id);
+          if (d.id) onDutyDriversMap.set(Number(d.id), d);
         });
 
-        setActiveDrivers(onDutyDriverIds.size);
+        // Filter out drivers who are currently assigned to active ongoing bookings
+        const freeDrivers = Array.from(onDutyDriversMap.values()).filter(d => 
+          !busyDriverIds.has(Number(d.id)) && 
+          !busyDriverNames.has(String(d.fullName || '').toLowerCase())
+        );
+
+        setAvailableDriversList(freeDrivers);
+        setActiveDrivers(freeDrivers.length);
       } catch (e) {
         console.error("Could not fetch active drivers", e);
-      }
-
-      fetchBookings();
-    } catch (err) {
-      console.error(err);
-      setIsLoadingBookings(false);
-    }
-  };
-
-  const fetchBookings = async () => {
-    setIsLoadingBookings(true);
-    try {
-      const bRes = await fetch("/api/admin/ambulance/bookings", { headers: getAuthHeaders() });
-      if (bRes.ok) {
-        const bData = await bRes.json();
-        const activeStatuses = ['Requested', 'Assigned', 'Dispatched', 'On the Way', 'Arrived', 'Completed'];
-        const filtered = (Array.isArray(bData) ? bData : []).filter(b => activeStatuses.includes(b.status));
-        setBookings(filtered);
       }
     } catch (err) {
       console.error(err);
     } finally {
       setIsLoadingBookings(false);
+    }
+  };
+
+  const fetchBookings = async () => {
+    try {
+      const bRes = await fetch("/api/admin/ambulance/bookings", { headers: getAuthHeaders() });
+      if (bRes.ok) {
+        const bData = await bRes.json();
+        setBookings(Array.isArray(bData) ? bData : []);
+      }
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -331,20 +377,45 @@ export default function Ambulance() {
   };
 
   const getStatusBadge = (status) => {
-    const s = String(status).toLowerCase();
-    if (s.includes("transit") || s.includes("way") || s.includes("dispatched") || s.includes("arrived") || s.includes("assigned")) {
-      return <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#3B82F6]"></div><span className="text-[#334155] text-[13px] font-medium">In Transit</span></span>;
+    const s = String(status || '').toLowerCase();
+    if (s === "cancelled") {
+      return (
+        <span className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-full bg-[#EF4444]"></div>
+          <span className="text-[#EF4444] text-[13px] font-semibold">Cancelled</span>
+        </span>
+      );
     }
     if (s === "completed") {
-      return <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#10B981]"></div><span className="text-[#334155] text-[13px] font-medium">Completed</span></span>;
+      return (
+        <span className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-full bg-[#10B981]"></div>
+          <span className="text-[#10B981] text-[13px] font-medium">Completed</span>
+        </span>
+      );
     }
     if (s === "requested") {
-      return <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#F59E0B]"></div><span className="text-[#334155] text-[13px] font-medium">Requested</span></span>;
+      return (
+        <span className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-full bg-[#F59E0B]"></div>
+          <span className="text-[#D97706] text-[13px] font-medium">Requested</span>
+        </span>
+      );
     }
-    if (s === "cancelled") {
-      return <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#EF4444]"></div><span className="text-[#334155] text-[13px] font-medium">Cancelled</span></span>;
+    if (s.includes("transit") || s.includes("way") || s.includes("dispatched") || s.includes("arrived") || s.includes("assigned")) {
+      return (
+        <span className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-full bg-[#3B82F6]"></div>
+          <span className="text-[#2563EB] text-[13px] font-medium">In Transit</span>
+        </span>
+      );
     }
-    return <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-gray-400"></div><span className="text-[#334155] text-[13px] font-medium">{status}</span></span>;
+    return (
+      <span className="flex items-center gap-1.5">
+        <div className="w-2 h-2 rounded-full bg-gray-400"></div>
+        <span className="text-[#334155] text-[13px] font-medium">{status}</span>
+      </span>
+    );
   };
 
   const getTypeBadge = (level) => {
@@ -359,12 +430,13 @@ export default function Ambulance() {
   };
 
   const filteredBookings = bookings.filter(b => {
-    let effectiveStatus = b.status;
-    if (['Dispatched', 'On the Way', 'Arrived'].includes(b.status)) {
-      effectiveStatus = 'Assigned';
+    if (filterStatus) {
+      if (filterStatus === 'Assigned') {
+        if (!['Assigned', 'Dispatched', 'On the Way', 'Arrived', 'In Transit'].includes(b.status)) return false;
+      } else if (b.status !== filterStatus) {
+        return false;
+      }
     }
-
-    if (filterStatus && effectiveStatus !== filterStatus) return false;
     if (filterDate) {
       const bDate = new Date(b.bookingTime).toISOString().split('T')[0];
       if (bDate !== filterDate) return false;

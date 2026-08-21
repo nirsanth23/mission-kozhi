@@ -13,6 +13,7 @@ import com.hms.Backend.receptionist.model.Inpatient;
 import com.hms.Backend.receptionist.repository.InpatientRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -152,13 +153,19 @@ public class NurseSurgeryService {
         return result;
     }
 
+    @Transactional
     public SurgeryNursingRecord saveRecord(Long surgeryId, String nurseId, SurgeryNursingRecord newRecord) {
         verifyAccess(surgeryId, nurseId);
         
         Surgery surgery = surgeryRepository.findByIdWithPessimisticWrite(surgeryId)
             .orElseThrow(() -> new RuntimeException("Surgery not found"));
-        if (!"In Progress".equalsIgnoreCase(surgery.getStatus())) {
-            throw new RuntimeException("Surgery is not In Progress. Record is read-only.");
+        if (!"In Progress".equalsIgnoreCase(surgery.getStatus()) && !"Completed".equalsIgnoreCase(surgery.getStatus())) {
+            throw new RuntimeException("Surgery is neither In Progress nor Completed. Record is read-only.");
+        }
+
+        Optional<SurgeryNursingRecord> existingOptCheck = nursingRecordRepository.findBySurgeryId(surgeryId);
+        if (existingOptCheck.isPresent() && Boolean.TRUE.equals(existingOptCheck.get().getSignOutCompleted())) {
+            throw new RuntimeException("Nursing sign-out is already completed. Record is read-only.");
         }
 
         Optional<SurgeryNursingRecord> existingOpt = nursingRecordRepository.findBySurgeryId(surgeryId);
@@ -168,69 +175,19 @@ public class NurseSurgeryService {
         recordToSave.setSafetyCheckConfirmed(newRecord.getSafetyCheckConfirmed());
         recordToSave.setPositioning(newRecord.getPositioning());
         recordToSave.setSkinPrepCompleted(newRecord.getSkinPrepCompleted());
-        
-        recordToSave.setInitialInstrumentsStatus(newRecord.getInitialInstrumentsStatus());
-        recordToSave.setInitialSpongesStatus(newRecord.getInitialSpongesStatus());
-        recordToSave.setInitialNeedlesStatus(newRecord.getInitialNeedlesStatus());
-        
-        recordToSave.setFinalInstrumentsStatus(newRecord.getFinalInstrumentsStatus());
-        recordToSave.setFinalSpongesStatus(newRecord.getFinalSpongesStatus());
-        recordToSave.setFinalNeedlesStatus(newRecord.getFinalNeedlesStatus());
-        
-        if (("Discrepancy".equalsIgnoreCase(recordToSave.getInitialInstrumentsStatus()) ||
-             "Discrepancy".equalsIgnoreCase(recordToSave.getInitialSpongesStatus()) ||
-             "Discrepancy".equalsIgnoreCase(recordToSave.getInitialNeedlesStatus()) ||
-             "Discrepancy".equalsIgnoreCase(recordToSave.getFinalInstrumentsStatus()) ||
-             "Discrepancy".equalsIgnoreCase(recordToSave.getFinalSpongesStatus()) ||
-             "Discrepancy".equalsIgnoreCase(recordToSave.getFinalNeedlesStatus())) && 
-             (recordToSave.getCountDiscrepancyNote() == null || recordToSave.getCountDiscrepancyNote().trim().isEmpty())) {
-             throw new com.hms.Backend.nurse.exception.NurseValidationException("COUNT_DISCREPANCY_NOTE_REQUIRED", "A discrepancy note is required when any surgical count has a discrepancy.");
-        }
-        
-        recordToSave.setCountDiscrepancyNote(newRecord.getCountDiscrepancyNote());
-        
+        recordToSave.setSurgicalCountsVerified(newRecord.getSurgicalCountsVerified());
         recordToSave.setSpecimenCollected(newRecord.getSpecimenCollected());
-        recordToSave.setSpecimenDescription(newRecord.getSpecimenDescription());
-        recordToSave.setSpecimenLabelConfirmed(newRecord.getSpecimenLabelConfirmed());
-        if (newRecord.getSpecimenCollected() != null && newRecord.getSpecimenCollected() && recordToSave.getSpecimenCollectedTime() == null) {
-             recordToSave.setSpecimenCollectedTime(LocalDateTime.now());
-        }
-        recordToSave.setSpecimenDestination(newRecord.getSpecimenDestination());
-        recordToSave.setSpecimenNote(newRecord.getSpecimenNote());
-
-        if (Boolean.FALSE.equals(recordToSave.getSpecimenCollected())) {
-            recordToSave.setSpecimenDescription(null);
-            recordToSave.setSpecimenLabelConfirmed(false);
-            recordToSave.setSpecimenDestination(null);
-            recordToSave.setSpecimenNote(null);
-        }
-
-        recordToSave.setEquipmentDeviceName(newRecord.getEquipmentDeviceName());
-        recordToSave.setEquipmentIdentifier(newRecord.getEquipmentIdentifier());
-        recordToSave.setEquipmentNote(newRecord.getEquipmentNote());
-
-        recordToSave.setSignOutCompleted(newRecord.getSignOutCompleted());
-        if (newRecord.getSignOutCompleted() != null && newRecord.getSignOutCompleted() && recordToSave.getSignOutTime() == null) {
-            recordToSave.setSignOutTime(LocalDateTime.now());
-        }
-
+        recordToSave.setEquipmentVerified(newRecord.getEquipmentVerified());
         recordToSave.setUpdatedBy(nurseId);
         
         // Compute diff
         List<Map<String, Object>> changes = new ArrayList<>();
         addDiff(changes, "Safety Check Confirmed", existingOpt.map(SurgeryNursingRecord::getSafetyCheckConfirmed).orElse(null), newRecord.getSafetyCheckConfirmed());
         addDiff(changes, "Positioning", existingOpt.map(SurgeryNursingRecord::getPositioning).orElse(null), newRecord.getPositioning());
-        addDiff(changes, "Skin Prep", existingOpt.map(SurgeryNursingRecord::getSkinPrepCompleted).orElse(null), newRecord.getSkinPrepCompleted());
-        addDiff(changes, "Initial Instruments", existingOpt.map(SurgeryNursingRecord::getInitialInstrumentsStatus).orElse(null), newRecord.getInitialInstrumentsStatus());
-        addDiff(changes, "Initial Sponges", existingOpt.map(SurgeryNursingRecord::getInitialSpongesStatus).orElse(null), newRecord.getInitialSpongesStatus());
-        addDiff(changes, "Initial Needles", existingOpt.map(SurgeryNursingRecord::getInitialNeedlesStatus).orElse(null), newRecord.getInitialNeedlesStatus());
-        addDiff(changes, "Final Instruments", existingOpt.map(SurgeryNursingRecord::getFinalInstrumentsStatus).orElse(null), newRecord.getFinalInstrumentsStatus());
-        addDiff(changes, "Final Sponges", existingOpt.map(SurgeryNursingRecord::getFinalSpongesStatus).orElse(null), newRecord.getFinalSpongesStatus());
-        addDiff(changes, "Final Needles", existingOpt.map(SurgeryNursingRecord::getFinalNeedlesStatus).orElse(null), newRecord.getFinalNeedlesStatus());
-        addDiff(changes, "Discrepancy Note", existingOpt.map(SurgeryNursingRecord::getCountDiscrepancyNote).orElse(null), newRecord.getCountDiscrepancyNote());
+        addDiff(changes, "Skin Prep Completed", existingOpt.map(SurgeryNursingRecord::getSkinPrepCompleted).orElse(null), newRecord.getSkinPrepCompleted());
+        addDiff(changes, "Surgical Counts Verified", existingOpt.map(SurgeryNursingRecord::getSurgicalCountsVerified).orElse(null), newRecord.getSurgicalCountsVerified());
         addDiff(changes, "Specimen Collected", existingOpt.map(SurgeryNursingRecord::getSpecimenCollected).orElse(null), newRecord.getSpecimenCollected());
-        addDiff(changes, "Specimen Description", existingOpt.map(SurgeryNursingRecord::getSpecimenDescription).orElse(null), newRecord.getSpecimenDescription());
-        addDiff(changes, "Equipment Details", existingOpt.map(SurgeryNursingRecord::getEquipmentDeviceName).orElse(null), newRecord.getEquipmentDeviceName());
+        addDiff(changes, "Equipment Verified", existingOpt.map(SurgeryNursingRecord::getEquipmentVerified).orElse(null), newRecord.getEquipmentVerified());
         addDiff(changes, "Sign-Out Completed", existingOpt.map(SurgeryNursingRecord::getSignOutCompleted).orElse(null), newRecord.getSignOutCompleted());
 
         SurgeryNursingRecord saved = nursingRecordRepository.save(recordToSave);
@@ -268,13 +225,19 @@ public class NurseSurgeryService {
         }
     }
 
+    @Transactional
     public SurgeryNursingEvent addEvent(Long surgeryId, String nurseId, SurgeryNursingEvent event) {
         verifyAccess(surgeryId, nurseId);
         
         Surgery surgery = surgeryRepository.findByIdWithPessimisticWrite(surgeryId)
             .orElseThrow(() -> new RuntimeException("Surgery not found"));
-        if (!"In Progress".equalsIgnoreCase(surgery.getStatus())) {
-            throw new RuntimeException("Surgery is not In Progress. Cannot add events.");
+        if (!"In Progress".equalsIgnoreCase(surgery.getStatus()) && !"Completed".equalsIgnoreCase(surgery.getStatus())) {
+            throw new RuntimeException("Surgery is neither In Progress nor Completed. Cannot add events.");
+        }
+
+        Optional<SurgeryNursingRecord> existingOptCheck = nursingRecordRepository.findBySurgeryId(surgeryId);
+        if (existingOptCheck.isPresent() && Boolean.TRUE.equals(existingOptCheck.get().getSignOutCompleted())) {
+            throw new RuntimeException("Nursing sign-out is already completed. Cannot add events.");
         }
 
         event.setSurgeryId(surgeryId);

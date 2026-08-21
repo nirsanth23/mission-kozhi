@@ -202,6 +202,22 @@ export default function DoctorDutyFee() {
         }
       } catch (e) {}
 
+      // Fetch departments to check inactive departments
+      let inactiveDeptIds = new Set();
+      let inactiveDeptNames = new Set();
+      try {
+        const deptsRes = await fetch(`${API_HOST}/api/admin/departments`, { headers: getAuthHeader() });
+        if (deptsRes.ok) {
+          const allDepts = await deptsRes.json();
+          if (Array.isArray(allDepts)) {
+            inactiveDeptIds = new Set(allDepts.filter(d => d.status === "Inactive").map(d => d.id));
+            inactiveDeptNames = new Set(allDepts.filter(d => d.status === "Inactive").map(d => (d.name || "").toLowerCase()));
+          }
+        }
+      } catch (dErr) {
+        console.warn("Failed to fetch departments for inactive check", dErr);
+      }
+
       const roomList = [];
 
       // Fetch Consultation Rooms created as beds/rooms in Ward Management
@@ -218,10 +234,17 @@ export default function DoctorDutyFee() {
                   rNum = `Room ${rNum}`;
                 }
                 const match = existingRooms.find(r => r.roomNumber?.toLowerCase() === rNum.toLowerCase());
+                const isParentDeptInactive = (bed.departmentId && inactiveDeptIds.has(bed.departmentId)) ||
+                                             (bed.wardUnit && inactiveDeptNames.has(bed.wardUnit.toLowerCase())) ||
+                                             (match?.departmentId && inactiveDeptIds.has(match.departmentId));
+                const isDeactivated = isParentDeptInactive || match?.status === "Inactive" || bed.status === "Inactive";
+                const roomStatus = isDeactivated ? "Inactive" : (match?.status || bed.status || "Active");
+
                 roomList.push({
                   id: bed.id,
                   roomNumber: rNum,
-                  status: match?.status || bed.status || "Active",
+                  status: roomStatus,
+                  isDeactivated,
                   isWardRoom: true,
                   persistedInConsultationDb: !!match
                 });
@@ -234,9 +257,14 @@ export default function DoctorDutyFee() {
       // Add database-only consultation rooms
       existingRooms.forEach(room => {
         if (!roomList.some(r => r.roomNumber?.toLowerCase() === room.roomNumber?.toLowerCase())) {
+          const isParentDeptInactive = room.departmentId && inactiveDeptIds.has(room.departmentId);
+          const isDeactivated = isParentDeptInactive || room.status === "Inactive";
+          const roomStatus = isDeactivated ? "Inactive" : (room.status || "Active");
+
           roomList.push({
             ...room,
-            status: room.status || "Active"
+            status: roomStatus,
+            isDeactivated
           });
         }
       });
@@ -533,11 +561,30 @@ export default function DoctorDutyFee() {
     const fetchWardData = async () => {
       setIsWardsLoading(true);
       try {
+        // Fetch departments first to know which departments are Inactive
+        let inactiveDeptIds = new Set();
+        let inactiveDeptNames = new Set();
+        try {
+          const deptsRes = await fetch(`${API_HOST}/api/admin/departments`, { headers: getAuthHeader() });
+          if (deptsRes.ok) {
+            const allDepts = await deptsRes.json();
+            if (Array.isArray(allDepts)) {
+              inactiveDeptIds = new Set(allDepts.filter(d => d.status === "Inactive").map(d => d.id));
+              inactiveDeptNames = new Set(allDepts.filter(d => d.status === "Inactive").map(d => (d.name || "").toLowerCase()));
+            }
+          }
+        } catch (dErr) {
+          console.warn("Failed to fetch departments for inactive check", dErr);
+        }
+
         // Fetch wards from Ward Management API
         const wardsRes = await fetch(`${API_HOST}/api/admin/wards`, { headers: getAuthHeader() });
         if (active && wardsRes.ok) {
           const data = await wardsRes.json();
           const allWards = Array.isArray(data) ? data : [];
+          const inactiveWardIds = new Set(allWards.filter(w => w.status === "Inactive").map(w => w.id));
+          const inactiveWardNames = new Set(allWards.filter(w => w.status === "Inactive").map(w => (w.name || "").toLowerCase()));
+
           // Strictly filter ONLY wards created under "Inpatient Wards" in Ward Management
           const inpatientWards = allWards.filter(w => !w.clinicalAreaType || w.clinicalAreaType === "INPATIENT_WARD");
           setWards(inpatientWards);
@@ -548,11 +595,21 @@ export default function DoctorDutyFee() {
 
           // OPD Rooms from Wards table
           const opdFromWards = allWards.filter(w => w.clinicalAreaType === "OPD_ROOM" || w.clinicalAreaType === "OPD");
-          const opdList = opdFromWards.map(w => ({ id: w.id || `ward_${w.name}`, name: w.name, status: w.status }));
+          const opdList = opdFromWards.map(w => ({
+            id: w.id || `ward_${w.name}`,
+            name: w.name,
+            status: w.status,
+            isDeactivated: w.status === "Inactive"
+          }));
 
           // OT Rooms from Wards table
           const otFromWards = allWards.filter(w => w.clinicalAreaType === "OPERATION_THEATRE_ROOM" || w.clinicalAreaType === "OT_ROOM" || w.clinicalAreaType === "OT");
-          const otList = otFromWards.map(w => ({ id: w.id || `ward_${w.name}`, name: w.name, status: w.status }));
+          const otList = otFromWards.map(w => ({
+            id: w.id || `ward_${w.name}`,
+            name: w.name,
+            status: w.status,
+            isDeactivated: w.status === "Inactive"
+          }));
 
           // Service Rooms created as beds
           try {
@@ -563,13 +620,20 @@ export default function DoctorDutyFee() {
                 allBeds.forEach(bed => {
                   const cat = (bed.roomCategory || "").toUpperCase();
                   const roomName = `Room ${bed.bedNumber}`;
+                  const isParentDeptInactive = (bed.departmentId && inactiveDeptIds.has(bed.departmentId)) ||
+                                               (bed.wardUnit && inactiveDeptNames.has(bed.wardUnit.toLowerCase()));
+                  const isParentWardInactive = (bed.wardId && inactiveWardIds.has(bed.wardId)) ||
+                                               (bed.wardName && inactiveWardNames.has(bed.wardName.toLowerCase()));
+                  const isDeactivated = isParentDeptInactive || isParentWardInactive || bed.status === "Inactive";
+                  const roomStatus = isDeactivated ? "Inactive" : (bed.status || "Available");
+
                   if (cat === "OPD_ROOM" || cat === "OPD") {
                     if (!opdList.some(r => r.name === roomName)) {
-                      opdList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName, status: bed.status });
+                      opdList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName, status: roomStatus, isDeactivated });
                     }
                   } else if (cat === "OPERATION_THEATRE_ROOM" || cat === "OT_ROOM" || cat === "OT") {
                     if (!otList.some(r => r.name === roomName)) {
-                      otList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName, status: bed.status });
+                      otList.push({ id: `bed_${bed.id || bed.bedNumber}`, name: roomName, status: roomStatus, isDeactivated });
                     }
                   }
                 });
@@ -1128,7 +1192,7 @@ export default function DoctorDutyFee() {
         }
       `}</style>
       {/* Header */}
-      <div className="mb-6 px-6 pt-2">
+      <div className="mb-6">
         <Breadcrumbs
           items={[
             { label: "Duty Schedule" },
@@ -1163,7 +1227,7 @@ export default function DoctorDutyFee() {
       </div>
 
       {/* Navigation and Actions Row */}
-      <div className="px-6 mb-5">
+      <div className="mb-5">
         <div className="flex items-center justify-between">
           {/* Navigation Group (Left) */}
           {activeView !== "consultation" ? (
@@ -1284,7 +1348,7 @@ export default function DoctorDutyFee() {
 
       {/* Doctor Selection */}
       {/* SECTION 1: DOCTOR SELECTION DROPDOWN */}
-      <div className="px-6 mb-4">
+      <div className="mb-4">
         <div className="w-full rounded-2xl bg-white px-6 py-5 shadow-sm border border-slate-200">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
@@ -1388,7 +1452,7 @@ export default function DoctorDutyFee() {
 
       {/* Main Content */}
       {/* MAIN CONTAINER FOR FEES AND SCHEDULE */}
-      <div className="grid grid-cols-[220px_1fr] gap-10 px-6 pb-6 items-stretch">
+      <div className="grid grid-cols-[220px_1fr] gap-10 pb-6 items-stretch">
         {/* SECTION 2: FEE CONFIGURATION (CONSULTATION, FOLLOW-UP, EMERGENCY) */}
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5 flex flex-col justify-between h-full">
           <div>
@@ -2254,7 +2318,7 @@ function WardDutyView({
     : filteredWards.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
-    <div className="px-6 flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {paginatedWards.map((ward, pageIdx) => {
         const wi = (currentPage - 1) * itemsPerPage + pageIdx;
         const wardKey = String(ward.name || ward.roomNumber || ward.id);

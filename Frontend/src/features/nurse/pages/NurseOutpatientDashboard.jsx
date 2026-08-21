@@ -12,6 +12,18 @@ import NurseBadge from "../components/common/NurseBadge";
 import NurseEmptyState from "../components/common/NurseEmptyState";
 import { customSwal } from "../../../utils/customSwal";
 
+
+const formatLastVitalsTime = (dateString) => {
+  if (!dateString || dateString === 'N/A' || dateString === 'No records') return '--';
+  try {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString; // fallback if it's already formatted
+    return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  } catch (e) {
+    return dateString;
+  }
+};
+
 export default function NurseOutpatientDashboard() {
   const { profile } = useNurseProfile();
   const navigate = useNavigate();
@@ -166,11 +178,11 @@ export default function NurseOutpatientDashboard() {
                               <NurseBadge status={needsVitals ? 'Pending' : 'Completed'} />
                             </td>
                             <td className="px-4 py-3 text-slate-500">
-                              {needsVitals ? "--" : p.lastVitals}
+                              {needsVitals ? "--" : formatLastVitalsTime(p.lastVitals)}
                             </td>
                             <td className="px-4 py-3 text-right whitespace-nowrap">
                               <button 
-                                onClick={() => navigate(`/nurse/vitals/add`, { state: { patientInfo: p } })}
+                                onClick={() => navigate(`/nurse/outpatient-vitals/add/${p.patientId}`, { state: { patientInfo: p } })}
                                 className="inline-flex items-center justify-center gap-1.5 bg-white border border-[#061E8A] text-[#061E8A] hover:bg-[#061E8A] hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition"
                               >
                                 {needsVitals ? "Record Vitals" : "View"} <ChevronRight size={14} />

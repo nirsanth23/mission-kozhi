@@ -28,6 +28,10 @@ public class NurseVitals {
     private String spo2;
     @Column(length = 20)
     private String temperature;
+    @Column(length = 20)
+    private String height;
+    @Column(length = 20)
+    private String weight;
     @Column(length = 50)
     private String glucose;
     @Column(length = 50)

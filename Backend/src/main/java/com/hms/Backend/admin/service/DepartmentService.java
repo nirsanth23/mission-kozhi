@@ -134,7 +134,18 @@ public class DepartmentService {
     @Transactional
     public void deleteDepartment(Long id) {
         Department department = findOrThrow(id);
-        departmentRepository.delete(department);
+        // Soft delete: check if department has active rooms/beds
+        List<Bed> rooms = bedRepository.findByDepartmentId(id);
+        boolean hasActiveRooms = rooms != null && !rooms.isEmpty();
+        if (hasActiveRooms) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "Department cannot be deleted because it has " + rooms.size() + " room(s) assigned. Please deactivate it instead."
+            );
+        }
+        // Soft delete: set status to Inactive instead of removing row
+        department.setStatus("Inactive");
+        departmentRepository.save(department);
     }
 
     @Transactional(readOnly = true)
@@ -165,9 +176,9 @@ public class DepartmentService {
 
     private String normalizeStatus(String status) {
         if (status == null || status.isBlank()) {
-            return "active";
+            return "Active";
         }
-        return "inactive".equalsIgnoreCase(status) ? "inactive" : "active";
+        return "inactive".equalsIgnoreCase(status) || "Inactive".equalsIgnoreCase(status) ? "Inactive" : "Active";
     }
 
     private void validateDeactivation(Department department) {

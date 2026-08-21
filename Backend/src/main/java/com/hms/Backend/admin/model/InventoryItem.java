@@ -65,6 +65,8 @@ public class InventoryItem {
     @Column(name = "supplier", length = 150)
     private String supplier;
 
+    private Boolean deleted = false;
+
     @OneToMany(mappedBy = "inventoryItem", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<InventoryItemStockBatch> stockBatches;
 

@@ -59,10 +59,14 @@ const AdminWard = () => {
 
   useEffect(() => {
     fetchInitialData();
+    const interval = setInterval(() => {
+      fetchInitialData(true);
+    }, 5000);
+    return () => clearInterval(interval);
   }, []);
 
-  const fetchInitialData = async () => {
-    setLoading(true);
+  const fetchInitialData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [wardsRes, deptsRes, inpatientsRes, consultRes] = await Promise.all([
           getAllWards(), 

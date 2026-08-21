@@ -21,6 +21,17 @@ const STATUS_STYLES = {
   "Completed": { bg: "bg-[#F5F3FF]", text: "text-[#6D28D9]", border: "border-[#DDD6FE]", dot: "bg-[#8B5CF6]", label: "COMPLETED", pillBg: "bg-[#8B5CF6]/10", pillText: "text-[#5B21B6]" },
 };
 
+const getStatusStyle = (status) => {
+  if (!status) return STATUS_STYLES["Scheduled"];
+  const normalized = String(status).trim().toLowerCase();
+  if (normalized === "completed") return STATUS_STYLES["Completed"];
+  if (normalized === "checked in" || normalized === "checked-in" || normalized === "checked_in") return STATUS_STYLES["Checked In"];
+  if (normalized === "confirmed") return STATUS_STYLES["Confirmed"];
+  if (normalized === "cancelled" || normalized === "canceled") return STATUS_STYLES["Cancelled"];
+  if (normalized === "scheduled" || normalized === "pending") return STATUS_STYLES["Scheduled"];
+  return STATUS_STYLES[status] || STATUS_STYLES["Scheduled"];
+};
+
 const DOCTOR_STATUS = {
   "Available": { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", dot: "bg-[#10B981]" },
   "Busy": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", dot: "bg-[#FB923C]" },
@@ -76,7 +87,38 @@ const WeeklyCalendarView = ({ weekDateStr, appointments, appointmentsWithNo, onD
       <div className="grid grid-cols-7 divide-x divide-[#F1F5F9] min-h-[400px]">
         {weekDays.map((date, idx) => {
           const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-          const dayAppts = appointments.filter(a => a.appointmentDate === dateString).sort((a,b) => (a.appointmentTime || "").localeCompare(b.appointmentTime || ""));
+          const parseTimeToMinutes = (t) => {
+            if (!t) return 0;
+            const clean = t.trim().toUpperCase();
+            const isPM = clean.includes("PM");
+            const isAM = clean.includes("AM");
+            const parts = clean.replace(/[APM\s]/g, "").split(/[:.]/);
+            let h = parseInt(parts[0] || 0, 10);
+            const m = parseInt(parts[1] || 0, 10);
+            if (isPM && h < 12) h += 12;
+            if (isAM && h === 12) h = 0;
+            return h * 60 + m;
+          };
+
+          const dayAppts = appointments.filter(a => a.appointmentDate === dateString).sort((a, b) => {
+            const appNoA = appointmentsWithNo ? (appointmentsWithNo[a.appointmentId || a.id] || a.queueNumber || 999) : 999;
+            const appNoB = appointmentsWithNo ? (appointmentsWithNo[b.appointmentId || b.id] || b.queueNumber || 999) : 999;
+
+            const timeStrA = calculateExactTime ? calculateExactTime(a, appNoA) : a.appointmentTime;
+            const timeStrB = calculateExactTime ? calculateExactTime(b, appNoB) : b.appointmentTime;
+
+            const minsA = parseTimeToMinutes(timeStrA || a.appointmentTime);
+            const minsB = parseTimeToMinutes(timeStrB || b.appointmentTime);
+
+            if (minsA !== minsB) return minsA - minsB;
+            if (appNoA !== appNoB) return appNoA - appNoB;
+
+            const docA = (a.doctorName || a.doctor?.name || "").toLowerCase();
+            const docB = (b.doctorName || b.doctor?.name || "").toLowerCase();
+            if (docA !== docB) return docA.localeCompare(docB);
+
+            return (a.id || 0) - (b.id || 0);
+          });
           const isToday = dateString === getTodayString();
           
           return (
@@ -88,7 +130,7 @@ const WeeklyCalendarView = ({ weekDateStr, appointments, appointmentsWithNo, onD
               </div>
               <div className="p-2 flex-1 space-y-2 bg-[#FAFBFC] overflow-y-auto">
                 {dayAppts.map(appt => {
-                  const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
+                  const s = getStatusStyle(appt.status);
                   const appNo = appointmentsWithNo ? (appointmentsWithNo[appt.appointmentId || appt.id] || "") : "";
                   return (
                     <div key={appt.id || appt.appointmentId} className={`p-2 rounded-lg border shadow-sm ${s.bg} ${s.border}`}>
@@ -154,8 +196,11 @@ const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
           const isToday = dateStr === getTodayString();
           const dayNum = parseInt(dateStr.split("-")[2], 10);
           
-          const confirmedCount = dayAppts.filter(a => a.status === "Confirmed").length;
-          const pendingCount = dayAppts.filter(a => a.status === "Scheduled" || a.status === "Pending" || (!a.status && a.status !== "Cancelled")).length;
+          const confirmedCount = dayAppts.filter(a => (a.status || "").toLowerCase() === "confirmed").length;
+          const pendingCount = dayAppts.filter(a => {
+            const st = (a.status || "").toLowerCase();
+            return st === "scheduled" || st === "pending" || (!a.status && st !== "cancelled");
+          }).length;
           
           return (
             <div 
@@ -1226,7 +1271,7 @@ export default function AppointmentManagement() {
                             <td key={room} className="px-4 py-3 align-top">
                               <div className="flex flex-col gap-2">
                                 {sortedHourAppts.map(appt => {
-                                  const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
+                                  const s = getStatusStyle(appt.status);
                                   const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
                                   return (
                                     <div key={appt.appointmentId || appt.id} className={`rounded-lg px-2 py-1.5 border ${s.bg} ${s.border} cursor-pointer`}>
@@ -1490,14 +1535,18 @@ export default function AppointmentManagement() {
                       </td>
                     </tr>
                   ) : pagedAppointments.length > 0 ? pagedAppointments.map((appt, index) => {
-                    const s = STATUS_STYLES[appt.status] || STATUS_STYLES["Scheduled"];
+                    const s = getStatusStyle(appt.status);
                     const appNo = appointmentsWithNo[appt.appointmentId || appt.id] || "—";
+                    const isCompleted = (appt.status || "").toLowerCase() === "completed";
+                    const isCancelled = (appt.status || "").toLowerCase() === "cancelled";
+                    const isCheckedIn = (appt.status || "").toLowerCase() === "checked in" || (appt.status || "").toLowerCase() === "checked-in";
+                    const isConfirmed = (appt.status || "").toLowerCase() === "confirmed";
                     return (
                       <tr key={index} className="hover:bg-[#F8F9FD] transition">
                         {/* Appt. No */}
                         <td className="px-6 py-4">
                           <p className="text-[12px] font-bold text-[#061E8A]">
-                            {appt.status === "Cancelled" || !appNo || appNo === "—" ? "—" : `#${appNo}`}
+                            {isCancelled || !appNo || appNo === "—" ? "—" : `#${appNo}`}
                           </p>
                         </td>
                         {/* Appt. ID */}
@@ -1515,18 +1564,14 @@ export default function AppointmentManagement() {
                         </td>
                         {/* Doctor */}
                         <td className="px-6 py-4">
-                          <p className="text-[12px] font-bold text-[#334155]">
-                            {appt.doctorName ? (appt.doctorName.startsWith("Dr.") ? appt.doctorName : `Dr. ${appt.doctorName}`) : (appt.doctor?.name ? (appt.doctor.name.startsWith("Dr.") ? appt.doctor.name : `Dr. ${appt.doctor.name}`) : "—")}
-                          </p>
-                          {(appt.department || appt.doctor?.specialization) && (
-                            <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
-                              {appt.department || appt.doctor?.specialization}
-                            </p>
-                          )}
+                          <div>
+                            <p className="text-[13px] font-bold text-[#0F172A] leading-tight">{appt.doctorName ? (appt.doctorName.startsWith("Dr.") ? appt.doctorName : `Dr. ${appt.doctorName}`) : "—"}</p>
+                            <p className="text-[12px] font-medium text-[#64748B] mt-0.5">{appt.department || "Consultation"}</p>
+                          </div>
                         </td>
                         {/* Date */}
                         <td className="px-6 py-4">
-                          <p className="text-[12px] font-semibold text-[#334155]">{appt.appointmentDate || "—"}</p>
+                          <p className="text-[12px] font-semibold text-[#64748B]">{appt.appointmentDate || "—"}</p>
                         </td>
                         {/* Time */}
                         <td className="px-6 py-4">
@@ -1535,11 +1580,11 @@ export default function AppointmentManagement() {
                         {/* Status */}
                         <td className="px-6 py-4 text-center">
                           <span className={`inline-flex items-center px-3 py-[4px] rounded-full text-[12px] font-bold ${s.pillBg} ${s.pillText}`}>
-                            {appt.status === "Checked In" ? "Checked In" : (appt.status || "Unknown")}
+                            {isCheckedIn ? "Checked In" : isCompleted ? "Completed" : isConfirmed ? "Confirmed" : isCancelled ? "Cancelled" : (appt.status || "Scheduled")}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right relative">
-                          {appt.status !== "Completed" && appt.status !== "Cancelled" && (
+                          {!isCompleted && !isCancelled && (
                             <button
                               onClick={e => { e.stopPropagation(); setActionMenuOpen(actionMenuOpen === index ? null : index); }}
                               className="p-1.5 hover:bg-gray-100 rounded-lg transition text-gray-400 cursor-pointer"
@@ -1547,9 +1592,9 @@ export default function AppointmentManagement() {
                               <MoreVertical size={16} />
                             </button>
                           )}
-                          {actionMenuOpen === index && appt.status !== "Completed" && appt.status !== "Cancelled" && (
+                          {actionMenuOpen === index && !isCompleted && !isCancelled && (
                             <div className="absolute right-6 top-10 z-50 bg-white border border-gray-100 rounded-xl shadow-xl p-1 min-w-[160px]" onClick={e => e.stopPropagation()}>
-                              {appt.status !== "Checked In" && (
+                              {!isCheckedIn && (
                                 <button
                                   onClick={() => navigate("/receptionist/patient-checkin", { state: { autoPatientId: appt.patientId || appt.patient?.patientId, source: "Appointment Management" } })}
                                   className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
@@ -1557,19 +1602,19 @@ export default function AppointmentManagement() {
                                   Check-In
                                 </button>
                               )}
-                              {appt.status !== "Checked In" && appt.status !== "Confirmed" && (
+                              {!isCheckedIn && !isConfirmed && (
                                 <button
                                   onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleStatusUpdate(appt.appointmentId || appt.id, "Confirmed");
-                                    setActionMenuOpen(null);
+                                     e.stopPropagation();
+                                     handleStatusUpdate(appt.appointmentId || appt.id, "Confirmed");
+                                     setActionMenuOpen(null);
                                   }}
                                   className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
                                 >
                                   Mark as Confirmed
                                 </button>
                               )}
-                              {appt.status === "Confirmed" && (
+                              {isConfirmed && (
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -1581,7 +1626,7 @@ export default function AppointmentManagement() {
                                   Mark as Scheduled
                                 </button>
                               )}
-                              {appt.status === "Checked In" && (
+                              {isCheckedIn && (
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -1593,7 +1638,7 @@ export default function AppointmentManagement() {
                                   Mark as Completed
                                 </button>
                               )}
-                              {appt.status !== "Checked In" && (
+                              {!isCheckedIn && (
                                 <button
                                   onClick={() => navigate(`/receptionist/appointments/reschedule-cancel/${appt.appointmentId || appt.id}`)}
                                   className="w-full text-left px-3 py-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
