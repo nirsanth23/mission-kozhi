@@ -505,6 +505,7 @@ export default function PatientRegistration() {
           html: `
             <p style="margin-bottom: 15px; color: #4b5563; font-size: 15px;">This NIC already exists. Here is the information of the patient:</p>
             <div style="text-align: left; background: #f8fafc; padding: 15px; border-radius: 8px; font-size: 14px; color: #1f2937; border: 1px solid #e2e8f0; line-height: 1.6;">
+              <strong>Patient ID:</strong> ${data.patientId || data.id || "N/A"}<br/>
               <strong>NIC:</strong> ${nicValue}<br/>
               <strong>Patient Name:</strong> ${data.name || "N/A"}<br/>
               <strong>DOB:</strong> ${data.dob || "N/A"}<br/>
