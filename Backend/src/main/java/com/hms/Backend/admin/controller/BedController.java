@@ -33,6 +33,9 @@ public class BedController {
         return ResponseEntity.ok(wardService.getNextRoomNumberForWard(wardName));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.hms.Backend.admin.service.PhysicalRoomNumberValidator physicalRoomNumberValidator;
+
     // GET all beds
     @GetMapping
     public List<Bed> getAllBeds(@RequestParam(required = false) String status) {
@@ -91,16 +94,8 @@ public class BedController {
     // POST - create a new bed
     @PostMapping
     public ResponseEntity<?> createBed(@RequestBody Bed bed) {
-        if (bed.getWardId() != null) {
-            java.util.Optional<Bed> existing = bedRepository.findByWardIdAndBedNumber(bed.getWardId(), bed.getBedNumber());
-            if (existing.isPresent()) {
-                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in this ward."));
-            }
-        } else if (bed.getDepartmentId() != null) {
-            java.util.Optional<Bed> existing = bedRepository.findByDepartmentIdAndBedNumber(bed.getDepartmentId(), bed.getBedNumber());
-            if (existing.isPresent()) {
-                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in this department."));
-            }
+        if (!physicalRoomNumberValidator.isRoomNumberAvailable(bed.getBedNumber(), null, null)) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in the hospital."));
         }
         autoPopulateDepartment(bed);
         return ResponseEntity.ok(bedRepository.save(bed));
@@ -111,23 +106,8 @@ public class BedController {
     public ResponseEntity<?> updateBed(@PathVariable Long id, @RequestBody Bed bedDetails) {
         return bedRepository.findById(id)
                 .map(bed -> {
-                    boolean checkDuplicate = false;
-                    if (bed.getBedNumber() != bedDetails.getBedNumber()) checkDuplicate = true;
-                    if (bedDetails.getWardId() != null && !bedDetails.getWardId().equals(bed.getWardId())) checkDuplicate = true;
-                    if (bedDetails.getDepartmentId() != null && !bedDetails.getDepartmentId().equals(bed.getDepartmentId())) checkDuplicate = true;
-                    
-                    if (checkDuplicate) {
-                        if (bedDetails.getWardId() != null) {
-                            java.util.Optional<Bed> existing = bedRepository.findByWardIdAndBedNumber(bedDetails.getWardId(), bedDetails.getBedNumber());
-                            if (existing.isPresent() && !existing.get().getId().equals(id)) {
-                                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in this ward."));
-                            }
-                        } else if (bedDetails.getDepartmentId() != null) {
-                            java.util.Optional<Bed> existing = bedRepository.findByDepartmentIdAndBedNumber(bedDetails.getDepartmentId(), bedDetails.getBedNumber());
-                            if (existing.isPresent() && !existing.get().getId().equals(id)) {
-                                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in this department."));
-                            }
-                        }
+                    if (!physicalRoomNumberValidator.isRoomNumberAvailable(bedDetails.getBedNumber(), id, null)) {
+                        return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in the hospital."));
                     }
 
                     bed.setBedNumber(bedDetails.getBedNumber());

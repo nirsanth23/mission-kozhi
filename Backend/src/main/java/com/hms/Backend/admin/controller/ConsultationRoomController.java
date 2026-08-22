@@ -18,10 +18,12 @@ public class ConsultationRoomController {
 
     private final ConsultationRoomRepository roomRepository;
     private final DoctorDutyConsultationRepository dutyRepository;
+    private final com.hms.Backend.admin.service.PhysicalRoomNumberValidator physicalRoomNumberValidator;
 
-    public ConsultationRoomController(ConsultationRoomRepository roomRepository, DoctorDutyConsultationRepository dutyRepository) {
+    public ConsultationRoomController(ConsultationRoomRepository roomRepository, DoctorDutyConsultationRepository dutyRepository, com.hms.Backend.admin.service.PhysicalRoomNumberValidator physicalRoomNumberValidator) {
         this.roomRepository = roomRepository;
         this.dutyRepository = dutyRepository;
+        this.physicalRoomNumberValidator = physicalRoomNumberValidator;
     }
 
     @GetMapping
@@ -92,8 +94,8 @@ public class ConsultationRoomController {
             return ResponseEntity.badRequest().body(Map.of("message", "Room number is required"));
         }
 
-        if (roomRepository.existsByRoomNumber(roomNumber.trim())) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Room already exists"));
+        if (!physicalRoomNumberValidator.isRoomNumberAvailable(roomNumber.trim(), null, null)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Room number already exists in the hospital."));
         }
 
         ConsultationRoom room = new ConsultationRoom(roomNumber.trim());

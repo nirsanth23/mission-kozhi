@@ -37,6 +37,14 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class DepartmentServiceTest {
 
+    @Mock private com.hms.Backend.admin.service.PhysicalRoomNumberValidator physicalRoomNumberValidator;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUpValidator() {
+        org.springframework.test.util.ReflectionTestUtils.setField(departmentService, "physicalRoomNumberValidator", physicalRoomNumberValidator);
+        lenient().when(physicalRoomNumberValidator.isRoomNumberAvailable(anyInt(), any(), any())).thenReturn(true);
+    }
+
     @Mock
     private DepartmentRepository departmentRepository;
     @Mock
@@ -187,3 +195,8 @@ public class DepartmentServiceTest {
         assertTrue(ex.getReason().contains("has a current or upcoming clinical assignment"));
     }
 }
+
+
+
+
+

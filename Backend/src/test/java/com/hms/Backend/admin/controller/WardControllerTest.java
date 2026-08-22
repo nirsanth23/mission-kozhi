@@ -7,6 +7,8 @@ import com.hms.Backend.admin.repository.DepartmentRepository;
 import com.hms.Backend.admin.repository.WardRepository;
 import com.hms.Backend.admin.service.WardService;
 import org.junit.jupiter.api.BeforeEach;
+import com.hms.Backend.admin.service.PhysicalRoomNumberValidator;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,12 +21,13 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class WardControllerTest {
+
+    @Mock
+    private PhysicalRoomNumberValidator physicalRoomNumberValidator;
 
     @Mock
     private WardRepository wardRepository;
@@ -46,8 +49,12 @@ public class WardControllerTest {
 
     @BeforeEach
     void setUp() {
-        org.springframework.test.util.ReflectionTestUtils.setField(wardController, "bedRepository", bedRepository);
-        org.springframework.test.util.ReflectionTestUtils.setField(wardController, "departmentRepository", departmentRepository);
+        ReflectionTestUtils.setField(wardController, "physicalRoomNumberValidator", physicalRoomNumberValidator);
+        ReflectionTestUtils.setField(wardController, "bedRepository", bedRepository);
+        ReflectionTestUtils.setField(wardController, "wardRepository", wardRepository);
+        ReflectionTestUtils.setField(wardController, "wardService", wardService);
+        ReflectionTestUtils.setField(wardController, "departmentRepository", departmentRepository);
+        
         ward = new Ward();
         ward.setId(10L);
         ward.setName("Test Ward");
@@ -61,7 +68,7 @@ public class WardControllerTest {
     @Test
     void createRoomInWard_firstRoomNumber_allowed() {
         lenient().when(wardRepository.findById(10L)).thenReturn(Optional.of(ward));
-        lenient().when(bedRepository.findByWardIdAndBedNumber(anyLong(), anyInt())).thenReturn(Optional.empty());
+        lenient().when(physicalRoomNumberValidator.isRoomNumberAvailable(eq(101), isNull(), isNull())).thenReturn(true);
         lenient().when(bedRepository.save(any(Bed.class))).thenReturn(room);
 
         ResponseEntity<?> response = wardController.createRoomInWard(10L, room);
@@ -73,7 +80,7 @@ public class WardControllerTest {
     @Test
     void createRoomInWard_duplicateRoomNumberInSameWard_blocked() {
         lenient().when(wardRepository.findById(10L)).thenReturn(Optional.of(ward));
-        lenient().when(bedRepository.findByWardIdAndBedNumber(anyLong(), anyInt())).thenReturn(Optional.of(room));
+        lenient().when(physicalRoomNumberValidator.isRoomNumberAvailable(eq(101), isNull(), isNull())).thenReturn(false);
 
         ResponseEntity<?> response = wardController.createRoomInWard(10L, room);
 
@@ -83,13 +90,8 @@ public class WardControllerTest {
 
     @Test
     void createRoomInWard_inactiveDuplicateInSameWard_blocked() {
-        Bed inactiveBed = new Bed();
-        inactiveBed.setId(3L);
-        inactiveBed.setBedNumber(101);
-        inactiveBed.setStatus("Inactive");
-
         lenient().when(wardRepository.findById(10L)).thenReturn(Optional.of(ward));
-        lenient().when(bedRepository.findByWardIdAndBedNumber(anyLong(), anyInt())).thenReturn(Optional.of(inactiveBed));
+        lenient().when(physicalRoomNumberValidator.isRoomNumberAvailable(eq(101), isNull(), isNull())).thenReturn(false);
 
         ResponseEntity<?> response = wardController.createRoomInWard(10L, room);
 
@@ -98,16 +100,14 @@ public class WardControllerTest {
     }
 
     @Test
-    void createRoomInWard_sameNumberInDifferentWard_allowed() {
-        // Room 101 exists in Ward 20, we are adding to Ward 10
+    void createRoomInWard_sameNumberInDifferentWard_blocked() {
         lenient().when(wardRepository.findById(10L)).thenReturn(Optional.of(ward));
-        lenient().when(bedRepository.findByWardIdAndBedNumber(anyLong(), anyInt())).thenReturn(Optional.empty());
-        lenient().when(bedRepository.save(any(Bed.class))).thenReturn(room);
+        lenient().when(physicalRoomNumberValidator.isRoomNumberAvailable(eq(101), isNull(), isNull())).thenReturn(false);
 
         ResponseEntity<?> response = wardController.createRoomInWard(10L, room);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(bedRepository).save(any(Bed.class));
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verify(bedRepository, never()).save(any(Bed.class));
     }
 
     @Test
@@ -117,13 +117,13 @@ public class WardControllerTest {
         updateDetails.setStatus("Occupied");
 
         lenient().when(bedRepository.findById(1L)).thenReturn(Optional.of(room));
+        lenient().when(physicalRoomNumberValidator.isRoomNumberAvailable(eq(101), eq(1L), isNull())).thenReturn(true);
         lenient().when(bedRepository.save(any(Bed.class))).thenReturn(room);
 
         ResponseEntity<?> response = wardController.updateRoom(10L, 1L, updateDetails);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         verify(bedRepository).save(room);
-        verify(bedRepository, never()).findByWardIdAndBedNumber(anyLong(), anyInt());
     }
 
     @Test
@@ -131,12 +131,8 @@ public class WardControllerTest {
         Bed updateDetails = new Bed();
         updateDetails.setBedNumber(102);
 
-        Bed existingOtherBed = new Bed();
-        existingOtherBed.setId(5L);
-        existingOtherBed.setBedNumber(102);
-
         lenient().when(bedRepository.findById(1L)).thenReturn(Optional.of(room));
-        lenient().when(bedRepository.findByWardIdAndBedNumber(anyLong(), anyInt())).thenReturn(Optional.of(existingOtherBed));
+        lenient().when(physicalRoomNumberValidator.isRoomNumberAvailable(eq(102), eq(1L), isNull())).thenReturn(false);
 
         ResponseEntity<?> response = wardController.updateRoom(10L, 1L, updateDetails);
 
@@ -144,6 +140,3 @@ public class WardControllerTest {
         verify(bedRepository, never()).save(any(Bed.class));
     }
 }
-
-
-
