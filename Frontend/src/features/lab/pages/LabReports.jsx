@@ -211,6 +211,7 @@ const LabReports = () => {
               <input
                 type="date"
                 value={filters.fromDate}
+                max={filters.toDate || undefined}
                 onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
                 className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A] transition"
               />
@@ -221,6 +222,7 @@ const LabReports = () => {
               <input
                 type="date"
                 value={filters.toDate}
+                min={filters.fromDate || undefined}
                 onChange={(e) => setFilters({ ...filters, toDate: e.target.value })}
                 className="px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#061E8A] transition"
               />

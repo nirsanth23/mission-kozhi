@@ -684,12 +684,14 @@ export default function LabInventory() {
                         type="date"
                         className="form-input-custom"
                         value={reportDates.from}
+                        max={reportDates.to || undefined}
                         onChange={(e) => setReportDates({ ...reportDates, from: e.target.value })}
                       />
                       <input
                         type="date"
                         className="form-input-custom"
                         value={reportDates.to}
+                        min={reportDates.from || undefined}
                         onChange={(e) => setReportDates({ ...reportDates, to: e.target.value })}
                       />
                     </div>

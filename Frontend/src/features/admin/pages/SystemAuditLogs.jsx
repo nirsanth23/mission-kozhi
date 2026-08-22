@@ -576,6 +576,7 @@ export default function SystemAuditLogs() {
               <input
                 type="date"
                 value={fromDateInput}
+                max={toDateInput || undefined}
                 onChange={(e) => setFromDateInput(e.target.value)}
                 className="px-2 py-1.5 w-full bg-gray-50 border border-gray-200 rounded-lg text-[10px] focus:outline-none focus:ring-1 focus:ring-[#0055ff] transition-all text-gray-600"
               />
@@ -587,6 +588,7 @@ export default function SystemAuditLogs() {
               <input
                 type="date"
                 value={toDateInput}
+                min={fromDateInput || undefined}
                 onChange={(e) => setToDateInput(e.target.value)}
                 className="px-2 py-1.5 w-full bg-gray-50 border border-gray-200 rounded-lg text-[10px] focus:outline-none focus:ring-1 focus:ring-[#0055ff] transition-all text-gray-600"
               />

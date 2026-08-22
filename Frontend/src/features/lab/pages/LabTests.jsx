@@ -443,6 +443,7 @@ const LabTests = () => {
                       type="date"
                       className="pl-3 pr-2 py-1.5 bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32"
                       value={startDate}
+                      max={endDate || undefined}
                       onChange={(e) => {
                         setStartDate(e.target.value);
                         setCurrentPage(1);
@@ -453,6 +454,7 @@ const LabTests = () => {
                       type="date"
                       className="pl-2 pr-3 py-1.5 bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32"
                       value={endDate}
+                      min={startDate || undefined}
                       onChange={(e) => {
                         setEndDate(e.target.value);
                         setCurrentPage(1);
