@@ -160,6 +160,12 @@ public class WardController {
             if (room.getBedNumber() <= 0) {
                 room.setBedNumber(wardService.getNextRoomNumberForWard(ward.getName()));
             }
+
+            // DUPLICATE VALIDATION
+            java.util.Optional<com.hms.Backend.admin.model.Bed> existing = bedRepository.findByWardIdAndBedNumber(ward.getId(), room.getBedNumber());
+            if (existing.isPresent()) {
+                return org.springframework.http.ResponseEntity.badRequest().body((com.hms.Backend.admin.model.Bed)null);
+            }
             
             com.hms.Backend.admin.model.Bed savedBed = bedRepository.save(room);
             
@@ -176,6 +182,12 @@ public class WardController {
     public ResponseEntity<com.hms.Backend.admin.model.Bed> updateRoom(@PathVariable Long wardId, @PathVariable Long roomId, @RequestBody com.hms.Backend.admin.model.Bed roomDetails) {
         return bedRepository.findById(roomId)
                 .map(room -> {
+                    if (room.getBedNumber() != roomDetails.getBedNumber()) {
+                        java.util.Optional<com.hms.Backend.admin.model.Bed> existing = bedRepository.findByWardIdAndBedNumber(wardId, roomDetails.getBedNumber());
+                        if (existing.isPresent() && !existing.get().getId().equals(roomId)) {
+                            return (ResponseEntity<com.hms.Backend.admin.model.Bed>) org.springframework.http.ResponseEntity.badRequest().body((com.hms.Backend.admin.model.Bed)null);
+                        }
+                    }
                     room.setBedNumber(roomDetails.getBedNumber());
                     room.setRoomCategory(roomDetails.getRoomCategory());
                     room.setRoomType(roomDetails.getRoomType());
@@ -195,3 +207,4 @@ public class WardController {
                 .orElse(ResponseEntity.notFound().build());
     }
 }
+

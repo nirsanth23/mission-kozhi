@@ -90,20 +90,51 @@ public class BedController {
 
     // POST - create a new bed
     @PostMapping
-    public Bed createBed(@RequestBody Bed bed) {
+    public ResponseEntity<?> createBed(@RequestBody Bed bed) {
+        if (bed.getWardId() != null) {
+            java.util.Optional<Bed> existing = bedRepository.findByWardIdAndBedNumber(bed.getWardId(), bed.getBedNumber());
+            if (existing.isPresent()) {
+                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in this ward."));
+            }
+        } else if (bed.getDepartmentId() != null) {
+            java.util.Optional<Bed> existing = bedRepository.findByDepartmentIdAndBedNumber(bed.getDepartmentId(), bed.getBedNumber());
+            if (existing.isPresent()) {
+                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in this department."));
+            }
+        }
         autoPopulateDepartment(bed);
-        return bedRepository.save(bed);
+        return ResponseEntity.ok(bedRepository.save(bed));
     }
 
     // PUT - update a bed
     @PutMapping("/{id}")
-    public ResponseEntity<Bed> updateBed(@PathVariable Long id, @RequestBody Bed bedDetails) {
+    public ResponseEntity<?> updateBed(@PathVariable Long id, @RequestBody Bed bedDetails) {
         return bedRepository.findById(id)
                 .map(bed -> {
+                    boolean checkDuplicate = false;
+                    if (bed.getBedNumber() != bedDetails.getBedNumber()) checkDuplicate = true;
+                    if (bedDetails.getWardId() != null && !bedDetails.getWardId().equals(bed.getWardId())) checkDuplicate = true;
+                    if (bedDetails.getDepartmentId() != null && !bedDetails.getDepartmentId().equals(bed.getDepartmentId())) checkDuplicate = true;
+                    
+                    if (checkDuplicate) {
+                        if (bedDetails.getWardId() != null) {
+                            java.util.Optional<Bed> existing = bedRepository.findByWardIdAndBedNumber(bedDetails.getWardId(), bedDetails.getBedNumber());
+                            if (existing.isPresent() && !existing.get().getId().equals(id)) {
+                                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in this ward."));
+                            }
+                        } else if (bedDetails.getDepartmentId() != null) {
+                            java.util.Optional<Bed> existing = bedRepository.findByDepartmentIdAndBedNumber(bedDetails.getDepartmentId(), bedDetails.getBedNumber());
+                            if (existing.isPresent() && !existing.get().getId().equals(id)) {
+                                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in this department."));
+                            }
+                        }
+                    }
+
                     bed.setBedNumber(bedDetails.getBedNumber());
                     bed.setPatientName(bedDetails.getPatientName());
                     bed.setStatus(bedDetails.getStatus());
                     bed.setWardUnit(bedDetails.getWardUnit());
+
                     bed.setRoomCategory(bedDetails.getRoomCategory());
                     bed.setDepartmentId(bedDetails.getDepartmentId());
                     bed.setDepartment(bedDetails.getDepartment());
@@ -190,3 +221,4 @@ public class BedController {
     }
 
 }
+

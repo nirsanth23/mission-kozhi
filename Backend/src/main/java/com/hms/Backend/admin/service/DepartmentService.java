@@ -302,8 +302,14 @@ public class DepartmentService {
         if (roomNum <= 0) {
             roomNum = getNextRoomNumberForDepartment(departmentId);
         }
+                java.util.Optional<Bed> existing = bedRepository.findByDepartmentIdAndBedNumber(departmentId, roomNum);
+        if (existing.isPresent()) {
+            throw new IllegalArgumentException("Room number already exists in this department.");
+        }
         room.setBedNumber(roomNum);
-        
         return bedRepository.save(room);
     }
 }
+
+
+
