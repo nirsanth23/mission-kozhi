@@ -351,7 +351,7 @@ export default function AdminSidebar() {
               }`}
             >
               <div className="flex items-center gap-3">
-                <Package size={16} className={isInventorySectionActive ? "text-[#4FC3F7]" : ""} />
+                <Package size={16} />
                 <span>Inventory</span>
               </div>
               <div className="flex items-center gap-2">
@@ -425,18 +425,14 @@ export default function AdminSidebar() {
               }`
             }
           >
-            {({ isActive }) => (
-              <>
-                <div className="flex items-center gap-3">
-                  <Droplet size={16} className={isActive ? "text-[#061E8A]" : "text-rose-400"} />
-                  <span>Blood Bank</span>
-                </div>
-                {bloodPendingCount > 0 && (
-                  <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-xs">
-                    {bloodPendingCount}
-                  </span>
-                )}
-              </>
+            <div className="flex items-center gap-3">
+              <Droplet size={16} />
+              <span>Blood Bank</span>
+            </div>
+            {bloodPendingCount > 0 && (
+              <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-xs">
+                {bloodPendingCount}
+              </span>
             )}
           </NavLink>
 

@@ -299,7 +299,7 @@ public class AdminBillingService {
         }
 
         dto.setInpatientTotalBilling(inpatientTotalSum);
-        dto.setInpatientTodayBilling(inpatientTodaySum > 0 ? inpatientTodaySum : inpatientTotalSum);
+        dto.setInpatientTodayBilling(inpatientTodaySum);
 
         return dto;
     }

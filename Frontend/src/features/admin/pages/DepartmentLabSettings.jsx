@@ -160,7 +160,7 @@ function DepartmentLabSettings() {
               { label: "Departments & Labs" }
             ]}
           />
-          <h1 className="text-3xl font-extrabold text-[#0F2E6B] tracking-tight mt-1">Departments</h1>
+          <h1 className="text-3xl font-extrabold text-[#061E8A] tracking-tight mt-1">Departments</h1>
           <p className="text-[14px] text-slate-500 font-medium mt-0.5">
             Manage hospital departments, staff allocation, and unit information.
           </p>
@@ -186,7 +186,7 @@ function DepartmentLabSettings() {
           </div>
           <div>
             <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">Total Departments</p>
-            <h3 className="text-3xl font-extrabold text-[#0F2E6B] leading-none mt-1">{stats.totalDepartments}</h3>
+            <h3 className="text-3xl font-extrabold text-[#061E8A] leading-none mt-1">{stats.totalDepartments}</h3>
           </div>
         </div>
 
@@ -240,7 +240,7 @@ function DepartmentLabSettings() {
                 setStatusFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-[13.5px] font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F2E6B] cursor-pointer"
+              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-[13.5px] font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#061E8A] cursor-pointer"
             >
               <option value="All">All Status</option>
               <option value="Active">Active</option>
@@ -361,7 +361,7 @@ function DepartmentLabSettings() {
                         <button
                           type="button"
                           onClick={() => navigate(`/admin/settings/department-lab/edit/${row.id}`)}
-                          className="text-slate-400 hover:text-[#0F2E6B] transition cursor-pointer"
+                          className="text-slate-400 hover:text-[#061E8A] transition cursor-pointer"
                           title="Edit"
                         >
                           <Pencil size={17} />
@@ -421,7 +421,7 @@ function DepartmentLabSettings() {
                   key={page}
                   onClick={() => setCurrentPage(page)}
                   className={`w-8 h-8 rounded-lg text-[13px] font-bold transition ${currentPage === page
-                      ? 'bg-[#0F2E6B] text-white shadow-sm'
+                      ? 'bg-[#061E8A] text-white shadow-sm'
                       : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
                     } cursor-pointer`}
                 >

@@ -19,6 +19,8 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import customSwal from "../../../utils/customSwal.js";
 import { getAllAssets, createAsset, updateAsset, deleteAsset, getAllAssetLogs, createAssetLog } from "../../../services/adminService";
 import ConfirmDisposalModal from "../../pharmacist/components/ConfirmDisposalModal.jsx";
@@ -425,30 +427,119 @@ export default function Assets() {
     }
   };
 
-  // CSV Export
-  const handleExport = () => {
-    const headers = ["Asset ID", "Asset Name", "Category", "Purchase Date", "Purchase Value", "Current Value", "Location", "Sub-location", "Status/Badge"];
-    const rows = assets.map((a) => [
-      a.assetId || a.id,
-      a.name,
-      a.category,
-      a.purchaseDate,
-      `Rs ${Number(a.purchaseValue).toFixed(2)}`,
-      `Rs ${Number(a.currentValue !== undefined && a.currentValue !== null ? a.currentValue : a.purchaseValue).toFixed(2)}`,
-      a.location,
-      a.subLocation || "",
-      a.badge || ""
-    ]);
+  // PDF Export
+  const handleExportPDF = () => {
+    try {
+      const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const now = new Date();
 
-    const csvContent = [headers.join(","), ...rows.map((r) => r.map(val => `"${val}"`).join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `HNS_Assets_Inventory_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      // Top Decorative Accent Line (#061E8A)
+      doc.setFillColor(6, 30, 138);
+      doc.rect(36, 20, pageWidth - 72, 4, "F");
+
+      // Hospital & Report Header
+      doc.setFontSize(18);
+      doc.setTextColor(6, 30, 138);
+      doc.setFont("helvetica", "bold");
+      doc.text("Healing Nest Care", 36, 45);
+
+      doc.setFontSize(12);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.text("ASSETS & CLINICAL EQUIPMENT INVENTORY REPORT", 36, 64);
+
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Generated on: ${now.toLocaleString("en-GB")}   |   Active Tab: ${activeTab}   |   Category: ${categoryFilter}   |   Total Listed Assets: ${filteredAssets.length}`, 36, 80);
+
+      // Summary Info Card
+      doc.setFillColor(243, 246, 250);
+      doc.roundedRect(36, 92, pageWidth - 72, 44, 4, 4, "F");
+
+      doc.setFontSize(8.5);
+      doc.setTextColor(6, 30, 138);
+      doc.setFont("helvetica", "bold");
+      doc.text("Total Assets:", 52, 110);
+      doc.text("Active Clinical:", 220, 110);
+      doc.text("In Maintenance:", 390, 110);
+      doc.text("Total Asset Value:", 560, 110);
+
+      const totalVal = filteredAssets.reduce((sum, a) => {
+        const val = parseFloat(a.currentValue !== undefined && a.currentValue !== null ? a.currentValue : a.purchaseValue);
+        return sum + (isNaN(val) ? 0 : val);
+      }, 0);
+
+      doc.setFontSize(10);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${stats.total.toLocaleString()}`, 52, 126);
+      doc.text(`${stats.activeClinical} (${stats.clinicalPercent}%)`, 220, 126);
+      doc.text(`${stats.inMaintenance}`, 390, 126);
+      doc.text(`Rs ${totalVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 560, 126);
+
+      const tableHeaders = [
+        ["Asset ID", "Asset Name", "Category", "Purchase Date", "Purchase Value", "Current Value", "Location", "Sub-location", "Status"]
+      ];
+
+      const tableRows = filteredAssets.map((a) => [
+        a.assetId || a.id || "-",
+        a.name || "-",
+        a.category || "-",
+        a.purchaseDate || "-",
+        `Rs ${Number(a.purchaseValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+        `Rs ${Number(a.currentValue !== undefined && a.currentValue !== null ? a.currentValue : a.purchaseValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+        a.location || "-",
+        a.subLocation || "-",
+        a.badge || "ACTIVE"
+      ]);
+
+      autoTable(doc, {
+        head: tableHeaders,
+        body: tableRows,
+        startY: 148,
+        styles: { fontSize: 8, cellPadding: 5, textColor: [30, 41, 59] },
+        headStyles: { fillColor: [6, 30, 138], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 8.5 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        theme: "striped",
+        margin: { left: 36, right: 36, bottom: 40 },
+        columnStyles: {
+          0: { cellWidth: 70 },
+          1: { cellWidth: 130 },
+          2: { cellWidth: 85 },
+          3: { cellWidth: 65 },
+          4: { cellWidth: 75 },
+          5: { cellWidth: 75 },
+          6: { cellWidth: 85 },
+          7: { cellWidth: 80 },
+          8: { cellWidth: "auto" }
+        },
+        didDrawPage: (data) => {
+          const pageCount = doc.internal.getNumberOfPages();
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(
+            `Page ${data.pageNumber} of ${pageCount}`,
+            pageWidth - 36,
+            pageHeight - 20,
+            { align: "right" }
+          );
+          doc.text(
+            "Healing Nest Care — Official Hospital Assets & Equipment Inventory Report",
+            36,
+            pageHeight - 20
+          );
+        }
+      });
+
+      doc.save(`HNS_Assets_Inventory_${now.toISOString().split("T")[0]}.pdf`);
+      customSwal.success("PDF Downloaded", "Successfully downloaded the Assets Inventory PDF report.");
+    } catch (err) {
+      console.error("Failed to generate PDF:", err);
+      customSwal.error("Export Failed", "Could not generate PDF report.");
+    }
   };
 
   // Filtered Assets list
@@ -627,11 +718,12 @@ export default function Assets() {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={handleExport}
-            className="flex items-center gap-2 px-4 py-2.5 border border-slate-300 hover:border-slate-400 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-all cursor-pointer"
+            onClick={handleExportPDF}
+            className="flex items-center gap-2 px-4 py-2.5 border border-slate-300 hover:border-[#061E8A] rounded-xl text-xs font-bold text-slate-700 hover:text-[#061E8A] bg-white hover:bg-slate-50 transition-all cursor-pointer shadow-xs"
+            title="Export Assets PDF Report"
           >
-            <Download size={14} />
-            <span>Export Inventory</span>
+            <Download size={14} className="text-[#061E8A]" />
+            <span>Export PDF Report</span>
           </button>
 
           <button

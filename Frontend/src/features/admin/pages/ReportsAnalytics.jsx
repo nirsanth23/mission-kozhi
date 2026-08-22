@@ -91,7 +91,7 @@ export default function ReportsAnalytics() {
         const expDate = new Date(item.expirationDate);
         const diffTime = expDate - now;
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        
+
         if (diffDays >= 0 && diffDays <= 30) {
           alerts.push({
             type: "EXPIRY",
@@ -243,7 +243,7 @@ export default function ReportsAnalytics() {
       }
     });
 
-    const list = Object.values(equipmentMap).filter(item => 
+    const list = Object.values(equipmentMap).filter(item =>
       (Number(item.Transferred) || 0) > 0 || (Number(item.Returned) || 0) > 0 || (Number(item.Retained) || 0) > 0
     );
     list.sort((a, b) => (b.Transferred + b.Retained + b.Returned) - (a.Transferred + a.Retained + a.Returned));
@@ -444,7 +444,7 @@ export default function ReportsAnalytics() {
       if (!isNaN(d.getTime())) {
         return d.toISOString().split("T")[0];
       }
-    } catch (e) {}
+    } catch (e) { }
     return "";
   };
 
@@ -688,36 +688,33 @@ export default function ReportsAnalytics() {
                 </p>
               )}
             </div>
-            
+
             {/* Toggle controls */}
             <div className="flex items-center gap-1 bg-slate-100/80 p-0.5 rounded-lg">
               <button
                 onClick={() => setChartView("levels")}
-                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${
-                  chartView === "levels"
+                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${chartView === "levels"
                     ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
                     : "text-slate-500 hover:text-slate-700"
-                }`}
+                  }`}
               >
                 Stock Levels
               </button>
               <button
                 onClick={() => setChartView("movements")}
-                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${
-                  chartView === "movements"
+                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${chartView === "movements"
                     ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
                     : "text-slate-500 hover:text-slate-700"
-                }`}
+                  }`}
               >
                 Movements
               </button>
               <button
                 onClick={() => setChartView("equipment")}
-                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${
-                  chartView === "equipment"
+                className={`px-3 py-1 rounded-md text-[9px] font-black transition-all cursor-pointer whitespace-nowrap ${chartView === "equipment"
                     ? "bg-white text-[#061E8A] shadow-sm shadow-slate-200"
                     : "text-slate-500 hover:text-slate-700"
-                }`}
+                  }`}
               >
                 Equipment Tracking
               </button>
@@ -888,7 +885,7 @@ export default function ReportsAnalytics() {
 
       {/* Bottom Section: Stock Movement Ledger table */}
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-6">
-        
+
         {/* Ledger Card Title & Actions Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-white">
           <div className="flex items-center gap-3">
@@ -899,20 +896,11 @@ export default function ReportsAnalytics() {
               {filteredEntries.length} Records
             </span>
           </div>
-
-          <button
-            onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 border border-slate-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-slate-600 hover:text-[#061E8A] bg-white hover:bg-slate-50 transition-all cursor-pointer shadow-xs"
-            title="Print Ledger"
-          >
-            <Printer size={14} />
-            <span>Print Ledger</span>
-          </button>
         </div>
 
         {/* Filter Controls Toolbar */}
         <div className="p-4 bg-slate-50/70 border-b border-slate-100 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          
+
           {/* Left: Search input */}
           <div className="relative flex-1 min-w-[220px] max-w-sm">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
@@ -927,18 +915,17 @@ export default function ReportsAnalytics() {
 
           {/* Right Controls: Type selector + Date Preset + Date Range */}
           <div className="flex flex-wrap items-center gap-2.5">
-            
+
             {/* Type selector filters */}
             <div className="flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-xs select-none">
               {["ALL", "IN", "OUT", "XFER", "RETAINED"].map((type) => (
                 <button
                   key={type}
                   onClick={() => handleFilterTypeChange(type)}
-                  className={`px-3 py-1 text-[10px] font-black rounded-lg transition-all cursor-pointer ${
-                    typeFilter === type
+                  className={`px-3 py-1 text-[10px] font-black rounded-lg transition-all cursor-pointer ${typeFilter === type
                       ? "bg-[#061E8A] text-white shadow-xs"
                       : "text-slate-500 hover:text-slate-800 hover:bg-slate-50"
-                  }`}
+                    }`}
                 >
                   {type}
                 </button>
