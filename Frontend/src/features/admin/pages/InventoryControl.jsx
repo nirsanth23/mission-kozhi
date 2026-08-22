@@ -175,13 +175,39 @@ export default function InventoryControl() {
     return combinedMovementItems.filter(item => item.category === movementTab);
   }, [combinedMovementItems, movementTab]);
 
+  const selectedMovementItem = useMemo(() => {
+    return combinedMovementItems.find(i => String(i.id) === String(movementForm.itemId));
+  }, [combinedMovementItems, movementForm.itemId]);
+
+  const effectiveMovementCategory = useMemo(() => {
+    if (selectedMovementItem?.category) return selectedMovementItem.category;
+    if (movementTab && movementTab !== "All Items") return movementTab;
+    return "";
+  }, [selectedMovementItem, movementTab]);
+
+  const availableTransferDepartments = useMemo(() => {
+    if (
+      effectiveMovementCategory === "Equipment" ||
+      effectiveMovementCategory === "Consumables" ||
+      movementTab === "Equipment" ||
+      movementTab === "Consumables"
+    ) {
+      return departments.filter(d => d !== "Pharmacy" && d !== "Pharmacist");
+    }
+    return departments;
+  }, [departments, effectiveMovementCategory, movementTab]);
+
   const handleOpenMovementModal = (selectedItem = null) => {
     const initialTab = selectedItem ? (selectedItem.category === "Pharmacy" ? "Medicines" : selectedItem.category || "All Items") : "All Items";
     setMovementTab(initialTab);
     const defaultItem = selectedItem ? String(selectedItem.id) : (combinedMovementItems[0]?.id || "");
+    const itemObj = selectedItem || combinedMovementItems[0];
+    const isEquipmentOrConsumable = itemObj?.category === "Equipment" || itemObj?.category === "Consumables" || initialTab === "Equipment" || initialTab === "Consumables";
+    const validDepts = isEquipmentOrConsumable ? departments.filter(d => d !== "Pharmacy" && d !== "Pharmacist") : departments;
+
     setMovementForm({
       itemId: defaultItem,
-      toDepartment: departments[0] || "Pharmacy",
+      toDepartment: validDepts[0] || "",
       quantity: 1
     });
     setIsMovementModalOpen(true);
@@ -1105,14 +1131,22 @@ export default function InventoryControl() {
                           const itemsForTab = tab === "All Items"
                             ? combinedMovementItems
                             : combinedMovementItems.filter(i => i.category === tab);
+                          const isEquipOrConsumable = tab === "Equipment" || tab === "Consumables";
+                          const validDepts = isEquipOrConsumable ? departments.filter(d => d !== "Pharmacy" && d !== "Pharmacist") : departments;
+
                           if (itemsForTab.length > 0) {
                             setMovementForm(p => ({
                               ...p,
                               itemId: itemsForTab[0].id,
+                              toDepartment: isEquipOrConsumable && (p.toDepartment === "Pharmacy" || p.toDepartment === "Pharmacist" || !p.toDepartment) ? (validDepts[0] || "") : p.toDepartment,
                               quantity: Math.min(Number(p.quantity), itemsForTab[0].stock) || 1
                             }));
                           } else {
-                            setMovementForm(p => ({ ...p, itemId: "" }));
+                            setMovementForm(p => ({
+                              ...p,
+                              itemId: "",
+                              toDepartment: isEquipOrConsumable && (p.toDepartment === "Pharmacy" || p.toDepartment === "Pharmacist" || !p.toDepartment) ? (validDepts[0] || "") : p.toDepartment
+                            }));
                           }
                         }}
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${isActive
@@ -1151,9 +1185,13 @@ export default function InventoryControl() {
                     onChange={(e) => {
                       const selectedId = e.target.value;
                       const selected = combinedMovementItems.find(item => item.id === selectedId);
+                      const isEquipOrConsumable = selected?.category === "Equipment" || selected?.category === "Consumables";
+                      const validDepts = isEquipOrConsumable ? departments.filter(d => d !== "Pharmacy" && d !== "Pharmacist") : departments;
+
                       setMovementForm(p => ({
                         ...p,
                         itemId: selectedId,
+                        toDepartment: isEquipOrConsumable && (p.toDepartment === "Pharmacy" || p.toDepartment === "Pharmacist") ? (validDepts[0] || "") : p.toDepartment,
                         quantity: selected ? Math.min(Number(p.quantity), selected.stock) || 1 : 1
                       }));
                     }}
@@ -1204,7 +1242,7 @@ export default function InventoryControl() {
                     required
                   >
                     <option value="" disabled>-- Select Dept --</option>
-                    {departments.map((dept) => (
+                    {availableTransferDepartments.map((dept) => (
                       <option key={dept} value={dept}>{dept}</option>
                     ))}
                   </select>

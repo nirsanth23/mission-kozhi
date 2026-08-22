@@ -748,9 +748,9 @@ public class NurseSupplyRequestService {
     private void updateNurseInventory(String itemName, String category, Integer quantity, String wardCode, String ownerNurseId) {
         String normalizedCategory = category != null ? category : "Consumables";
 
-        // Find existing active stock row in nurse_inventory matching owner, itemName, category, and wardCode (location)
+        // Find existing active stock row in nurse_inventory matching itemName, category, and wardCode (location)
         java.util.Optional<NurseInventoryItem> existingItemOpt = inventoryRepository.findAll().stream()
-                .filter(i -> java.util.Objects.equals(i.getOwnerNurseId(), ownerNurseId))
+                .filter(i -> (ownerNurseId != null ? (i.getOwnerNurseId() == null || java.util.Objects.equals(i.getOwnerNurseId(), ownerNurseId)) : true))
                 .filter(i -> i.getItemName() != null && i.getItemName().equalsIgnoreCase(itemName))
                 .filter(i -> i.getCategory() != null && i.getCategory().equalsIgnoreCase(normalizedCategory))
                 .filter(i -> !"Kept in Room".equalsIgnoreCase(i.getStatus()))
@@ -763,6 +763,12 @@ public class NurseSupplyRequestService {
             int newStock = (nurseItem.getCurrentStock() != null ? nurseItem.getCurrentStock() : 0) + quantity;
             nurseItem.setCurrentStock(newStock);
             nurseItem.setLastUpdated(LocalDateTime.now());
+            if (ownerNurseId != null && (nurseItem.getOwnerNurseId() == null || nurseItem.getOwnerNurseId().trim().isEmpty())) {
+                nurseItem.setOwnerNurseId(ownerNurseId);
+            }
+            if (wardCode != null && (nurseItem.getLocation() == null || nurseItem.getLocation().trim().isEmpty())) {
+                nurseItem.setLocation(wardCode);
+            }
             
             int reorder = nurseItem.getReorderLevel() != null ? nurseItem.getReorderLevel() : 10;
             if (newStock == 0) {
