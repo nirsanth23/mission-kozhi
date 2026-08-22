@@ -91,7 +91,7 @@ export default function SystemAuditLogs() {
 
   // Dropdown options
   const actionOptions = ["LOGIN", "LOGOUT", "CREATE", "UPDATE", "DELETE", "VIEW", "WRITE"];
-  
+
   const moduleOptions = [
     "Doctor Portal",
     "Nurse Portal",
@@ -308,7 +308,7 @@ export default function SystemAuditLogs() {
 
   return (
     <div style={{ fontFamily: "'Poppins', sans-serif" }} className="flex flex-col h-full p-6 animate-in fade-in slide-in-from-bottom-2 duration-500 text-slate-800">
-      
+
       {/* Header section */}
       <div className="flex items-center justify-between mb-5 select-none">
         <div>
@@ -322,16 +322,15 @@ export default function SystemAuditLogs() {
             </div>
           </div>
         </div>
-        
+
         <div className="flex gap-2">
           {/* Toggle Analytics */}
           <button
             onClick={() => setShowAnalytics(!showAnalytics)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all border cursor-pointer ${
-              showAnalytics 
-                ? "bg-blue-50 border-blue-100 text-[#0055ff] hover:bg-blue-100" 
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-all border cursor-pointer ${showAnalytics
+                ? "bg-blue-50 border-blue-100 text-[#0055ff] hover:bg-blue-100"
                 : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
-            }`}
+              }`}
           >
             <BarChart2 size={13} />
             <span>{showAnalytics ? "Hide Analytics" : "Show Analytics"}</span>
@@ -421,7 +420,7 @@ export default function SystemAuditLogs() {
       {/* Analytics Visualization Section */}
       {showAnalytics && logs.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5 animate-in slide-in-from-top-2 duration-300">
-          
+
           {/* Module Breakdown Chart */}
           <div className="bg-white rounded-2xl border border-slate-150 p-4 shadow-sm flex flex-col h-[220px]">
             <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1 select-none">
@@ -444,12 +443,12 @@ export default function SystemAuditLogs() {
                       <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip 
+                  <Tooltip
                     contentStyle={{ fontFamily: "'Poppins', sans-serif", fontSize: "10.5px", borderRadius: "8px" }}
                   />
-                  <Legend 
-                    layout="vertical" 
-                    align="right" 
+                  <Legend
+                    layout="vertical"
+                    align="right"
                     verticalAlign="middle"
                     iconSize={8}
                     wrapperStyle={{ fontFamily: "'Poppins', sans-serif", fontSize: "10px", color: "#64748b" }}
@@ -468,18 +467,18 @@ export default function SystemAuditLogs() {
             <div className="flex-1 min-h-0">
               <ResponsiveContainer width="100%" height="100%">
                 <RechartsBarChart data={getStatusChartData()} barGap={2}>
-                  <XAxis 
-                    dataKey="name" 
-                    tickLine={false} 
+                  <XAxis
+                    dataKey="name"
+                    tickLine={false}
                     axisLine={false}
                     tick={{ fontFamily: "'Poppins', sans-serif", fontSize: "10.5px", fill: "#94a3b8" }}
                   />
-                  <YAxis 
-                    tickLine={false} 
+                  <YAxis
+                    tickLine={false}
                     axisLine={false}
                     tick={{ fontFamily: "'Poppins', sans-serif", fontSize: "10.5px", fill: "#94a3b8" }}
                   />
-                  <Tooltip 
+                  <Tooltip
                     cursor={{ fill: "#f8fafc" }}
                     contentStyle={{ fontFamily: "'Poppins', sans-serif", fontSize: "10.5px", borderRadius: "8px" }}
                   />
@@ -497,11 +496,11 @@ export default function SystemAuditLogs() {
 
       {/* Filter and Table Container */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-150 flex flex-col flex-1 overflow-hidden">
-        
+
         {/* Advanced Filter Bar */}
         <form onSubmit={handleApplyFilters} className="p-4 border-b border-gray-100 flex flex-col gap-3 bg-white">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
-            
+
             {/* Username Search */}
             <div className="relative">
               <input
@@ -684,11 +683,10 @@ export default function SystemAuditLogs() {
                   const isExpanded = expandedLogId === log.id;
                   return (
                     <React.Fragment key={log.id}>
-                      <tr 
+                      <tr
                         onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                        className={`border-b border-slate-50 hover:bg-slate-50/70 transition-colors cursor-pointer ${
-                          isExpanded ? "bg-blue-50/20" : ""
-                        }`}
+                        className={`border-b border-slate-50 hover:bg-slate-50/70 transition-colors cursor-pointer ${isExpanded ? "bg-blue-50/20" : ""
+                          }`}
                       >
                         {/* Username */}
                         <td className="py-2.5 px-4 text-xs font-bold text-gray-800 whitespace-nowrap">
@@ -761,7 +759,7 @@ export default function SystemAuditLogs() {
                                   <span className="font-mono text-slate-600">{formatTimestamp(log.timestamp)}</span>
                                 </div>
                               </div>
-                              
+
                               <div>
                                 <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Detailed Description / Payload</span>
                                 <div className="p-3 bg-slate-50 rounded-lg text-[11.5px] leading-relaxed text-slate-650 font-mono whitespace-pre-wrap break-all border border-slate-100">
@@ -782,7 +780,7 @@ export default function SystemAuditLogs() {
 
         {/* Pagination Section */}
         <div className="p-3.5 border-t border-gray-150 flex justify-between items-center bg-gray-50/50 select-none">
-          
+
           <div className="flex items-center gap-3.5">
             <span className="text-[11px] text-gray-500 font-medium">
               Showing {totalElements === 0 ? 0 : page * size + 1}-
@@ -831,11 +829,10 @@ export default function SystemAuditLogs() {
                     <button
                       key={pageNum}
                       onClick={() => setPage(index)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
-                        page === index
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${page === index
                           ? "bg-[#0A1B44] text-white border-[#0A1B44]"
                           : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       {pageNum}
                     </button>

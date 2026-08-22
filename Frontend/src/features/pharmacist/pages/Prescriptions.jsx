@@ -244,6 +244,24 @@ export default function Prescriptions() {
     return filteredRows.slice(startIndex, startIndex + rowsPerPage);
   }, [filteredRows, currentPage, rowsPerPage]);
 
+  const handleStartDateChange = (val) => {
+    setStartDate(val);
+    setCurrentPage(1);
+    if (endDate && val && val > endDate) {
+      setEndDate(val);
+    }
+  };
+
+  const handleEndDateChange = (val) => {
+    if (startDate && val && val < startDate) {
+      setEndDate(startDate);
+      setCurrentPage(1);
+      return;
+    }
+    setEndDate(val);
+    setCurrentPage(1);
+  };
+
   const clearAllFilters = () => {
     setSearchTerm("");
     setSelectedPriority("");
@@ -378,14 +396,16 @@ export default function Prescriptions() {
                 <input
                   type="date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  max={endDate || undefined}
+                  onChange={(e) => handleStartDateChange(e.target.value)}
                   className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 />
                 <span className="text-slate-300 text-sm font-medium flex-shrink-0">—</span>
                 <input
                   type="date"
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  min={startDate || undefined}
+                  onChange={(e) => handleEndDateChange(e.target.value)}
                   className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg h-[38px] px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-[#061E8A] focus:bg-white transition-all"
                 />
               </div>
