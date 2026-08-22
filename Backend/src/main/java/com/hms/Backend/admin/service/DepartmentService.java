@@ -304,6 +304,12 @@ public class DepartmentService {
         if (roomNum <= 0) {
             roomNum = getNextRoomNumberForDepartment(departmentId);
         }
+                if (payload.getFloor() != null && !payload.getFloor().trim().isEmpty()) {
+            if (!String.valueOf(roomNum).startsWith(payload.getFloor().trim())) {
+                throw new IllegalArgumentException("Room number must start with the floor number.");
+            }
+        }
+
         if (!physicalRoomNumberValidator.isRoomNumberAvailable(roomNum, null, null)) {
             throw new IllegalArgumentException("Room number already exists in the hospital.");
         }
@@ -311,6 +317,7 @@ public class DepartmentService {
         return bedRepository.save(room);
     }
 }
+
 
 
 

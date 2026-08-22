@@ -94,6 +94,13 @@ public class ConsultationRoomController {
             return ResponseEntity.badRequest().body(Map.of("message", "Room number is required"));
         }
 
+                String floor = payload.get("floor");
+        if (floor != null && !floor.trim().isEmpty()) {
+            if (!roomNumber.trim().startsWith(floor.trim())) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Room number must start with the floor number."));
+            }
+        }
+
         if (!physicalRoomNumberValidator.isRoomNumberAvailable(roomNumber.trim(), null, null)) {
             return ResponseEntity.badRequest().body(Map.of("message", "Room number already exists in the hospital."));
         }
@@ -157,3 +164,4 @@ public class ConsultationRoomController {
         }).orElse(ResponseEntity.notFound().build());
     }
 }
+

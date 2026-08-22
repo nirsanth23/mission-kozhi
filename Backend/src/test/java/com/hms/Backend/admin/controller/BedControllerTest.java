@@ -111,4 +111,33 @@ public class BedControllerTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verify(bedRepository, never()).save(any(Bed.class));
     }
+
+    @Test
+    public void testCreateServiceRoom_InvalidFloorPrefix_ReturnsBadRequest() {
+        Bed bed = new Bed();
+        bed.setRoomCategory("SERVICE");
+        bed.setFloor("2");
+        bed.setBedNumber(105);
+
+        ResponseEntity<?> response = bedController.createBed(bed);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        // Verify it was rejected before physicalRoomNumberValidator is even called (or assuming it returns true but our custom validation rejects it)
+    }
+
+    @Test
+    public void testCreateServiceRoom_ValidFloorPrefix_Success() {
+        Bed bed = new Bed();
+        bed.setRoomCategory("SERVICE");
+        bed.setFloor("2");
+        bed.setBedNumber(205);
+
+        when(physicalRoomNumberValidator.isRoomNumberAvailable(205, null, null)).thenReturn(true);
+        when(bedRepository.save(any(Bed.class))).thenReturn(bed);
+
+        ResponseEntity<?> response = bedController.createBed(bed);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(bedRepository, times(1)).save(bed);
+    }
 }

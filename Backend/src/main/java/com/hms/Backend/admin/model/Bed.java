@@ -48,6 +48,9 @@ public class Bed {
     @Column(name = "department_id")
     private Long departmentId;
 
+    @Transient
+    private String floor;
+
     @Column(name = "department", length = 150)
     private String department;
 
@@ -83,3 +86,4 @@ public class Bed {
 
 
 }
+

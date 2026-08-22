@@ -251,7 +251,7 @@ const AdminWard = () => {
       };
       
       if (activeServiceRoomTab === "CONSULTATION_ROOM") {
-        await axios.post(`${API_BASE_URL}/api/admin/consultation-rooms`, { roomNumber: roomNum, departmentId: selectedArea.realId }, { headers });
+        await axios.post(`${API_BASE_URL}/api/admin/consultation-rooms`, { roomNumber: roomNum, departmentId: selectedArea.realId, floor: newBedForm.floor }, { headers });
       } else if (selectedArea.isDepartment) {
         // Direct room in department
         const { createDepartmentRoom } = await import('../../../services/adminService');
@@ -747,3 +747,5 @@ const AdminWard = () => {
 };
 
 export default AdminWard;
+
+

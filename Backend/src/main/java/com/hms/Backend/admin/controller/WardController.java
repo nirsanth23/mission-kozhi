@@ -165,7 +165,15 @@ public class WardController {
             }
 
             // GLOBAL DUPLICATE VALIDATION
-            if (!physicalRoomNumberValidator.isRoomNumberAvailable(room.getBedNumber(), null, null)) {
+                            if (room.getRoomCategory() != null && !room.getRoomCategory().equalsIgnoreCase("Inpatient") && !room.getRoomCategory().equalsIgnoreCase("ICU")) {
+                    if (room.getFloor() != null && !room.getFloor().trim().isEmpty()) {
+                        if (!String.valueOf(room.getBedNumber()).startsWith(room.getFloor().trim())) {
+                            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number must start with the floor number."));
+                        }
+                    }
+                }
+
+                if (!physicalRoomNumberValidator.isRoomNumberAvailable(room.getBedNumber(), null, null)) {
                 return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in the hospital."));
             }
             
@@ -206,4 +214,5 @@ public class WardController {
                 .orElse(ResponseEntity.notFound().build());
     }
 }
+
 

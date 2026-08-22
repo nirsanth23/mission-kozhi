@@ -94,6 +94,13 @@ public class BedController {
     // POST - create a new bed
     @PostMapping
     public ResponseEntity<?> createBed(@RequestBody Bed bed) {
+        if (bed.getRoomCategory() != null && !bed.getRoomCategory().equalsIgnoreCase("Inpatient") && !bed.getRoomCategory().equalsIgnoreCase("ICU")) {
+            if (bed.getFloor() != null && !bed.getFloor().trim().isEmpty()) {
+                if (!String.valueOf(bed.getBedNumber()).startsWith(bed.getFloor().trim())) {
+                    return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number must start with the floor number."));
+                }
+            }
+        }
         if (!physicalRoomNumberValidator.isRoomNumberAvailable(bed.getBedNumber(), null, null)) {
             return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in the hospital."));
         }
@@ -106,6 +113,13 @@ public class BedController {
     public ResponseEntity<?> updateBed(@PathVariable Long id, @RequestBody Bed bedDetails) {
         return bedRepository.findById(id)
                 .map(bed -> {
+                    if (bedDetails.getRoomCategory() != null && !bedDetails.getRoomCategory().equalsIgnoreCase("Inpatient") && !bedDetails.getRoomCategory().equalsIgnoreCase("ICU")) {
+                        if (bedDetails.getFloor() != null && !bedDetails.getFloor().trim().isEmpty()) {
+                            if (!String.valueOf(bedDetails.getBedNumber()).startsWith(bedDetails.getFloor().trim())) {
+                                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number must start with the floor number."));
+                            }
+                        }
+                    }
                     if (!physicalRoomNumberValidator.isRoomNumberAvailable(bedDetails.getBedNumber(), id, null)) {
                         return ResponseEntity.badRequest().body(java.util.Map.of("message", "Room number already exists in the hospital."));
                     }
@@ -201,4 +215,5 @@ public class BedController {
     }
 
 }
+
 
