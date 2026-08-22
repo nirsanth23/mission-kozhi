@@ -9,6 +9,8 @@ import Breadcrumbs from "../components/Breadcrumbs";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
 import EditInventoryModal from "./EditInventoryModal";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
   AlertCircle,
   AlertTriangle,
@@ -18,6 +20,7 @@ import {
   Edit2,
   Trash2,
   Search,
+  Download,
   ChevronLeft,
   ChevronRight,
   TrendingUp,
@@ -541,6 +544,136 @@ export default function InventoryControl() {
     setCurrentPage(1);
   }, [activeTab, searchQuery]);
 
+  // PDF Report Generator for Inventory Control
+  const handleExportPDF = () => {
+    try {
+      const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const now = new Date();
+
+      // Top Decorative Accent Bar (#061E8A)
+      doc.setFillColor(6, 30, 138);
+      doc.rect(36, 20, pageWidth - 72, 4, "F");
+
+      // Hospital & Report Title
+      doc.setFontSize(18);
+      doc.setTextColor(6, 30, 138);
+      doc.setFont("helvetica", "bold");
+      doc.text("Healing Nest Care", 36, 45);
+
+      doc.setFontSize(12);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.text("HOSPITAL INVENTORY & STOCK CONTROL REPORT", 36, 64);
+
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Generated on: ${now.toLocaleString("en-GB")}   |   Category Tab: ${activeTab}   |   Search Filter: ${searchQuery ? `"${searchQuery}"` : "None"}   |   Total Listed Items: ${activeDataset.length}`, 36, 80);
+
+      // Summary Info Card
+      doc.setFillColor(243, 246, 250);
+      doc.roundedRect(36, 92, pageWidth - 72, 44, 4, 4, "F");
+
+      doc.setFontSize(8.5);
+      doc.setTextColor(6, 30, 138);
+      doc.setFont("helvetica", "bold");
+      doc.text("Total Items Listed:", 52, 110);
+      doc.text("Low / Critical Stock:", 220, 110);
+      doc.text("Total Quantity:", 410, 110);
+      doc.text("Total Valuation:", 600, 110);
+
+      const totalQty = activeDataset.reduce((sum, item) => sum + Number(item.activeStock ?? item.stock ?? item.quantity ?? 0), 0);
+      const lowStockCount = activeDataset.filter(item => {
+        const stk = Number(item.activeStock ?? item.stock ?? item.quantity ?? 0);
+        return stk < (item.minStock || 50);
+      }).length;
+      const totalVal = activeDataset.reduce((sum, item) => {
+        const stk = Number(item.activeStock ?? item.stock ?? item.quantity ?? 0);
+        const cost = parseFloat(item.cost ?? item.unitCost ?? item.price ?? 0) || 0;
+        return sum + (stk * cost);
+      }, 0);
+
+      doc.setFontSize(10);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${activeDataset.length}`, 52, 126);
+      doc.text(`${lowStockCount} Items`, 220, 126);
+      doc.text(`${totalQty.toLocaleString()}`, 410, 126);
+      doc.text(`Rs ${totalVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 600, 126);
+
+      const tableHeaders = [
+        ["Item Code / SKU", "Item Name", "Category", "Batch No", "Current Stock", "Unit Cost", "Total Value", "Status"]
+      ];
+
+      const tableRows = activeDataset.map((item) => {
+        const stock = Number(item.activeStock ?? item.stock ?? item.quantity ?? 0);
+        const cost = parseFloat(item.cost ?? item.unitCost ?? item.price ?? 0) || 0;
+        const totalLineVal = stock * cost;
+        const sku = item.sku || item.itemCode || (item.id ? `ITEM-${item.id}` : "-");
+        const category = item.group || item.category || (item.isAdminMed ? "Medicines" : "General");
+        const batchNo = item.vendorBatchId || item.batchId || item.batchNo || "-";
+        const isLow = stock < (item.minStock || 50);
+        const status = stock === 0 ? "CRITICAL" : (isLow ? "LOW STOCK" : "ACTIVE");
+
+        return [
+          sku,
+          item.name || "-",
+          category,
+          batchNo,
+          `${stock} ${item.unit || item.dosageForm || "Units"}`,
+          `Rs ${cost.toFixed(2)}`,
+          `Rs ${totalLineVal.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+          status
+        ];
+      });
+
+      autoTable(doc, {
+        head: tableHeaders,
+        body: tableRows,
+        startY: 148,
+        styles: { fontSize: 8, cellPadding: 5, textColor: [30, 41, 59] },
+        headStyles: { fillColor: [6, 30, 138], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 8.5 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        theme: "striped",
+        margin: { left: 36, right: 36, bottom: 40 },
+        columnStyles: {
+          0: { cellWidth: 80 },
+          1: { cellWidth: 150 },
+          2: { cellWidth: 95 },
+          3: { cellWidth: 85 },
+          4: { cellWidth: 85 },
+          5: { cellWidth: 75 },
+          6: { cellWidth: 85 },
+          7: { cellWidth: "auto" }
+        },
+        didDrawPage: (data) => {
+          const pageCount = doc.internal.getNumberOfPages();
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(
+            `Page ${data.pageNumber} of ${pageCount}`,
+            pageWidth - 36,
+            pageHeight - 20,
+            { align: "right" }
+          );
+          doc.text(
+            "Healing Nest Care — Confidential Hospital Inventory Control Report",
+            36,
+            pageHeight - 20
+          );
+        }
+      });
+
+      doc.save(`Inventory_Report_${activeTab.replace(/\s+/g, "_")}_${now.toISOString().split("T")[0]}.pdf`);
+      customSwal.success("PDF Downloaded", "Successfully downloaded the Inventory Control report.");
+    } catch (err) {
+      console.error("Failed to generate PDF:", err);
+      customSwal.error("Export Failed", "Could not generate Inventory report.");
+    }
+  };
+
   if (editingItem) {
     return (
       <EditInventoryModal
@@ -671,8 +804,8 @@ export default function InventoryControl() {
             ))}
           </div>
 
-          {/* Search */}
-          <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+          {/* Search & Export Report */}
+          <div className="flex items-center gap-2.5 w-full md:w-auto justify-end">
             <div className="relative w-full md:w-56">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
               <input
@@ -683,6 +816,16 @@ export default function InventoryControl() {
                 className="w-full bg-[#F3F6FA] border border-transparent rounded-xl py-1.5 pl-9 pr-4 text-xs focus:bg-white focus:border-gray-200 focus:ring-2 focus:ring-[#061E8A]/5 transition-all outline-none text-gray-700"
               />
             </div>
+            <button
+              type="button"
+              onClick={handleExportPDF}
+              disabled={activeDataset.length === 0}
+              className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 hover:border-[#061E8A] bg-white hover:bg-slate-50 text-slate-700 hover:text-[#061E8A] rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap h-[32px]"
+              title="Download Inventory PDF Report"
+            >
+              <Download size={13} className="text-[#061E8A]" />
+              <span>Report</span>
+            </button>
           </div>
         </div>
 

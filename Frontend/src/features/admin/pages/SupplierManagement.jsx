@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import customSwal from "../../../utils/customSwal.js";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
 import { markReadByKeyword } from "../services/adminNotificationService";
@@ -452,32 +454,114 @@ export default function SupplierManagement() {
     };
   }, [activeSuppliersList, supplierRequests]);
 
-  // Export CSV helper
-  const handleExportCSV = () => {
-    const headers = ["ID", "Supplier Name", "Contact Person", "Email", "Phone", "Categories", "Status", "Address"];
-    const csvRows = [headers.join(",")];
+  // Export PDF helper
+  const handleExportPDF = () => {
+    try {
+      const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const now = new Date();
 
-    filteredSuppliers.forEach((s, idx) => {
-      const row = [
-        s.id ? `SUP-${s.id}` : `SUP-MOCK${idx}`,
-        `"${s.name.replace(/"/g, '""')}"`,
-        `"${(s.contactPerson || "").replace(/"/g, '""')}"`,
-        s.email,
-        s.phone || "",
-        `"${s.category.replace(/"/g, '""')}"`,
-        s.status,
-        `"${(s.address || "").replace(/"/g, '""')}"`
+      // Top Decorative Accent Bar (#061E8A)
+      doc.setFillColor(6, 30, 138);
+      doc.rect(36, 20, pageWidth - 72, 4, "F");
+
+      // Hospital & Report Title
+      doc.setFontSize(18);
+      doc.setTextColor(6, 30, 138);
+      doc.setFont("helvetica", "bold");
+      doc.text("Healing Nest Care", 36, 45);
+
+      doc.setFontSize(12);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.text("SUPPLIER & VENDOR MANAGEMENT REGISTRY REPORT", 36, 64);
+
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Generated on: ${now.toLocaleString("en-GB")}   |   Category: ${selectedCategory || "All Categories"}   |   Search: ${searchQuery ? `"${searchQuery}"` : "All"}   |   Total Listed: ${filteredSuppliers.length}`, 36, 80);
+
+      // Summary Info Card
+      doc.setFillColor(243, 246, 250);
+      doc.roundedRect(36, 92, pageWidth - 72, 44, 4, 4, "F");
+
+      doc.setFontSize(8.5);
+      doc.setTextColor(6, 30, 138);
+      doc.setFont("helvetica", "bold");
+      doc.text("Total Suppliers:", 52, 110);
+      doc.text("Active Suppliers:", 240, 110);
+      doc.text("Pending Requests:", 430, 110);
+      doc.text("Categories Represented:", 620, 110);
+
+      const uniqueCats = [...new Set(filteredSuppliers.map(s => s.category).filter(Boolean))].length;
+
+      doc.setFontSize(10);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${metrics.total}`, 52, 126);
+      doc.text(`${metrics.active}`, 240, 126);
+      doc.text(`${metrics.pending}`, 430, 126);
+      doc.text(`${uniqueCats} Categories`, 620, 126);
+
+      const tableHeaders = [
+        ["Supplier ID", "Supplier Name", "Contact Person", "Email", "Phone", "Categories", "Status", "Address"]
       ];
-      csvRows.push(row.join(","));
-    });
 
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.setAttribute("href", url);
-    a.setAttribute("download", `Suppliers_Export_${new Date().toISOString().split("T")[0]}.csv`);
-    a.click();
-    window.URL.revokeObjectURL(url);
+      const tableRows = filteredSuppliers.map((s, idx) => [
+        s.id ? `SUP-${s.id}` : `SUP-MOCK${idx}`,
+        s.name || "-",
+        s.contactPerson || "-",
+        s.email || "-",
+        s.phone || "-",
+        s.category || "-",
+        s.status || "Active",
+        s.address || "-"
+      ]);
+
+      autoTable(doc, {
+        head: tableHeaders,
+        body: tableRows,
+        startY: 148,
+        styles: { fontSize: 8, cellPadding: 5, textColor: [30, 41, 59] },
+        headStyles: { fillColor: [6, 30, 138], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 8.5 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        theme: "striped",
+        margin: { left: 36, right: 36, bottom: 40 },
+        columnStyles: {
+          0: { cellWidth: 70 },
+          1: { cellWidth: 120 },
+          2: { cellWidth: 95 },
+          3: { cellWidth: 120 },
+          4: { cellWidth: 85 },
+          5: { cellWidth: 85 },
+          6: { cellWidth: 65 },
+          7: { cellWidth: "auto" }
+        },
+        didDrawPage: (data) => {
+          const pageCount = doc.internal.getNumberOfPages();
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(
+            `Page ${data.pageNumber} of ${pageCount}`,
+            pageWidth - 36,
+            pageHeight - 20,
+            { align: "right" }
+          );
+          doc.text(
+            "Healing Nest Care — Official Healthcare Supplier & Vendor Management Report",
+            36,
+            pageHeight - 20
+          );
+        }
+      });
+
+      doc.save(`Suppliers_Management_Report_${now.toISOString().split("T")[0]}.pdf`);
+      customSwal.success("PDF Downloaded", "Successfully downloaded the Supplier Management PDF report.");
+    } catch (err) {
+      console.error("Failed to generate PDF:", err);
+      customSwal.error("Export Failed", "Could not generate PDF report.");
+    }
   };
 
   if (isModalOpen) {
@@ -835,11 +919,12 @@ export default function SupplierManagement() {
           </div>
           <div className="flex items-center gap-3">
             <button
-              onClick={handleExportCSV}
-              className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-slate-50 transition-all cursor-pointer"
+              onClick={handleExportPDF}
+              className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 hover:border-[#061E8A] rounded-xl text-xs font-bold text-gray-700 hover:text-[#061E8A] bg-white hover:bg-slate-50 transition-all cursor-pointer shadow-xs"
+              title="Export Suppliers PDF Report"
             >
               <Download size={14} className="text-[#061E8A]" />
-              <span>Export Data</span>
+              <span>Export PDF Report</span>
             </button>
             <button
               onClick={handleOpenAddModal}

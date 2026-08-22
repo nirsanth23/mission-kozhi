@@ -19,6 +19,8 @@ import {
   Droplet,
   RotateCcw
 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import { getAllDisposals, deleteDisposalRecord, restockDisposalRecord } from "../../../services/adminService";
 import customSwal from "../../../utils/customSwal";
 import Breadcrumbs from "../components/Breadcrumbs";
@@ -228,32 +230,114 @@ export default function DisposalDispatchManagement() {
       .join(", ");
   };
 
-  const handleExportCSV = () => {
-    const headers = ["ID", "Record Type", "Reference Code", "Item Name", "Reason", "Disposed At", "Disposed By", "Details"];
-    const csvRows = [headers.join(",")];
+  const handleExportPDF = () => {
+    try {
+      const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const now = new Date();
 
-    filteredDisposals.forEach((d) => {
-      const cleanedDetails = cleanDetailString(d.details);
-      const row = [
-        d.id,
-        d.recordType,
-        `"${(d.referenceCode || "").replace(/"/g, '""')}"`,
-        `"${d.itemName.replace(/"/g, '""')}"`,
-        `"${d.reason.replace(/"/g, '""')}"`,
-        d.disposedAt,
-        `"${(d.disposedBy || "System").replace(/"/g, '""')}"`,
-        `"${cleanedDetails.replace(/"/g, '""')}"`
+      // Top Decorative Accent Bar (#061E8A)
+      doc.setFillColor(6, 30, 138);
+      doc.rect(36, 20, pageWidth - 72, 4, "F");
+
+      // Hospital & Report Title
+      doc.setFontSize(18);
+      doc.setTextColor(6, 30, 138);
+      doc.setFont("helvetica", "bold");
+      doc.text("Healing Nest Care", 36, 45);
+
+      doc.setFontSize(12);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.text("DISPOSAL & DISPATCH MANAGEMENT REGISTRY REPORT", 36, 64);
+
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Generated on: ${now.toLocaleString("en-GB")}   |   Type Filter: ${selectedType}   |   Reason Filter: ${selectedReason}   |   Total Records: ${filteredDisposals.length}`, 36, 80);
+
+      // Summary KPI Stat Card
+      doc.setFillColor(243, 246, 250);
+      doc.roundedRect(36, 92, pageWidth - 72, 44, 4, 4, "F");
+
+      doc.setFontSize(8.5);
+      doc.setTextColor(6, 30, 138);
+      doc.setFont("helvetica", "bold");
+      doc.text("Total Disposals:", 52, 110);
+      doc.text("Pharmacy / Stock:", 210, 110);
+      doc.text("Lab & Diagnostics:", 380, 110);
+      doc.text("Assets / Equipment:", 550, 110);
+      doc.text("General / Other:", 710, 110);
+
+      doc.setFontSize(10);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${stats.total}`, 52, 126);
+      doc.text(`${stats.pharmacyCount}`, 210, 126);
+      doc.text(`${stats.labCount}`, 380, 126);
+      doc.text(`${stats.assetsCount}`, 550, 126);
+      doc.text(`${stats.othersCount}`, 710, 126);
+
+      // Table Header & Rows
+      const tableHeaders = [
+        ["ID", "Record Type", "Ref Code", "Item Name", "Reason", "Disposed Date", "Disposed By", "Details"]
       ];
-      csvRows.push(row.join(","));
-    });
 
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.setAttribute("href", url);
-    a.setAttribute("download", `Disposal_Management_Report_${new Date().toISOString().split("T")[0]}.csv`);
-    a.click();
-    window.URL.revokeObjectURL(url);
+      const tableRows = filteredDisposals.map((d) => [
+        d.id,
+        d.recordType || "-",
+        d.referenceCode || "-",
+        d.itemName || "-",
+        d.reason || "-",
+        d.disposedAt || "-",
+        d.disposedBy || "System",
+        cleanDetailString(d.details) || "-"
+      ]);
+
+      autoTable(doc, {
+        head: tableHeaders,
+        body: tableRows,
+        startY: 148,
+        styles: { fontSize: 8, cellPadding: 5, textColor: [30, 41, 59] },
+        headStyles: { fillColor: [6, 30, 138], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 8.5 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        theme: "striped",
+        margin: { left: 36, right: 36, bottom: 40 },
+        columnStyles: {
+          0: { cellWidth: 35 },
+          1: { cellWidth: 70 },
+          2: { cellWidth: 75 },
+          3: { cellWidth: 120 },
+          4: { cellWidth: 95 },
+          5: { cellWidth: 90 },
+          6: { cellWidth: 75 },
+          7: { cellWidth: "auto" }
+        },
+        didDrawPage: (data) => {
+          const pageCount = doc.internal.getNumberOfPages();
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(
+            `Page ${data.pageNumber} of ${pageCount}`,
+            pageWidth - 36,
+            pageHeight - 20,
+            { align: "right" }
+          );
+          doc.text(
+            "Healing Nest Care — Confidential Healthcare Disposal Audit Report",
+            36,
+            pageHeight - 20
+          );
+        }
+      });
+
+      doc.save(`Disposal_Management_Report_${now.toISOString().split("T")[0]}.pdf`);
+      customSwal.success("PDF Downloaded", "Successfully downloaded the Disposal Management PDF report.");
+    } catch (err) {
+      console.error("Failed to generate PDF:", err);
+      customSwal.error("Export Failed", "Could not generate PDF report.");
+    }
   };
 
   // Helper for Item detail preview/sub-title
@@ -386,12 +470,13 @@ export default function DisposalDispatchManagement() {
         </div>
 
         <button
-          onClick={handleExportCSV}
+          onClick={handleExportPDF}
           disabled={filteredDisposals.length === 0}
-          className="flex items-center gap-2 border border-slate-200 px-4 py-2.5 bg-white rounded-xl text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50 transition-all cursor-pointer disabled:opacity-50"
+          className="flex items-center gap-2 border border-slate-200 hover:border-[#061E8A] px-4 py-2.5 bg-white hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 hover:text-[#061E8A] shadow-xs transition-all cursor-pointer disabled:opacity-50"
+          title="Export Disposal PDF Report"
         >
-          <Download size={14} />
-          <span>Export CSV Report</span>
+          <Download size={14} className="text-[#061E8A]" />
+          <span>Export PDF Report</span>
         </button>
       </div>
 

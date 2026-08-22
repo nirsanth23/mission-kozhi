@@ -157,7 +157,7 @@ export default function AddDepartment() {
     return (
       <div className="flex h-[60vh] items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#0F2E6B] border-t-transparent" />
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#061E8A] border-t-transparent" />
           <p className="text-sm font-semibold text-slate-500">Loading department details...</p>
         </div>
       </div>
@@ -183,7 +183,7 @@ export default function AddDepartment() {
             >
               <ArrowLeft size={16} />
             </button>
-            <h1 className="text-3xl font-extrabold tracking-tight text-[#0F2E6B]">
+            <h1 className="text-3xl font-extrabold tracking-tight text-[#061E8A]">
               {isEditMode ? 'Edit Department' : 'Create New Department'}
             </h1>
           </div>
@@ -216,7 +216,7 @@ export default function AddDepartment() {
           {/* Section 1: Department Information */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-sm">
             <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-[#0F2E6B]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-[#061E8A]">
                 <Building2 size={20} />
               </div>
               <div>
@@ -236,7 +236,7 @@ export default function AddDepartment() {
                   placeholder="e.g. Cardiology"
                   value={formData.name}
                   onChange={handleChange}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-[14.5px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-[14.5px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                 />
               </div>
               <div>
@@ -260,7 +260,7 @@ export default function AddDepartment() {
                   name="type"
                   value={formData.type}
                   onChange={handleChange}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-[14.5px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-[14.5px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                 >
                   <option value="Clinical Department">Clinical Department</option>
                   <option value="Diagnostic Department">Diagnostic Department</option>
@@ -285,7 +285,7 @@ export default function AddDepartment() {
                   placeholder="Describe department services and responsibilities..."
                   value={formData.description}
                   onChange={handleChange}
-                  className="w-full h-24 resize-none rounded-xl border border-slate-200 px-4 py-3 text-[14.5px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                  className="w-full h-24 resize-none rounded-xl border border-slate-200 px-4 py-3 text-[14.5px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                 />
               </div>
             </div>
@@ -308,7 +308,7 @@ export default function AddDepartment() {
                   placeholder="e.g. Main Block"
                   value={formData.building}
                   onChange={handleChange}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -320,7 +320,7 @@ export default function AddDepartment() {
                     placeholder="e.g. 2nd Floor"
                     value={formData.floor}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                   />
                 </div>
                 <div>
@@ -331,7 +331,7 @@ export default function AddDepartment() {
                     placeholder="e.g. Wing A"
                     value={formData.room}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                   />
                 </div>
               </div>
@@ -347,7 +347,7 @@ export default function AddDepartment() {
                 name="headOfDepartment"
                 value={formData.headOfDepartment}
                 onChange={handleChange}
-                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
               >
                 <option value="">-- Select HOD --</option>
                 {staffOptions.filter(s => s.role === 'Doctor' || s.role === 'Admin').map(s => (
@@ -373,7 +373,7 @@ export default function AddDepartment() {
                     placeholder="+1 234 567 8900"
                     value={formData.phone}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                    className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                   />
                 </div>
               </div>
@@ -385,7 +385,7 @@ export default function AddDepartment() {
                   placeholder="department@hospital.com"
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                 />
               </div>
               <div>
@@ -396,7 +396,7 @@ export default function AddDepartment() {
                   placeholder="Emergency Ext / Phone"
                   value={formData.emergencyContact}
                   onChange={handleChange}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#0F2E6B] focus:ring-1 focus:ring-[#0F2E6B]"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
                 />
               </div>
             </div>
