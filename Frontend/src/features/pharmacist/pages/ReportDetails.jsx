@@ -410,7 +410,6 @@ export default function ReportDetails() {
 
   // Generate PDF report with filtered transactions as a table so the pharmacist can download
   const handleDownloadReport = () => {
-
     const downloadHistory = (patientHistory || []).filter(matchesActiveFilters);
     if (!downloadHistory.length) return;
 
@@ -424,18 +423,59 @@ export default function ReportDetails() {
       return Number(b.dbId || 0) - Number(a.dbId || 0);
     });
 
-    // Create PDF document with header and footer info so the report is professional and complete.
+    // Create PDF document in standard A4 format with project Blue & White theme
     const doc = new jsPDF({ unit: "pt", format: "a4" });
-    doc.setFontSize(14);
-    doc.text("Pharmacist Report", 40, 40);
-    doc.setFontSize(10);
-    doc.text(`Last updated: ${lastUpdated}`, 40, 60);
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const now = new Date();
 
-    // Define column headers for the data table so the PDF clearly labels what each column contains.
+    // Top primary accent bar (#061E8A)
+    doc.setFillColor(6, 30, 138);
+    doc.rect(40, 20, pageWidth - 80, 4, "F");
+
+    // Hospital Header & Title
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.setTextColor(6, 30, 138);
+    doc.text("Healing Nest Care", 40, 45);
+
+    doc.setFontSize(12);
+    doc.setTextColor(30, 41, 59);
+    doc.setFont("helvetica", "bold");
+    doc.text("PHARMACY DISPENSING & TRANSACTION REPORT", 40, 64);
+
+    doc.setFontSize(9);
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("helvetica", "normal");
+    const activeFilterText = selectedMedicine ? `Medicine: ${selectedMedicine}` : "All Medicines";
+    doc.text(`Generated on: ${now.toLocaleString("en-GB")}   |   Filter: ${activeFilterText}   |   Total Records: ${sortedEntries.length}`, 40, 80);
+
+    // Summary Card
+    doc.setFillColor(243, 246, 250);
+    doc.roundedRect(40, 92, pageWidth - 80, 42, 4, 4, "F");
+
+    const totalRevenue = getRevenueForItems(
+      sortedEntries.flatMap(e => (Array.isArray(e.items) ? e.items : []))
+    );
+
+    doc.setFontSize(8.5);
+    doc.setTextColor(6, 30, 138);
+    doc.setFont("helvetica", "bold");
+    doc.text("Total Prescriptions:", 55, 110);
+    doc.text("Active Medicine Filter:", 230, 110);
+    doc.text("Total Revenue (Rs):", 410, 110);
+
+    doc.setFontSize(10);
+    doc.setTextColor(30, 41, 59);
+    doc.setFont("helvetica", "bold");
+    doc.text(`${sortedEntries.length}`, 55, 124);
+    doc.text(selectedMedicine || "All Inventory", 230, 124);
+    doc.text(`Rs ${totalRevenue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 410, 124);
+
+    // Define column headers for the data table
     const headers = ["Txn ID", "Dispensed At", "Patient ID", "Medicine", "Revenue (Rs)"];
 
-    // Transform each transaction into PDF table rows, expanding one row per medicine item so all medicines
-    // are visible in the report (a single prescription can contain multiple medicines).
+    // Transform each transaction into PDF table rows
     const rows = sortedEntries.flatMap((entry, index) => {
       const transactionId = entry.transactionId || (entry.dbId ? `T${String(entry.dbId).padStart(4, "0")}` : `T${String(index + 1).padStart(4, "0")}`);
       const dispensedAt = formatDispensedDateTime(entry);
@@ -458,23 +498,40 @@ export default function ReportDetails() {
           dispensedAt,
           entry.pid || "-",
           item.medicine || "-",
-          itemRevenue.toFixed(2),
+          `Rs ${itemRevenue.toFixed(2)}`,
         ];
       });
     });
 
-    // Add the table to the PDF with styled headers and alternating row colors for readability.
+    // Add the table to the PDF with #061E8A styled headers and alternating row colors
     autoTable(doc, {
       head: [headers],
       body: rows,
-      startY: 80,
-      styles: { fontSize: 9 },
-      headStyles: { fillColor: [83, 180, 228] },
-      theme: 'striped',
-      margin: { left: 40, right: 40 },
+      startY: 146,
+      styles: { fontSize: 8.5, cellPadding: 5, textColor: [30, 41, 59] },
+      headStyles: { fillColor: [6, 30, 138], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9 },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      theme: "striped",
+      margin: { left: 40, right: 40, bottom: 40 },
+      didDrawPage: (data) => {
+        const pageCount = doc.internal.getNumberOfPages();
+        doc.setFontSize(8);
+        doc.setTextColor(148, 163, 184);
+        doc.text(
+          `Page ${data.pageNumber} of ${pageCount}`,
+          pageWidth - 40,
+          pageHeight - 20,
+          { align: "right" }
+        );
+        doc.text(
+          "Healing Nest Care — Official Pharmacist Report",
+          40,
+          pageHeight - 20
+        );
+      }
     });
 
-    // Generate filename with today's date so the pharmacist can easily identify when the report was created.
+    // Generate filename with today's date
     const today = new Date().toISOString().slice(0, 10);
     doc.save(`pharmacist-report-${today}.pdf`);
   };
