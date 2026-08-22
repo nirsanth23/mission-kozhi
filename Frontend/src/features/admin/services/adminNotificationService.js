@@ -114,17 +114,25 @@ export const resolveAdminNotificationRoute = (notif) => {
         return "/admin/inventory-control/reports-analytics";
     }
 
-    // 5. Inventory Control / General Stock / Low stock / Expired stock
+    // 5. Inventory Control / General Stock / Low stock / Expired stock / Equipment Kept or Returned
     if (
         type === "INVENTORY" ||
         type === "LOW_STOCK" ||
         type === "EXPIRED_STOCK" ||
+        type === "EQUIPMENT_KEPT" ||
+        type === "EQUIPMENT_RETURN" ||
+        type === "EQUIPMENT" ||
         fullText.includes("low stock") ||
         fullText.includes("out of stock") ||
         fullText.includes("expired stock") ||
         fullText.includes("stock level") ||
         fullText.includes("inventory") ||
-        fullText.includes("replenishment")
+        fullText.includes("replenishment") ||
+        fullText.includes("equipment kept") ||
+        fullText.includes("kept in nurse") ||
+        fullText.includes("kept in the nurse room") ||
+        fullText.includes("equipment returned") ||
+        fullText.includes("nurse room")
     ) {
         return "/admin/inventory-control";
     }
@@ -136,15 +144,12 @@ export const resolveAdminNotificationRoute = (notif) => {
         type === "USER_LOGIN" ||
         type === "STAFF" ||
         type === "USER" ||
-        fullText.includes("user") ||
-        fullText.includes("staff") ||
-        fullText.includes("login") ||
-        fullText.includes("account") ||
-        fullText.includes("doctor") ||
-        fullText.includes("nurse") ||
-        fullText.includes("pharmacist") ||
-        fullText.includes("receptionist") ||
-        fullText.includes("technician")
+        fullText.includes("first login") ||
+        fullText.includes("logged in") ||
+        fullText.includes("registered") ||
+        fullText.includes("new account") ||
+        fullText.includes("staff member") ||
+        fullText.includes("user account")
     ) {
         if (fullText.includes("doctor")) return "/admin/management/doctors";
         if (fullText.includes("nurse")) return "/admin/management/nurses";
