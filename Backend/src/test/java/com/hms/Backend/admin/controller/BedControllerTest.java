@@ -4,6 +4,7 @@ import com.hms.Backend.admin.model.Bed;
 import com.hms.Backend.admin.repository.BedRepository;
 import com.hms.Backend.admin.repository.DepartmentRepository;
 import com.hms.Backend.admin.repository.WardRepository;
+import com.hms.Backend.admin.service.PhysicalRoomNumberValidator;
 import com.hms.Backend.admin.service.WardService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 public class BedControllerTest {
@@ -37,28 +41,26 @@ public class BedControllerTest {
     @Mock
     private WardRepository wardRepository;
 
+    @Mock
+    private PhysicalRoomNumberValidator physicalRoomNumberValidator;
+
     @InjectMocks
     private BedController bedController;
 
     private Bed wardBed;
-    private Bed deptBed;
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(bedController, "physicalRoomNumberValidator", physicalRoomNumberValidator);
         wardBed = new Bed();
         wardBed.setId(1L);
-        wardBed.setBedNumber(101);
+        wardBed.setBedNumber(105);
         wardBed.setWardId(10L);
-
-        deptBed = new Bed();
-        deptBed.setId(2L);
-        deptBed.setBedNumber(201);
-        deptBed.setDepartmentId(20L);
     }
 
     @Test
-    void createBed_firstRoomInWard_allowed() {
-        when(bedRepository.findByWardIdAndBedNumber(10L, 101)).thenReturn(Optional.empty());
+    void createBed_firstRoomInHospital_allowed() {
+        when(physicalRoomNumberValidator.isRoomNumberAvailable(105, null, null)).thenReturn(true);
         when(bedRepository.save(any(Bed.class))).thenReturn(wardBed);
 
         ResponseEntity<?> response = bedController.createBed(wardBed);
@@ -68,34 +70,9 @@ public class BedControllerTest {
     }
 
     @Test
-    void createBed_duplicateNumberInSameWard_blocked() {
-        when(bedRepository.findByWardIdAndBedNumber(10L, 101)).thenReturn(Optional.of(wardBed));
-
-        ResponseEntity<?> response = bedController.createBed(wardBed);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        verify(bedRepository, never()).save(any(Bed.class));
-    }
-
-    @Test
-    void createBed_duplicateNumberInSameDepartment_blocked() {
-        when(bedRepository.findByDepartmentIdAndBedNumber(20L, 201)).thenReturn(Optional.of(deptBed));
-
-        ResponseEntity<?> response = bedController.createBed(deptBed);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        verify(bedRepository, never()).save(any(Bed.class));
-    }
-
-    @Test
-    void createBed_inactiveRoomWithSameNumber_blocked() {
-        Bed inactiveBed = new Bed();
-        inactiveBed.setId(3L);
-        inactiveBed.setBedNumber(101);
-        inactiveBed.setWardId(10L);
-        inactiveBed.setStatus("Inactive");
-
-        when(bedRepository.findByWardIdAndBedNumber(10L, 101)).thenReturn(Optional.of(inactiveBed));
+    void createBed_duplicateNumberInHospital_blocked() {
+        // Expected behavior: Ward A Room 105 exists, Ward B Room 105 -> BLOCKED.
+        when(physicalRoomNumberValidator.isRoomNumberAvailable(105, null, null)).thenReturn(false);
 
         ResponseEntity<?> response = bedController.createBed(wardBed);
 
@@ -106,33 +83,28 @@ public class BedControllerTest {
     @Test
     void updateBed_editSameRecordUnchangedNumber_allowed() {
         Bed updateDetails = new Bed();
-        updateDetails.setBedNumber(101);
+        updateDetails.setBedNumber(105);
         updateDetails.setWardId(10L);
         updateDetails.setStatus("Occupied");
 
         when(bedRepository.findById(1L)).thenReturn(Optional.of(wardBed));
+        when(physicalRoomNumberValidator.isRoomNumberAvailable(105, 1L, null)).thenReturn(true);
         when(bedRepository.save(any(Bed.class))).thenReturn(wardBed);
 
         ResponseEntity<?> response = bedController.updateBed(1L, updateDetails);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         verify(bedRepository).save(wardBed);
-        verify(bedRepository, never()).findByWardIdAndBedNumber(anyLong(), anyInt());
     }
 
     @Test
     void updateBed_editToAnotherRoomsNumber_blocked() {
         Bed updateDetails = new Bed();
-        updateDetails.setBedNumber(102);
+        updateDetails.setBedNumber(106);
         updateDetails.setWardId(10L);
 
-        Bed existingOtherBed = new Bed();
-        existingOtherBed.setId(5L);
-        existingOtherBed.setBedNumber(102);
-        existingOtherBed.setWardId(10L);
-
         when(bedRepository.findById(1L)).thenReturn(Optional.of(wardBed));
-        when(bedRepository.findByWardIdAndBedNumber(10L, 102)).thenReturn(Optional.of(existingOtherBed));
+        when(physicalRoomNumberValidator.isRoomNumberAvailable(106, 1L, null)).thenReturn(false);
 
         ResponseEntity<?> response = bedController.updateBed(1L, updateDetails);
 

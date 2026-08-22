@@ -37,6 +37,7 @@ public class DepartmentService {
 
     private final DepartmentRepository departmentRepository;
     private final BedRepository bedRepository;
+    private final PhysicalRoomNumberValidator physicalRoomNumberValidator;
     private final com.hms.Backend.admin.repository.WardRepository wardRepository;
     private final SurgeryRepository surgeryRepository;
     private final DressingRequestRepository dressingRequestRepository;
@@ -47,8 +48,9 @@ public class DepartmentService {
     public DepartmentService(DepartmentRepository departmentRepository, BedRepository bedRepository, com.hms.Backend.admin.repository.WardRepository wardRepository,
                              SurgeryRepository surgeryRepository, DressingRequestRepository dressingRequestRepository,
                              DoctorDutyOpdRepository doctorDutyOpdRepository, DoctorDutyConsultationRepository doctorDutyConsultationRepository,
-                             ConsultationRoomRepository consultationRoomRepository) {
+                             ConsultationRoomRepository consultationRoomRepository, PhysicalRoomNumberValidator physicalRoomNumberValidator) {
         this.departmentRepository = departmentRepository;
+        this.physicalRoomNumberValidator = physicalRoomNumberValidator;
         this.bedRepository = bedRepository;
         this.wardRepository = wardRepository;
         this.surgeryRepository = surgeryRepository;
@@ -302,9 +304,8 @@ public class DepartmentService {
         if (roomNum <= 0) {
             roomNum = getNextRoomNumberForDepartment(departmentId);
         }
-                java.util.Optional<Bed> existing = bedRepository.findByDepartmentIdAndBedNumber(departmentId, roomNum);
-        if (existing.isPresent()) {
-            throw new IllegalArgumentException("Room number already exists in this department.");
+        if (!physicalRoomNumberValidator.isRoomNumberAvailable(roomNum, null, null)) {
+            throw new IllegalArgumentException("Room number already exists in the hospital.");
         }
         room.setBedNumber(roomNum);
         return bedRepository.save(room);

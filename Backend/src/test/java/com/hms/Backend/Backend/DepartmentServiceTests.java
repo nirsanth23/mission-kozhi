@@ -25,6 +25,14 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class DepartmentServiceTests {
 
+    @Mock private com.hms.Backend.admin.service.PhysicalRoomNumberValidator physicalRoomNumberValidator;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUpValidator() {
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "physicalRoomNumberValidator", physicalRoomNumberValidator);
+        lenient().when(physicalRoomNumberValidator.isRoomNumberAvailable(anyInt(), any(), any())).thenReturn(true);
+    }
+
     @InjectMocks
     private DepartmentService service;
 
@@ -289,3 +297,9 @@ class DepartmentServiceTests {
         assertEquals("General", result.getRoomType());
     }
 }
+
+
+
+
+
+
