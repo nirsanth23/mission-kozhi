@@ -482,9 +482,18 @@ export default function ReportsAnalytics() {
     setStartDate(val);
     setDatePreset("CUSTOM");
     setCurrentPage(1);
+    if (endDate && val && val > endDate) {
+      setEndDate(val);
+    }
   };
 
   const handleCustomEndDateChange = (val) => {
+    if (startDate && val && val < startDate) {
+      setEndDate(startDate);
+      setDatePreset("CUSTOM");
+      setCurrentPage(1);
+      return;
+    }
     setEndDate(val);
     setDatePreset("CUSTOM");
     setCurrentPage(1);
