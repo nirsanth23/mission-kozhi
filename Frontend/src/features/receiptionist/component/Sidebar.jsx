@@ -58,8 +58,8 @@ const Sidebar = () => {
 
   const menuItems = [
     { icon: LayoutGrid, label: "Dashboard", path: "/receptionist" },
-    { icon: CalendarDays, label: "Appointments", path: "/receptionist/appointments", indent: true },
     { icon: CirclePlus, label: "Patient Registration", path: "/receptionist/registration", indent: true },
+    { icon: CalendarDays, label: "Appointments", path: "/receptionist/appointments", indent: true },
     { icon: User, label: "Doctor Schedule", path: "/receptionist/doctors-schedule", indent: true },
     { icon: UserCheck, label: "Patient Check-In", path: "/receptionist/patient-checkin", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
