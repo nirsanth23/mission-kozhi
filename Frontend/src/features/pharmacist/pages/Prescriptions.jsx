@@ -7,8 +7,7 @@ import {
   Search,
   Filter,
   AlertCircle,
-  TrendingUp,
-  Download
+  TrendingUp
 } from "lucide-react";
 import { usePrescription } from "../context/PrescriptionContext.jsx";
 import { useMedicines } from "../context/MedicineContext.jsx";
@@ -275,11 +274,6 @@ export default function Prescriptions() {
           <p className="text-slate-500 mt-1 font-medium text-sm">
             Overview for {formatOverviewDate()}
           </p>
-        </div>
-        <div>
-          <button className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2 rounded-lg font-bold text-slate-700 text-xs shadow-sm hover:bg-slate-50 transition-colors cursor-pointer">
-            <Download size={16} /> Export Metrics
-          </button>
         </div>
       </div>
 
