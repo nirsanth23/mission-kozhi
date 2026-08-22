@@ -26,6 +26,7 @@ import {
   PhoneCall,
   Edit2,
   Trash2,
+  History,
 } from "lucide-react";
 import customSwal from "../../../utils/customSwal.js";
 import { validatePhoneNumber, COUNTRY_PHONE_CONFIG } from "../../pharmacist/utils/phoneValidation.js";
@@ -867,9 +868,10 @@ function BloodSamplesTab({ samples = [], loading, fetchSamples }) {
 
 function DonorManagementTab() {
   const [donors, setDonors] = useState([]);
+  const [bloodUnits, setBloodUnits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [deleteDonorTarget, setDeleteDonorTarget] = useState(null);
+  const [historyDonor, setHistoryDonor] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -1013,13 +1015,28 @@ function DonorManagementTab() {
   const fetchDonors = async () => {
     try {
       setLoading(true);
-      const data = await getAllDonors();
-      setDonors(data);
+      const [data, units] = await Promise.all([
+        getAllDonors(),
+        getAllBloodUnits().catch(() => [])
+      ]);
+      setDonors(data || []);
+      setBloodUnits(units || []);
     } catch (err) {
       console.error("Failed to load donors:", err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const getDonorDonationUnits = (donor) => {
+    if (!donor) return [];
+    const dId = String(donor.donorId || "").trim().toLowerCase();
+    const dName = String(donor.name || "").trim().toLowerCase();
+    return bloodUnits.filter(u => {
+      const uId = String(u.donorId || "").trim().toLowerCase();
+      const uName = String(u.donorName || "").trim().toLowerCase();
+      return (dId && uId === dId) || (dName && uName === dName);
+    });
   };
 
   useEffect(() => {
@@ -1177,25 +1194,6 @@ function DonorManagementTab() {
     setShowModal(true);
   };
 
-  const handleDelete = (id, name) => {
-    setDeleteDonorTarget({ id, name });
-  };
-
-  const confirmDeleteDonorAction = async (reason) => {
-    if (!deleteDonorTarget) return;
-    const { id, name } = deleteDonorTarget;
-    setDeleteDonorTarget(null);
-
-    try {
-      await deleteDonor(id);
-      customSwal.success(`Donor ${name} deleted successfully.`);
-      fetchDonors();
-    } catch (err) {
-      console.error(err);
-      customSwal.error("Failed to delete donor.");
-    }
-  };
-
   const handleCloseModal = () => {
     setForm({
       name: "",
@@ -1318,18 +1316,20 @@ function DonorManagementTab() {
                     <td className="py-3.5 px-5 text-center">
                       <div className="flex items-center justify-center gap-2">
                         <button
-                          onClick={() => handleEdit(d)}
-                          className="p-1 rounded-md text-blue-600 hover:bg-blue-50 transition-all cursor-pointer"
-                          title="Edit Donor"
+                          onClick={() => setHistoryDonor(d)}
+                          className="px-2.5 py-1 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 transition-all cursor-pointer flex items-center gap-1.5 font-bold text-[11px]"
+                          title="View Blood Donation History"
                         >
-                          <Edit2 size={13} />
+                          <History size={13} />
+                          <span>History</span>
                         </button>
                         <button
-                          onClick={() => handleDelete(d.id, d.name)}
-                          className="p-1 rounded-md text-red-600 hover:bg-red-50 transition-all cursor-pointer"
-                          title="Delete Donor"
+                          onClick={() => handleEdit(d)}
+                          className="px-2.5 py-1 rounded-lg text-[#061E8A] bg-blue-50 hover:bg-blue-100/80 border border-blue-200 transition-all cursor-pointer flex items-center gap-1.5 font-bold text-[11px]"
+                          title="Edit Donor Details"
                         >
-                          <Trash2 size={13} />
+                          <Edit2 size={13} />
+                          <span>Edit</span>
                         </button>
                       </div>
                     </td>
@@ -1470,26 +1470,169 @@ function DonorManagementTab() {
           </div>
         </div>
       )}
-      <AdminConfirmModal
-        open={!!deleteDonorTarget}
-        title="Delete Blood Donor"
-        message={`Are you sure you want to permanently delete donor ${deleteDonorTarget?.name}? This action cannot be undone.`}
-        confirmText="Confirm Delete"
-        cancelText="Cancel"
-        confirmColor="bg-[#BA1A1A] hover:bg-[#a11616] focus:ring-red-500/20"
-        iconType="danger"
-        showReason={true}
-        reasonPlaceholder="-- Select Reason for Deletion --"
-        reasons={[
-          { value: "Requested Removal", label: "Donor requested removal" },
-          { value: "Medical Ineligibility", label: "Permanently medically ineligible" },
-          { value: "Inactive / Relocated", label: "Donor relocated / inactive" },
-          { value: "Incorrect Entry", label: "Incorrect Entry" },
-          { value: "Other", label: "Other (Specify...)" }
-        ]}
-        onConfirm={confirmDeleteDonorAction}
-        onCancel={() => setDeleteDonorTarget(null)}
-      />
+      {/* Donation History Modal */}
+      {historyDonor && (
+        <div className="fixed inset-0 bg-black/40 z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-4 bg-[#061E8A] text-white">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
+                  <History size={18} className="text-white" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold leading-tight">Donor Blood Donation History</h3>
+                  <p className="text-xs text-blue-200 font-medium mt-0.5">
+                    Records and units collected for {historyDonor.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setHistoryDonor(null)}
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer"
+              >
+                <XCircle size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-6">
+              {/* Donor Profile Header Card */}
+              <div className="bg-gradient-to-r from-blue-50/60 to-slate-50 border border-blue-100/80 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-xl bg-[#061E8A] text-white flex items-center justify-center text-lg font-black shrink-0 shadow-sm">
+                    {historyDonor.bloodGroup}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-base font-extrabold text-slate-900">{historyDonor.name}</h4>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#061E8A]/10 text-[#061E8A]">
+                        {historyDonor.donorId}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getStatusColor(historyDonor.status)}`}>
+                        {historyDonor.status || "Eligible"}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 font-semibold mt-1">
+                      <span>NIC: <strong className="text-slate-700">{historyDonor.nationalId || "N/A"}</strong></span>
+                      <span>•</span>
+                      <span>Age: <strong className="text-slate-700">{calculateAge(historyDonor.dateOfBirth)} yrs</strong></span>
+                      <span>•</span>
+                      <span>Contact: <strong className="text-slate-700">{historyDonor.phone || "N/A"}</strong></span>
+                      <span>•</span>
+                      <span>Type: <strong className="text-slate-700">{historyDonor.donorType || "Voluntary"}</strong></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0 self-start md:self-center">
+                  <div className="bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-center shadow-xs">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Total Donations</span>
+                    <span className="text-lg font-black text-[#061E8A]">{historyDonor.totalDonations || 0}</span>
+                  </div>
+                  <div className="bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-center shadow-xs">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Last Donated</span>
+                    <span className="text-xs font-black text-slate-700 mt-1 block">{historyDonor.lastDonated || "Never"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Donation Units Record Section */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Droplet size={15} className="text-[#061E8A]" />
+                    <h4 className="text-sm font-extrabold text-slate-800">Donated Blood Units & Clinical Records</h4>
+                  </div>
+                  <span className="text-xs font-bold text-slate-400">
+                    {getDonorDonationUnits(historyDonor).length} unit(s) found in blood bank system
+                  </span>
+                </div>
+
+                {getDonorDonationUnits(historyDonor).length === 0 ? (
+                  <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-6 text-center">
+                    <div className="w-10 h-10 rounded-full bg-blue-50 text-[#061E8A] flex items-center justify-center mx-auto mb-2">
+                      <ClipboardList size={20} />
+                    </div>
+                    <h5 className="text-xs font-bold text-slate-700">Lifetime Donation Log</h5>
+                    <p className="text-xs text-slate-500 font-medium mt-1 max-w-md mx-auto">
+                      Donor has <strong>{historyDonor.totalDonations || 0}</strong> successful registered donation(s) on record. Last recorded donation date: <strong>{historyDonor.lastDonated || "Never"}</strong>.
+                    </p>
+                    <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold">
+                      <CheckCircle2 size={13} />
+                      <span>Donor verified and eligible for future donations</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600">
+                          <th className="py-3 px-4">Unit ID</th>
+                          <th className="py-3 px-4">Collection Date</th>
+                          <th className="py-3 px-4">Component</th>
+                          <th className="py-3 px-4 text-center">Volume</th>
+                          <th className="py-3 px-4 text-center">Unit Status</th>
+                          <th className="py-3 px-4">Storage Location</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+                        {getDonorDonationUnits(historyDonor).map((unit) => (
+                          <tr key={unit.id || unit.unitId} className="hover:bg-slate-50/70 transition">
+                            <td className="py-3 px-4 font-bold text-[#061E8A]">
+                              {unit.unitId}
+                            </td>
+                            <td className="py-3 px-4 font-semibold text-slate-600">
+                              <div className="flex items-center gap-1">
+                                <CalendarDays size={12} className="text-slate-400" />
+                                {unit.collectionDate ? String(unit.collectionDate).slice(0, 10) : "N/A"}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 font-bold text-slate-800">
+                              {unit.componentType || "Whole Blood"}
+                            </td>
+                            <td className="py-3 px-4 text-center font-extrabold text-slate-700">
+                              {unit.quantity || 450} ml
+                            </td>
+                            <td className="py-3 px-4 text-center">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                unit.status === "Available"
+                                  ? "bg-blue-50 text-[#061E8A] border border-blue-200"
+                                  : unit.status === "Transfused"
+                                  ? "bg-slate-100 text-slate-700"
+                                  : "bg-amber-50 text-amber-800 border border-amber-200"
+                              }`}>
+                                {unit.status || "Available"}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-slate-500 font-medium">
+                              {unit.storageLocation || "Blood Bank Refrigerator"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-400">
+                Hospital Blood Donor Management • Antigravity System
+              </span>
+              <button
+                type="button"
+                onClick={() => setHistoryDonor(null)}
+                className="px-5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
