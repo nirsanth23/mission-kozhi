@@ -140,6 +140,17 @@ const AddUserRole = () => {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
 
+    if (name === "dob") {
+      if (e.target.validity && e.target.validity.badInput) {
+        e.target.value = formData.dob || "";
+        return;
+      }
+      if (value && value.split('-')[0].length > 4) {
+        e.target.value = formData.dob || ""; 
+        return;
+      }
+    }
+
     if (name === "phone") {
       const numbersOnly = value.replace(/\D/g, '').slice(0, 9);
       setFormData((prev) => ({ ...prev, [name]: numbersOnly }));
@@ -554,6 +565,7 @@ const AddUserRole = () => {
                   value={formData.dob}
                   onChange={handleInputChange}
                   max={getMaxDobDate()}
+                  min="1900-01-01"
                   required
                   className="w-full px-4 py-2.5 border border-gray-300 rounded-[10px] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A]"
                 />
