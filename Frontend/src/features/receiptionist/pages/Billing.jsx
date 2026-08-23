@@ -68,26 +68,30 @@ export default function Billing() {
   const isToday = (item) => {
     if (!item) return false;
     const now = new Date();
-    const todayYMD = now.toISOString().split("T")[0]; // e.g. "2026-08-17"
-    const todayDateStr = now.toDateString(); // e.g. "Mon Aug 17 2026"
+    const todayYear = now.getFullYear();
+    const todayMonth = now.getMonth(); // 0-indexed
+    const todayDate = now.getDate();
+    const todayYMD = `${todayYear}-${String(todayMonth + 1).padStart(2, "0")}-${String(todayDate).padStart(2, "0")}`; // e.g. "2026-08-23"
     
-    const day = String(now.getDate()).padStart(2, "0"); // "17"
-    const singleDay = String(now.getDate());
+    const day = String(todayDate).padStart(2, "0");
+    const singleDay = String(todayDate);
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const monthName = monthNames[now.getMonth()];
-    const year = String(now.getFullYear());
+    const monthName = monthNames[todayMonth];
 
     const checkDateVal = (val) => {
       if (!val) return false;
       const str = String(val).trim();
+      if (!str) return false;
       if (str.startsWith(todayYMD)) return true;
-      if (str.includes(`${day} ${monthName}`) || str.includes(`${singleDay} ${monthName}`)) {
-        if (str.includes(year)) return true;
-      }
-      const d = new Date(str);
-      if (!isNaN(d.getTime()) && d.toDateString() === todayDateStr) {
+      if ((str.includes(`${day} ${monthName}`) || str.includes(`${singleDay} ${monthName}`)) && str.includes(String(todayYear))) {
         return true;
       }
+      try {
+        const d = new Date(str);
+        if (!isNaN(d.getTime())) {
+          return d.getFullYear() === todayYear && d.getMonth() === todayMonth && d.getDate() === todayDate;
+        }
+      } catch (e) {}
       return false;
     };
 
@@ -105,47 +109,60 @@ export default function Billing() {
     return false;
   };
 
+  const isTodayPaid = (item) => {
+    if (!item) return false;
+    const status = (item.status || "").trim().toLowerCase();
+    if (status !== "paid" && status !== "completed") {
+      return false; // MUST be Paid!
+    }
+    return isToday(item);
+  };
+
   const fetchSummary = async () => {
     try {
-      const [consRes, labRes, inpatRes] = await Promise.all([
+      const [consRes, labRes, nurseRes, inpatRes] = await Promise.all([
         fetch("/api/receptionist/consultation-billing", { headers: getAuthHeaders() }),
-        fetch("/api/receptionist/lab-billing", { headers: getAuthHeaders() }),
+        fetch("/api/receptionist/lab-test-payments", { headers: getAuthHeaders() }),
+        fetch("/api/receptionist/nurse-service-payments", { headers: getAuthHeaders() }),
         fetch("/api/receptionist/inpatient-billing", { headers: getAuthHeaders() })
       ]);
 
       const consData = consRes.ok ? await consRes.json() : [];
       const labData = labRes.ok ? await labRes.json() : [];
+      const nurseData = nurseRes.ok ? await nurseRes.json() : [];
       const inpatData = inpatRes.ok ? await inpatRes.json() : [];
 
       const consList = Array.isArray(consData) ? consData : [];
       const labList = Array.isArray(labData) ? labData : [];
+      const nurseList = Array.isArray(nurseData) ? nurseData : [];
       const inpatList = Array.isArray(inpatData) ? inpatData : [];
 
       // 1. Consultation Today Paid
-      const consTodayPaid = consList
-        .filter(item => ((item.status || "").toLowerCase() === "paid" || (item.status || "").toLowerCase() === "completed") && isToday(item))
-        .reduce((sum, item) => sum + getAmount(item), 0);
+      const consTodayPaidItems = consList.filter(isTodayPaid);
+      const consTodayPaid = consTodayPaidItems.reduce((sum, item) => sum + getAmount(item), 0);
 
-      // 2. Lab & Extra Services Today Paid
-      const labTodayPaid = labList
-        .filter(item => ((item.status || "").toLowerCase() === "paid" || (item.status || "").toLowerCase() === "completed") && isToday(item))
-        .reduce((sum, item) => sum + getAmount(item), 0);
+      // 2. Lab Tests Today Paid
+      const labTodayPaidItems = labList.filter(isTodayPaid);
+      const labTodayPaid = labTodayPaidItems.reduce((sum, item) => sum + getAmount(item), 0);
 
-      // 3. Inpatient Today Paid
-      const inpatTodayPaid = inpatList
-        .filter(item => ((item.status || "").toLowerCase() === "paid" || (item.status || "").toLowerCase() === "completed") && isToday(item))
-        .reduce((sum, item) => sum + getAmount(item), 0);
+      // 3. Nurse Services Today Paid
+      const nurseTodayPaidItems = nurseList.filter(isTodayPaid);
+      const nurseTodayPaid = nurseTodayPaidItems.reduce((sum, item) => sum + getAmount(item), 0);
 
-      // Total Collected (Today Paid sum across all 3)
-      const totalCollected = consTodayPaid + labTodayPaid + inpatTodayPaid;
+      // 4. Inpatient Today Paid
+      const inpatTodayPaidItems = inpatList.filter(isTodayPaid);
+      const inpatTodayPaid = inpatTodayPaidItems.reduce((sum, item) => sum + getAmount(item), 0);
 
-      // Outpatient Collections (Today Paid sum for Consultation + Lab & Extra Services)
-      const outpatientCollections = consTodayPaid + labTodayPaid;
+      // Total Collected (Today Paid sum across all 4 categories)
+      const totalCollected = consTodayPaid + labTodayPaid + nurseTodayPaid + inpatTodayPaid;
+
+      // Outpatient Collections (Today Paid sum for Consultation + Lab Tests + Nurse Services)
+      const outpatientCollections = consTodayPaid + labTodayPaid + nurseTodayPaid;
 
       // Inpatient Collections (Today Paid sum for Inpatient only)
       const inpatientCollections = inpatTodayPaid;
 
-      // Pending Invoice Amount (Pending sum across all 3)
+      // Pending Invoice Amount (Pending sum across all 4)
       const consPendingSum = consList
         .filter(item => (item.status || "").toLowerCase() === "pending")
         .reduce((sum, item) => sum + getAmount(item), 0);
@@ -154,17 +171,19 @@ export default function Billing() {
         .filter(item => (item.status || "").toLowerCase() === "pending")
         .reduce((sum, item) => sum + getAmount(item), 0);
 
+      const nursePendingSum = nurseList
+        .filter(item => (item.status || "").toLowerCase() === "pending")
+        .reduce((sum, item) => sum + getAmount(item), 0);
+
       const inpatPendingSum = inpatList
         .filter(item => (item.status || "").toLowerCase() === "pending")
         .reduce((sum, item) => sum + getAmount(item), 0);
 
-      const pendingInvoiceAmount = consPendingSum + labPendingSum + inpatPendingSum;
+      const pendingInvoiceAmount = consPendingSum + labPendingSum + nursePendingSum + inpatPendingSum;
 
-      // Today's Transactions Count
-      const consTodayCount = consList.filter(isToday).length;
-      const labTodayCount = labList.filter(isToday).length;
-      const inpatTodayCount = inpatList.filter(isToday).length;
-      const todaysTransactions = consTodayCount + labTodayCount + inpatTodayCount;
+      // Today's Transactions Count: ONLY counts items marked as PAID TODAY across all 4 categories:
+      // (1) Consultation + (2) Lab Tests + (3) Nurse Services + (4) Inpatient Billing
+      const todaysTransactions = consTodayPaidItems.length + labTodayPaidItems.length + nurseTodayPaidItems.length + inpatTodayPaidItems.length;
 
       setMetrics({
         totalCollected,
@@ -214,6 +233,10 @@ export default function Billing() {
 
   useEffect(() => {
     fetchSummary();
+    const interval = setInterval(() => {
+      fetchSummary();
+    }, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {

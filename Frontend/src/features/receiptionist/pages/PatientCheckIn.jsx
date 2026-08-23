@@ -60,6 +60,7 @@ export default function PatientCheckIn() {
   const [multiMatch, setMultiMatch]     = useState(null);
   const [notFound, setNotFound]         = useState(false);
   const [todayRows, setTodayRows]       = useState([]);
+  const [todaySurgeryRows, setTodaySurgeryRows] = useState([]);
   const [arrivalsSearchQuery, setArrivalsSearchQuery] = useState("");
   const [loadingToday, setLoadingToday] = useState(true);
   const [checkingIn, setCheckingIn]     = useState(false);
@@ -226,7 +227,53 @@ export default function PatientCheckIn() {
           mobile:        a.patient?.mobileNumber || "",
           paymentStatus: "—",
         }));
-        setTodayRows(mapped.filter(r => r.status === "Checked In" || r.status === "Completed" || r.arrived));
+        setTodayRows(mapped.filter(r => {
+          const st = (r.status || "").trim().toLowerCase();
+          return st === "checked in" || st === "completed" || st === "ongoing" || st === "in consultation" || st === "arrived" || Boolean(r.arrived);
+        }));
+      }
+
+      // 2. Fetch today's surgeries for Surgical Check-In
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+      try {
+        const surgRes = await fetch("/api/admin/surgeries", { headers: getAuthHeaders() });
+        if (surgRes.ok) {
+          const surgData = await surgRes.json();
+          const todaySurg = (Array.isArray(surgData) ? surgData : [])
+            .filter(s => {
+              const sDate = s.surgeryDate ? String(s.surgeryDate).split('T')[0] : '';
+              return sDate === todayStr;
+            })
+            .map(s => {
+              const docName = s.doctorName || s.surgeonName || "—";
+              const cleanDoc = docName.replace(/^Dr\.\s*/i, "");
+              return {
+                dbId:          s.id,
+                id:            s.id,
+                time:          s.startTime || "—",
+                patientName:   s.patientName || "—",
+                patientId:     s.patientId || "—",
+                appointmentId: s.patientId || `SUR-${s.id}`,
+                doctor:        cleanDoc,
+                doctorFullName: docName,
+                department:    s.procedureName || s.primaryDiagnosis || s.otRoom || "Surgery",
+                procedureName: s.procedureName || s.primaryDiagnosis || "Surgery",
+                status:        s.status || "Scheduled",
+                surgeryDate:   s.surgeryDate,
+                startTime:     s.startTime,
+                endTime:       s.endTime,
+                otRoom:        s.otRoom,
+                isSurgery:     true,
+                rawSurgery:    s
+              };
+            });
+          setTodaySurgeryRows(todaySurg);
+        }
+      } catch (err) {
+        console.error("Failed to fetch surgeries for today", err);
       }
     } catch (e) { console.error(e); }
     finally { setLoadingToday(false); }
@@ -495,6 +542,7 @@ export default function PatientCheckIn() {
 
       if (res.ok) {
         setAdmittedSurgeryIds(prev => new Set(prev).add(selectedSurgery.id));
+        setTodaySurgeryRows(prev => prev.map(s => String(s.dbId) === String(selectedSurgery.id) ? { ...s, status: "Admitted" } : s));
         setShowWardModal(false);
         Swal.fire({
           title: "Admission Successful!",
@@ -663,11 +711,13 @@ export default function PatientCheckIn() {
 
 
   // ── Filter Today's Arrivals by Patient Name Only ────────────────────
+  const currentArrivalRows = activeTab === 2 ? todaySurgeryRows : todayRows;
+
   const filteredTodayRows = useMemo(() => {
-    if (!arrivalsSearchQuery.trim()) return todayRows;
+    if (!arrivalsSearchQuery.trim()) return currentArrivalRows;
     const query = arrivalsSearchQuery.toLowerCase().trim();
-    return todayRows.filter(r => (r.patientName || "").toLowerCase().includes(query));
-  }, [todayRows, arrivalsSearchQuery]);
+    return currentArrivalRows.filter(r => (r.patientName || "").toLowerCase().includes(query) || (r.patientId || "").toLowerCase().includes(query));
+  }, [currentArrivalRows, arrivalsSearchQuery]);
 
   // ── Pagination ──────────────────────────────────────────────────────
   const totalPages = Math.max(1, Math.ceil(filteredTodayRows.length / pageSize));
@@ -702,7 +752,14 @@ export default function PatientCheckIn() {
   };
 
   const getStatusStyle = (status, arrived) => {
-    return STATUS_STYLE[status] || { bg: "#F3F4F6", color: "#6B7280", label: status?.toUpperCase() || "—" };
+    const s = (status || "").trim().toLowerCase();
+    for (const [key, val] of Object.entries(STATUS_STYLE)) {
+      if (key.toLowerCase() === s) {
+        return val;
+      }
+    }
+    if (arrived) return STATUS_STYLE["Arrived"];
+    return { bg: "#F3F4F6", color: "#6B7280", label: (status || "—").toUpperCase() };
   };
 
   return (
@@ -746,7 +803,17 @@ export default function PatientCheckIn() {
                 <button
                   key={i}
                   className={`ci-tab ${activeTab === i ? "ci-tab-active" : ""}`}
-                  onClick={() => { setActiveTab(i); setFound(null); setNotFound(false); setMultiMatch(null); setSelectedSurgery(null); setSurgicalMatches(null); setSearchVal(""); }}
+                  onClick={() => { 
+                    setActiveTab(i); 
+                    setFound(null); 
+                    setNotFound(false); 
+                    setMultiMatch(null); 
+                    setSelectedSurgery(null); 
+                    setSurgicalMatches(null); 
+                    setSearchVal(""); 
+                    setArrivalsSearchQuery("");
+                    setPage(1);
+                  }}
                 >
                   {i === 0 && <User size={14} />}
                   {i === 1 && <Calendar size={14} />}
@@ -1059,7 +1126,7 @@ export default function PatientCheckIn() {
 
               {/* Action Buttons */}
               <div className="ci-verify-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {found.status === "Checked In" && (
+                {(found.status || "").trim().toLowerCase() === "checked in" && (
                   <button
                     type="button"
                     title="Undo Check-In"
@@ -1071,21 +1138,29 @@ export default function PatientCheckIn() {
                     <RotateCcw size={16} className={isUndoing ? "animate-spin text-[#061E8A]" : "text-slate-600"} />
                   </button>
                 )}
-                <button
-                  className="ci-checkin-btn flex items-center justify-center gap-2"
-                  onClick={handleCheckIn}
-                  disabled={checkingIn || isUndoing || found.status === "Checked In" || found.paymentStatus !== "Paid"}
-                  style={{ opacity: (checkingIn || isUndoing || found.status === "Checked In" || found.paymentStatus !== "Paid") ? 0.6 : 1, cursor: (checkingIn || isUndoing || found.status === "Checked In" || found.paymentStatus !== "Paid") ? "not-allowed" : "pointer" }}
-                >
-                  <CheckCircle2 size={15} />
-                  {found.status === "Checked In" 
-                    ? "Already Checked In" 
-                    : found.paymentStatus !== "Paid"
-                    ? "Payment Pending"
-                    : checkingIn 
-                    ? "Processing..." 
-                    : "Mark Check-In"}
-                </button>
+                {(() => {
+                  const stLower = (found.status || "").trim().toLowerCase();
+                  const isCheckedInOrDone = stLower === "checked in" || stLower === "completed";
+                  return (
+                    <button
+                      className="ci-checkin-btn flex items-center justify-center gap-2"
+                      onClick={handleCheckIn}
+                      disabled={checkingIn || isUndoing || isCheckedInOrDone || found.paymentStatus !== "Paid"}
+                      style={{ opacity: (checkingIn || isUndoing || isCheckedInOrDone || found.paymentStatus !== "Paid") ? 0.6 : 1, cursor: (checkingIn || isUndoing || isCheckedInOrDone || found.paymentStatus !== "Paid") ? "not-allowed" : "pointer" }}
+                    >
+                      <CheckCircle2 size={15} />
+                      {stLower === "completed"
+                        ? "Completed"
+                        : stLower === "checked in"
+                        ? "Already Checked In" 
+                        : found.paymentStatus !== "Paid"
+                        ? "Payment Pending"
+                        : checkingIn 
+                        ? "Processing..." 
+                        : "Mark Check-In"}
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -1158,7 +1233,10 @@ export default function PatientCheckIn() {
               <table className="ci-table">
                 <thead>
                   <tr>
-                    {["TIME","PATIENT NAME","APPOINTMENT ID","DOCTOR","DEPARTMENT"].map(h => (
+                    {(activeTab === 2 
+                      ? ["TIME","PATIENT NAME","PATIENT ID","DOCTOR","PROCEDURE"]
+                      : ["TIME","PATIENT NAME","APPOINTMENT ID","DOCTOR","DEPARTMENT"]
+                    ).map(h => (
                       <th key={h} className="ci-th">{h}</th>
                     ))}
                   </tr>
@@ -1169,27 +1247,42 @@ export default function PatientCheckIn() {
                   ) : pageRows.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="ci-empty">
-                        {arrivalsSearchQuery ? `No arrivals matching "${arrivalsSearchQuery}".` : "No arrivals today."}
+                        {activeTab === 2 
+                          ? (arrivalsSearchQuery ? `No surgical arrivals matching "${arrivalsSearchQuery}".` : "No surgical arrivals today.")
+                          : (arrivalsSearchQuery ? `No arrivals matching "${arrivalsSearchQuery}".` : "No arrivals today.")}
                       </td>
                     </tr>
                   ) : pageRows.map((r, i) => {
                     const st = getStatusStyle(r.status, r.arrived);
                     return (
-                      <tr key={i} className="ci-tr" onClick={() => setFound({
-                        dbId: r.dbId, appointmentId: r.appointmentId,
-                        patientName: r.patientName, patientId: r.patientId,
-                        age: r.age, gender: r.gender, mobile: r.mobile,
-                        doctor: r.doctor, department: r.department,
-                        date: r.time ? today.toISOString().slice(0,10) : "—",
-                        time: r.time, purpose: r.purpose, status: r.status,
-                        arrived: r.arrived,
-                        paymentStatus: "Pending", appointmentNo: r.appointmentNo,
-                      })}>
+                      <tr key={i} className="ci-tr" onClick={() => {
+                        if (activeTab === 2) {
+                          setSelectedSurgery(r.rawSurgery || r);
+                          setSearchVal(r.patientId || r.patientName);
+                          setFound(null);
+                          setMultiMatch(null);
+                          setSurgicalMatches(null);
+                          setNotFound(false);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        } else {
+                          setFound({
+                            dbId: r.dbId, appointmentId: r.appointmentId,
+                            patientName: r.patientName, patientId: r.patientId,
+                            age: r.age, gender: r.gender, mobile: r.mobile,
+                            doctor: r.doctor, department: r.department,
+                            date: r.time ? today.toISOString().slice(0,10) : "—",
+                            time: r.time, purpose: r.purpose, status: r.status,
+                            arrived: r.arrived,
+                            paymentStatus: ["checked in", "completed"].includes((r.status || "").toLowerCase()) ? "Paid" : "Pending",
+                            appointmentNo: r.appointmentNo,
+                          });
+                        }
+                      }}>
                         <td className="ci-td">{r.time}</td>
                         <td className="ci-td ci-td-bold">{r.patientName}</td>
-                        <td className="ci-td">{r.appointmentId}</td>
+                        <td className="ci-td">{activeTab === 2 ? r.patientId : r.appointmentId}</td>
                         <td className="ci-td">Dr. {r.doctor}</td>
-                        <td className="ci-td">{r.department}</td>
+                        <td className="ci-td">{activeTab === 2 ? r.procedureName : r.department}</td>
                       </tr>
                     );
                   })}
@@ -1206,7 +1299,7 @@ export default function PatientCheckIn() {
               onPageChange={(p) => setPage(p)}
               onRowsPerPageChange={(size) => { setPageSize(size); setPage(1); }}
               rowsPerPageOptions={[5, 10, 20, 50]}
-              itemLabel="ARRIVALS"
+              itemLabel={activeTab === 2 ? "SURGICAL ARRIVALS" : "ARRIVALS"}
               className="border-t border-slate-100"
             />
           </div>
@@ -1234,31 +1327,31 @@ export default function PatientCheckIn() {
               </div>
             </div>
 
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', textTransform: 'uppercase' }}>Payment Method</label>
-              <select 
-                value={paymentMethod} 
-                onChange={e => setPaymentMethod(e.target.value)}
-                disabled={found?.status === "Checked In"}
-                style={{ width: '100%', padding: '10px 12px', paddingRight: '36px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', color: '#0F172A', fontSize: '14px', backgroundColor: found?.status === "Checked In" ? '#F8FAFC' : 'white', cursor: found?.status === "Checked In" ? 'not-allowed' : 'pointer', WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 16px center', backgroundSize: '10px auto' }}
-              >
-                <option value="Cash">Cash</option>
-                <option value="Card">Card</option>
-              </select>
-            </div>
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', textTransform: 'uppercase' }}>Payment Method</label>
+                <select 
+                  value={paymentMethod} 
+                  onChange={e => setPaymentMethod(e.target.value)}
+                  disabled={["checked in", "completed"].includes((found?.status || "").toLowerCase())}
+                  style={{ width: '100%', padding: '10px 12px', paddingRight: '36px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', color: '#0F172A', fontSize: '14px', backgroundColor: ["checked in", "completed"].includes((found?.status || "").toLowerCase()) ? '#F8FAFC' : 'white', cursor: ["checked in", "completed"].includes((found?.status || "").toLowerCase()) ? 'not-allowed' : 'pointer', WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 16px center', backgroundSize: '10px auto' }}
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="Card">Card</option>
+                </select>
+              </div>
 
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', textTransform: 'uppercase' }}>Payment Status</label>
-              <select 
-                value={found?.paymentStatus || "Pending"} 
-                onChange={e => setFound({ ...found, paymentStatus: e.target.value })}
-                disabled={found?.status === "Checked In"}
-                style={{ width: '100%', padding: '10px 12px', paddingRight: '36px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', color: '#0F172A', fontSize: '14px', backgroundColor: found?.status === "Checked In" ? '#F8FAFC' : 'white', cursor: found?.status === "Checked In" ? 'not-allowed' : 'pointer', WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 16px center', backgroundSize: '10px auto' }}
-              >
-                <option value="Pending">Pending</option>
-                <option value="Paid">Paid</option>
-              </select>
-            </div>
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#64748B', marginBottom: '8px', textTransform: 'uppercase' }}>Payment Status</label>
+                <select 
+                  value={found?.paymentStatus || "Pending"} 
+                  onChange={e => setFound({ ...found, paymentStatus: e.target.value })}
+                  disabled={["checked in", "completed"].includes((found?.status || "").toLowerCase())}
+                  style={{ width: '100%', padding: '10px 12px', paddingRight: '36px', borderRadius: '8px', border: '1px solid #E2E8F0', outline: 'none', color: '#0F172A', fontSize: '14px', backgroundColor: ["checked in", "completed"].includes((found?.status || "").toLowerCase()) ? '#F8FAFC' : 'white', cursor: ["checked in", "completed"].includes((found?.status || "").toLowerCase()) ? 'not-allowed' : 'pointer', WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748B%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 16px center', backgroundSize: '10px auto' }}
+                >
+                  <option value="Pending">Pending</option>
+                  <option value="Paid">Paid</option>
+                </select>
+              </div>
 
             <p style={{ fontSize: '12px', color: '#64748B', lineHeight: '1.5', marginBottom: '24px', textAlign: 'center' }}>
               Please ensure the payment is collected via the selected method before completing the check-in process. You can print the invoice below.
