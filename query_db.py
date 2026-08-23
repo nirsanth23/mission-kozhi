@@ -1,1 +1,0 @@
-import psycopg2; conn = psycopg2.connect("dbname=hms_db user=postgres password=postgres123 host=localhost port=5432"); cur = conn.cursor(); cur.execute("SELECT blood_group, status FROM admin_blood_units"); print(cur.fetchall());

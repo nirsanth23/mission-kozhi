@@ -275,7 +275,7 @@ export default function InventoryItemDetails({
       return;
     }
 
-    if (expiry && new Date(expiry) < new Date().setHours(0,0,0,0)) {
+    if (expiry && new Date(expiry) < new Date().setHours(0, 0, 0, 0)) {
       customSwal.error("Expiry date cannot be in the past.");
       return;
     }
@@ -584,7 +584,7 @@ export default function InventoryItemDetails({
               }}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs shadow-md transition-all bg-[#F27405] hover:bg-[#d66604] text-white shadow-orange-500/10 cursor-pointer"
             >
-              <ShoppingCart size={14} /> Order Supply
+              <ShoppingCart size={14} /> Restock
             </button>
           </div>
         )}
@@ -870,7 +870,7 @@ export default function InventoryItemDetails({
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 border border-slate-100">
             <div className="flex items-start justify-between gap-4 mb-4 border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-lg font-extrabold text-[#061E8A]">Order Supply</h3>
+                <h3 className="text-lg font-extrabold text-[#061E8A]">Restock</h3>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">Increment stock inventory balance for {viewingItem.name}.</p>
               </div>
               <button
