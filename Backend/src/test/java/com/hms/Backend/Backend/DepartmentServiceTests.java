@@ -110,7 +110,7 @@ class DepartmentServiceTests {
 
         assertNotNull(result);
         assertEquals("Cardiology", result.getName());
-        assertEquals("active", result.getStatus());
+        assertEquals("Active", result.getStatus());
         verify(departmentRepository, times(1)).save(any(Department.class));
     }
 
@@ -124,7 +124,7 @@ class DepartmentServiceTests {
         when(departmentRepository.save(any(Department.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Department result = service.createDepartment(payload);
-        assertEquals("active", result.getStatus());
+        assertEquals("Active", result.getStatus());
     }
 
     // ─── updateDepartment ─────────────────────────────────────────────────────
@@ -211,11 +211,10 @@ class DepartmentServiceTests {
         dept.setId(1L);
 
         when(departmentRepository.findById(1L)).thenReturn(Optional.of(dept));
-        when(bedRepository.findByDepartmentId(1L)).thenReturn(new java.util.ArrayList<>());
-        when(departmentRepository.save(any(Department.class))).thenReturn(dept);
+        doNothing().when(departmentRepository).delete(dept);
 
         assertDoesNotThrow(() -> service.deleteDepartment(1L));
-        verify(departmentRepository, times(1)).save(any(Department.class));
+        verify(departmentRepository, times(1)).delete(dept);
     }
 
     @Test
@@ -298,7 +297,6 @@ class DepartmentServiceTests {
         assertEquals("General", result.getRoomType());
     }
 }
-
 
 
 

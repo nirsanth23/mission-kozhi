@@ -110,7 +110,7 @@ public class DepartmentService {
         department.setPhone(payload.getPhone());
         department.setEmail(payload.getEmail());
         department.setEmergencyContact(payload.getEmergencyContact());
-        department.setStatus(payload.getStatus() != null ? payload.getStatus().toLowerCase() : "active");
+        department.setStatus(payload.getStatus() != null ? payload.getStatus() : "Active");
 
         department.getWards().clear();
         if (payload.getWards() != null) {
@@ -146,7 +146,7 @@ public class DepartmentService {
             );
         }
         // Soft delete: set status to Inactive instead of removing row
-        department.setStatus("inactive");
+        department.setStatus("Inactive");
         departmentRepository.save(department);
     }
 
@@ -178,9 +178,9 @@ public class DepartmentService {
 
     private String normalizeStatus(String status) {
         if (status == null || status.isBlank()) {
-            return "active";
+            return "Active";
         }
-        return "inactive".equalsIgnoreCase(status) ? "inactive" : "active";
+        return "inactive".equalsIgnoreCase(status) || "Inactive".equalsIgnoreCase(status) ? "Inactive" : "Active";
     }
 
     private void validateDeactivation(Department department) {
@@ -317,8 +317,6 @@ public class DepartmentService {
         return bedRepository.save(room);
     }
 }
-
-
 
 
 

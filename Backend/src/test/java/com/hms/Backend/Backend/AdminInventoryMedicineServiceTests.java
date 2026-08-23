@@ -52,7 +52,6 @@ class AdminInventoryMedicineServiceTests {
         AdminInventoryMedicine med = new AdminInventoryMedicine();
         med.setName("Aspirin");
         med.setStock(100);
-        med.setSupplier("Test Supplier");
 
         AdminInventoryMedicine savedMed = new AdminInventoryMedicine();
         savedMed.setId(1L);
@@ -131,4 +130,3 @@ class AdminInventoryMedicineServiceTests {
         verify(adminStockRepository, times(2)).save(any(AdminInventoryMedicineStock.class));
     }
 }
-
