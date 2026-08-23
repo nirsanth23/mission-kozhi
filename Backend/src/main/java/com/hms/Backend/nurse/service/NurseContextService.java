@@ -121,14 +121,41 @@ public class NurseContextService {
         LocalDate today = nowDateTime.toLocalDate();
         LocalDate yesterday = today.minusDays(1);
 
-        List<com.hms.Backend.admin.model.AdminDutyShiftAssignment> allAssignments = new ArrayList<>();
-        allAssignments.addAll(dutyShiftAssignmentRepository.findByDutyDate(today));
-        allAssignments.addAll(dutyShiftAssignmentRepository.findByDutyDate(yesterday));
-
         List<com.hms.Backend.admin.model.AdminDutyShiftAssignment> relevantAssignments = new ArrayList<>();
-        for (var a : allAssignments) {
-            if (nurseId.equals(a.getStaffId()) && a.getShift() != null) {
-                relevantAssignments.add(a);
+        if ("HEAD_NURSE".equalsIgnoreCase(category) || "Head Nurse".equalsIgnoreCase(category)) {
+            LocalDate monthStart = today.withDayOfMonth(1);
+            LocalDate proxyToday = today.getDayOfMonth() <= 15 ? monthStart : monthStart.plusDays(1);
+            LocalDate yesterdayMonthStart = yesterday.withDayOfMonth(1);
+            LocalDate proxyYesterday = yesterday.getDayOfMonth() <= 15 ? yesterdayMonthStart : yesterdayMonthStart.plusDays(1);
+
+            List<com.hms.Backend.admin.model.AdminDutyShiftAssignment> hna = new ArrayList<>();
+            hna.addAll(dutyShiftAssignmentRepository.findByDutyDate(proxyToday));
+            if (!proxyToday.equals(proxyYesterday)) {
+                hna.addAll(dutyShiftAssignmentRepository.findByDutyDate(proxyYesterday));
+            }
+            
+            for (var a : hna) {
+                if (nurseId.equals(a.getStaffId()) && a.getShift() != null) {
+                    com.hms.Backend.admin.model.AdminDutyShiftAssignment mapped = new com.hms.Backend.admin.model.AdminDutyShiftAssignment();
+                    mapped.setId(a.getId());
+                    mapped.setShift(a.getShift());
+                    mapped.setStaffId(a.getStaffId());
+                    if (a.getDutyDate().equals(proxyToday)) {
+                        mapped.setDutyDate(today);
+                    } else {
+                        mapped.setDutyDate(yesterday);
+                    }
+                    relevantAssignments.add(mapped);
+                }
+            }
+        } else {
+            List<com.hms.Backend.admin.model.AdminDutyShiftAssignment> allAssignments = new ArrayList<>();
+            allAssignments.addAll(dutyShiftAssignmentRepository.findByDutyDate(today));
+            allAssignments.addAll(dutyShiftAssignmentRepository.findByDutyDate(yesterday));
+            for (var a : allAssignments) {
+                if (nurseId.equals(a.getStaffId()) && a.getShift() != null) {
+                    relevantAssignments.add(a);
+                }
             }
         }
 
