@@ -20,13 +20,11 @@ export default function SurgeryHistory() {
   const [searchPatient, setSearchPatient] = useState("");
   const [searchSurgeon, setSearchSurgeon] = useState("");
 
-  if (assignmentType === "HEAD_NURSE") {
-    return <HeadNurseSurgeryHistory />;
-  }
-
   useEffect(() => {
-    fetchSurgeries();
-  }, []);
+    if (assignmentType !== "HEAD_NURSE") {
+      fetchSurgeries();
+    }
+  }, [assignmentType]);
 
   const fetchSurgeries = async () => {
     try {
@@ -58,6 +56,10 @@ export default function SurgeryHistory() {
     setCurrentPage,
     setItemsPerPage
   } = usePagination(filteredSurgeries, 10);
+
+  if (assignmentType === "HEAD_NURSE") {
+    return <HeadNurseSurgeryHistory />;
+  }
 
   return (
     <NurseLayout>
