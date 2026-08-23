@@ -125,25 +125,19 @@ public class HeadNurseService {
             }
         }
 
-        if (activeShift == null || !hasActualDuty) {
-            dto.setAssignedUnit("Global View");
-            dto.setCurrentShiftLabel("");
-            dto.setTodayAssignedNurses(0);
-            dto.setUnassignedNurses(dto.getTotalNurses());
-            dto.setTotalWards(wardRepository.findByClinicalAreaTypeIgnoreCase("INPATIENT_WARD").size());
-            dto.setCoverage(new ArrayList<>());
-            dto.setCriticalPatients(new ArrayList<>());
-            dto.setOperationalIssues(new ArrayList<>());
-            dto.setUnitMovements(new ArrayList<>());
-            return dto;
-        }
+        // Set shift label only if Head Nurse has actual duty; otherwise blank (no clock-time fallback)
+        dto.setAssignedUnit("Global View");
+        dto.setCurrentShiftLabel(hasActualDuty && activeShift != null ? activeShift.getShiftLabel() : "");
+
+        // Use the best available shift for global hospital stats (active clock-time shift, or null)
+        AdminDutyScheduleShift shiftForStats = activeShift;
 
         String assignedUnit = "Global View";
-        
-        dto.setAssignedUnit(assignedUnit);
-        dto.setCurrentShiftLabel(activeShift.getShiftLabel());
 
-        List<AdminDutyShiftAssignment> assignmentsToday = dutyShiftAssignmentRepository.findByDateAndShift(date, activeShift.getId());
+        // Get all duty assignments for today's active shift (if any shift is active clock-wise)
+        List<AdminDutyShiftAssignment> assignmentsToday = shiftForStats != null
+            ? dutyShiftAssignmentRepository.findByDateAndShift(date, shiftForStats.getId())
+            : new ArrayList<>();
         
         final String finalAssignedUnit = assignedUnit;
         
@@ -508,3 +502,5 @@ public class HeadNurseService {
         return result;
     }
 }
+
+
