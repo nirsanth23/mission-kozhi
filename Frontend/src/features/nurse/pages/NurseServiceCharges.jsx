@@ -343,7 +343,7 @@ export default function NurseServiceCharges() {
                           <option value="">-- Select Admin Master Pricing Item --</option>
                           {services.map(s => (
                             <option key={s.id} value={s.id}>
-                              {s.itemName} — ${Number(s.charge || 0).toFixed(2)}
+                              {s.itemName} — Rupees {Number(s.charge || 0).toFixed(2)}
                             </option>
                           ))}
                         </select>
@@ -357,13 +357,13 @@ export default function NurseServiceCharges() {
                         </label>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
-                            <DollarSign size={16} />
+                            <span className="text-xs font-bold uppercase tracking-wide">Rupees</span>
                           </div>
                           <input
                             type="text"
                             value={selectedService ? selectedService.charge.toFixed(2) : '0.00'}
                             readOnly
-                            className="w-full h-12 border border-slate-200 bg-slate-100 text-slate-600 font-bold text-sm rounded-xl pl-10 pr-4 outline-none cursor-not-allowed"
+                            className="w-full h-12 border border-slate-200 bg-slate-100 text-slate-600 font-bold text-sm rounded-xl pl-[4.5rem] pr-4 outline-none cursor-not-allowed"
                           />
                         </div>
                       </div>
@@ -392,13 +392,13 @@ export default function NurseServiceCharges() {
                         </label>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#061E8A]">
-                            <DollarSign size={18} />
+                            <span className="text-sm font-bold">Rupees</span>
                           </div>
                           <input
                             type="text"
                             value={selectedService ? (selectedService.charge * formData.quantity).toFixed(2) : '0.00'}
                             readOnly
-                            className="w-full h-12 border border-[#061E8A]/20 bg-[#EAF6FF] text-[#061E8A] font-black text-lg rounded-xl pl-11 pr-4 outline-none cursor-not-allowed shadow-inner"
+                            className="w-full h-12 border border-[#061E8A]/20 bg-[#EAF6FF] text-[#061E8A] font-black text-lg rounded-xl pl-[5rem] pr-4 outline-none cursor-not-allowed shadow-inner"
                           />
                         </div>
                       </div>
