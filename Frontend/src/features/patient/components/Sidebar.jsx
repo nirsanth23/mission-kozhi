@@ -20,11 +20,12 @@ import {
   User
 } from "lucide-react";
 import { logout } from "../../auth/services/authService";
-import Swal from 'sweetalert2';
+import PatientChangePasswordModal from "./PatientChangePasswordModal";
 
 export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect, patientName = "Dinira Perera", profilePic }) {
   const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
 
   const handleLogout = async () => {
     try {
@@ -116,12 +117,12 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
             <button
               onClick={() => {
                 setIsDropdownOpen(false);
-                Swal.fire("Settings panel is coming soon!");
+                setShowChangePassword(true);
               }}
               className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all text-left cursor-pointer"
             >
               <Settings size={18} />
-              <span>Settings</span>
+              <span>Change Password</span>
             </button>
             <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
             <button
@@ -179,6 +180,12 @@ export default function PatientSidebar({ activeItem = "Dashboard", onItemSelect,
           />
         </div>
       </div>
+
+      {/* Change password */}
+      <PatientChangePasswordModal
+        isOpen={showChangePassword}
+        onClose={() => setShowChangePassword(false)}
+      />
     </aside>
   );
 }

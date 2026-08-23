@@ -420,6 +420,39 @@ public class PatientPortalService {
         return Map.of("message", "Password reset successfully. You can now log in.");
     }
 
+    // Changes the password of an already-authenticated patient. The email comes from
+    // the JWT principal, never from the request body, so a patient can only change
+    // their own password. Mirrors the staff flow in UserService.changePassword().
+    @Transactional
+    public Map<String, String> changePassword(String email, ChangePasswordRequestDto dto) {
+        if (dto.getCurrentPassword() == null || dto.getCurrentPassword().isBlank())
+            throw new ResponseStatusException(BAD_REQUEST, "Current password is required");
+        if (dto.getNewPassword() == null || dto.getNewPassword().length() < 8)
+            throw new ResponseStatusException(BAD_REQUEST, "Password must be at least 8 characters");
+
+        PatientPortalAccount account = portalAccountRepository.findByEmail(email)
+            .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Patient account not found"));
+
+        if (account.getPortalPasswordHash() == null || account.getPortalPasswordHash().isBlank())
+            throw new ResponseStatusException(BAD_REQUEST, "No password has been set for this account yet.");
+
+        if (!passwordEncoder.matches(dto.getCurrentPassword(), account.getPortalPasswordHash()))
+            throw new ResponseStatusException(BAD_REQUEST, "Current password is incorrect");
+
+        if (passwordEncoder.matches(dto.getNewPassword(), account.getPortalPasswordHash()))
+            throw new ResponseStatusException(BAD_REQUEST, "New password must be different from the current password");
+
+        account.setPortalPasswordHash(passwordEncoder.encode(dto.getNewPassword()));
+
+        // Clear the active session so the change takes effect on every device,
+        // exactly as resetPassword() does.
+        account.setActiveJwtToken(null);
+
+        portalAccountRepository.save(account);
+
+        return Map.of("message", "Password changed successfully. Please log in again.");
+    }
+
     @Transactional
     public void logout(String email) {
         portalAccountRepository.findByEmail(email).ifPresent(account -> {

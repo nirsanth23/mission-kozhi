@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, Save, CheckCircle2, AlertCircle, Loader2, ChevronLeft, Unlock, Lock } from 'lucide-react';
+import { Shield, Save, CheckCircle2, AlertCircle, Loader2, ChevronLeft, Unlock, Lock, KeyRound, Eye, EyeOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getSecurityPolicy, updateSecurityPolicy } from '../../auth/services/authService';
+import { getSecurityPolicy, updateSecurityPolicy, changePassword, logout } from '../../auth/services/authService';
 import { getLockedAccounts, unlockAccount } from '../../../services/adminService';
 import Breadcrumbs from '../components/Breadcrumbs';
 
@@ -20,6 +20,14 @@ function SecuritySettings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  // Admin's own password change — uses the shared /api/user/change-password
+  // endpoint that the other staff portals already call.
+  const [passData, setPassData] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [showPass, setShowPass] = useState({ currentPassword: false, newPassword: false, confirmPassword: false });
+  const [passError, setPassError] = useState('');
+  const [passSuccess, setPassSuccess] = useState(false);
+  const [loadingPass, setLoadingPass] = useState(false);
 
   const [lockedAccounts, setLockedAccounts] = useState([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
@@ -103,6 +111,33 @@ function SecuritySettings() {
     }
   };
 
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPassError('');
+
+    if (passData.newPassword !== passData.confirmPassword) {
+      setPassError("New passwords do not match");
+      return;
+    }
+
+    setLoadingPass(true);
+    try {
+      await changePassword(passData.currentPassword, passData.newPassword);
+      setPassSuccess(true);
+
+      // The backend clears every staff session on success, so the current
+      // token is already dead — sign out and return to login.
+      setTimeout(() => {
+        logout();
+        navigate('/login');
+      }, 2000);
+    } catch (err) {
+      setPassError(err.message || "Failed to update password");
+    } finally {
+      setLoadingPass(false);
+    }
+  };
+
   const [activeTab, setActiveTab] = useState('password');
 
   if (loading) {
@@ -156,6 +191,12 @@ function SecuritySettings() {
               className={`px-5 py-2 text-[14px] font-semibold rounded-lg transition-all ${activeTab === 'locked' ? 'bg-[#061E8A] text-white shadow-sm' : 'text-gray-500 hover:text-[#061E8A] hover:bg-slate-50'}`}
             >
               Locked Accounts
+            </button>
+            <button
+              onClick={() => setActiveTab('myPassword')}
+              className={`px-5 py-2 text-[14px] font-semibold rounded-lg transition-all ${activeTab === 'myPassword' ? 'bg-[#061E8A] text-white shadow-sm' : 'text-gray-500 hover:text-[#061E8A] hover:bg-slate-50'}`}
+            >
+              My Password
             </button>
           </div>
         </div>
@@ -534,6 +575,92 @@ function SecuritySettings() {
                     </tbody>
                   </table>
                 </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* MY PASSWORD TAB */}
+        {activeTab === 'myPassword' && (
+          <div className="rounded-3xl bg-white shadow-sm border border-slate-100 overflow-hidden max-w-2xl">
+            <div className="px-8 py-6 border-b border-slate-50 flex items-center gap-3 bg-slate-50/50">
+              <div className="p-2.5 bg-blue-50/80 rounded-xl">
+                <KeyRound className="text-blue-600" size={22} />
+              </div>
+              <div>
+                <h2 className="text-[18px] font-extrabold text-slate-800">Change My Password</h2>
+                <p className="text-[13px] text-slate-500 mt-0.5">Update the password for your own admin account.</p>
+              </div>
+            </div>
+
+            <div className="p-8">
+              {passSuccess ? (
+                <div className="flex flex-col items-center justify-center py-10 text-center">
+                  <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mb-4 border border-emerald-100">
+                    <CheckCircle2 className="text-emerald-500" size={32} />
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-800 mb-1">Password Updated</h3>
+                  <p className="text-slate-500 text-sm max-w-xs">
+                    For your security you have been signed out. Redirecting you to the login page...
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handlePasswordSubmit} className="space-y-5">
+                  <p className="text-[13px] text-slate-500 -mt-1">
+                    Your new password must satisfy the policy configured under
+                    <span className="font-semibold text-slate-700"> Password Requirements</span>.
+                    Changing it signs you out of all active sessions.
+                  </p>
+
+                  {passError && (
+                    <div className="p-4 bg-[#FDECEC] border border-[#FADBD8] rounded-2xl flex items-center gap-3 text-[#E74C3C] text-sm font-medium">
+                      <AlertCircle size={18} />
+                      {passError}
+                    </div>
+                  )}
+
+                  {[
+                    { key: 'currentPassword', label: 'Current Password' },
+                    { key: 'newPassword', label: 'New Password' },
+                    { key: 'confirmPassword', label: 'Confirm New Password' },
+                  ].map(({ key, label }) => (
+                    <div key={key}>
+                      <label className="block text-[13px] font-bold text-slate-700 mb-1.5">{label}</label>
+                      <div className="relative">
+                        <input
+                          type={showPass[key] ? 'text' : 'password'}
+                          value={passData[key]}
+                          onChange={(e) => {
+                            setPassData({ ...passData, [key]: e.target.value });
+                            setPassError('');
+                          }}
+                          disabled={loadingPass}
+                          required
+                          autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'}
+                          className="w-full px-4 py-3 pr-11 border border-slate-200 rounded-xl text-[14px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#061E8A]/20 focus:border-[#061E8A] transition-all disabled:bg-slate-50"
+                        />
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => setShowPass({ ...showPass, [key]: !showPass[key] })}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                          aria-label={showPass[key] ? 'Hide password' : 'Show password'}
+                        >
+                          {showPass[key] ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  <button
+                    type="submit"
+                    disabled={loadingPass}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[#061E8A] hover:bg-[#04155f] rounded-xl text-xs font-bold text-white shadow-lg shadow-[#061E8A]/15 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                  >
+                    {loadingPass ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+                    <span>{loadingPass ? 'Updating...' : 'Update Password'}</span>
+                  </button>
+                </form>
               )}
             </div>
           </div>

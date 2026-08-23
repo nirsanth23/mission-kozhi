@@ -79,6 +79,21 @@ public class PatientPortalController {
         return ResponseEntity.ok(result);
     }
 
+    // Authenticated patient changes their own password from inside the portal.
+    // /api/patient-portal/** is permitAll, so the principal is checked here the
+    // same way updateProfilePicture does it.
+    @PostMapping("/change-password")
+    public ResponseEntity<Map<String, String>> changePassword(
+            @RequestBody ChangePasswordRequestDto dto,
+            Principal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "You must be logged in to change your password."));
+        }
+        Map<String, String> result = patientPortalService.changePassword(principal.getName(), dto);
+        return ResponseEntity.ok(result);
+    }
+
     @PostMapping("/logout")
     public ResponseEntity<Map<String, String>> logout(Principal principal) {
         if (principal != null) {
