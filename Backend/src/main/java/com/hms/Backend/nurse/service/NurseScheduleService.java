@@ -73,13 +73,41 @@ public class NurseScheduleService {
     }
 
     private List<NurseRoomAssignment> getMappedDutyAssignments(String nurseId, LocalDate date, String range) {
+        String role = "";
+        java.util.Optional<com.hms.Backend.login.model.User> userOpt = userRepository.findByUsername(nurseId);
+        if (userOpt.isPresent()) {
+            role = userOpt.get().getRole();
+        }
+
         List<AdminDutyShiftAssignment> assignments = new ArrayList<>();
-        if ("TODAY".equals(range)) {
-            assignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(nurseId, date);
-        } else if ("PAST".equals(range)) {
-            assignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDateBefore(nurseId, date);
-        } else if ("FUTURE".equals(range)) {
-            assignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDateAfter(nurseId, date);
+        
+        if ("HEAD_NURSE".equalsIgnoreCase(role) || "Head Nurse".equalsIgnoreCase(role)) {
+            LocalDate monthStart = date.withDayOfMonth(1);
+            LocalDate proxyDate = date.getDayOfMonth() <= 15 ? monthStart : monthStart.plusDays(1);
+            
+            if ("TODAY".equals(range)) {
+                List<AdminDutyShiftAssignment> dbAssignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(nurseId, proxyDate);
+                for (AdminDutyShiftAssignment a : dbAssignments) {
+                    AdminDutyShiftAssignment mapped = new AdminDutyShiftAssignment();
+                    mapped.setId(a.getId());
+                    mapped.setShift(a.getShift());
+                    mapped.setStaffId(a.getStaffId());
+                    mapped.setDutyDate(date);
+                    assignments.add(mapped);
+                }
+            } else if ("PAST".equals(range)) {
+                assignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDateBefore(nurseId, proxyDate);
+            } else if ("FUTURE".equals(range)) {
+                assignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDateAfter(nurseId, proxyDate);
+            }
+        } else {
+            if ("TODAY".equals(range)) {
+                assignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(nurseId, date);
+            } else if ("PAST".equals(range)) {
+                assignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDateBefore(nurseId, date);
+            } else if ("FUTURE".equals(range)) {
+                assignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDateAfter(nurseId, date);
+            }
         }
 
         List<NurseRoomAssignment> mappedList = new ArrayList<>();

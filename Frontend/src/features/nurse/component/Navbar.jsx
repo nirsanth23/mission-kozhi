@@ -68,25 +68,7 @@ const Navbar = () => {
             </div>
           </div>
           
-          {/* Global Navigation Buttons */}
-          {location.pathname !== '/nurse' && (
-            <div className="hidden sm:flex items-center gap-2 ml-4">
-              <button 
-                onClick={() => navigate(-1)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
-                title="Go Back"
-              >
-                <ArrowLeft size={16} /> Back
-              </button>
-              <button 
-                onClick={() => navigate(1)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
-                title="Go Forward"
-              >
-                Forward <ArrowRight size={16} />
-              </button>
-            </div>
-          )}
+          
         </div>
 
         {/* Center Search Bar */}
