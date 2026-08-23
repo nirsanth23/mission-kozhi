@@ -224,6 +224,7 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
                     <option value="All">All</option>
                     <option value="Paid">Paid</option>
                     <option value="Pending">Pending</option>
+                    <option value="Cancelled">Cancelled</option>
                     <option value="Declined">Declined</option>
                   </select>
                 </div>

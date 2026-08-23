@@ -347,8 +347,18 @@ public class PatientAppointmentService {
     public PatientAppointment updateStatus(String id, String status) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus(status);
-            if ("Cancelled".equalsIgnoreCase(status)) {
+            if ("Cancelled".equalsIgnoreCase(status) || "Canceled".equalsIgnoreCase(status)) {
                 appointment.setQueueNumber(null);
+                try {
+                    Optional<ConsultationBilling> existingBilling = billingRepository.findByAppointmentId(appointment.getAppointmentId());
+                    if (existingBilling.isPresent()) {
+                        ConsultationBilling billing = existingBilling.get();
+                        if (!"Paid".equalsIgnoreCase(billing.getStatus()) && !"Completed".equalsIgnoreCase(billing.getStatus())) {
+                            billing.setStatus("Cancelled");
+                            billingRepository.save(billing);
+                        }
+                    }
+                } catch (Exception ignored) {}
             }
             PatientAppointment savedAppt = appointmentRepository.save(appointment);
             

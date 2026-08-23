@@ -90,7 +90,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     // Invoice Number
     doc.setFontSize(16);
     doc.setTextColor(30, 58, 138);
-    doc.text(`Invoice ID: ${selectedInvoice.invoiceId || selectedInvoice.id}`, pageWidth - 14, 42, { align: 'right' });
+    doc.text(`Invoice ID: ${(selectedInvoice.invoiceId || selectedInvoice.id || "").replace(/^INV/i, "INI")}`, pageWidth - 14, 42, { align: 'right' });
 
     doc.line(14, 50, pageWidth - 14, 50);
 
@@ -151,8 +151,16 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
       tableBody.push([name, qty, unitRate, total.toFixed(2)]);
     });
 
-    // Add Nurse Services
-    parsedNurse.forEach(n => {
+    // Add Nurse Services (Staff Nurse or ICU Nurse only)
+    const isDressingNurseSvc = (n) => {
+      const cat = (n.nurseCategory || "").toLowerCase();
+      const type = (n.nurseType || "").toLowerCase();
+      const sName = (n.serviceName || n.serviceType || "").toLowerCase();
+      const details = (n.details || "").toLowerCase();
+      return cat.includes("dressing") || type.includes("dressing") || sName.includes("dressing nurse") || details.includes("dressing nurse");
+    };
+
+    parsedNurse.filter(n => !isDressingNurseSvc(n)).forEach(n => {
       const name = `${n.serviceName || "Nurse Service"}${n.nurseName ? ` (${n.nurseName})` : ""}`;
       const qty = String(n.quantity || 1);
       const unitPrice = Number(n.unitPrice || 0).toFixed(2);
@@ -161,9 +169,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
       tableBody.push([name, qty, unitPrice, total.toFixed(2)]);
     });
 
-    if (selectedInvoice.totalAmount && Number(selectedInvoice.totalAmount) > 0) {
-      grandTotal = Number(selectedInvoice.totalAmount);
-    }
+    // grandTotal is the exact sum of all line items (Room Charges + Nurse Services + Other Charges)
 
     doc.autoTable({
       startY: 94,
@@ -184,14 +190,16 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     doc.setTextColor(148, 163, 184);
     doc.text("Thank you for choosing Healing Nest Care.", pageWidth / 2, 280, { align: 'center' });
 
-    doc.save(`Inpatient_Invoice_${(selectedInvoice.patientName || "Patient").replace(/\s+/g, '_')}_${selectedInvoice.invoiceId || selectedInvoice.id}.pdf`);
+    doc.save(`Inpatient_Invoice_${(selectedInvoice.patientName || "Patient").replace(/\s+/g, '_')}_${(selectedInvoice.invoiceId || selectedInvoice.id || "").replace(/^INV/i, "INI")}.pdf`);
   };
 
   const displayTransactions = transactions || [];
 
   const filteredTransactions = displayTransactions.filter(tx => {
+    const invFormatted = (tx.invoiceId || "").replace(/^INV/i, "INI").toLowerCase();
     const matchesSearch = (tx.patientName?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
-                          (tx.invoiceId?.toLowerCase() || "").includes(searchQuery.toLowerCase());
+                          (tx.invoiceId?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
+                          invFormatted.includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "All" || (tx.status && tx.status.toLowerCase() === statusFilter.toLowerCase());
     return matchesSearch && matchesStatus;
   });
@@ -277,7 +285,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
             ) : (
               paginatedTransactions.map(tx => (
                 <tr key={tx.id} className="hover:bg-slate-50 transition-colors text-[14px]">
-                  <td className="px-6 py-4 font-bold text-[#061E8A]">{tx.invoiceId || "-"}</td>
+                  <td className="px-6 py-4 text-[#454652] font-semibold">{tx.invoiceId ? tx.invoiceId.replace(/^INV/i, "INI") : "-"}</td>
                   <td className="px-6 py-4 font-semibold text-[#0B1C30]">{tx.patientName}</td>
                   <td className="px-6 py-4 text-gray-600 whitespace-nowrap">
                     {tx.admitDate ? new Date(tx.admitDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
@@ -286,9 +294,38 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                     {tx.dischargeDate ? new Date(tx.dischargeDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
                   </td>
                   <td className="px-6 py-4 font-semibold text-[#0B1C30] whitespace-nowrap">
-                    {tx.totalAmount && Number(tx.totalAmount) > 0
-                      ? `Rs. ${Number(tx.totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                      : "-"}
+                    {(() => {
+                      let roomSum = 0;
+                      try {
+                        if (tx.roomChargesJson) JSON.parse(tx.roomChargesJson).forEach(r => { roomSum += Number(r.total || 0); });
+                      } catch (e) {}
+
+                      let nurseSum = 0;
+                      try {
+                        if (tx.nursingChargesJson) {
+                          JSON.parse(tx.nursingChargesJson).forEach(n => {
+                            const cat = (n.nurseCategory || "").toLowerCase();
+                            const type = (n.nurseType || "").toLowerCase();
+                            const sName = (n.serviceName || n.serviceType || "").toLowerCase();
+                            const details = (n.details || "").toLowerCase();
+                            if (!cat.includes("dressing") && !type.includes("dressing") && !sName.includes("dressing nurse") && !details.includes("dressing nurse")) {
+                              nurseSum += Number(n.totalAmount || n.total || 0);
+                            }
+                          });
+                        }
+                      } catch (e) {}
+
+                      let otherSum = 0;
+                      try {
+                        if (tx.otherChargesJson) JSON.parse(tx.otherChargesJson).forEach(o => { otherSum += Number(o.total || o.amount || 0); });
+                      } catch (e) {}
+
+                      const calcTotal = roomSum + nurseSum + otherSum;
+                      const displayTotal = calcTotal > 0 ? calcTotal : (Number(tx.totalAmount) || 0);
+                      return displayTotal > 0
+                        ? `Rs. ${Number(displayTotal).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : "-";
+                    })()}
                   </td>
                   <td className="px-6 py-4 text-[#454652] font-medium">{tx.paymentMethod || "-"}</td>
                   <td className="px-6 py-4">
@@ -352,7 +389,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                 <div className="col-span-2 flex justify-between border-b border-gray-100 pb-3 mb-1">
                   <div>
                     <p className="text-[11px] font-semibold text-gray-400 uppercase">Invoice ID</p>
-                    <p className="text-[14px] font-bold text-[#061E8A] mt-0.5">{selectedInvoice.invoiceId || "-"}</p>
+                    <p className="text-[14px] font-bold text-[#0B1C30] mt-0.5">{selectedInvoice.invoiceId ? selectedInvoice.invoiceId.replace(/^INV/i, "INI") : "-"}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
@@ -445,7 +482,15 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                     }
                   } catch (e) {}
 
-                  if (!parsedNurse || parsedNurse.length === 0) {
+                  const filteredNurse = parsedNurse.filter(svc => {
+                    const cat = (svc.nurseCategory || "").toLowerCase();
+                    const type = (svc.nurseType || "").toLowerCase();
+                    const sName = (svc.serviceName || svc.serviceType || "").toLowerCase();
+                    const details = (svc.details || "").toLowerCase();
+                    return !cat.includes("dressing") && !type.includes("dressing") && !sName.includes("dressing nurse") && !details.includes("dressing nurse");
+                  });
+
+                  if (!filteredNurse || filteredNurse.length === 0) {
                     return (
                       <div className="col-span-2 border border-gray-100 rounded-lg overflow-hidden">
                         <div className="bg-[#F8FAFC] px-3 py-2 border-b border-gray-100 font-bold text-[11px] text-[#061E8A] uppercase">
@@ -461,7 +506,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   const icuServices = [];
                   const staffServices = [];
 
-                  parsedNurse.forEach((svc) => {
+                  filteredNurse.forEach((svc) => {
                     const rawType = (svc.nurseType || "").toUpperCase();
                     const nurseName = (svc.nurseName || "").toUpperCase();
                     const nurseId = (svc.nurseId || "").toUpperCase();
@@ -554,9 +599,6 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
                   <p className="text-[20px] font-bold text-[#061E8A]">
                     {(() => {
-                      if (selectedInvoice.totalAmount && Number(selectedInvoice.totalAmount) > 0) {
-                        return `Rs. ${Number(selectedInvoice.totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-                      }
                       let roomSum = 0;
                       let parsedRoom = [];
                       try {
@@ -569,10 +611,26 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                       try {
                         if (selectedInvoice.nursingChargesJson) parsedNurse = JSON.parse(selectedInvoice.nursingChargesJson);
                       } catch (e) {}
-                      parsedNurse.forEach(n => { nurseSum += Number(n.totalAmount || 0); });
+                      parsedNurse.forEach(n => {
+                        const cat = (n.nurseCategory || "").toLowerCase();
+                        const type = (n.nurseType || "").toLowerCase();
+                        const sName = (n.serviceName || n.serviceType || "").toLowerCase();
+                        const details = (n.details || "").toLowerCase();
+                        if (!cat.includes("dressing") && !type.includes("dressing") && !sName.includes("dressing nurse") && !details.includes("dressing nurse")) {
+                          nurseSum += Number(n.totalAmount || n.total || 0);
+                        }
+                      });
 
-                      const total = roomSum + nurseSum;
-                      return `Rs. ${Number(total).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                      let otherSum = 0;
+                      let parsedOther = [];
+                      try {
+                        if (selectedInvoice.otherChargesJson) parsedOther = JSON.parse(selectedInvoice.otherChargesJson);
+                      } catch (e) {}
+                      parsedOther.forEach(o => { otherSum += Number(o.total || o.amount || 0); });
+
+                      const calculatedTotal = roomSum + nurseSum + otherSum;
+                      const finalTotal = calculatedTotal > 0 ? calculatedTotal : (Number(selectedInvoice.totalAmount) || 0);
+                      return `Rs. ${Number(finalTotal).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                     })()}
                   </p>
                 </div>

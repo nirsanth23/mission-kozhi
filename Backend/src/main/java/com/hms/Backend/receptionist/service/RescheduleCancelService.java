@@ -19,6 +19,9 @@ public class RescheduleCancelService {
     @Autowired
     private PatientAppointmentRepository appointmentRepository;
 
+    @Autowired
+    private com.hms.Backend.receptionist.repository.ConsultationBillingRepository billingRepository;
+
     @Transactional
     public RescheduleCancel createLog(RescheduleCancel log) {
         // Save the log record first
@@ -55,6 +58,16 @@ public class RescheduleCancelService {
             } else if ("CANCEL".equalsIgnoreCase(log.getAction())) {
                 appt.setStatus("Cancelled");
                 appt.setQueueNumber(null);
+                try {
+                    Optional<com.hms.Backend.receptionist.model.ConsultationBilling> billingOpt = billingRepository.findByAppointmentId(appt.getAppointmentId());
+                    if (billingOpt.isPresent()) {
+                        com.hms.Backend.receptionist.model.ConsultationBilling billing = billingOpt.get();
+                        if (!"Paid".equalsIgnoreCase(billing.getStatus()) && !"Completed".equalsIgnoreCase(billing.getStatus())) {
+                            billing.setStatus("Cancelled");
+                            billingRepository.save(billing);
+                        }
+                    }
+                } catch (Exception ignored) {}
             }
             appointmentRepository.save(appt);
         }
