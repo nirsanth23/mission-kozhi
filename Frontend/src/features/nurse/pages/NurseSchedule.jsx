@@ -202,7 +202,7 @@ function NurseScheduleInternal() {
                       <NurseEmptyState 
                         icon={AlertCircle} 
                         title="No Active Duty Assigned" 
-                        description="There are no room or ward assignments found for your ID today. Please contact the Head Nurse if this is an error." 
+                        description="There are no room or ward assignments found for your ID today. Please contact the administrator if this is an error." 
                       />
                     </div>
                   )}
