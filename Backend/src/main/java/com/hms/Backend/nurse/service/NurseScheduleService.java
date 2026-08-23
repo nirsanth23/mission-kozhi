@@ -28,6 +28,25 @@ public class NurseScheduleService {
     @Autowired
     private com.hms.Backend.login.repository.UserRepository userRepository;
 
+    @Autowired
+    private com.hms.Backend.admin.repository.NurseRepository nurseRepository;
+
+    private String resolveNurseRole(String nurseId) {
+        if (nurseId == null || nurseId.isBlank()) return "";
+        java.util.Optional<com.hms.Backend.admin.model.Nurse> nurseOpt = nurseRepository.findByNurseId(nurseId);
+        if (nurseOpt.isPresent()) {
+            String cat = nurseOpt.get().getNurseCategory();
+            if (cat != null && !cat.isBlank()) return cat;
+            String type = nurseOpt.get().getNurseType();
+            if (type != null && !type.isBlank()) return type;
+        }
+        java.util.Optional<com.hms.Backend.login.model.User> userOpt = userRepository.findByUsername(nurseId);
+        if (userOpt.isPresent()) {
+            return userOpt.get().getRole();
+        }
+        return "";
+    }
+
     private NurseRoomAssignment mapDutyToNurseAssignment(AdminDutyShiftAssignment duty) {
         NurseRoomAssignment mapped = new NurseRoomAssignment();
         mapped.setId(duty.getId());
@@ -36,19 +55,12 @@ public class NurseScheduleService {
         mapped.setStartDate(duty.getDutyDate());
         mapped.setEndDate(duty.getDutyDate());
         
+        String role = resolveNurseRole(duty.getStaffId());
         String category = "INPATIENT";
-        if (duty.getStaffId() != null) {
-            java.util.Optional<com.hms.Backend.login.model.User> userOpt = userRepository.findByUsername(duty.getStaffId());
-            if (userOpt.isPresent()) {
-                String role = userOpt.get().getRole();
-                System.out.println("DEBUG_SCHEDULE: found user " + duty.getStaffId() + " with role " + role);
-                if (role != null && (role.contains("OUTPATIENT") || role.contains("DRESSING"))) {
-                    category = "OPD";
-                    System.out.println("DEBUG_SCHEDULE: assigned category OPD");
-                }
-            } else {
-                System.out.println("DEBUG_SCHEDULE: user " + duty.getStaffId() + " not found!");
-            }
+        if (role != null && (role.contains("OUTPATIENT") || role.contains("DRESSING"))) {
+            category = "OPD";
+        } else if ("HEAD_NURSE".equalsIgnoreCase(role) || "Head Nurse".equalsIgnoreCase(role)) {
+            category = "ADMINISTRATION";
         }
         
         mapped.setAssignmentCategory(category);
@@ -65,19 +77,21 @@ public class NurseScheduleService {
                 if (wardCode != null && wardCode.contains(" (") && wardCode.endsWith(")")) {
                     wardCode = wardCode.substring(0, wardCode.indexOf(" (")).trim();
                 }
-                mapped.setWardUnit(wardCode);
-                mapped.setRoomNumber(wardCode); // Optional, fallback to wardCode
+                if ("HEAD_NURSE".equalsIgnoreCase(role) || "Head Nurse".equalsIgnoreCase(role)) {
+                    mapped.setWardUnit("Nursing Administration");
+                    mapped.setRoomNumber("");
+                    mapped.setWorkType("Hospital Supervision");
+                } else {
+                    mapped.setWardUnit(wardCode);
+                    mapped.setRoomNumber(wardCode);
+                }
             }
         }
         return mapped;
     }
 
     private List<NurseRoomAssignment> getMappedDutyAssignments(String nurseId, LocalDate date, String range) {
-        String role = "";
-        java.util.Optional<com.hms.Backend.login.model.User> userOpt = userRepository.findByUsername(nurseId);
-        if (userOpt.isPresent()) {
-            role = userOpt.get().getRole();
-        }
+        String role = resolveNurseRole(nurseId);
 
         List<AdminDutyShiftAssignment> assignments = new ArrayList<>();
         
