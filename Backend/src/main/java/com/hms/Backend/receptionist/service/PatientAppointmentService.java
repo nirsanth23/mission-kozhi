@@ -232,6 +232,10 @@ public class PatientAppointmentService {
     public PatientAppointment checkInPatient(String id, String method) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus("Checked In");
+            if (appointment.getCheckinTime() == null || appointment.getCheckinTime().isBlank()) {
+                appointment.setCheckinTime(java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
+            }
+            appointment.setUpdatedAt(java.time.LocalDateTime.now());
             PatientAppointment savedAppt = appointmentRepository.save(appointment);
             
             try {
@@ -298,6 +302,8 @@ public class PatientAppointmentService {
     public PatientAppointment undoCheckInPatient(String id) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus("Scheduled");
+            appointment.setCheckinTime(null);
+            appointment.setUpdatedAt(java.time.LocalDateTime.now());
             PatientAppointment savedAppt = appointmentRepository.save(appointment);
             
             try {
@@ -347,6 +353,9 @@ public class PatientAppointmentService {
     public PatientAppointment updateStatus(String id, String status) {
         return appointmentRepository.findById(id).map(appointment -> {
             appointment.setStatus(status);
+            if ("Checked In".equalsIgnoreCase(status) && (appointment.getCheckinTime() == null || appointment.getCheckinTime().isBlank())) {
+                appointment.setCheckinTime(java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
+            }
             if ("Cancelled".equalsIgnoreCase(status) || "Canceled".equalsIgnoreCase(status)) {
                 appointment.setQueueNumber(null);
                 try {

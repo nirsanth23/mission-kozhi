@@ -27,6 +27,39 @@ const STATUS_STYLE = {
 
 const PAGE_SIZE = 5;
 
+const formatDisplayTime = (timeStr, fallbackDate) => {
+  if (!timeStr || timeStr === "—" || timeStr === "-") {
+    if (fallbackDate) {
+      try {
+        const d = new Date(fallbackDate);
+        if (!isNaN(d.getTime())) {
+          return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+      } catch (e) {}
+    }
+    return "—";
+  }
+  try {
+    const cleaned = String(timeStr).trim();
+    if (cleaned.includes("T") || cleaned.includes(" ")) {
+      const timePart = cleaned.includes("T") ? cleaned.split("T")[1] : cleaned.split(" ")[1];
+      if (timePart && timePart.includes(":")) {
+        const parts = timePart.split(":");
+        return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}`;
+      }
+    }
+    if (cleaned.includes(":")) {
+      const parts = cleaned.split(":");
+      const h = parts[0].replace(/\D/g, '').padStart(2, '0');
+      const m = parts[1] ? parts[1].replace(/\D/g, '').padStart(2, '0').slice(0, 2) : '00';
+      return `${h}:${m}`;
+    }
+    return cleaned;
+  } catch (e) {
+    return timeStr;
+  }
+};
+
 const calculateAppointmentNumbers = (appointmentsList) => {
   const sorted = [...appointmentsList].sort((a, b) => {
     const idA = parseInt(String(a.appointmentId || a.id || "").replace(/\D/g,'')) || 0;
@@ -210,23 +243,32 @@ export default function PatientCheckIn() {
       if (res.ok) {
         const data = await res.json();
         const idToNo = calculateAppointmentNumbers(data);
-        const mapped = data.map(a => ({
-          dbId:          a.appointmentId || a.id,
-          time:          a.appointmentTime || "—",
-          patientName:   a.patientName || a.patient?.name || "—",
-          patientId:     a.patientId || a.patient?.patientId || "—",
-          appointmentId: a.appointmentId || a.id,
-          doctor:        a.doctorName || a.doctor?.name || "—",
-          department:    a.department || a.doctor?.specialization || "—",
-          status:        a.status || "Scheduled",
-          arrived:       a.arrived,
-          purpose:       a.purpose || "Consultation",
-          appointmentNo: idToNo[a.appointmentId || a.id] || a.appointmentNo,
-          gender:        a.patient?.gender || "",
-          age:           a.patient?.age || "",
-          mobile:        a.patient?.mobileNumber || "",
-          paymentStatus: "—",
-        }));
+        const mapped = data.map(a => {
+          const isCheckedInOrDone = ["checked in", "completed", "ongoing", "in consultation"].includes((a.status || "").toLowerCase());
+          const checkinTimeFormatted = formatDisplayTime(a.checkinTime || (isCheckedInOrDone ? a.updatedAt : null));
+          const apptTimeFormatted = formatDisplayTime(a.appointmentTime);
+          const displayTime = checkinTimeFormatted !== "—" ? checkinTimeFormatted : apptTimeFormatted;
+
+          return {
+            dbId:            a.appointmentId || a.id,
+            time:            displayTime,
+            checkinTime:     a.checkinTime,
+            appointmentTime: a.appointmentTime,
+            patientName:     a.patientName || a.patient?.name || "—",
+            patientId:       a.patientId || a.patient?.patientId || "—",
+            appointmentId:   a.appointmentId || a.id,
+            doctor:          a.doctorName || a.doctor?.name || "—",
+            department:      a.department || a.doctor?.specialization || "—",
+            status:          a.status || "Scheduled",
+            arrived:         a.arrived,
+            purpose:         a.purpose || "Consultation",
+            appointmentNo:   idToNo[a.appointmentId || a.id] || a.appointmentNo,
+            gender:          a.patient?.gender || "",
+            age:             a.patient?.age || "",
+            mobile:          a.patient?.mobileNumber || "",
+            paymentStatus:   "—",
+          };
+        });
         setTodayRows(mapped.filter(r => {
           const st = (r.status || "").trim().toLowerCase();
           return st === "checked in" || st === "completed" || st === "ongoing" || st === "in consultation" || st === "arrived" || Boolean(r.arrived);
@@ -250,10 +292,11 @@ export default function PatientCheckIn() {
             .map(s => {
               const docName = s.doctorName || s.surgeonName || "—";
               const cleanDoc = docName.replace(/^Dr\.\s*/i, "");
+              const displayTime = formatDisplayTime(s.startTime || s.time);
               return {
                 dbId:          s.id,
                 id:            s.id,
-                time:          s.startTime || "—",
+                time:          displayTime,
                 patientName:   s.patientName || "—",
                 patientId:     s.patientId || "—",
                 appointmentId: s.patientId || `SUR-${s.id}`,
@@ -573,16 +616,18 @@ export default function PatientCheckIn() {
       if (res.ok) {
         const numericPart = String(found.dbId).replace(/\D/g, '');
         const token = numericPart.padStart(3, "0");
+        const now = new Date();
+        const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         setTokenNo(token);
         setFound(prev => ({ ...prev, status: "Checked In" }));
         
-        // Immediately add to today's arrivals
+        // Immediately add/update today's arrivals with check-in time
         setTodayRows(prev => {
           const exists = prev.find(r => String(r.dbId) === String(found.dbId));
           if (exists) {
-            return prev.map(r => String(r.dbId) === String(found.dbId) ? { ...r, status: "Checked In" } : r);
+            return prev.map(r => String(r.dbId) === String(found.dbId) ? { ...r, status: "Checked In", time: nowTime, checkinTime: nowTime } : r);
           } else {
-            return [{ ...found, status: "Checked In" }, ...prev];
+            return [{ ...found, status: "Checked In", time: nowTime, checkinTime: nowTime }, ...prev];
           }
         });
 
