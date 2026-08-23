@@ -215,12 +215,12 @@ export default function PendingRequests() {
     const totalValSum = requests.reduce((sum, r) => sum + r.value, 0);
     const urgentOrdersCount = requests.filter((r) => r.priority === "EMERGENCY" || r.priority === "HIGH").length;
 
-    // Formatting currency for stat card (e.g. $45.2k)
-    let formattedVal = "$0";
+    // Formatting currency for stat card (e.g. Rs 45.2k)
+    let formattedVal = "Rs 0";
     if (totalValSum >= 1000) {
-      formattedVal = `$${(totalValSum / 1000).toFixed(1)}k`;
+      formattedVal = `Rs ${(totalValSum / 1000).toFixed(1)}k`;
     } else {
-      formattedVal = `$${totalValSum.toFixed(2)}`;
+      formattedVal = `Rs ${totalValSum.toFixed(2)}`;
     }
 
     return {
@@ -602,7 +602,7 @@ export default function PendingRequests() {
                       {/* Value */}
                       <td className="py-4 px-6">
                         <p className="font-bold text-slate-700">
-                          ${req.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          Rs {req.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </p>
                       </td>
 
@@ -701,7 +701,7 @@ export default function PendingRequests() {
                         </div>
                         <div className="text-right">
                           <p className="font-extrabold text-slate-800 text-[11px]">
-                            ${(item.qty * item.price).toLocaleString("en-US", {
+                            Rs {(item.qty * item.price).toLocaleString("en-US", {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2
                             })}
@@ -717,7 +717,7 @@ export default function PendingRequests() {
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
                     <span>Subtotal</span>
                     <span className="text-slate-700">
-                      ${selectedRequest.value.toLocaleString("en-US", {
+                      Rs {selectedRequest.value.toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                       })}
@@ -730,7 +730,7 @@ export default function PendingRequests() {
                   <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-black">
                     <span className="text-slate-800 uppercase tracking-wide">Total Amount</span>
                     <span className="text-[#061E8A] text-sm font-black">
-                      ${selectedRequest.value.toLocaleString("en-US", {
+                      Rs {selectedRequest.value.toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                       })}

@@ -85,11 +85,11 @@ function calculatePendingStats(requests) {
   const totalValSum = requests.reduce((sum, r) => sum + r.value, 0);
   const urgentOrdersCount = requests.filter((r) => r.priority === "EMERGENCY" || r.priority === "HIGH").length;
 
-  let formattedVal = "$0";
+  let formattedVal = "Rs 0";
   if (totalValSum >= 1000) {
-    formattedVal = `$${(totalValSum / 1000).toFixed(1)}k`;
+    formattedVal = `Rs ${(totalValSum / 1000).toFixed(1)}k`;
   } else {
-    formattedVal = `$${totalValSum.toFixed(2)}`;
+    formattedVal = `Rs ${totalValSum.toFixed(2)}`;
   }
 
   return {
@@ -108,11 +108,11 @@ const mockRequests = [
 
 const stats = calculatePendingStats(mockRequests);
 assert(stats.pendingCount === "03", "Pending count should be formatted as 03");
-assert(stats.totalValue === "$2.0k", "Total value sum (2000) should format to $2.0k");
+assert(stats.totalValue === "Rs 2.0k", "Total value sum (2000) should format to Rs 2.0k");
 assert(stats.urgentOrders === "02", "Urgent orders (HIGH + EMERGENCY) count should be 02");
 
 const lowValueStats = calculatePendingStats([{ id: 1, value: 25.50, priority: "ROUTINE" }]);
-assert(lowValueStats.totalValue === "$25.50", "Low value sum (25.50) should format to $25.50");
+assert(lowValueStats.totalValue === "Rs 25.50", "Low value sum (25.50) should format to Rs 25.50");
 console.log("✅ Pending Supply Requests tests completed.");
 
 // 3. Supplier Management phone validations
