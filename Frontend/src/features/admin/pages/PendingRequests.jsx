@@ -474,7 +474,7 @@ export default function PendingRequests() {
     setRejectTarget(null);
 
     executeReject(request, reason);
-    customSwal.error(`Request #${request.id} rejected.`);
+    customSwal.info("Request Rejected", `Request #${request.id} has been marked as rejected.`);
   };
 
   // Priority color formatting helper
@@ -818,7 +818,7 @@ export default function PendingRequests() {
         onConfirm={() => {
           if (outOfStockTarget) {
             executeReject(outOfStockTarget.request, `Out of stock in Admin Inventory (Available: ${outOfStockTarget.availableStock}, Requested: ${outOfStockTarget.requestedQty})`);
-            customSwal.error(`Request #${outOfStockTarget.request.id} rejected due to insufficient stock.`);
+            customSwal.info("Request Rejected", `Request #${outOfStockTarget.request.id} rejected due to insufficient stock.`);
             setOutOfStockTarget(null);
           }
         }}
