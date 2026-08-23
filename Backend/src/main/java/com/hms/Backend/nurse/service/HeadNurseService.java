@@ -112,9 +112,22 @@ public class HeadNurseService {
 
         AdminDutyScheduleShift activeShift = resolveCurrentActiveShift(date);
         
-        if (activeShift == null) {
-            dto.setAssignedUnit("No active shift");
-            dto.setCurrentShiftLabel("N/A");
+        boolean hasActualDuty = false;
+        if (activeShift != null) {
+            LocalDate monthStart = date.withDayOfMonth(1);
+            LocalDate proxyDate = date.getDayOfMonth() <= 15 ? monthStart : monthStart.plusDays(1);
+            List<AdminDutyShiftAssignment> dbAssignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(nurseId, proxyDate);
+            for (AdminDutyShiftAssignment a : dbAssignments) {
+                if (a.getShift() != null && activeShift.getId().equals(a.getShift().getId())) {
+                    hasActualDuty = true;
+                    break;
+                }
+            }
+        }
+
+        if (activeShift == null || !hasActualDuty) {
+            dto.setAssignedUnit("Global View");
+            dto.setCurrentShiftLabel("");
             dto.setTodayAssignedNurses(0);
             dto.setUnassignedNurses(dto.getTotalNurses());
             dto.setTotalWards(wardRepository.findByClinicalAreaTypeIgnoreCase("INPATIENT_WARD").size());
@@ -125,15 +138,7 @@ public class HeadNurseService {
             return dto;
         }
 
-        // 1. Identify Head Nurse's Assigned Unit
-        List<NurseRoomAssignment> myNras = nurseRoomAssignmentRepository.findByNurseIdOnDate(nurseId, date);
         String assignedUnit = "Global View";
-        for (NurseRoomAssignment nra : myNras) {
-            if (activeShift.getId().equals(nra.getShiftId())) {
-                assignedUnit = nra.getWardUnit();
-                break;
-            }
-        }
         
         dto.setAssignedUnit(assignedUnit);
         dto.setCurrentShiftLabel(activeShift.getShiftLabel());

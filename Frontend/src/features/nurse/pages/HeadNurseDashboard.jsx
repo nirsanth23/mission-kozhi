@@ -98,7 +98,7 @@ export default function HeadNurseDashboard() {
       return "Head Nurse • No active unit assignment for this shift";
     }
     const unitName = stats.assignedUnit === 'Global View' ? 'Global Administration' : stats.assignedUnit;
-    return `Head Nurse • ${unitName} • ${stats.currentShiftLabel || "No Active Shift"}`;
+    return `Head Nurse • ${unitName}${stats.currentShiftLabel ? " • " + stats.currentShiftLabel : ""}`;
   };
 
   return (
