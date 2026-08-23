@@ -905,41 +905,20 @@ public class AdminDutyScheduleService {
                             if (dayStaffNode.isArray()) {
                                 // staffByDay is indexed by logicalIndex: 0=Sun, 1=Mon, ..., 6=Sat
                                 // weekStartDate is Sunday, so k=0 -> Sunday = weekStart + 0
-                                boolean isHeadNurse = "Nurses".equalsIgnoreCase(week.getStaffType()) && 
-                                                      ("Head Nurse".equalsIgnoreCase(week.getMainCategory()) || "HEAD_NURSE".equalsIgnoreCase(week.getMainCategory()));
-                                
-                                java.util.List<LocalDate> dutyDates = new ArrayList<>();
-                                if (isHeadNurse) {
-                                    LocalDate monthStart = week.getWeekStartDate();
-                                    if (k == 0) {
-                                        for (int d = 1; d <= 15; d++) {
-                                            dutyDates.add(monthStart.withDayOfMonth(d));
-                                        }
-                                    } else if (k == 1) {
-                                        int lastDay = monthStart.lengthOfMonth();
-                                        for (int d = 16; d <= lastDay; d++) {
-                                            dutyDates.add(monthStart.withDayOfMonth(d));
-                                        }
-                                    }
-                                } else {
-                                    dutyDates.add(week.getWeekStartDate().plusDays(k));
-                                }
-
-                                for (LocalDate dutyDate : dutyDates) {
-                                    for (JsonNode staffNode : dayStaffNode) {
-                                        String sid = staffNode.asText();
-                                        if (sid == null || sid.trim().isEmpty()) continue;
-                                        sid = sid.trim().toUpperCase();
-                                        String finalSid = sid;
-                                        boolean alreadyExists = shift.getAssignments().stream()
-                                                .anyMatch(a -> dutyDate.equals(a.getDutyDate()) && finalSid.equalsIgnoreCase(a.getStaffId()));
-                                        if (!alreadyExists) {
-                                            AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
-                                            assignment.setShift(shift);
-                                            assignment.setDutyDate(dutyDate);
-                                            assignment.setStaffId(sid);
-                                            shift.getAssignments().add(assignment);
-                                        }
+                                LocalDate dutyDate = week.getWeekStartDate().plusDays(k);
+                                for (JsonNode staffNode : dayStaffNode) {
+                                    String sid = staffNode.asText();
+                                    if (sid == null || sid.trim().isEmpty()) continue;
+                                    sid = sid.trim().toUpperCase();
+                                    String finalSid = sid;
+                                    boolean alreadyExists = shift.getAssignments().stream()
+                                            .anyMatch(a -> dutyDate.equals(a.getDutyDate()) && finalSid.equalsIgnoreCase(a.getStaffId()));
+                                    if (!alreadyExists) {
+                                        AdminDutyShiftAssignment assignment = new AdminDutyShiftAssignment();
+                                        assignment.setShift(shift);
+                                        assignment.setDutyDate(dutyDate);
+                                        assignment.setStaffId(sid);
+                                        shift.getAssignments().add(assignment);
                                     }
                                 }
                             }
