@@ -292,7 +292,7 @@ export default function MedicineDetails() {
                             : "bg-[#F27405] hover:bg-[#d66604] text-white shadow-orange-500/10"
                             }`}
                     >
-                        <ShoppingCart size={14} /> {pendingRequest ? "Order Supply (Pending)" : "Order Supply"}
+                        <ShoppingCart size={14} /> {pendingRequest ? "Restock (Pending)" : "Restock"}
                     </Link>
                 </div>
             </div>
@@ -648,11 +648,10 @@ export default function MedicineDetails() {
                                 </label>
                                 <input
                                     type="date"
-                                    className={`w-full rounded-lg border px-4 py-2.5 text-sm outline-none transition-all ${
-                                        !batchForm.expiryDate
+                                    className={`w-full rounded-lg border px-4 py-2.5 text-sm outline-none transition-all ${!batchForm.expiryDate
                                             ? "border-amber-400 bg-amber-50/50 text-amber-950 font-semibold focus:border-amber-600 focus:bg-white"
                                             : "border-slate-200 bg-slate-50 focus:border-[#061E8A] focus:bg-white"
-                                    }`}
+                                        }`}
                                     value={batchForm.expiryDate}
                                     onChange={(e) => setBatchForm((prev) => ({ ...prev, expiryDate: e.target.value }))}
                                 />
