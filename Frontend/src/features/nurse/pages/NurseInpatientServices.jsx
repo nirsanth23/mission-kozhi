@@ -540,7 +540,7 @@ export default function NurseInpatientServices() {
                               }`}
                           >
                             <span className="truncate pr-2">{svc.itemName}</span>
-                            <span className="text-[10px] font-black whitespace-nowrap bg-white px-2 py-1 rounded-md border border-slate-100">Rs. {Number(svc.charge || 0).toFixed(0)}</span>
+                            <span className="text-[10px] font-black whitespace-nowrap bg-white px-2 py-1 rounded-md border border-slate-100">{Number(svc.charge || 0).toFixed(0)} Rupees</span>
                           </button>
                         );
                       })}
@@ -559,7 +559,7 @@ export default function NurseInpatientServices() {
                     <div className="flex-1">
                       <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Total Amount</label>
                       <div className="bg-[#EAF6FF] border border-blue-200 rounded-xl px-4 py-3 text-sm font-black text-[#061E8A] shadow-sm flex items-center">
-                        Rs. {(totalSelectedPrice * serviceForm.quantity).toFixed(2)}
+                        {(totalSelectedPrice * serviceForm.quantity).toFixed(2)} Rupees
                       </div>
                     </div>
                   </div>
@@ -657,7 +657,7 @@ export default function NurseInpatientServices() {
                                     <div className="font-bold text-slate-800">{v.visitType}</div>
                                     <div className="text-[10px] text-slate-500 font-semibold mt-0.5">{v.visitDateTime ? new Date(v.visitDateTime).toLocaleString() : ""}</div>
                                   </div>
-                                  <span className="font-black text-[#061E8A]">Rs. {Number(v.fee).toFixed(2)}</span>
+                                  <span className="font-black text-[#061E8A]">{Number(v.fee).toFixed(2)} Rupees</span>
                                 </div>
                               ))}
                             </div>
@@ -680,9 +680,9 @@ export default function NurseInpatientServices() {
                                 <div key={i} className="bg-white border border-emerald-100 rounded-lg p-3 flex justify-between items-center text-xs shadow-sm">
                                   <div>
                                     <div className="font-bold text-slate-800">{s.serviceType}</div>
-                                    <div className="text-[10px] text-slate-500 font-semibold mt-0.5">Qty: {s.quantity} × Rs. {Number(s.unitPrice).toFixed(2)}</div>
+                                    <div className="text-[10px] text-slate-500 font-semibold mt-0.5">Qty: {s.quantity} × {Number(s.unitPrice).toFixed(2)} Rupees</div>
                                   </div>
-                                  <span className="font-black text-emerald-700">Rs. {Number(s.totalPrice).toFixed(2)}</span>
+                                  <span className="font-black text-emerald-700">{Number(s.totalPrice).toFixed(2)} Rupees</span>
                                 </div>
                               ))}
                             </div>
@@ -698,7 +698,7 @@ export default function NurseInpatientServices() {
                           </div>
                           <div className="relative z-10">
                             <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Nursing Subtotal</div>
-                            <div className="text-2xl font-black mt-1 tracking-wider">Rs. {Number(billing.grandTotal || 0).toFixed(2)}</div>
+                            <div className="text-2xl font-black mt-1 tracking-wider">{Number(billing.grandTotal || 0).toFixed(2)} Rupees</div>
                           </div>
                         </div>
                       </div>

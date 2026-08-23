@@ -21,7 +21,7 @@ export const getSidebarItemsForAssignment = (assignmentType, hasReliableContext,
     case 'OUTPATIENT_NURSE':
     case 'OUTPATIENT_ASSISTANT_NURSE':
     case 'CONSULTATION_NURSE':
-      return filterPaths(['/nurse', '/nurse/patients', '/nurse/vitals', '/nurse/outpatient-vitals', '/nurse/schedule', '/nurse/supply-request', '/nurse/settings']);
+      return filterPaths(['/nurse', '/nurse/patients', '/nurse/outpatient-vitals', '/nurse/schedule', '/nurse/supply-request', '/nurse/settings']);
     case 'GENERAL_NURSE':
     default:
       return filterPaths(['/nurse', '/nurse/schedule', '/nurse/supply-request', '/nurse/settings']);
@@ -49,7 +49,7 @@ export const canAccessNurseRoute = (path, assignmentType, hasReliableContext) =>
     case 'OUTPATIENT_NURSE':
     case 'OUTPATIENT_ASSISTANT_NURSE':
     case 'CONSULTATION_NURSE':
-      return ['/nurse/patients', '/nurse/vitals', '/nurse/outpatient-vitals', '/nurse/schedule', '/nurse/supply-request'].some(p => path.startsWith(p));
+      return ['/nurse/patients', '/nurse/outpatient-vitals', '/nurse/schedule', '/nurse/supply-request'].some(p => path.startsWith(p));
     case 'GENERAL_NURSE':
     default:
       return ['/nurse/schedule', '/nurse/supply-request'].some(p => path.startsWith(p));

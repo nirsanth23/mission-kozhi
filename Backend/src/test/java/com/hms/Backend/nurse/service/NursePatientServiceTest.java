@@ -288,6 +288,7 @@ public class NursePatientServiceTest {
         reg.setPatientId("P101");
         reg.setName("John Doe");
         lenient().when(patientRegistrationRepository.findByPatientIdIn(anyList())).thenReturn(Arrays.asList(reg));
+        lenient().when(patientRegistrationRepository.findByPatientId("P101")).thenReturn(Optional.of(reg));
 
         List<NursePatientResponseDto> result = nursePatientService.getPatientsForNurse(nurseId);
         

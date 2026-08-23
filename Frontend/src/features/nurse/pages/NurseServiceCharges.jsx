@@ -461,7 +461,7 @@ export default function NurseServiceCharges() {
                                 {item.notes && <p className="text-[10px] font-semibold text-slate-500 truncate max-w-xs mt-1 uppercase tracking-wider">{item.notes}</p>}
                               </td>
                               <td className="px-6 py-4 text-center text-sm font-black text-[#061E8A]">{item.quantity}</td>
-                              <td className="px-6 py-4 text-right text-sm font-black text-slate-900">Rs. ${item.total.toFixed(2)}</td>
+                              <td className="px-6 py-4 text-right text-sm font-black text-slate-900">${item.total.toFixed(2)} Rupees</td>
                               <td className="px-6 py-4 text-center">
                                 <button
                                   onClick={() => handleRemoveFromCart(item.id)}
@@ -478,7 +478,7 @@ export default function NurseServiceCharges() {
                           <tr>
                             <td colSpan="2" className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-600">Batch Total:</td>
                             <td className="px-6 py-4 text-right text-lg font-black text-[#061E8A]">
-                              Rs. ${cart.reduce((sum, item) => sum + item.total, 0).toFixed(2)}
+                              ${cart.reduce((sum, item) => sum + item.total, 0).toFixed(2)} Rupees
                             </td>
                             <td></td>
                           </tr>
@@ -561,8 +561,8 @@ export default function NurseServiceCharges() {
                           </td>
                           <td className="px-6 py-4 text-sm text-slate-800 font-bold">{charge.serviceType}</td>
                           <td className="px-6 py-4 text-center text-sm font-black text-[#061E8A]">{charge.quantity}</td>
-                          <td className="px-6 py-4 text-right text-sm text-slate-600 font-semibold">Rs. ${(charge.unitPrice || 0).toFixed(2)}</td>
-                          <td className="px-6 py-4 text-right text-sm font-black text-slate-900">Rs. ${(charge.totalPrice || 0).toFixed(2)}</td>
+                          <td className="px-6 py-4 text-right text-sm text-slate-600 font-semibold">${(charge.unitPrice || 0).toFixed(2)} Rupees</td>
+                          <td className="px-6 py-4 text-right text-sm font-black text-slate-900">${(charge.totalPrice || 0).toFixed(2)} Rupees</td>
                         </tr>
                       ))
                     )}
@@ -649,7 +649,7 @@ export default function NurseServiceCharges() {
       <NurseConfirmModal
         open={confirmCartModal}
         title="Post Service Charges?"
-        message={`You are about to post ${cart.length} service charge${cart.length !== 1 ? 's' : ''} totalling Rs. ${cart.reduce((s, i) => s + i.total, 0).toFixed(2)} to the patient billing system. This action cannot be undone.`}
+        message={`You are about to post ${cart.length} service charge${cart.length !== 1 ? 's' : ''} totalling ${cart.reduce((s, i) => s + i.total, 0).toFixed(2)} Rupees to the patient billing system. This action cannot be undone.`}
         confirmText="Post Charges"
         cancelText="Review Cart"
         iconType="question"
