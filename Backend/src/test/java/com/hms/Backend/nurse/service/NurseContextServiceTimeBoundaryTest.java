@@ -218,11 +218,14 @@ class NurseContextServiceTimeBoundaryTest {
 
     @Test
     void testAllSixRoles() {
+        // HEAD_NURSE uses proxy dates: Aug 17 (day > 15) -> proxy = monthStart+1 = Aug 2
+        LocalDate proxyDate = LocalDate.of(2026, 8, 2);
         String[] roles = {"STAFF_NURSE", "ICU_NURSE", "OT_NURSE", "DRESSING_NURSE", "OUTPATIENT_NURSE", "HEAD_NURSE"};
         for (String role : roles) {
             nurse.setNurseCategory(role);
-            when(dutyShiftAssignmentRepository.findByDutyDate(mockToday))
-                    .thenReturn(List.of(createAssignment("08:00 AM", "04:00 PM", mockToday, "Nurses", "", "")));
+            LocalDate assignDate = role.equals("HEAD_NURSE") ? proxyDate : mockToday;
+            when(dutyShiftAssignmentRepository.findByDutyDate(assignDate))
+                    .thenReturn(List.of(createAssignment("08:00 AM", "04:00 PM", assignDate, "Nurses", "", "")));
             when(dutyShiftAssignmentRepository.findByDutyDate(mockYesterday)).thenReturn(Collections.emptyList());
             setMockTime("12:00");
             assertEquals("ACTIVE", nurseContextService.getContextForNurse("N101").getDutyContextStatus());
@@ -238,3 +241,4 @@ class NurseContextServiceTimeBoundaryTest {
         }
     }
 }
+

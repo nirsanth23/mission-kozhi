@@ -81,7 +81,7 @@ class UserRegistrationServiceTests {
         req.setLicenseNumber("LIC-001");
 
         // No existing doctors → first ID
-        when(doctorRepository.findLastDoctorId()).thenReturn(null);
+        when(doctorRepository.findAllDoctorIds()).thenReturn(java.util.Collections.emptyList()); when(userRepository.findByUsername(anyString())).thenReturn(java.util.Optional.empty());
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED_PWD");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -102,7 +102,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Doctor");
         req.setSpecialization("Neurology");
 
-        when(doctorRepository.findLastDoctorId()).thenReturn("HMS-DOC-012");
+        when(doctorRepository.findAllDoctorIds()).thenReturn(java.util.List.of("HMS-DOC-012")); when(userRepository.findByUsername(anyString())).thenReturn(java.util.Optional.empty());
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -127,7 +127,7 @@ class UserRegistrationServiceTests {
         req.setDepartmentId(2L);
         req.setDepartmentName("Intensive Care");
 
-        when(nurseRepository.findLastNurseId()).thenReturn("HMS-NUR-005");
+        when(nurseRepository.findAllNurseIds()).thenReturn(java.util.List.of("HMS-NUR-005")); when(userRepository.findByUsername(anyString())).thenReturn(java.util.Optional.empty());
         when(nurseRepository.save(any(Nurse.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -148,7 +148,7 @@ class UserRegistrationServiceTests {
         req.setNurseType("Normal Nurse"); // nurseCategory is null
         req.setNurseCategory(null);
 
-        when(nurseRepository.findLastNurseId()).thenReturn(null);
+        when(nurseRepository.findAllNurseIds()).thenReturn(java.util.Collections.emptyList()); when(userRepository.findByUsername(anyString())).thenReturn(java.util.Optional.empty());
         when(nurseRepository.save(any(Nurse.class))).thenAnswer(inv -> {
             Nurse n = inv.getArgument(0);
             // category should fall back to nurseType value
@@ -174,7 +174,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Pharmacist");
         req.setLicenseNumber("PHARM-LIC-999");
 
-        when(pharmacistRepository.findLastPharmacistId()).thenReturn("HMS-PHR-002");
+        when(pharmacistRepository.findAllPharmacistIds()).thenReturn(java.util.List.of("HMS-PHR-002")); when(userRepository.findByUsername(anyString())).thenReturn(java.util.Optional.empty());
         when(pharmacistRepository.save(any(Pharmacist.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -240,7 +240,7 @@ class UserRegistrationServiceTests {
     void testRegisterReceptionist_GeneratesIdAndSavesCredentials() {
         UserRegistrationRequest req = buildRequest("Receptionist");
 
-        when(receptionistRepository.findLastReceptionistId()).thenReturn("HMS-REC-009");
+        when(receptionistRepository.findAllReceptionistIds()).thenReturn(java.util.List.of("HMS-REC-009")); when(userRepository.findByUsername(anyString())).thenReturn(java.util.Optional.empty());
         when(receptionistRepository.save(any(Receptionist.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -280,7 +280,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Doctor");
         req.setSpecialization("General");
 
-        when(doctorRepository.findLastDoctorId()).thenReturn(null);
+        when(doctorRepository.findAllDoctorIds()).thenReturn(java.util.Collections.emptyList()); when(userRepository.findByUsername(anyString())).thenReturn(java.util.Optional.empty());
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("BCrypt$ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -599,3 +599,4 @@ class UserRegistrationServiceTests {
                 () -> service.updateUserProfile(1L, req));
     }
 }
+
