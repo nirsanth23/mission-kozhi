@@ -60,7 +60,7 @@ public class LabPortalService {
     private final LabEmailService labEmailService;
     private final LabTechnicianNotificationRepository notificationRepository;
 
-    @Value("${app.upload.dir:uploads}")
+    @Value("${app.upload.dir:${upload.dir:uploads}}")
     private String uploadDir;
 
     // Constants for consistency

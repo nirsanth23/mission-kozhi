@@ -33,7 +33,7 @@ public class LabPortalController {
     private final LabReportPdfRepository pdfRepository;
     private final LabInventoryPdfService inventoryPdfService;
 
-    @Value("${app.upload.dir:uploads}")
+    @Value("${app.upload.dir:${upload.dir:uploads}}")
     private String baseUploadDir;
 
     // Fetch logged in technician's profile

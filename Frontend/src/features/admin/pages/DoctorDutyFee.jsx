@@ -243,6 +243,14 @@ export default function DoctorDutyFee() {
                 roomList.push({
                   id: bed.id,
                   roomNumber: rNum,
+                  // Carry the occupancy details from the consultation-room record. Without
+                  // these the card rendered "Occupied by undefined" (or plain "Available")
+                  // for every room that also exists as a Ward Management bed, which is why
+                  // the hosted site never showed which rooms were already taken.
+                  doctorId: match?.doctorId ?? null,
+                  doctorName: match?.doctorName ?? "Unassigned",
+                  assignedDoctor: match?.assignedDoctor ?? match?.doctorName ?? null,
+                  departmentId: match?.departmentId ?? bed.departmentId ?? null,
                   status: roomStatus,
                   isDeactivated,
                   isWardRoom: true,
@@ -1819,8 +1827,8 @@ export default function DoctorDutyFee() {
                               Deactivated
                             </p>
                           ) : room.status === 'Occupied' ? (
-                            <p className="text-[11px] text-[#BA1A1A] font-medium mt-1 bg-[#FFDAD6] px-1.5 py-0.5 rounded inline-block whitespace-normal break-words" title={`Occupied by ${room.assignedDoctor}`}>
-                              Occupied by {room.assignedDoctor}
+                            <p className="text-[11px] text-[#BA1A1A] font-medium mt-1 bg-[#FFDAD6] px-1.5 py-0.5 rounded inline-block whitespace-normal break-words" title={`Occupied by ${room.assignedDoctor || "another doctor"}`}>
+                              Occupied by {room.assignedDoctor || "another doctor"}
                             </p>
                           ) : (
                             <p className="text-[11px] text-[#15803D] font-medium mt-1 bg-[#DCFCE7] px-1.5 py-0.5 rounded inline-block">

@@ -27,7 +27,7 @@ import java.util.List;
 @Service
 public class LabInventoryPdfService {
 
-    @Value("${app.upload.dir:uploads}")
+    @Value("${app.upload.dir:${upload.dir:uploads}}")
     private String baseUploadDir;
 
     private static final DeviceRgb BRAND_BLUE = new DeviceRgb(14, 165, 233);
