@@ -104,6 +104,27 @@ public class HeadNurseService {
         return activeShifts.get(0);
     }
 
+    // Returns ALL currently clock-active shifts (for global Head Nurse view)
+    public List<AdminDutyScheduleShift> resolveAllActiveShifts(LocalDate selectedDate) {
+        if (!hospitalToday().equals(selectedDate)) return new ArrayList<>();
+        java.time.LocalTime now = hospitalNowTime();
+        List<AdminDutyScheduleShift> allShifts = shiftRepository.findAll();
+        List<AdminDutyScheduleShift> active = new java.util.ArrayList<>();
+        for (AdminDutyScheduleShift shift : allShifts) {
+            if (shift.getStartTime() == null || shift.getEndTime() == null) continue;
+            try {
+                java.time.LocalTime start = java.time.LocalTime.parse(shift.getStartTime().trim(), TIME_FORMATTER);
+                java.time.LocalTime end = java.time.LocalTime.parse(shift.getEndTime().trim(), TIME_FORMATTER);
+                if (start.isAfter(end)) {
+                    if (now.equals(start) || now.isAfter(start) || now.equals(end) || now.isBefore(end)) active.add(shift);
+                } else {
+                    if ((now.equals(start) || now.isAfter(start)) && (now.equals(end) || now.isBefore(end))) active.add(shift);
+                }
+            } catch (Exception e) {}
+        }
+        return active;
+    }
+
     public HeadNurseDashboardDto getDashboardStats(LocalDate date, String nurseId) {
         HeadNurseDashboardDto dto = new HeadNurseDashboardDto();
         
@@ -112,38 +133,44 @@ public class HeadNurseService {
 
         AdminDutyScheduleShift activeShift = resolveCurrentActiveShift(date);
         
+        // Check if Head Nurse has actual duty across ANY currently active shift
+        List<AdminDutyScheduleShift> allActiveShifts = resolveAllActiveShifts(date);
         boolean hasActualDuty = false;
-        if (activeShift != null) {
+        String headNurseShiftLabel = "";
+        if (!allActiveShifts.isEmpty()) {
             LocalDate monthStart = date.withDayOfMonth(1);
             LocalDate proxyDate = date.getDayOfMonth() <= 15 ? monthStart : monthStart.plusDays(1);
             List<AdminDutyShiftAssignment> dbAssignments = dutyShiftAssignmentRepository.findByStaffIdAndDutyDate(nurseId, proxyDate);
             for (AdminDutyShiftAssignment a : dbAssignments) {
-                if (a.getShift() != null && activeShift.getId().equals(a.getShift().getId())) {
-                    hasActualDuty = true;
-                    break;
+                if (a.getShift() != null) {
+                    for (AdminDutyScheduleShift s : allActiveShifts) {
+                        if (s.getId().equals(a.getShift().getId())) {
+                            hasActualDuty = true;
+                            headNurseShiftLabel = s.getShiftLabel() != null ? s.getShiftLabel() : "";
+                            break;
+                        }
+                    }
                 }
+                if (hasActualDuty) break;
             }
         }
 
         // Set shift label only if Head Nurse has actual duty; otherwise blank (no clock-time fallback)
         dto.setAssignedUnit("Global View");
-        dto.setCurrentShiftLabel(hasActualDuty && activeShift != null ? activeShift.getShiftLabel() : "");
+        dto.setCurrentShiftLabel(hasActualDuty ? headNurseShiftLabel : "");
 
-        // Use the best available shift for global hospital stats (active clock-time shift, or null)
-        AdminDutyScheduleShift shiftForStats = activeShift;
 
         String assignedUnit = "Global View";
-
-        // Get all duty assignments for today's active shift (if any shift is active clock-wise)
-        List<AdminDutyShiftAssignment> assignmentsToday = shiftForStats != null
-            ? dutyShiftAssignmentRepository.findByDateAndShift(date, shiftForStats.getId())
-            : new ArrayList<>();
-        
         final String finalAssignedUnit = assignedUnit;
-        
-        // Scope On-Duty Nurses to assigned unit (unless Global View)
+
+        // Collect assignments across ALL active shifts for today (global view)
+        List<AdminDutyShiftAssignment> assignmentsToday = new ArrayList<>();
+        for (AdminDutyScheduleShift s : allActiveShifts) {
+            assignmentsToday.addAll(dutyShiftAssignmentRepository.findByDateAndShift(date, s.getId()));
+        }
+
+        // Count distinct nurses on duty hospital-wide
         long assignedNurses = assignmentsToday.stream()
-            .filter(a -> "Global View".equals(finalAssignedUnit) || a.getShift().getUnit().getUnitName().startsWith(finalAssignedUnit))
             .map(AdminDutyShiftAssignment::getStaffId)
             .distinct()
             .count();
@@ -166,7 +193,7 @@ public class HeadNurseService {
             cs.setWardName(ward.getName());
 
             long count = assignmentsToday.stream()
-                .filter(a -> a.getShift().getUnit().getUnitName().startsWith(ward.getWardCode()))
+                .filter(a -> a.getShift() != null && a.getShift().getUnit() != null && a.getShift().getUnit().getUnitName() != null && a.getShift().getUnit().getUnitName().startsWith(ward.getWardCode()))
                 .map(AdminDutyShiftAssignment::getStaffId)
                 .distinct()
                 .count();
@@ -351,14 +378,14 @@ public class HeadNurseService {
     }
 
     public List<HeadNurseDashboardDto.OnDutyDetail> getOnDutyDetails(LocalDate date) {
-        AdminDutyScheduleShift activeShift = resolveCurrentActiveShift(date);
+        List<AdminDutyScheduleShift> allActiveShifts = resolveAllActiveShifts(date);
         List<HeadNurseDashboardDto.OnDutyDetail> details = new ArrayList<>();
-        
-        if (activeShift == null) {
-            return details;
-        }
 
-        List<AdminDutyShiftAssignment> assignments = dutyShiftAssignmentRepository.findByDateAndShift(date, activeShift.getId());
+        // Collect assignments across ALL active shifts (global Head Nurse view)
+        List<AdminDutyShiftAssignment> assignments = new ArrayList<>();
+        for (AdminDutyScheduleShift s : allActiveShifts) {
+            assignments.addAll(dutyShiftAssignmentRepository.findByDateAndShift(date, s.getId()));
+        }
         java.util.Set<String> seenStaff = new java.util.HashSet<>();
         
         for (AdminDutyShiftAssignment a : assignments) {
@@ -378,14 +405,14 @@ public class HeadNurseService {
                 .findFirst()
                 .ifPresent(w -> dto.setWardCode(w.getWardCode()));
             
-            dto.setShiftId(activeShift.getId());
-            dto.setShiftLabel(activeShift.getShiftLabel());
+            dto.setShiftId(a.getShift().getId());
+            dto.setShiftLabel(a.getShift().getShiftLabel());
             
             // fetch work type from nurse room assignment if it exists
             List<NurseRoomAssignment> nras = nurseRoomAssignmentRepository.findByNurseIdOnDate(a.getStaffId(), date);
             String workType = "General Care";
             for (NurseRoomAssignment nra : nras) {
-                if (activeShift.getId().equals(nra.getShiftId())) {
+                if (a.getShift().getId().equals(nra.getShiftId())) {
                     workType = nra.getWorkType();
                     break;
                 }
@@ -416,8 +443,13 @@ public class HeadNurseService {
                 }).collect(java.util.stream.Collectors.toList());
         }
 
-        List<AdminDutyShiftAssignment> assignments = dutyShiftAssignmentRepository.findByDateAndShift(date, activeShift.getId());
-        java.util.Set<String> assignedNurseIds = assignments.stream().map(AdminDutyShiftAssignment::getStaffId).collect(java.util.stream.Collectors.toSet());
+        // Use ALL active shifts to correctly determine who is assigned (global Head Nurse view)
+        List<AdminDutyScheduleShift> allActiveShiftsForUnassigned = resolveAllActiveShifts(date);
+        List<AdminDutyShiftAssignment> allAssignedNow = new ArrayList<>();
+        for (AdminDutyScheduleShift s : allActiveShiftsForUnassigned) {
+            allAssignedNow.addAll(dutyShiftAssignmentRepository.findByDateAndShift(date, s.getId()));
+        }
+        java.util.Set<String> assignedNurseIds = allAssignedNow.stream().map(AdminDutyShiftAssignment::getStaffId).collect(java.util.stream.Collectors.toSet());
         
         return allNurses.stream()
             .filter(n -> !assignedNurseIds.contains(n.getNurseId()))
@@ -502,5 +534,14 @@ public class HeadNurseService {
         return result;
     }
 }
+
+
+
+
+
+
+
+
+
 
 
