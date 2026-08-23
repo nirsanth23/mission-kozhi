@@ -176,10 +176,28 @@ const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
   
   return (
     <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
-      <div className="px-6 py-4 border-b border-[#F1F5F9]">
+      <div className="px-6 py-4 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Poppins',sans-serif]">
           Monthly View - {firstDay.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
         </h2>
+        <div className="flex items-center gap-4 text-[11px] font-medium text-[#64748B]">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#FB923C]"></span>
+            <span>Scheduled</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            <span>Confirmed</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#3B82F6]"></span>
+            <span>Completed</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#EF4444]"></span>
+            <span>Cancelled</span>
+          </div>
+        </div>
       </div>
       <div className="grid grid-cols-7 border-b border-[#F1F5F9]">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => (
@@ -190,40 +208,65 @@ const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
       </div>
       <div className="grid grid-cols-7 divide-x divide-y divide-[#F1F5F9] border-t border-l border-[#F1F5F9]">
         {calendarDays.map((dateStr, idx) => {
-          if (!dateStr) return <div key={`empty-${idx}`} className="h-24 bg-[#F8FAFC]" />;
+          if (!dateStr) return <div key={`empty-${idx}`} className="min-h-[118px] bg-[#F8FAFC]" />;
           
           const dayAppts = appointments.filter(a => a.appointmentDate === dateStr);
           const isToday = dateStr === getTodayString();
           const dayNum = parseInt(dateStr.split("-")[2], 10);
           
-          const confirmedCount = dayAppts.filter(a => (a.status || "").toLowerCase() === "confirmed").length;
-          const pendingCount = dayAppts.filter(a => {
+          const scheduledCount = dayAppts.filter(a => {
             const st = (a.status || "").toLowerCase();
-            return st === "scheduled" || st === "pending" || (!a.status && st !== "cancelled");
+            return st === "scheduled" || st === "pending" || (!a.status);
           }).length;
+          const confirmedCount = dayAppts.filter(a => (a.status || "").toLowerCase() === "confirmed").length;
+          const completedCount = dayAppts.filter(a => (a.status || "").toLowerCase() === "completed").length;
+          const cancelledCount = dayAppts.filter(a => {
+            const st = (a.status || "").toLowerCase();
+            return st === "cancelled" || st === "canceled";
+          }).length;
+          
+          // Exclude "checked in" from total count badge in the top right corner
+          const totalExcludingCheckin = dayAppts.filter(a => (a.status || "").toLowerCase() !== "checked in").length;
+          const hasAnyStatus = scheduledCount > 0 || confirmedCount > 0 || completedCount > 0 || cancelledCount > 0;
           
           return (
             <div 
               key={dateStr} 
               onClick={() => onDateSelect(dateStr)}
-              className={`h-24 p-2 cursor-pointer transition flex flex-col ${isToday ? 'bg-[#061E8A]/5' : 'hover:bg-gray-50'}`}
+              className={`min-h-[118px] p-2 cursor-pointer transition flex flex-col justify-between ${isToday ? 'bg-[#061E8A]/5' : 'hover:bg-gray-50'}`}
             >
-              <div className="flex justify-between items-start mb-2">
+              <div className="flex justify-between items-start mb-1.5">
                 <span className={`text-[14px] font-bold ${isToday ? 'text-[#061E8A]' : 'text-gray-900'}`}>{dayNum}</span>
-                {dayAppts.length > 0 && (
-                  <span className="text-[10px] font-bold bg-[#061E8A] text-white px-1.5 py-0.5 rounded-full">{dayAppts.length}</span>
+                {totalExcludingCheckin > 0 && (
+                  <span className="text-[10px] font-bold bg-[#061E8A] text-white px-1.5 py-0.5 rounded-full">{totalExcludingCheckin}</span>
                 )}
               </div>
-              {dayAppts.length > 0 && (
-                <div className="mt-auto space-y-1">
-                  <div className="flex items-center gap-1">
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></div>
-                    <span className="text-[10px] font-semibold text-[#64748B]">{confirmedCount} Confirmed</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#FB923C]"></div>
-                    <span className="text-[10px] font-semibold text-[#64748B]">{pendingCount} Pending</span>
-                  </div>
+              {hasAnyStatus && (
+                <div className="space-y-0.5 mt-auto">
+                  {scheduledCount > 0 && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#FB923C] shrink-0"></div>
+                      <span className="text-[10px] font-semibold text-[#64748B] leading-tight truncate">{scheduledCount} Scheduled</span>
+                    </div>
+                  )}
+                  {confirmedCount > 0 && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"></div>
+                      <span className="text-[10px] font-semibold text-[#64748B] leading-tight truncate">{confirmedCount} Confirmed</span>
+                    </div>
+                  )}
+                  {completedCount > 0 && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#3B82F6] shrink-0"></div>
+                      <span className="text-[10px] font-semibold text-[#64748B] leading-tight truncate">{completedCount} Completed</span>
+                    </div>
+                  )}
+                  {cancelledCount > 0 && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#EF4444] shrink-0"></div>
+                      <span className="text-[10px] font-semibold text-[#64748B] leading-tight truncate">{cancelledCount} Cancelled</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
