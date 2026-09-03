@@ -44,6 +44,11 @@ import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "../../../utils/customSwal.js";
 
+const getLocalDateStr = (d = new Date()) => {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 export default function PatientRegistration() {
   const navigate = useNavigate();
 
@@ -74,7 +79,7 @@ export default function PatientRegistration() {
 
   const fetchNextOpdAppointmentNo = async () => {
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateStr();
       const res = await fetch(`/api/receptionist/opd-appointments/next-number?date=${todayStr}`, { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
@@ -980,7 +985,7 @@ export default function PatientRegistration() {
       }
 
       // 2. Save OPD Appointment to opd_appointments database table
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateStr();
       const assignedRoom = selectedOpdRoom || opdAppointmentForm.roomNo || "Room 121";
 
       const payload = {
@@ -1088,7 +1093,7 @@ export default function PatientRegistration() {
     const totalAmt = parseFloat(data?.totalAmount) || 2000.00;
     const pMethod = data?.paymentMethod || "Cash";
     const pStatus = data?.paymentStatus || "Paid";
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalDateStr();
 
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();

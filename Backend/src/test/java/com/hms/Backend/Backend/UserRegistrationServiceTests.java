@@ -18,6 +18,8 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -102,7 +104,9 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Doctor");
         req.setSpecialization("Neurology");
 
-        when(doctorRepository.findLastDoctorId()).thenReturn("HMS-DOC-012");
+        when(doctorRepository.findAllDoctorIds()).thenReturn(java.util.stream.IntStream.rangeClosed(1, 12)
+                .mapToObj(i -> String.format("HMS-DOC-%03d", i))
+                .collect(java.util.stream.Collectors.toList()));
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -127,7 +131,9 @@ class UserRegistrationServiceTests {
         req.setDepartmentId(2L);
         req.setDepartmentName("Intensive Care");
 
-        when(nurseRepository.findLastNurseId()).thenReturn("HMS-NUR-005");
+        when(nurseRepository.findAllNurseIds()).thenReturn(java.util.stream.IntStream.rangeClosed(1, 5)
+                .mapToObj(i -> String.format("HMS-NUR-%03d", i))
+                .collect(java.util.stream.Collectors.toList()));
         when(nurseRepository.save(any(Nurse.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -148,7 +154,7 @@ class UserRegistrationServiceTests {
         req.setNurseType("Normal Nurse"); // nurseCategory is null
         req.setNurseCategory(null);
 
-        when(nurseRepository.findLastNurseId()).thenReturn(null);
+        when(nurseRepository.findAllNurseIds()).thenReturn(Collections.emptyList());
         when(nurseRepository.save(any(Nurse.class))).thenAnswer(inv -> {
             Nurse n = inv.getArgument(0);
             // category should fall back to nurseType value
@@ -174,7 +180,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Pharmacist");
         req.setLicenseNumber("PHARM-LIC-999");
 
-        when(pharmacistRepository.findLastPharmacistId()).thenReturn("HMS-PHR-002");
+        when(pharmacistRepository.findAllPharmacistIds()).thenReturn(List.of("HMS-PHR-001", "HMS-PHR-002"));
         when(pharmacistRepository.save(any(Pharmacist.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -197,7 +203,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Lab Technician");
         req.setLab("Pathology Lab");
 
-        when(labTechnicianRepository.findLastLabTechId()).thenReturn(null);
+        when(labTechnicianRepository.findAllLabTechIds()).thenReturn(Collections.emptyList());
         when(labTechnicianRepository.save(any(LabTechnician.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -216,7 +222,7 @@ class UserRegistrationServiceTests {
     void testRegisterLabTechnician_RoleStoredAsLAB_TECHNICIAN() {
         UserRegistrationRequest req = buildRequest("Lab Technician");
 
-        when(labTechnicianRepository.findLastLabTechId()).thenReturn("HMS-LAB-001");
+        when(labTechnicianRepository.findAllLabTechIds()).thenReturn(List.of("HMS-LAB-001"));
         when(labTechnicianRepository.save(any(LabTechnician.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENC");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -240,7 +246,9 @@ class UserRegistrationServiceTests {
     void testRegisterReceptionist_GeneratesIdAndSavesCredentials() {
         UserRegistrationRequest req = buildRequest("Receptionist");
 
-        when(receptionistRepository.findLastReceptionistId()).thenReturn("HMS-REC-009");
+        when(receptionistRepository.findAllReceptionistIds()).thenReturn(java.util.stream.IntStream.rangeClosed(1, 9)
+                .mapToObj(i -> String.format("HMS-REC-%03d", i))
+                .collect(java.util.stream.Collectors.toList()));
         when(receptionistRepository.save(any(Receptionist.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
