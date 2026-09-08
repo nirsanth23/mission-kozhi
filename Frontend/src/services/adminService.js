@@ -137,6 +137,28 @@ export const getAllMedicineGroups = async () => {
   return response.data;
 };
 
+export const addPharmacyMedicineStockBatch = async (id, batchData) => {
+  const response = await adminAxios.post(`/api/medicines/${id}/stock`, batchData);
+  return response.data;
+};
+
+export const updatePharmacyMedicineStockBatch = async (id, stockId, batchData) => {
+  const response = await adminAxios.put(`/api/medicines/${id}/stock/${stockId}`, batchData);
+  return response.data;
+};
+
+export const deletePharmacyMedicineStockBatch = async (id, stockId, reason) => {
+  const response = await adminAxios.delete(`/api/medicines/${id}/stock/${stockId}`, {
+    params: reason ? { reason } : {}
+  });
+  return response.data;
+};
+
+export const updatePharmacyMedicine = async (id, data) => {
+  const response = await adminAxios.put(`/api/medicines/${id}`, data);
+  return response.data;
+};
+
 export const getAllLabTechnicians = async (search = "") => {
   const response = await adminAxios.get(`${API_BASE}/lab-technicians?search=${search}`);
   return response.data;

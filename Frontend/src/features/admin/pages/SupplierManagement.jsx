@@ -574,8 +574,22 @@ export default function SupplierManagement() {
         <div>
           <Breadcrumbs
             items={[
-              { label: "Inventory", to: "/admin/inventory-control" },
-              { label: "Supplier Management", to: "/admin/inventory-control/suppliers" },
+              {
+                label: "Inventory",
+                to: "/admin/inventory-control",
+                onClick: () => {
+                  setIsModalOpen(false);
+                  setEditingSupplier(null);
+                }
+              },
+              {
+                label: "Supplier Management",
+                to: "/admin/inventory-control/suppliers",
+                onClick: () => {
+                  setIsModalOpen(false);
+                  setEditingSupplier(null);
+                }
+              },
               { label: editingSupplier ? "Edit Supplier Details" : "Register New Supplier" }
             ]}
           />
