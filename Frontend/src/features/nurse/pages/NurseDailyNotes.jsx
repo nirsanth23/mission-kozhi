@@ -230,7 +230,7 @@ export default function NurseDailyNotes() {
               ref={editorRef}
               contentEditable
               onInput={() => setIsDirty(true)}
-              className="w-full min-h-[250px] p-6 outline-none text-slate-800 bg-white leading-relaxed text-sm"
+              className="w-full min-h-[250px] p-6 outline-none text-slate-800 bg-white leading-relaxed text-sm [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside [&_li]:mt-1"
               style={{ wordBreak: 'break-word' }}
               placeholder="Write your ward observation or handover notes here..."
             />

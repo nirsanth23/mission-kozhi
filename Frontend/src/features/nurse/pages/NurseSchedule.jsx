@@ -87,6 +87,16 @@ function NurseScheduleInternal() {
     }
   };
 
+  const getAssignmentRoute = (assignment) => {
+    const role = assignment.role || assignmentType;
+    if (role === 'HEAD_NURSE') return '/nurse/head-nurse/schedule';
+    if (role === 'OT_NURSE' || assignment.assignmentCategory === 'OT') return '/nurse/ot-schedule';
+    if (role === 'DRESSING_NURSE') return '/nurse/dressing-requests';
+    if (role === 'OUTPATIENT_NURSE' || assignment.assignmentCategory === 'OPD') return '/nurse/patients';
+    if (['STAFF_NURSE', 'ICU_NURSE', 'WARD_INCHARGE_NURSE'].includes(role)) return '/nurse/beds';
+    return null;
+  };
+
   const renderAssignmentCard = (assignment) => {
     const isOPD = assignment.assignmentCategory === 'OPD';
     let displayUnit = assignment.wardUnit;
@@ -132,9 +142,11 @@ function NurseScheduleInternal() {
           </p>
           <p className="text-sm font-black text-[#061E8A]">{assignment.workType || 'General Care'}</p>
         </div>
-        <div className="p-2.5 rounded-xl bg-slate-50 text-slate-400 group-hover:bg-[#EAF6FF] group-hover:text-[#061E8A] border border-slate-200 group-hover:border-blue-200 transition-all shadow-sm">
-          <ChevronRight size={20} />
-        </div>
+        {getAssignmentRoute(assignment) && (
+          <Link to={getAssignmentRoute(assignment)} className="p-2.5 rounded-xl bg-slate-50 text-slate-400 group-hover:bg-[#EAF6FF] group-hover:text-[#061E8A] border border-slate-200 group-hover:border-blue-200 transition-all shadow-sm">
+            <ChevronRight size={20} />
+          </Link>
+        )}
       </div>
     </div>
   );

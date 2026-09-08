@@ -146,7 +146,8 @@ const AdminWard = () => {
         category: d.type,
         floor: d.floor,
         status: d.status,
-        isDepartment: true
+        isDepartment: true,
+        clinicalAreaType: currentClinicalAreaType
       }));
     } else {
       return filteredWards.map(w => ({
@@ -156,7 +157,8 @@ const AdminWard = () => {
         category: w.category,
         floor: w.floor,
         status: w.status,
-        isDepartment: false
+        isDepartment: false,
+        clinicalAreaType: w.clinicalAreaType
       }));
     }
   }, [isRoomBased, filteredDepartments, filteredWards]);
@@ -169,7 +171,7 @@ const AdminWard = () => {
     }
     
     const categoryMismatch = selectedArea && (
-       (!isRoomBased && selectedArea.category !== getRequiredDepartmentType()) || 
+       (!isRoomBased && selectedArea.clinicalAreaType !== currentClinicalAreaType) || 
        (isRoomBased && selectedArea.category !== getRequiredDepartmentType())
     );
 
