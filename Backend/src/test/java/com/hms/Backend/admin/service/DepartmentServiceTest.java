@@ -116,7 +116,7 @@ public class DepartmentServiceTest {
 
     @Test
     void testOtDepartmentReactivation() {
-        otDepartment.setStatus("inactive");
+        otDepartment.setStatus("Inactive");
         when(departmentRepository.findById(1L)).thenReturn(Optional.of(otDepartment));
         when(departmentRepository.save(any(Department.class))).thenReturn(otDepartment);
 

@@ -129,6 +129,11 @@ public class StaffPasswordResetService {
             throw new ResponseStatusException(BAD_REQUEST, "This password reset link has expired. Please request a new one.");
         }
 
+        // Reject if new password is the same as the current password
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new ResponseStatusException(BAD_REQUEST, "New password must be different from your current password.");
+        }
+
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setResetPasswordToken(null);
         user.setResetTokenExpiresAt(null);
@@ -201,7 +206,10 @@ public class StaffPasswordResetService {
     }
 
     private String buildEmailHtml(String staffName, String resetUrl) {
-        String logoSrc = com.hms.Backend.util.EmailLogoUtil.getLogoDataUri();
+        // Use cid:logoImage — the logo is embedded as an inline CID attachment
+        // by sendResetEmail(), which is fully supported by all email clients
+        // including when the message is delivered to the Spam/Junk folder.
+        // Base64 Data URIs are stripped by most spam filters.
         return """
             <!DOCTYPE html>
             <html>
@@ -213,7 +221,7 @@ public class StaffPasswordResetService {
                     <!-- Header -->
                     <tr>
                       <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
-                        <img src="%s" alt="Healing Nest Care Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
+                        <img src="cid:logoImage" alt="Healing Nest Care Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
                         <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing Nest Care</h1>
                         <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                       </td>
@@ -244,6 +252,6 @@ public class StaffPasswordResetService {
               </table>
             </body>
             </html>
-            """.formatted(logoSrc, staffName, resetUrl);
+            """.formatted(staffName, resetUrl);
     }
 }

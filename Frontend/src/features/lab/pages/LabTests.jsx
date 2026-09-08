@@ -493,7 +493,7 @@ const LabTests = () => {
                   </div>
 
                   {/* Scrollable table rows */}
-                  <div className="py-2 max-h-[600px] overflow-y-auto">
+                  <div className="py-2 max-h-[600px] overflow-y-auto [scrollbar-gutter:stable]">
                     {loading ? (
                       <div className="py-20 text-center text-gray-500 flex flex-col items-center gap-2">
                         <Loader2 className="animate-spin text-[#061E8A]" />

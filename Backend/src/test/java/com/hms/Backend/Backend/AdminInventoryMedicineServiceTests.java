@@ -53,6 +53,7 @@ class AdminInventoryMedicineServiceTests {
         med.setName("Aspirin");
         med.setSupplier("Apex Pharma");
         med.setStock(100);
+        med.setSupplier("Test Supplier");
 
         AdminInventoryMedicine savedMed = new AdminInventoryMedicine();
         savedMed.setId(1L);
