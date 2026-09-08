@@ -26,7 +26,10 @@ public class InsuranceClaimController {
     public ResponseEntity<?> updateClaim(@PathVariable String claimId, @RequestBody Map<String, Object> payload) {
         try {
             String status = (String) payload.get("claimStatus");
-            BigDecimal approvedAmount = new BigDecimal(payload.get("approvedAmount").toString());
+            BigDecimal approvedAmount = BigDecimal.ZERO;
+            if (payload.get("approvedAmount") != null && !payload.get("approvedAmount").toString().isBlank()) {
+                approvedAmount = new BigDecimal(payload.get("approvedAmount").toString());
+            }
             InsuranceClaim updated = insuranceClaimService.updateClaim(claimId, status, approvedAmount);
             return ResponseEntity.ok(updated);
         } catch (Exception e) {
