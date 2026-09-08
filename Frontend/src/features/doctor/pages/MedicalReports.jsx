@@ -255,9 +255,6 @@ const MedicalReports = () => {
           </div>
           <div className="flex items-center gap-2.5 mt-1">
             <span className="text-[28px] font-extrabold text-red-600 leading-none">{urgentReviewsCount}</span>
-            <span className="text-[9.5px] font-black text-white bg-red-650 px-2 py-0.5 rounded-sm uppercase tracking-wide">
-              High Priority
-            </span>
           </div>
         </div>
 

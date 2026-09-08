@@ -275,7 +275,7 @@ const Layout = () => {
         const session = JSON.parse(localStorage.getItem('hms_session') || sessionStorage.getItem('hms_session'));
         const headers = session?.token ? { Authorization: `Bearer ${session.token}` } : {};
         const doctorId = doctor.doctorId || doctor.doctorCode || `D${String(doctor.id || '001').padStart(3, '0')}`;
-        
+
         const response = await fetch(`/api/doctor/current-duty?doctorId=${doctorId}`, { headers });
         if (response.ok) {
           const data = await response.json();
@@ -402,7 +402,7 @@ const Layout = () => {
         setOngoingConsultation(null);
       }
     };
-    
+
     const checkSurgery = () => {
       try {
         const stored = localStorage.getItem('ongoingSurgery');
@@ -414,10 +414,10 @@ const Layout = () => {
 
     checkConsultation();
     checkSurgery();
-    
+
     window.addEventListener('consultationStatusChanged', checkConsultation);
     window.addEventListener('surgeryStatusChanged', checkSurgery);
-    
+
     return () => {
       window.removeEventListener('consultationStatusChanged', checkConsultation);
       window.removeEventListener('surgeryStatusChanged', checkSurgery);
@@ -467,7 +467,7 @@ const Layout = () => {
 
   return (
     <div className="flex flex-col h-screen w-full bg-[#F9F9F9]">
-      
+
       {/* TOPBAR */}
       <header className="h-[75px] bg-white border-b border-gray-200/80 flex items-center justify-between px-6 shrink-0 z-30">
         <div className="flex items-center gap-3 flex-1">
@@ -477,29 +477,29 @@ const Layout = () => {
               <span className="text-[15px] font-bold text-[#0F2E6B] truncate max-w-[180px]" title={hospitalName}>{hospitalName}</span>
             </div>
           </div>
-          
-          <div className="flex-1 max-w-[700px] relative ml-[120px]">
-            <svg 
+
+          {/* <div className="flex-1 max-w-[700px] relative ml-[120px]">
+            <svg
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4"
-              fill="none" 
-              stroke="currentColor" 
-              viewBox="0 0 24 24" 
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
               xmlns="http://www.w3.org/2000/svg"
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
             </svg>
-            <input 
-              type="text" 
-              placeholder="Search patients, appointments, doctors..." 
-              className="w-full h-[42px] rounded-lg bg-[#F5F6F8] pl-10 pr-4 text-[13px] text-gray-800 placeholder-gray-400 outline-none focus:ring-1 focus:ring-[#4DA3D4]/40" 
+            <input
+              type="text"
+              placeholder="Search patients, appointments, doctors..."
+              className="w-full h-[42px] rounded-lg bg-[#F5F6F8] pl-10 pr-4 text-[13px] text-gray-800 placeholder-gray-400 outline-none focus:ring-1 focus:ring-[#4DA3D4]/40"
             />
-          </div>
+          </div> */}
         </div>
 
         {/* ONGOING CONSULTATION, NOTIFICATIONS & EMERGENCY ALERT */}
         <div className="flex items-center justify-end gap-4 min-w-[280px] lg:min-w-[420px] xl:min-w-[450px]">
           {ongoingConsultation && (
-            <button 
+            <button
               onClick={() => navigate(ongoingConsultation.path || `/doctor/patients/${ongoingConsultation.patientId}`)}
               className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-full font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer shrink-0"
               title="Click to return to active consultation"
@@ -510,14 +510,14 @@ const Layout = () => {
           )}
 
           {ongoingSurgery && (
-            <button 
+            <button
               onClick={() => navigate(ongoingSurgery.path || `/doctor/patients/${ongoingSurgery.patientId}`)}
               className="bg-[#FFF4E5] hover:bg-[#FFE0B2] text-[#E65100] px-4 py-2.5 rounded-full font-bold text-[13px] transition-all shadow-sm outline-none flex items-center gap-2 border border-[#FFB74D] cursor-pointer shrink-0"
               title="Click to return to active surgery"
             >
               <div className="w-2 h-2 rounded-full bg-[#E65100] animate-pulse"></div>
               <span className="flex items-center gap-1.5">
-                Ongoing Surgery 
+                Ongoing Surgery
                 <span className="bg-white/60 px-1.5 py-0.5 rounded text-[11px] tabular-nums tracking-wider text-[#E65100] inline-block text-center w-[54px] shrink-0">{surgeryDurationStr || '00:00:00'}</span>
               </span>
             </button>
@@ -613,11 +613,10 @@ const Layout = () => {
                 <Link
                   key={item.name}
                   to={item.path}
-                  className={`flex items-center gap-3 py-2 px-3.5 transition-all text-[13px] font-semibold rounded-xl ${
-                    isActive 
-                      ? 'bg-white text-[#061E8A] shadow-sm' 
-                      : 'text-white/80 hover:bg-white/10 hover:text-white'
-                  }`}
+                  className={`flex items-center gap-3 py-2 px-3.5 transition-all text-[13px] font-semibold rounded-xl ${isActive
+                    ? 'bg-white text-[#061E8A] shadow-sm'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white'
+                    }`}
                 >
                   <item.icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#061E8A]' : 'text-white/80'}`} />
                   <span className="truncate">{item.name}</span>
@@ -631,7 +630,7 @@ const Layout = () => {
             {/* Dropdown Menu */}
             {showProfileMenu && (
               <div className="absolute bottom-16 left-4 right-4 bg-[#04135e] border border-white/10 rounded-2xl p-2 shadow-2xl z-50 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                <button 
+                <button
                   onClick={() => { setShowProfileMenu(false); navigate('/doctor/settings'); }}
                   className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-xl transition-all cursor-pointer border-none bg-transparent"
                 >
@@ -639,7 +638,7 @@ const Layout = () => {
                   <span>Settings</span>
                 </button>
                 <div className="h-[1px] bg-white/10 my-1.5 mx-2" />
-                <button 
+                <button
                   onClick={() => { setShowProfileMenu(false); handleLogout(); }}
                   className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer border-none bg-transparent"
                 >
@@ -650,11 +649,11 @@ const Layout = () => {
             )}
 
             {/* Profile Card */}
-            <div 
+            <div
               onClick={() => setShowProfileMenu(!showProfileMenu)}
               className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all duration-300 select-none group border
-                ${showProfileMenu 
-                  ? "bg-black/35 border-white/10 shadow-inner" 
+                ${showProfileMenu
+                  ? "bg-black/35 border-white/10 shadow-inner"
                   : "bg-black/20 hover:bg-black/30 border-white/5 shadow-md"
                 }`}
             >
@@ -686,8 +685,8 @@ const Layout = () => {
                 <div className="text-white/80 text-sm">Profile unavailable</div>
               )}
               {/* Chevron */}
-              <ChevronDown 
-                size={18} 
+              <ChevronDown
+                size={18}
                 className={`text-white/80 group-hover:text-white transition-transform duration-300 flex-shrink-0 ml-2
                   ${showProfileMenu ? "rotate-180" : ""}`}
               />
