@@ -18,6 +18,9 @@ import com.hms.Backend.admin.repository.DisposalRecordRepository;
 @Service
 public class BloodUnitService {
 
+    /** Prefix of the generated blood unit codes (BLD-1, BLD-2, ...). */
+    private static final String PREFIX = "BLD-";
+
     private final BloodUnitRepository bloodUnitRepository;
     private final BloodDonorRepository bloodDonorRepository;
     private final DisposalRecordRepository disposalRecordRepository;
@@ -44,7 +47,7 @@ public class BloodUnitService {
     @Transactional
     public BloodUnit createBloodUnit(BloodUnit payload) {
         BloodUnit unit = new BloodUnit();
-        unit.setUnitId(payload.getUnitId());
+        unit.setUnitId(resolveAvailableUnitId(payload.getUnitId()));
         unit.setBloodGroup(payload.getBloodGroup());
         unit.setComponentType(payload.getComponentType());
         unit.setDonorId(payload.getDonorId());
@@ -184,6 +187,50 @@ public class BloodUnitService {
 
     public void deleteBloodUnit(Long id) {
         deleteBloodUnit(id, null);
+    }
+
+    /**
+     * Returns a unit_id that is free to insert.
+     *
+     * The Add Blood Unit form derives its next code from the units it can see, but
+     * findAllActiveUnits() hides soft-deleted rows -- and a soft delete does not release the
+     * unique constraint on unit_id. So once any unit had been discarded, the form kept
+     * proposing a code that was still taken and the insert failed with a constraint
+     * violation that surfaced only as a generic "Failed to register blood unit".
+     *
+     * Rather than reject the request, keep the requested code when it is free and otherwise
+     * roll forward to the next unused BLD-n.
+     */
+    private String resolveAvailableUnitId(String requestedUnitId) {
+        String requested = requestedUnitId != null ? requestedUnitId.trim() : "";
+
+        if (!requested.isEmpty() && !bloodUnitRepository.existsByUnitId(requested)) {
+            return requested;
+        }
+
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        for (String existing : bloodUnitRepository.findAllUnitIds()) {
+            if (existing != null) {
+                taken.add(existing.trim());
+            }
+        }
+
+        int highest = 0;
+        for (String existing : taken) {
+            if (existing.startsWith(PREFIX)) {
+                try {
+                    highest = Math.max(highest, Integer.parseInt(existing.substring(PREFIX.length()).trim()));
+                } catch (NumberFormatException ignored) {
+                    // Non-numeric suffix -- not part of the generated sequence.
+                }
+            }
+        }
+
+        int next = highest + 1;
+        while (taken.contains(PREFIX + next)) {
+            next++;
+        }
+        return PREFIX + next;
     }
 
     private BloodUnit findOrThrow(Long id) {

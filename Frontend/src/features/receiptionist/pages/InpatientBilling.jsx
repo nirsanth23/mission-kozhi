@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Search, ListFilter, Eye, X, FileDown } from "lucide-react";
+import { Search, ListFilter, Eye, X, FileDown, ShieldCheck, AlertCircle, Plus, Ban } from "lucide-react";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
@@ -17,15 +17,90 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
   // View Invoice Modal states
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [patientDetails, setPatientDetails] = useState(null);
+  const [isLoadingPatient, setIsLoadingPatient] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [statusChoice, setStatusChoice] = useState("Paid");
 
-  const openViewModal = (tx) => {
+  const openViewModal = async (tx) => {
     setSelectedInvoice(tx);
-    setPaymentMethod(tx.paymentMethod && tx.paymentMethod !== "-" ? tx.paymentMethod : "Cash");
-    setStatusChoice(tx.status || "Paid");
+    const isRejected = tx.insuranceClaimStatus === "Rejected";
+    const isPartiallyApproved = tx.insuranceClaimStatus === "Partially Approved";
+    const initialMethod = (isRejected || isPartiallyApproved)
+      ? (tx.paymentMethod === "Insurance" || !tx.paymentMethod || tx.paymentMethod === "-" ? "Cash" : tx.paymentMethod)
+      : (tx.paymentMethod && tx.paymentMethod !== "-" ? tx.paymentMethod : "Cash");
+    setPaymentMethod(initialMethod);
+    let initialStatus = tx.status || "Paid";
+    if (initialMethod === "Insurance" && initialStatus === "Pending" && !isRejected && !isPartiallyApproved) {
+      initialStatus = "Insurance Pending";
+    } else if (initialMethod !== "Insurance" && initialStatus === "Insurance Pending") {
+      initialStatus = "Pending";
+    }
+    setStatusChoice(initialStatus);
+    setPatientDetails(null);
     setIsViewModalOpen(true);
+
+    const patId = tx.patientId || tx.patientCode;
+    if (patId) {
+      setIsLoadingPatient(true);
+      try {
+        const res = await fetch(`/api/patients/${patId}`, { headers: getAuthHeaders() });
+        if (res.ok) {
+          const data = await res.json();
+          setPatientDetails(data);
+        }
+      } catch (e) {
+        console.error("Error fetching patient details for billing", e);
+      } finally {
+        setIsLoadingPatient(false);
+      }
+    }
+  };
+
+  const handleCancelInsurance = async () => {
+    if (!selectedInvoice) return;
+    
+    const result = await Swal.fire({
+      title: "Cancel Insurance Claim?",
+      text: "This will remove the claim request and revert payment method to Cash.",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#DC2626",
+      cancelButtonColor: "#64748B",
+      confirmButtonText: "Yes, Cancel Insurance"
+    });
+
+    if (!result.isConfirmed) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(`/api/receptionist/inpatient-billing/${selectedInvoice.invoiceId}/cancel-insurance`, {
+        method: "POST",
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        Swal.fire({ title: "Insurance Cancelled", text: "Claim request removed. Payment reverted to Cash.", icon: "success", timer: 1500, showConfirmButton: false });
+        setPaymentMethod("Cash");
+        setStatusChoice("Pending");
+        setSelectedInvoice(prev => prev ? ({ 
+          ...prev, 
+          paymentMethod: "Cash", 
+          status: "Pending", 
+          insuranceClaimStatus: null, 
+          insuranceApprovedAmount: 0, 
+          remainingBalance: 0 
+        }) : prev);
+        if (onUpdate) onUpdate();
+      } else {
+        throw new Error("Failed to cancel insurance");
+      }
+    } catch (err) {
+      console.error(err);
+      Swal.fire({ title: "Error", text: "Could not cancel insurance claim.", icon: "error", confirmButtonColor: "#001261" });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSavePaymentStatus = async () => {
@@ -90,7 +165,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     // Invoice Number
     doc.setFontSize(16);
     doc.setTextColor(30, 58, 138);
-    doc.text(`Invoice ID: ${selectedInvoice.invoiceId || selectedInvoice.id}`, pageWidth - 14, 42, { align: 'right' });
+    doc.text(`Invoice ID: ${(selectedInvoice.invoiceId || selectedInvoice.id || "").replace(/^INV/i, "INI")}`, pageWidth - 14, 42, { align: 'right' });
 
     doc.line(14, 50, pageWidth - 14, 50);
 
@@ -151,8 +226,16 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
       tableBody.push([name, qty, unitRate, total.toFixed(2)]);
     });
 
-    // Add Nurse Services
-    parsedNurse.forEach(n => {
+    // Add Nurse Services (Staff Nurse or ICU Nurse only)
+    const isDressingNurseSvc = (n) => {
+      const cat = (n.nurseCategory || "").toLowerCase();
+      const type = (n.nurseType || "").toLowerCase();
+      const sName = (n.serviceName || n.serviceType || "").toLowerCase();
+      const details = (n.details || "").toLowerCase();
+      return cat.includes("dressing") || type.includes("dressing") || sName.includes("dressing nurse") || details.includes("dressing nurse");
+    };
+
+    parsedNurse.filter(n => !isDressingNurseSvc(n)).forEach(n => {
       const name = `${n.serviceName || "Nurse Service"}${n.nurseName ? ` (${n.nurseName})` : ""}`;
       const qty = String(n.quantity || 1);
       const unitPrice = Number(n.unitPrice || 0).toFixed(2);
@@ -161,9 +244,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
       tableBody.push([name, qty, unitPrice, total.toFixed(2)]);
     });
 
-    if (selectedInvoice.totalAmount && Number(selectedInvoice.totalAmount) > 0) {
-      grandTotal = Number(selectedInvoice.totalAmount);
-    }
+    // grandTotal is the exact sum of all line items (Room Charges + Nurse Services + Other Charges)
 
     doc.autoTable({
       startY: 94,
@@ -184,14 +265,16 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
     doc.setTextColor(148, 163, 184);
     doc.text("Thank you for choosing Healing Nest Care.", pageWidth / 2, 280, { align: 'center' });
 
-    doc.save(`Inpatient_Invoice_${(selectedInvoice.patientName || "Patient").replace(/\s+/g, '_')}_${selectedInvoice.invoiceId || selectedInvoice.id}.pdf`);
+    doc.save(`Inpatient_Invoice_${(selectedInvoice.patientName || "Patient").replace(/\s+/g, '_')}_${(selectedInvoice.invoiceId || selectedInvoice.id || "").replace(/^INV/i, "INI")}.pdf`);
   };
 
   const displayTransactions = transactions || [];
 
   const filteredTransactions = displayTransactions.filter(tx => {
+    const invFormatted = (tx.invoiceId || "").replace(/^INV/i, "INI").toLowerCase();
     const matchesSearch = (tx.patientName?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
-                          (tx.invoiceId?.toLowerCase() || "").includes(searchQuery.toLowerCase());
+                          (tx.invoiceId?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
+                          invFormatted.includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "All" || (tx.status && tx.status.toLowerCase() === statusFilter.toLowerCase());
     return matchesSearch && matchesStatus;
   });
@@ -238,6 +321,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                 <button onClick={() => { setStatusFilter("All"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "All" ? "bg-gray-100 text-[#061E8A]" : "text-gray-700 hover:bg-gray-50"}`}>All Statuses</button>
                 <button onClick={() => { setStatusFilter("Paid"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Paid" ? "bg-gray-100 text-emerald-600" : "text-gray-700 hover:bg-gray-50"}`}>Paid</button>
                 <button onClick={() => { setStatusFilter("Pending"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Pending" ? "bg-gray-100 text-amber-600" : "text-gray-700 hover:bg-gray-50"}`}>Pending</button>
+                <button onClick={() => { setStatusFilter("Insurance Pending"); setIsFilterDropdownOpen(false); }} className={`w-full text-left px-4 py-2 text-xs font-semibold ${statusFilter === "Insurance Pending" ? "bg-gray-100 text-purple-600" : "text-gray-700 hover:bg-gray-50"}`}>Insurance Pending</button>
               </div>
             )}
           </div>
@@ -277,7 +361,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
             ) : (
               paginatedTransactions.map(tx => (
                 <tr key={tx.id} className="hover:bg-slate-50 transition-colors text-[14px]">
-                  <td className="px-6 py-4 font-bold text-[#061E8A]">{tx.invoiceId || "-"}</td>
+                  <td className="px-6 py-4 text-[#454652] font-semibold">{tx.invoiceId ? tx.invoiceId.replace(/^INV/i, "INI") : "-"}</td>
                   <td className="px-6 py-4 font-semibold text-[#0B1C30]">{tx.patientName}</td>
                   <td className="px-6 py-4 text-gray-600 whitespace-nowrap">
                     {tx.admitDate ? new Date(tx.admitDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
@@ -286,22 +370,67 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                     {tx.dischargeDate ? new Date(tx.dischargeDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-"}
                   </td>
                   <td className="px-6 py-4 font-semibold text-[#0B1C30] whitespace-nowrap">
-                    {tx.totalAmount && Number(tx.totalAmount) > 0
-                      ? `Rs. ${Number(tx.totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                      : "-"}
+                    {(() => {
+                      let roomSum = 0;
+                      try {
+                        if (tx.roomChargesJson) JSON.parse(tx.roomChargesJson).forEach(r => { roomSum += Number(r.total || 0); });
+                      } catch (e) {}
+
+                      let nurseSum = 0;
+                      try {
+                        if (tx.nursingChargesJson) {
+                          JSON.parse(tx.nursingChargesJson).forEach(n => {
+                            const cat = (n.nurseCategory || "").toLowerCase();
+                            const type = (n.nurseType || "").toLowerCase();
+                            const sName = (n.serviceName || n.serviceType || "").toLowerCase();
+                            const details = (n.details || "").toLowerCase();
+                            if (!cat.includes("dressing") && !type.includes("dressing") && !sName.includes("dressing nurse") && !details.includes("dressing nurse")) {
+                              nurseSum += Number(n.totalAmount || n.total || 0);
+                            }
+                          });
+                        }
+                      } catch (e) {}
+
+                      let otherSum = 0;
+                      try {
+                        if (tx.otherChargesJson) JSON.parse(tx.otherChargesJson).forEach(o => { otherSum += Number(o.total || o.amount || 0); });
+                      } catch (e) {}
+
+                      const calcTotal = roomSum + nurseSum + otherSum;
+                      const displayTotal = calcTotal > 0 ? calcTotal : (Number(tx.totalAmount) || 0);
+                      return displayTotal > 0
+                        ? `Rs. ${Number(displayTotal).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : "-";
+                    })()}
                   </td>
-                  <td className="px-6 py-4 text-[#454652] font-medium">{tx.paymentMethod || "-"}</td>
+                  <td className="px-6 py-4 text-[#454652] font-medium whitespace-nowrap">
+                    {tx.paymentMethod === "Insurance" ? (
+                      <div>
+                        <span>Insurance</span>
+                        {tx.insuranceClaimStatus === "Approved" && (
+                          <span className="block text-[11px] text-gray-500 font-normal leading-tight mt-0.5">(Full)</span>
+                        )}
+                        {tx.insuranceClaimStatus === "Partially Approved" && (
+                          <span className="block text-[11px] text-gray-500 font-normal leading-tight mt-0.5">(Partially)</span>
+                        )}
+                      </div>
+                    ) : (
+                      tx.paymentMethod || "-"
+                    )}
+                  </td>
                   <td className="px-6 py-4">
                     <span
-                      className={`inline-flex items-center justify-center px-2.5 h-[22px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                      className={`inline-flex items-center justify-center min-w-[64px] px-2.5 h-[22px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
                         tx.status?.toLowerCase() === "paid"
                           ? "bg-[#DCFCE7] text-[#15803D]"
+                          : tx.status?.toLowerCase() === "insurance pending"
+                          ? "bg-[#F3E8FF] text-[#7E22CE] border border-[#7E22CE]/20"
                           : tx.status?.toLowerCase() === "pending"
                           ? "bg-[#FEF3C7] text-[#B45309]"
                           : "bg-gray-100 text-gray-600"
                       }`}
                     >
-                      {tx.status || "Pending"}
+                      {tx.status?.toLowerCase() === "insurance pending" ? "INS PENDING" : (tx.status || "Pending")}
                     </span>
                   </td>
                   <td className="px-3 py-4 text-center">
@@ -320,123 +449,97 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
         </table>
       </div>
 
-      {/* Pagination */}
+      {/* Pagination Controls */}
       <Pagination
         currentPage={currentPage}
         totalPages={totalPages}
+        onPageChange={setCurrentPage}
         totalItems={filteredTransactions.length}
-        rowsPerPage={rowsPerPage}
-        onPageChange={(p) => setCurrentPage(p)}
-        onRowsPerPageChange={(size) => { setRowsPerPage(size); setCurrentPage(1); }}
+        itemsPerPage={rowsPerPage}
+        onRowsPerPageChange={(newRows) => {
+          setRowsPerPage(newRows);
+          setCurrentPage(1);
+        }}
         rowsPerPageOptions={[5, 10, 20, 50]}
-        itemLabel="INVOICES"
-        className="rounded-b-[12px]"
       />
 
-      {/* View Details Modal */}
+      {/* View & Edit Invoice Modal */}
       {isViewModalOpen && selectedInvoice && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-200 rounded-[16px] shadow-2xl w-full max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden relative">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC] shrink-0">
-              <div className="flex items-center gap-2 text-[#061E8A]">
-                <Eye size={20} />
-                <h3 className="text-[16px] font-bold text-[#0F172A]">Transaction Details</h3>
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-[16px] shadow-2xl max-w-[650px] w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-[#F8FAFC]">
+              <div>
+                <h3 className="text-[18px] font-bold text-[#0B1C30]">
+                  Invoice Details - {(selectedInvoice.invoiceId || selectedInvoice.id || "").replace(/^INV/i, "INI")}
+                </h3>
+                <p className="text-xs text-gray-500 font-medium">Patient: {selectedInvoice.patientName} ({selectedInvoice.patientCode || selectedInvoice.patientId})</p>
               </div>
-              <button onClick={() => setIsViewModalOpen(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition text-[#64748B] cursor-pointer">
+              <button 
+                onClick={() => setIsViewModalOpen(false)}
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-200 transition text-[#64748B] cursor-pointer"
+              >
                 <X size={18} />
               </button>
             </div>
-
-            <div className="p-6 space-y-4 overflow-y-auto flex-1">
-              <div className="grid grid-cols-2 gap-y-4 gap-x-6">
-                <div className="col-span-2 flex justify-between border-b border-gray-100 pb-3 mb-1">
-                  <div>
-                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Invoice ID</p>
-                    <p className="text-[14px] font-bold text-[#061E8A] mt-0.5">{selectedInvoice.invoiceId || "-"}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
-                    <p className={`text-[13px] font-bold mt-0.5 ${
-                      selectedInvoice.status?.toLowerCase() === "paid" ? "text-[#15803D]" : "text-[#B45309]"
-                    }`}>
-                      {selectedInvoice.status || "Pending"}
-                    </p>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient Name</p>
-                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedInvoice.patientName}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Patient ID</p>
-                  <p className="text-[15px] font-bold text-[#0F172A] mt-0.5">{selectedInvoice.patientId || "-"}</p>
-                </div>
-
-                <div>
+            
+            <div className="p-6 max-h-[70vh] overflow-y-auto space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Admit Date</p>
-                  <p className="text-[13px] font-medium text-[#0F172A] mt-0.5">{selectedInvoice.admitDate || "-"}</p>
+                  <p className="text-[13px] font-bold text-[#0F172A] mt-0.5">{selectedInvoice.admitDate || "-"}</p>
                 </div>
-                <div>
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Discharge Date</p>
-                  <p className="text-[13px] font-medium text-[#0F172A] mt-0.5">{selectedInvoice.dischargeDate || "-"}</p>
+                  <p className="text-[13px] font-bold text-[#0F172A] mt-0.5">{selectedInvoice.dischargeDate || "-"}</p>
                 </div>
-
-                <div className="col-span-2">
+                <div className="col-span-2 bg-slate-50 p-3 rounded-lg border border-slate-100">
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Doctor In-Charge</p>
-                  <p className="text-[13px] font-bold text-[#061E8A] mt-0.5">
-                    {selectedInvoice.doctorIncharge ? (selectedInvoice.doctorIncharge.startsWith("Dr.") ? selectedInvoice.doctorIncharge : `Dr. ${selectedInvoice.doctorIncharge}`) : "N/A"}
-                  </p>
+                  <p className="text-[13px] font-bold text-[#0F172A] mt-0.5">{selectedInvoice.doctorIncharge || "-"}</p>
                 </div>
 
                 {/* Room Charges Table */}
-                <div className="col-span-2 border border-gray-100 rounded-lg overflow-hidden">
-                  <div className="bg-[#F8FAFC] px-3 py-2 border-b border-gray-100 font-bold text-[11px] text-[#061E8A] uppercase">
-                    Room Charge
-                  </div>
-                  <table className="w-full text-left">
-                    <thead className="bg-[#F1F5F9]">
-                      <tr>
-                        <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Room Type</th>
-                        <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {(() => {
-                        let parsedRoom = [];
-                        try {
-                          if (selectedInvoice.roomChargesJson) {
-                            parsedRoom = JSON.parse(selectedInvoice.roomChargesJson);
-                          }
-                        } catch (e) {}
+                {(() => {
+                  let parsedRoom = [];
+                  try {
+                    if (selectedInvoice.roomChargesJson) parsedRoom = JSON.parse(selectedInvoice.roomChargesJson);
+                  } catch (e) {}
 
-                        if (!parsedRoom || parsedRoom.length === 0) {
-                          const roomName = selectedInvoice.ward?.toUpperCase().includes("ICU") ? "ICU Room" : "General Ward Room";
-                          const days = 1;
-                          const chargePerDay = roomName === "ICU Room" ? 10000 : 5000;
-                          parsedRoom = [{ roomName, chargePerDay, daysStayed: days, total: chargePerDay * days }];
-                        }
+                  if (parsedRoom.length === 0) return null;
 
-                        return parsedRoom.map((item, idx) => {
-                          const isOT = (item.roomName || "").toLowerCase().includes("operation theater") || 
-                                       (item.roomName || "").toLowerCase().includes("operation theatre");
-                          return (
-                            <tr key={idx} className="bg-white text-[13px]">
-                              <td className="px-3 py-2.5 font-medium text-[#0F172A]">
-                                {item.roomName || "General Ward Room"} {isOT ? "" : `x ${item.daysStayed || 1} day(s)`}
+                  return (
+                    <div className="col-span-2 border border-gray-100 rounded-lg overflow-hidden">
+                      <div className="bg-[#F8FAFC] px-3 py-2 border-b border-gray-100">
+                        <span className="font-bold text-[11px] text-[#061E8A] uppercase">Room / Ward Charges</span>
+                      </div>
+                      <table className="w-full text-left">
+                        <thead className="bg-[#F1F5F9]">
+                          <tr>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase">Room Name</th>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Rate / Day</th>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-center">Days</th>
+                            <th className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase text-right">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 bg-white">
+                          {parsedRoom.map((r, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50 text-[13px]">
+                              <td className="px-3 py-2 font-medium text-[#0F172A]">{r.roomName || "Ward Room"}</td>
+                              <td className="px-3 py-2 text-right text-gray-600">
+                                Rs. {Number(r.chargePerDay || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </td>
-                              <td className="px-3 py-2.5 font-bold text-[#0F172A] text-right">
-                                Rs. {Number(item.total || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              <td className="px-3 py-2 text-center text-gray-600 font-semibold">{r.daysStayed || 1}</td>
+                              <td className="px-3 py-2 text-right font-bold text-[#0F172A]">
+                                Rs. {Number(r.total || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </td>
                             </tr>
-                          );
-                        });
-                      })()}
-                    </tbody>
-                  </table>
-                </div>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
 
-                {/* Nurse Services Table(s) */}
+                {/* Nurse Services Tables */}
                 {(() => {
                   let parsedNurse = [];
                   try {
@@ -445,13 +548,24 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                     }
                   } catch (e) {}
 
-                  if (!parsedNurse || parsedNurse.length === 0) {
+                  const filteredNurse = parsedNurse.filter(n => {
+                    const cat = (n.nurseCategory || "").toLowerCase();
+                    const type = (n.nurseType || "").toLowerCase();
+                    const sName = (n.serviceName || n.serviceType || "").toLowerCase();
+                    const details = (n.details || "").toLowerCase();
+                    return !cat.includes("dressing") && !type.includes("dressing") && !sName.includes("dressing nurse") && !details.includes("dressing nurse");
+                  });
+
+                  if (filteredNurse.length === 0) {
                     return (
                       <div className="col-span-2 border border-gray-100 rounded-lg overflow-hidden">
-                        <div className="bg-[#F8FAFC] px-3 py-2 border-b border-gray-100 font-bold text-[11px] text-[#061E8A] uppercase">
-                          Nurse Services
+                        <div className="bg-[#F8FAFC] px-3 py-2 border-b border-gray-100 flex justify-between items-center">
+                          <span className="font-bold text-[11px] text-[#061E8A] uppercase">Nurse Services</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded border uppercase bg-gray-100 text-gray-500 border-gray-200">
+                            NONE
+                          </span>
                         </div>
-                        <div className="p-3 text-center text-xs text-gray-400 font-medium bg-white">
+                        <div className="p-4 text-center text-xs text-gray-400 bg-white">
                           No nurse services added.
                         </div>
                       </div>
@@ -461,7 +575,7 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   const icuServices = [];
                   const staffServices = [];
 
-                  parsedNurse.forEach((svc) => {
+                  filteredNurse.forEach((svc) => {
                     const rawType = (svc.nurseType || "").toUpperCase();
                     const nurseName = (svc.nurseName || "").toUpperCase();
                     const nurseId = (svc.nurseId || "").toUpperCase();
@@ -526,53 +640,167 @@ export default function InpatientBilling({ transactions, onUpdate, isLoading }) 
                   );
                 })()}
 
+                {/* Insurance Policy Status Card in Modal */}
+                {selectedInvoice?.insuranceClaimStatus === "Partially Approved" ? (
+                  <div className="col-span-2 bg-[#F0FDF4] border border-[#BBF7D0] rounded-lg p-3.5 space-y-2">
+                    <div className="flex justify-between items-center text-[12px]">
+                      <span className="text-gray-600 font-medium">Total Inpatient Bill:</span>
+                      <span className="font-bold text-gray-900">Rs. {Number(selectedInvoice.totalAmount || 0).toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[12px]">
+                      <span className="text-emerald-700 font-medium">Insurance Approved:</span>
+                      <span className="font-bold text-emerald-700">- Rs. {Number(selectedInvoice.insuranceApprovedAmount || 0).toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[13px] pt-1.5 border-t border-emerald-200/80 font-bold">
+                      <span className="text-gray-800">Remaining Balance (Patient):</span>
+                      <span className="text-[#061E8A] text-[15px]">
+                        Rs. {(Number(selectedInvoice.remainingBalance !== undefined && selectedInvoice.remainingBalance !== null ? selectedInvoice.remainingBalance : (selectedInvoice.totalAmount - (selectedInvoice.insuranceApprovedAmount || 0)))).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                ) : (paymentMethod === "Insurance" || selectedInvoice?.paymentMethod === "Insurance") && (
+                  <div className="col-span-2">
+                    {isLoadingPatient ? (
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-gray-500 flex items-center gap-2">
+                        <div className="w-3.5 h-3.5 rounded-full border-2 border-[#061E8A] border-t-transparent animate-spin"></div>
+                        Checking patient insurance policy...
+                      </div>
+                    ) : patientDetails?.insuranceProvider ? (
+                      <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <ShieldCheck size={20} className="text-purple-700 shrink-0" />
+                          <div>
+                            <p className="text-[13px] font-bold text-purple-900 leading-tight">
+                              {patientDetails.insuranceProvider}
+                            </p>
+                            <p className="text-[11px] text-purple-700 font-medium">
+                              Policy: <span className="font-bold">{patientDetails.insurancePolicyNumber || "VERIFIED"}</span>
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200 px-2 py-0.5 rounded uppercase">
+                          Verified Policy
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-start gap-2.5">
+                        <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="text-[12px] font-bold text-amber-900 leading-tight">No Insurance Policy Found</p>
+                          <p className="text-[11px] text-amber-700 mt-0.5 mb-2 leading-tight">
+                            Patient does not have an active insurance policy on record.
+                          </p>
+                          <a 
+                            href={`/receptionist/insurance?patientId=${selectedInvoice.patientId || selectedInvoice.patientCode}&invoiceId=${selectedInvoice.invoiceId}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-[11px] font-bold rounded transition shadow-xs cursor-pointer"
+                          >
+                            <Plus size={13} /> Add Insurance Policy
+                          </a>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div>
-                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Payment Method</p>
-                  <select 
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="mt-1 h-9 w-full px-2 border border-[#E2E8F0] rounded text-[13px] bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A]"
-                  >
-                    <option value="Cash">Cash</option>
-                    <option value="Card">Card</option>
-                  </select>
+                  <p className="text-[11px] font-semibold text-gray-400 uppercase">
+                    {selectedInvoice?.insuranceClaimStatus === "Partially Approved" ? "Patient Payment Method" : "Payment Method"}
+                  </p>
+                  {paymentMethod === "Insurance" && statusChoice === "Insurance Pending" ? (
+                    <div className="mt-1 h-9 w-full px-3 border border-[#E2E8F0] rounded text-[13px] bg-[#F8FAFC] text-[#0F172A] font-semibold flex items-center justify-between cursor-not-allowed">
+                      <span>Insurance</span>
+                    </div>
+                  ) : (
+                    <>
+                      <select 
+                        value={paymentMethod}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setPaymentMethod(val);
+                          if (val === "Insurance") {
+                            setStatusChoice("Insurance Pending");
+                          } else {
+                            if (statusChoice === "Insurance Pending") {
+                              setStatusChoice("Pending");
+                            }
+                          }
+                        }}
+                        className="mt-1 h-9 w-full px-2 border border-[#E2E8F0] rounded text-[13px] bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A] cursor-pointer"
+                      >
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                        {selectedInvoice?.insuranceClaimStatus !== "Rejected" && selectedInvoice?.insuranceClaimStatus !== "Partially Approved" && (
+                          <option value="Insurance">Insurance</option>
+                        )}
+                      </select>
+                      {selectedInvoice?.insuranceClaimStatus === "Rejected" && (
+                        <p className="mt-1.5 text-[11px] font-semibold text-red-600">
+                          Insurance Request Rejected
+                        </p>
+                      )}
+                      {selectedInvoice?.insuranceClaimStatus === "Partially Approved" && (
+                        <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                          For remaining balance Rs. {(Number(selectedInvoice.remainingBalance !== undefined && selectedInvoice.remainingBalance !== null ? selectedInvoice.remainingBalance : (selectedInvoice.totalAmount - (selectedInvoice.insuranceApprovedAmount || 0)))).toFixed(2)}
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
 
                 <div>
                   <p className="text-[11px] font-semibold text-gray-400 uppercase">Status</p>
                   <select 
                     value={statusChoice}
-                    onChange={(e) => setStatusChoice(e.target.value)}
-                    className="mt-1 h-9 w-full px-2 border border-[#E2E8F0] rounded text-[13px] bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A]"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "Cancel Insurance Request") {
+                        handleCancelInsurance();
+                        return;
+                      }
+                      setStatusChoice(val);
+                    }}
+                    className="mt-1 h-9 w-full px-2 border border-[#E2E8F0] rounded text-[13px] bg-white outline-none focus:border-[#061E8A] transition-colors text-[#0F172A] cursor-pointer"
                   >
-                    <option value="Pending">Pending</option>
-                    <option value="Paid">Paid</option>
+                    {paymentMethod === "Insurance" && statusChoice === "Insurance Pending" ? (
+                      <>
+                        <option value="Insurance Pending">Insurance Pending</option>
+                        <option value="Cancel Insurance Request">Cancel Insurance Request</option>
+                      </>
+                    ) : selectedInvoice?.insuranceClaimStatus === "Partially Approved" ? (
+                      <>
+                        <option value="Pending">Pending</option>
+                        <option value="Paid">Paid</option>
+                        <option value="Cancel Insurance Request">Cancel Insurance Request</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="Pending">Pending</option>
+                        <option value="Paid">Paid</option>
+                      </>
+                    )}
                   </select>
                 </div>
 
                 <div className="col-span-2 border-t border-gray-100 pt-3 mt-1 flex justify-between items-center">
-                  <p className="text-[11px] font-semibold text-gray-400 uppercase">Total Amount</p>
+                  <div>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase">
+                      {selectedInvoice?.insuranceClaimStatus === "Partially Approved" ? "Patient Remaining Payable" : "Total Amount"}
+                    </p>
+                    {selectedInvoice?.insuranceClaimStatus === "Partially Approved" && (
+                      <span className="text-[11px] text-gray-400">
+                        Total Bill: Rs. {Number(selectedInvoice.totalAmount || 0).toFixed(2)}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[20px] font-bold text-[#061E8A]">
                     {(() => {
-                      if (selectedInvoice.totalAmount && Number(selectedInvoice.totalAmount) > 0) {
-                        return `Rs. ${Number(selectedInvoice.totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                      if (selectedInvoice?.insuranceClaimStatus === "Partially Approved") {
+                        const rem = selectedInvoice.remainingBalance !== undefined && selectedInvoice.remainingBalance !== null
+                          ? Number(selectedInvoice.remainingBalance)
+                          : (Number(selectedInvoice.totalAmount || 0) - Number(selectedInvoice.insuranceApprovedAmount || 0));
+                        return `Rs. ${rem.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                       }
-                      let roomSum = 0;
-                      let parsedRoom = [];
-                      try {
-                        if (selectedInvoice.roomChargesJson) parsedRoom = JSON.parse(selectedInvoice.roomChargesJson);
-                      } catch (e) {}
-                      parsedRoom.forEach(r => { roomSum += Number(r.total || 0); });
-
-                      let nurseSum = 0;
-                      let parsedNurse = [];
-                      try {
-                        if (selectedInvoice.nursingChargesJson) parsedNurse = JSON.parse(selectedInvoice.nursingChargesJson);
-                      } catch (e) {}
-                      parsedNurse.forEach(n => { nurseSum += Number(n.totalAmount || 0); });
-
-                      const total = roomSum + nurseSum;
-                      return `Rs. ${Number(total).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                      return `Rs. ${Number(selectedInvoice?.totalAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                     })()}
                   </p>
                 </div>

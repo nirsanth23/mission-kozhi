@@ -13,6 +13,11 @@ import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "../../../utils/customSwal.js";
 import Pagination from "../../../utils/pagination.jsx";
 
+const getLocalDateStr = (d = new Date()) => {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 const STATUS_STYLES = {
   "Scheduled": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", border: "border-[#FED7AA]", dot: "bg-[#FB923C]", label: "SCHEDULED", pillBg: "bg-[#F97316]/10", pillText: "text-[#C2410C]" },
   "Confirmed": { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", border: "border-[#6EE7B7]", dot: "bg-[#10B981]", label: "CONFIRMED", pillBg: "bg-[#22C55E]/10", pillText: "text-[#166534]" },
@@ -176,10 +181,28 @@ const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
   
   return (
     <div className="bg-white border border-[#C5C5D4] rounded-[12px] shadow-sm overflow-hidden">
-      <div className="px-6 py-4 border-b border-[#F1F5F9]">
+      <div className="px-6 py-4 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[20px] font-semibold text-[#061E8A] leading-[28px] font-['Poppins',sans-serif]">
           Monthly View - {firstDay.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
         </h2>
+        <div className="flex items-center gap-4 text-[11px] font-medium text-[#64748B]">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#FB923C]"></span>
+            <span>Scheduled</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            <span>Confirmed</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#3B82F6]"></span>
+            <span>Completed</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#EF4444]"></span>
+            <span>Cancelled</span>
+          </div>
+        </div>
       </div>
       <div className="grid grid-cols-7 border-b border-[#F1F5F9]">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => (
@@ -190,40 +213,65 @@ const MonthlyCalendarView = ({ monthDateStr, appointments, onDateSelect }) => {
       </div>
       <div className="grid grid-cols-7 divide-x divide-y divide-[#F1F5F9] border-t border-l border-[#F1F5F9]">
         {calendarDays.map((dateStr, idx) => {
-          if (!dateStr) return <div key={`empty-${idx}`} className="h-24 bg-[#F8FAFC]" />;
+          if (!dateStr) return <div key={`empty-${idx}`} className="min-h-[118px] bg-[#F8FAFC]" />;
           
           const dayAppts = appointments.filter(a => a.appointmentDate === dateStr);
           const isToday = dateStr === getTodayString();
           const dayNum = parseInt(dateStr.split("-")[2], 10);
           
-          const confirmedCount = dayAppts.filter(a => (a.status || "").toLowerCase() === "confirmed").length;
-          const pendingCount = dayAppts.filter(a => {
+          const scheduledCount = dayAppts.filter(a => {
             const st = (a.status || "").toLowerCase();
-            return st === "scheduled" || st === "pending" || (!a.status && st !== "cancelled");
+            return st === "scheduled" || st === "pending" || (!a.status);
           }).length;
+          const confirmedCount = dayAppts.filter(a => (a.status || "").toLowerCase() === "confirmed").length;
+          const completedCount = dayAppts.filter(a => (a.status || "").toLowerCase() === "completed").length;
+          const cancelledCount = dayAppts.filter(a => {
+            const st = (a.status || "").toLowerCase();
+            return st === "cancelled" || st === "canceled";
+          }).length;
+          
+          // Exclude "checked in" from total count badge in the top right corner
+          const totalExcludingCheckin = dayAppts.filter(a => (a.status || "").toLowerCase() !== "checked in").length;
+          const hasAnyStatus = scheduledCount > 0 || confirmedCount > 0 || completedCount > 0 || cancelledCount > 0;
           
           return (
             <div 
               key={dateStr} 
               onClick={() => onDateSelect(dateStr)}
-              className={`h-24 p-2 cursor-pointer transition flex flex-col ${isToday ? 'bg-[#061E8A]/5' : 'hover:bg-gray-50'}`}
+              className={`min-h-[118px] p-2 cursor-pointer transition flex flex-col justify-between ${isToday ? 'bg-[#061E8A]/5' : 'hover:bg-gray-50'}`}
             >
-              <div className="flex justify-between items-start mb-2">
+              <div className="flex justify-between items-start mb-1.5">
                 <span className={`text-[14px] font-bold ${isToday ? 'text-[#061E8A]' : 'text-gray-900'}`}>{dayNum}</span>
-                {dayAppts.length > 0 && (
-                  <span className="text-[10px] font-bold bg-[#061E8A] text-white px-1.5 py-0.5 rounded-full">{dayAppts.length}</span>
+                {totalExcludingCheckin > 0 && (
+                  <span className="text-[10px] font-bold bg-[#061E8A] text-white px-1.5 py-0.5 rounded-full">{totalExcludingCheckin}</span>
                 )}
               </div>
-              {dayAppts.length > 0 && (
-                <div className="mt-auto space-y-1">
-                  <div className="flex items-center gap-1">
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></div>
-                    <span className="text-[10px] font-semibold text-[#64748B]">{confirmedCount} Confirmed</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#FB923C]"></div>
-                    <span className="text-[10px] font-semibold text-[#64748B]">{pendingCount} Pending</span>
-                  </div>
+              {hasAnyStatus && (
+                <div className="space-y-0.5 mt-auto">
+                  {scheduledCount > 0 && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#FB923C] shrink-0"></div>
+                      <span className="text-[10px] font-semibold text-[#64748B] leading-tight truncate">{scheduledCount} Scheduled</span>
+                    </div>
+                  )}
+                  {confirmedCount > 0 && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"></div>
+                      <span className="text-[10px] font-semibold text-[#64748B] leading-tight truncate">{confirmedCount} Confirmed</span>
+                    </div>
+                  )}
+                  {completedCount > 0 && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#3B82F6] shrink-0"></div>
+                      <span className="text-[10px] font-semibold text-[#64748B] leading-tight truncate">{completedCount} Completed</span>
+                    </div>
+                  )}
+                  {cancelledCount > 0 && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-[#EF4444] shrink-0"></div>
+                      <span className="text-[10px] font-semibold text-[#64748B] leading-tight truncate">{cancelledCount} Cancelled</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -348,7 +396,7 @@ export default function AppointmentManagement() {
       }
       return {
         ...prev,
-        doctorName: selectedDocName,
+doctorName: selectedDocName,
         appointmentNo: opdApptSeq,
         roomNo: prev.roomNo || "OPD Room 1"
       };
@@ -357,7 +405,7 @@ export default function AppointmentManagement() {
 
   const fetchNextOpdAppointmentNo = async () => {
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateStr();
       const res = await fetch(`/api/receptionist/opd-appointments/next-number?date=${todayStr}`, { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
@@ -407,89 +455,35 @@ export default function AppointmentManagement() {
         fetch("/api/admin/beds", { headers: getAuthHeaders() }),
         fetch("/api/admin/wards", { headers: getAuthHeaders() })
       ]);
-      
-      const allRooms = [];
-      if (bedsRes.ok) {
-        const beds = await bedsRes.json();
-        const opdBeds = (beds || []).filter(b => 
-          b.roomCategory === "OPD_ROOM" || 
-          b.roomCategory === "OPD" ||
-          (b.departmentCategory && b.departmentCategory.toLowerCase().includes("outpatient"))
-        );
-        opdBeds.forEach(b => {
-          const rNum = String(b.bedNumber || b.roomNumber || b.id).trim();
-          const rTitle = rNum.toLowerCase().startsWith("room") ? rNum : `Room ${rNum}`;
-          allRooms.push({
-            id: b.id,
-            name: rTitle,
-            roomNumber: b.bedNumber,
-            unit: b.wardUnit || "Unit F",
-            department: b.departmentCategory || "Outpatient & Ambulatory Care",
-            status: b.status || "Available",
-            patientName: b.patientName || null
-          });
-        });
-      }
-      
-      if (wardsRes.ok) {
-        const wards = await wardsRes.json();
-        const opdWards = (wards || []).filter(w => w.clinicalAreaType === "OPD_ROOM");
-        opdWards.forEach(w => {
-          if (!allRooms.some(r => r.name.toLowerCase() === w.name.toLowerCase())) {
-            allRooms.push({
-              id: `ward_${w.id}`,
-              name: w.name,
-              roomNumber: w.name,
-              unit: w.name,
-              department: w.department?.name || "Outpatient & Ambulatory Care",
-              status: "Available",
-              patientName: null
-            });
-          }
-        });
-      }
+      let bedsList = [];
+      let wardsList = [];
+      if (bedsRes.ok) bedsList = await bedsRes.json();
+      if (wardsRes.ok) wardsList = await wardsRes.json();
 
-      if (allRooms.length === 0) {
-        allRooms.push({
-          id: "default_121",
-          name: "Room 121",
-          roomNumber: "121",
-          unit: "Unit F",
-          department: "Outpatient & Ambulatory Care",
-          status: "Available",
-          patientName: null
-        });
-      }
+      const opdWards = wardsList.filter(w => (w.type || "").toLowerCase().includes("opd") || (w.name || "").toLowerCase().includes("opd"));
+      const opdWardIds = new Set(opdWards.map(w => String(w.id)));
+      const opdWardNames = new Set(opdWards.map(w => (w.name || "").toLowerCase()));
 
-      setOpdRoomsList(allRooms);
-      const firstAvailable = allRooms.find(r => (r.status || "").toLowerCase() === "available") || allRooms[0];
-      if (firstAvailable) {
-        setSelectedOpdRoom(firstAvailable.name);
-      }
-      return allRooms;
+      const availableOpdBeds = bedsList.filter(b => {
+        const isOpdCategory = (b.roomCategory || "").toLowerCase() === "opd" || (b.roomCategory || "").toLowerCase() === "outpatient";
+        const isOpdWard = opdWardIds.has(String(b.wardId)) || opdWardNames.has((b.wardUnit || "").toLowerCase());
+        const isAvailable = (b.status || "").toLowerCase() === "available";
+        return (isOpdCategory || isOpdWard) && isAvailable;
+      });
+
+      setOpdRoomsList(availableOpdBeds.length > 0 ? availableOpdBeds : bedsList.filter(b => (b.status || "").toLowerCase() === "available").slice(0, 4));
     } catch (e) {
-      console.error("Error fetching OPD rooms:", e);
-      return [];
+      console.error(e);
     } finally {
       setIsLoadingOpdRooms(false);
     }
   };
 
-  const handleOpenOpdRoomAssignmentInMgmt = async (e) => {
-    if (e) e.preventDefault();
-    if (!opdForm.patientName) {
+  const handleOpenRoomSelection = async () => {
+    if (!opdForm.doctorName) {
       Swal.fire({
-        title: "Patient Required",
-        text: "Please enter or select a patient name.",
-        icon: "warning",
-        confirmButtonColor: "#001261"
-      });
-      return;
-    }
-    if (!opdForm.purpose || !opdForm.purpose.trim()) {
-      Swal.fire({
-        title: "Purpose Required",
-        text: "Please enter the purpose of visit to proceed with room assignment.",
+        title: "Doctor Selection Required",
+        text: "Please select an assigned doctor before proceeding.",
         icon: "warning",
         confirmButtonColor: "#001261"
       });
@@ -504,7 +498,7 @@ export default function AppointmentManagement() {
     if (e) e.preventDefault();
     setIsSavingOpd(true);
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateStr();
       const assignedRoom = selectedOpdRoom || opdForm.roomNo || "Room 121";
 
       const payload = {
@@ -593,7 +587,7 @@ export default function AppointmentManagement() {
     const totalAmt = parseFloat(data?.totalAmount) || 2000.00;
     const pMethod = data?.paymentMethod || "Cash";
     const pStatus = data?.paymentStatus || "Paid";
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalDateStr();
 
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -1020,6 +1014,37 @@ export default function AppointmentManagement() {
     return rooms;
   }, [todayAppointments, onDutyDoctors]);
 
+  const roomDoctorMap = useMemo(() => {
+    const map = {};
+    Object.keys(timelineRooms).forEach(room => {
+      // 1. Check if any onDutyDoctor matches this room
+      const foundOnDuty = onDutyDoctors.find(d => {
+        const r = (d.roomNumber || "").trim().toLowerCase();
+        const rKey = room.trim().toLowerCase();
+        return r === rKey || r.replace(/^room\s*/i, '') === rKey.replace(/^room\s*/i, '');
+      });
+      if (foundOnDuty && foundOnDuty.name) {
+        const dName = foundOnDuty.name.trim();
+        map[room] = dName.startsWith("Dr.") ? dName : `Dr. ${dName}`;
+        return;
+      }
+
+      // 2. Check appointments assigned to this room
+      const appts = timelineRooms[room] || [];
+      for (const a of appts) {
+        const doc = a.doctorName || a.doctor?.name;
+        if (doc && doc !== "—" && doc !== "Other") {
+          const dName = doc.trim();
+          map[room] = dName.startsWith("Dr.") ? dName : `Dr. ${dName}`;
+          return;
+        }
+      }
+
+      map[room] = "";
+    });
+    return map;
+  }, [timelineRooms, onDutyDoctors]);
+
   const timelineHours = [
     "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00",
     "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00",
@@ -1245,7 +1270,18 @@ export default function AppointmentManagement() {
                     <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
                       <th className="w-20 px-4 py-3 text-[12px] font-semibold text-[#64748B] bg-[#F8FAFC]">Time</th>
                       {(roomKeys.length > 0 ? roomKeys : ["Room"]).map(room => (
-                        <th key={room} className={`px-4 py-3 text-[12px] font-semibold text-[#64748B] bg-[#F8FAFC] ${roomKeys.length === 0 ? 'text-center' : ''}`}>{room}</th>
+                        <th key={room} className={`px-4 py-3.5 bg-[#F8FAFC] ${roomKeys.length === 0 ? 'text-center' : ''}`}>
+                          <div className="flex flex-col">
+                            {roomDoctorMap[room] && (
+                              <span className="text-[13px] font-bold text-[#061E8A] leading-tight font-['Poppins',sans-serif]">
+                                {roomDoctorMap[room]}
+                              </span>
+                            )}
+                            <span className="text-[11px] font-semibold text-[#64748B] mt-0.5">
+                              {room}
+                            </span>
+                          </div>
+                        </th>
                       ))}
                     </tr>
                   </thead>

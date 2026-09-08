@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.hms.Backend.receptionist.repository.PatientAppointmentRepository;
 import com.hms.Backend.receptionist.model.PatientAppointment;
@@ -21,8 +22,26 @@ public class ConsultationBillingService {
     @Autowired
     private PatientAppointmentRepository appointmentRepository;
 
+    @Transactional
     public List<ConsultationBilling> getAllTransactions() {
-        return repository.findAllByOrderByIdDesc();
+        List<ConsultationBilling> list = repository.findAllByOrderByIdDesc();
+        for (ConsultationBilling b : list) {
+            if (b.getAppointmentId() != null && !b.getAppointmentId().isBlank()) {
+                Optional<PatientAppointment> apptOpt = appointmentRepository.findById(b.getAppointmentId());
+                if (apptOpt.isPresent()) {
+                    PatientAppointment appt = apptOpt.get();
+                    String apptStatus = appt.getStatus() != null ? appt.getStatus().trim() : "";
+                    if (("Cancelled".equalsIgnoreCase(apptStatus) || "Canceled".equalsIgnoreCase(apptStatus)) 
+                            && !"Paid".equalsIgnoreCase(b.getStatus()) && !"Completed".equalsIgnoreCase(b.getStatus())) {
+                        if (!"Cancelled".equalsIgnoreCase(b.getStatus())) {
+                            b.setStatus("Cancelled");
+                            repository.save(b);
+                        }
+                    }
+                }
+            }
+        }
+        return list;
     }
 
     private synchronized String generateNextInvoiceId() {

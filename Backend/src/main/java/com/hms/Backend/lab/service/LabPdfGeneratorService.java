@@ -42,7 +42,7 @@ import java.util.List;
 @Service
 public class LabPdfGeneratorService {
 
-    @Value("${app.upload.dir:uploads}")
+    @Value("${app.upload.dir:${upload.dir:uploads}}")
     private String baseUploadDir;
 
     private static final DeviceRgb DARK_BLUE = new DeviceRgb(26, 60, 94);
@@ -501,20 +501,17 @@ public class LabPdfGeneratorService {
     private void addSignatureToCell(Cell cell, String signatureImagePath, String fallbackName) {
         if (signatureImagePath != null && !signatureImagePath.isBlank()) {
             try {
-                File sigFile = new File(signatureImagePath);
-                if (!sigFile.isAbsolute()) {
-                    // Try relative path
-                    sigFile = new File(signatureImagePath.startsWith("/")
-                            ? signatureImagePath.substring(1) : signatureImagePath);
-                }
-                if (sigFile.exists()) {
+                File sigFile = resolveSignatureFile(signatureImagePath);
+                if (sigFile != null) {
                     Image sigImg = new Image(ImageDataFactory.create(sigFile.getAbsolutePath()));
                     sigImg.setWidth(120).setHeight(50);
                     cell.add(sigImg);
                     return;
                 }
+                System.err.println("Lab report signature not found on disk for path: " + signatureImagePath
+                        + " (baseUploadDir=" + baseUploadDir + "); falling back to typed name.");
             } catch (Exception e) {
-                // Fall through to text fallback
+                System.err.println("Failed to embed lab report signature '" + signatureImagePath + "': " + e.getMessage());
             }
         }
         // Italic cursive fallback
@@ -547,6 +544,37 @@ public class LabPdfGeneratorService {
             "uploads/lab/" + name,
             "uploads/lab-reports/" + name,
             name  // absolute path as-is (last resort)
+        };
+
+        for (String candidate : candidates) {
+            File f = new File(candidate);
+            if (f.exists() && f.isFile()) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Resolves a stored technician signature path to a file on disk.
+     *
+     * uploadSignature() stores the bare relative form "signatures/<file>", which used to be
+     * handed straight to new File(...) -- resolving against the process working directory
+     * rather than the configured upload directory. That worked only when the app happened to
+     * be started from the right folder, so hosted reports silently fell back to the typed
+     * name. Mirrors the lookup order LabPortalController already uses to serve the same file.
+     */
+    private File resolveSignatureFile(String signatureImagePath) {
+        String name = signatureImagePath.trim();
+        if (name.startsWith("/")) {
+            name = name.substring(1);
+        }
+        name = name.replaceAll("^uploads/", "");
+
+        String[] candidates = {
+            Paths.get(baseUploadDir).resolve(name).toString(),
+            Paths.get("uploads").resolve(name).toString(),   // legacy working-directory layout
+            signatureImagePath                                // already absolute
         };
 
         for (String candidate : candidates) {

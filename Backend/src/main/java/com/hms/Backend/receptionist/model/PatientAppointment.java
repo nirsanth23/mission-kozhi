@@ -19,6 +19,9 @@ public class PatientAppointment {
     @Column(name = "appointment_time")
     private String appointmentTime;
 
+    @Column(name = "checkin_time")
+    private String checkinTime;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

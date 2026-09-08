@@ -14,7 +14,7 @@ export default function WardInchargeInpatientRegistration() {
             <span className="flex flex-col gap-2 items-center text-center">
               <strong className="text-amber-600">Patient admission is handled by Head Nurse after doctor request.</strong>
               <span>
-                As a Ward In-charge, you can manage patients once they have been officially assigned to your ward by the nursing administration.
+                As a Head Nurse, you can manage patients once they have been officially assigned to your ward by the nursing administration.
               </span>
             </span>
           }

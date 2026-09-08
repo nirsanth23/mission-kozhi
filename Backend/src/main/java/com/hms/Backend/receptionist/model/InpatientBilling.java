@@ -26,6 +26,9 @@ public class InpatientBilling {
     private java.math.BigDecimal totalAmount = java.math.BigDecimal.ZERO;
     private String paymentMethod = "-";
     private String status = "Pending";
+    private String insuranceClaimStatus;
+    private java.math.BigDecimal insuranceApprovedAmount = java.math.BigDecimal.ZERO;
+    private java.math.BigDecimal remainingBalance = java.math.BigDecimal.ZERO;
 
     @Column(columnDefinition = "TEXT")
     private String roomChargesJson;

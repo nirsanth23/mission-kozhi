@@ -654,17 +654,26 @@ export default function AddBloodUnit() {
         remarks: form.remarks
       };
 
+      let saved;
       if (isEdit) {
-        await updateBloodUnit(id, bloodUnitPayload);
+        saved = await updateBloodUnit(id, bloodUnitPayload);
       } else {
-        await createBloodUnit(bloodUnitPayload);
+        saved = await createBloodUnit(bloodUnitPayload);
       }
 
-      customSwal.success(`Blood Unit ${form.unitId} (${form.bloodGroup}) ${isEdit ? 'updated' : 'registered'} successfully.`);
+      // The server may hand back a different unitId: the code generated here is derived from
+      // the visible units only, and soft-deleted units still hold their (unique) code. Report
+      // what was actually stored rather than what was proposed.
+      const savedUnitId = saved?.unitId || form.unitId;
+      customSwal.success(`Blood Unit ${savedUnitId} (${form.bloodGroup}) ${isEdit ? 'updated' : 'registered'} successfully.`);
       navigate("/admin/blood-bank");
     } catch (err) {
       console.error(err);
-      customSwal.error(isEdit ? 'Failed to update blood unit.' : 'Failed to register blood unit.');
+      const serverMessage = err?.response?.data?.message || err?.response?.data?.error || err?.message;
+      customSwal.error(
+        (isEdit ? 'Failed to update blood unit.' : 'Failed to register blood unit.') +
+        (serverMessage ? ` ${serverMessage}` : '')
+      );
     } finally {
       setIsSaving(false);
     }

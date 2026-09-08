@@ -35,7 +35,6 @@ public class OtpService {
     // Save to our temporary memory storage with a 5-minute expiry
     otpStorage.put(email, new OtpDetails(otp, LocalDateTime.now().plusMinutes(5)));
 
-    String logoSrc = com.hms.Backend.util.EmailLogoUtil.getLogoDataUri();
     String htmlBody = """
         <!DOCTYPE html>
         <html>
@@ -47,7 +46,7 @@ public class OtpService {
                 <!-- Header -->
                 <tr>
                   <td style="background:linear-gradient(135deg,#061E8A 0%%,#0a2fa0 100%%);padding:32px 40px;text-align:center;">
-                    <img src="%s" alt="Healing Nest Care Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
+                    <img src="cid:logoImage" alt="Healing Nest Care Logo" style="width: 80px; height: auto; margin-bottom: 12px; background: white; padding: 8px; border-radius: 12px;" />
                     <h1 style="color:#ffffff;margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">Healing Nest Care</h1>
                     <p style="color:rgba(255,255,255,0.7);margin:6px 0 0;font-size:13px;">Hospital Management System</p>
                   </td>
@@ -75,7 +74,7 @@ public class OtpService {
           </table>
         </body>
         </html>
-        """.formatted(logoSrc, otp);
+        """.formatted(otp);
 
     try {
       MimeMessage message = mailSender.createMimeMessage();

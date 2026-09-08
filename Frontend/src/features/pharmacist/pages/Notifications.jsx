@@ -164,10 +164,11 @@ export default function Notifications() {
                 // Map alert urgency to visual styling so severity is immediately clear.
                 const isExpired = notification.type === "expired-stock";
                 const isLowStock = notification.type === "low-stock";
-                const isApproved = notification.type === "approved-stock";
+                const isApproved = notification.type === "approved-stock" || notification.type === "approved-supplier" || notification.type === "supplier-approved";
+                const isRejected = notification.type === "rejected-stock" || notification.type === "rejected-supplier" || notification.type === "supplier-rejected";
                 const isMissingExpiry = notification.type === "missing-expiry";
 
-                const rowClass = isExpired
+                const rowClass = isExpired || isRejected
                   ? "border-red-200 bg-red-50/50"
                   : isLowStock || isMissingExpiry
                     ? "border-amber-200 bg-amber-50/50"
@@ -175,7 +176,7 @@ export default function Notifications() {
                       ? "border-emerald-200 bg-emerald-50/50"
                       : "border-blue-200 bg-blue-50/50";
 
-                const iconClass = isExpired
+                const iconClass = isExpired || isRejected
                   ? "mt-0.5 shrink-0 text-red-700"
                   : isLowStock || isMissingExpiry
                     ? "mt-0.5 shrink-0 text-amber-600"
@@ -183,7 +184,7 @@ export default function Notifications() {
                       ? "mt-0.5 shrink-0 text-emerald-600"
                       : "mt-0.5 shrink-0 text-blue-700";
 
-                const titleClass = isExpired
+                const titleClass = isExpired || isRejected
                   ? "text-red-950 font-black"
                   : isLowStock || isMissingExpiry
                     ? "text-amber-950 font-black"
@@ -191,7 +192,7 @@ export default function Notifications() {
                       ? "text-emerald-950 font-black"
                       : "text-blue-950 font-black";
 
-                const messageClass = isExpired
+                const messageClass = isExpired || isRejected
                   ? "text-red-900 font-semibold"
                   : isLowStock || isMissingExpiry
                     ? "text-amber-900 font-semibold"
@@ -211,7 +212,7 @@ export default function Notifications() {
                       {/* Use different icons for different severity levels. */}
                       {isApproved ? (
                         <CheckCircle size={18} className={iconClass} />
-                      ) : isExpired ? (
+                      ) : isExpired || isRejected ? (
                         <AlertOctagon size={18} className={iconClass} />
                       ) : (
                         <AlertTriangle size={18} className={iconClass} />
@@ -238,12 +239,12 @@ export default function Notifications() {
                     </div>
 
                     <Link
-                      to={notification.route}
+                      to={notification.route || "/inventory"}
                       className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shadow-sm transition-all border ${isRead
                         ? "bg-white text-slate-800 border-slate-300 hover:bg-slate-50 hover:text-slate-950"
-                        : isExpired
+                        : isExpired || isRejected
                           ? "bg-white text-red-800 border-red-300 hover:bg-red-50 hover:text-red-950"
-                          : isLowStock
+                          : isLowStock || isMissingExpiry
                             ? "bg-white text-orange-800 border-orange-300 hover:bg-orange-50 hover:text-orange-950"
                             : isApproved
                               ? "bg-white text-emerald-800 border-emerald-300 hover:bg-emerald-50 hover:text-emerald-950"

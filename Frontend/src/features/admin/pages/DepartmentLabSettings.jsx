@@ -248,22 +248,7 @@ function DepartmentLabSettings() {
             </select>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition cursor-pointer"
-              title="Filters"
-            >
-              <Filter size={16} />
-            </button>
-            <button
-              type="button"
-              className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-50 transition cursor-pointer"
-              title="Download Data"
-            >
-              <Download size={16} />
-            </button>
-          </div>
+
         </div>
 
         {/* Table representation */}

@@ -178,6 +178,10 @@ public class NurseSurgeryService {
         recordToSave.setSurgicalCountsVerified(newRecord.getSurgicalCountsVerified());
         recordToSave.setSpecimenCollected(newRecord.getSpecimenCollected());
         recordToSave.setEquipmentVerified(newRecord.getEquipmentVerified());
+        recordToSave.setSignOutCompleted(newRecord.getSignOutCompleted());
+        if (Boolean.TRUE.equals(newRecord.getSignOutCompleted()) && recordToSave.getSignOutTime() == null) {
+            recordToSave.setSignOutTime(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Colombo")));
+        }
         recordToSave.setUpdatedBy(nurseId);
         
         // Compute diff

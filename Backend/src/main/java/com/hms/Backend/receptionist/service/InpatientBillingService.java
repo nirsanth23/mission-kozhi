@@ -93,7 +93,16 @@ public class InpatientBillingService {
     @Transactional
     public List<InpatientBilling> getAllTransactions() {
         syncInpatientBillings();
-        return repository.findByStatusNotOrderByIdDesc("Admitted");
+        List<InpatientBilling> list = repository.findByStatusNotOrderByIdDesc("Admitted");
+        for (InpatientBilling b : list) {
+            BigDecimal rTotal = calculateChargesTotal(b.getRoomChargesJson());
+            BigDecimal nTotal = calculateChargesTotal(b.getNursingChargesJson());
+            BigDecimal grandTotal = rTotal.add(nTotal);
+            if (grandTotal.compareTo(BigDecimal.ZERO) > 0) {
+                b.setTotalAmount(grandTotal);
+            }
+        }
+        return list;
     }
 
     @Transactional
@@ -123,21 +132,31 @@ public class InpatientBillingService {
             // 3. Ensure accurate historical paid dates and update pending room charges
             List<InpatientBilling> allBills = repository.findAll();
             for (InpatientBilling b : allBills) {
+                if (b.getInvoiceId() != null && b.getInvoiceId().toUpperCase().startsWith("INV")) {
+                    b.setInvoiceId("INI" + b.getInvoiceId().substring(3));
+                    repository.save(b);
+                }
+                if (b.getPatientId() != null && !b.getPatientId().isBlank()) {
+                    List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(b.getPatientId());
+                    List<com.hms.Backend.nurse.model.NurseExtraService> filtered = filterInpatientNurseServices(extraServices);
+                    b.setNursingChargesJson(createNursingChargesJson(filtered));
+                }
                 if (b.getAdmitDate() == null || b.getAdmitDate().trim().length() <= 10) {
                     b.setAdmitDate(resolveFullAdmitDateTime(b.getPatientId(), b.getAdmitDate()));
                     repository.save(b);
                 }
-                if ("INV2".equalsIgnoreCase(b.getInvoiceId())) {
+                if ("INI2".equalsIgnoreCase(b.getInvoiceId()) || "INV2".equalsIgnoreCase(b.getInvoiceId())) {
                     b.setPaidDate("2026-08-16");
                     repository.save(b);
-                } else if ("INV3".equalsIgnoreCase(b.getInvoiceId())) {
+                } else if ("INI3".equalsIgnoreCase(b.getInvoiceId()) || "INV3".equalsIgnoreCase(b.getInvoiceId())) {
                     b.setPaidDate("2026-08-17");
                     repository.save(b);
-                } else if ("Pending".equalsIgnoreCase(b.getStatus()) && b.getDischargeDate() != null && !b.getDischargeDate().isBlank()) {
+                }
+                if (b.getDischargeDate() != null && !b.getDischargeDate().isBlank()) {
                     String updatedRoomJson = calculateMultiWardRoomCharges(b.getPatientId(), null, b.getAdmitDate(), b.getDischargeDate());
                     b.setRoomChargesJson(updatedRoomJson);
-                    BigDecimal rTotal = calculateRoomChargesTotal(updatedRoomJson);
-                    BigDecimal nTotal = calculateRoomChargesTotal(b.getNursingChargesJson());
+                    BigDecimal rTotal = calculateChargesTotal(updatedRoomJson);
+                    BigDecimal nTotal = calculateChargesTotal(b.getNursingChargesJson());
                     b.setTotalAmount(rTotal.add(nTotal));
                     repository.save(b);
                 }
@@ -194,7 +213,7 @@ public class InpatientBillingService {
                     String roomJson = calculateMultiWardRoomCharges(pid, null, earliestAdmit, latestDischarge);
                     master.setRoomChargesJson(roomJson);
 
-                    List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(pid);
+                    List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = filterInpatientNurseServices(nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(pid));
                     BigDecimal nursingTotal = BigDecimal.ZERO;
                     if (extraServices != null && !extraServices.isEmpty()) {
                         master.setNursingChargesJson(createNursingChargesJson(extraServices));
@@ -217,6 +236,16 @@ public class InpatientBillingService {
     }
 
     public InpatientBilling getBillingByInvoiceId(String invoiceId) {
+        if (invoiceId == null) throw new RuntimeException("Invoice ID cannot be null");
+        Optional<InpatientBilling> opt = repository.findByInvoiceId(invoiceId);
+        if (opt.isPresent()) return opt.get();
+        if (invoiceId.toUpperCase().startsWith("INI")) {
+            opt = repository.findByInvoiceId("INV" + invoiceId.substring(3));
+            if (opt.isPresent()) return opt.get();
+        } else if (invoiceId.toUpperCase().startsWith("INV")) {
+            opt = repository.findByInvoiceId("INI" + invoiceId.substring(3));
+            if (opt.isPresent()) return opt.get();
+        }
         return repository.findByInvoiceId(invoiceId).orElseThrow(() -> new RuntimeException("Invoice not found: " + invoiceId));
     }
 
@@ -245,7 +274,7 @@ public class InpatientBillingService {
         String roomJson = calculateMultiWardRoomCharges(patientId, ward, billing.getAdmitDate(), null);
         billing.setRoomChargesJson(roomJson);
 
-        List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(patientId);
+        List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = filterInpatientNurseServices(nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(patientId));
         BigDecimal nursingTotal = BigDecimal.ZERO;
         if (extraServices != null && !extraServices.isEmpty()) {
             billing.setNursingChargesJson(createNursingChargesJson(extraServices));
@@ -273,7 +302,7 @@ public class InpatientBillingService {
         if (billingOpt.isEmpty()) return null;
 
         InpatientBilling billing = billingOpt.get();
-        List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(patientId);
+        List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = filterInpatientNurseServices(nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(patientId));
 
         BigDecimal nursingTotal = BigDecimal.ZERO;
         if (extraServices != null && !extraServices.isEmpty()) {
@@ -302,17 +331,25 @@ public class InpatientBillingService {
         int maxId = 0;
         for (InpatientBilling b : all) {
             String inv = b.getInvoiceId();
-            if (inv != null && inv.toUpperCase().startsWith("INV")) {
-                String numPart = inv.substring(3).trim();
-                try {
-                    long parsed = Long.parseLong(numPart);
-                    if (parsed < 100000 && parsed > maxId) {
-                        maxId = (int) parsed;
-                    }
-                } catch (NumberFormatException ignored) {}
+            if (inv != null) {
+                String u = inv.toUpperCase();
+                if (u.startsWith("INI") || u.startsWith("INV")) {
+                    String numPart = u.substring(3).trim();
+                    try {
+                        long parsed = Long.parseLong(numPart);
+                        if (parsed < 100000 && parsed > maxId) {
+                            maxId = (int) parsed;
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
             }
         }
-        return "INV" + (maxId + 1);
+        String candidate = "INI" + (maxId + 1);
+        while (repository.findByInvoiceId(candidate).isPresent()) {
+            maxId++;
+            candidate = "INI" + (maxId + 1);
+        }
+        return candidate;
     }
 
     public BigDecimal getOperationTheaterPrice() {
@@ -357,7 +394,7 @@ public class InpatientBillingService {
         String roomJson = calculateMultiWardRoomCharges(patientId, ward, billing.getAdmitDate(), billing.getDischargeDate());
         billing.setRoomChargesJson(roomJson);
 
-        List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(patientId);
+        List<com.hms.Backend.nurse.model.NurseExtraService> extraServices = filterInpatientNurseServices(nurseExtraServiceRepository.findByPatientIdOrderByCreatedAtDesc(patientId));
         BigDecimal nursingTotal = BigDecimal.ZERO;
         if (extraServices != null && !extraServices.isEmpty()) {
             billing.setNursingChargesJson(createNursingChargesJson(extraServices));
@@ -370,7 +407,7 @@ public class InpatientBillingService {
             billing.setNursingChargesJson("[]");
         }
 
-        BigDecimal roomTotal = calculateRoomChargesTotal(roomJson);
+        BigDecimal roomTotal = calculateChargesTotal(roomJson);
         BigDecimal grandTotal = roomTotal.add(nursingTotal);
         billing.setTotalAmount(grandTotal);
 
@@ -379,14 +416,33 @@ public class InpatientBillingService {
         return saved;
     }
 
-    private BigDecimal calculateRoomChargesTotal(String roomJson) {
+    public BigDecimal calculateRoomChargesTotal(String jsonStr) {
+        return calculateChargesTotal(jsonStr);
+    }
+
+    public BigDecimal calculateChargesTotal(String jsonStr) {
         BigDecimal total = BigDecimal.ZERO;
         try {
-            if (roomJson != null && !roomJson.isEmpty()) {
-                ArrayNode arr = (ArrayNode) mapper.readTree(roomJson);
+            if (jsonStr != null && !jsonStr.trim().isEmpty() && !jsonStr.trim().equals("[]")) {
+                ArrayNode arr = (ArrayNode) mapper.readTree(jsonStr);
                 for (int i = 0; i < arr.size(); i++) {
-                    String tStr = arr.get(i).path("total").asText("0");
-                    total = total.add(new BigDecimal(tStr));
+                    com.fasterxml.jackson.databind.JsonNode item = arr.get(i);
+                    String tStr = null;
+                    if (item.has("total") && !item.get("total").isNull() && !item.get("total").asText("").isBlank()) {
+                        tStr = item.path("total").asText();
+                    } else if (item.has("totalAmount") && !item.get("totalAmount").isNull() && !item.get("totalAmount").asText("").isBlank()) {
+                        tStr = item.path("totalAmount").asText();
+                    } else if (item.has("amount") && !item.get("amount").isNull() && !item.get("amount").asText("").isBlank()) {
+                        tStr = item.path("amount").asText();
+                    } else if (item.has("unitPrice") && item.has("quantity")) {
+                        BigDecimal up = new BigDecimal(item.path("unitPrice").asText("0"));
+                        BigDecimal qty = new BigDecimal(item.path("quantity").asText("1"));
+                        total = total.add(up.multiply(qty));
+                        continue;
+                    }
+                    if (tStr != null && !tStr.trim().isEmpty()) {
+                        total = total.add(new BigDecimal(tStr.trim()));
+                    }
                 }
             }
         } catch (Exception e) {}
@@ -634,19 +690,41 @@ public class InpatientBillingService {
     public InpatientBilling useInsuranceForBilling(String invoiceId) {
         InpatientBilling billing = getBillingByInvoiceId(invoiceId);
         billing.setPaymentMethod("Insurance");
-        billing.setStatus("Paid");
+        billing.setStatus("Insurance Pending");
         billing.setPaidDate(java.time.LocalDate.now().toString());
-        return repository.save(billing);
+        InpatientBilling saved = repository.save(billing);
+        try {
+            if (billing.getPatientId() != null) {
+                PatientRegistration p = patientRegistrationService.getPatientById(billing.getPatientId()).orElse(null);
+                if (p != null && p.getInsuranceProvider() != null && !p.getInsuranceProvider().isBlank()) {
+                    insuranceClaimService.createClaim(saved, p);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return saved;
     }
 
     public void syncInsuranceUpdate(String invoiceId, BigDecimal approvedAmount, BigDecimal remainingBalance, String status) {
         Optional<InpatientBilling> billingOpt = repository.findByInvoiceId(invoiceId);
         if (billingOpt.isPresent()) {
             InpatientBilling billing = billingOpt.get();
-            if ("Rejected".equals(status)) {
+            billing.setInsuranceClaimStatus(status);
+            billing.setInsuranceApprovedAmount(approvedAmount != null ? approvedAmount : BigDecimal.ZERO);
+            billing.setRemainingBalance(remainingBalance != null ? remainingBalance : BigDecimal.ZERO);
+            
+            if ("Rejected".equalsIgnoreCase(status)) {
                 billing.setStatus("Pending");
-            } else if ("Approved".equals(status) || "Partially Approved".equals(status)) {
+                billing.setPaymentMethod("Cash");
+            } else if ("Approved".equalsIgnoreCase(status)) {
                 billing.setStatus("Paid");
+            } else if ("Partially Approved".equalsIgnoreCase(status)) {
+                if (remainingBalance != null && remainingBalance.compareTo(BigDecimal.ZERO) > 0) {
+                    billing.setStatus("Pending");
+                } else {
+                    billing.setStatus("Paid");
+                }
             } else {
                 billing.setStatus("Insurance Pending");
             }
@@ -665,7 +743,34 @@ public class InpatientBillingService {
                 billing.setPaidDate(java.time.LocalDate.now().toString());
             }
         }
-        return repository.save(billing);
+        InpatientBilling saved = repository.save(billing);
+        if ("Insurance".equalsIgnoreCase(paymentMethod)) {
+            try {
+                if (billing.getPatientId() != null) {
+                    PatientRegistration p = patientRegistrationService.getPatientById(billing.getPatientId()).orElse(null);
+                    if (p != null && p.getInsuranceProvider() != null && !p.getInsuranceProvider().isBlank()) {
+                        insuranceClaimService.createClaim(saved, p);
+                    }
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        return saved;
+    }
+
+    public InpatientBilling cancelInsuranceForBilling(String invoiceId) {
+        InpatientBilling billing = getBillingByInvoiceId(invoiceId);
+        billing.setPaymentMethod("Cash");
+        billing.setStatus("Pending");
+        billing.setInsuranceClaimStatus(null);
+        InpatientBilling saved = repository.save(billing);
+        try {
+            insuranceClaimService.deleteClaimByInvoiceId(invoiceId);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return saved;
     }
 
     public BigDecimal getRoomPrice(String ward) {
@@ -707,10 +812,76 @@ public class InpatientBillingService {
         return arr.toString();
     }
 
+    public boolean isDressingNurseService(com.hms.Backend.nurse.model.NurseExtraService s) {
+        if (s == null) return false;
+
+        // 1. Linked to an outpatient dressing request
+        if (s.getDressingRequestId() != null) return true;
+
+        // 2. Outpatient service
+        if ("OUTPATIENT".equalsIgnoreCase(s.getPatientType())) return true;
+
+        // 3. Nurse details lookup by nurseId or nurseName
+        String nurseId = s.getNurseId();
+        if (nurseId != null && !nurseId.isBlank()) {
+            try {
+                Optional<com.hms.Backend.admin.model.Nurse> nOpt = nurseRepository.findByNurseId(nurseId);
+                if (nOpt.isPresent()) {
+                    com.hms.Backend.admin.model.Nurse n = nOpt.get();
+                    String cat = n.getNurseCategory() != null ? n.getNurseCategory().toLowerCase() : "";
+                    String type = n.getNurseType() != null ? n.getNurseType().toLowerCase() : "";
+                    String dept = n.getDepartmentName() != null ? n.getDepartmentName().toLowerCase() : "";
+                    String deptType = n.getDepartmentType() != null ? n.getDepartmentType().toLowerCase() : "";
+                    if (cat.contains("dressing") || type.contains("dressing") || dept.contains("dressing") || deptType.contains("dressing")) {
+                        return true;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (s.getNurseName() != null && !s.getNurseName().isBlank()) {
+            try {
+                List<com.hms.Backend.admin.model.Nurse> allNurses = nurseRepository.findAll();
+                for (com.hms.Backend.admin.model.Nurse n : allNurses) {
+                    if (n.getName() != null && n.getName().equalsIgnoreCase(s.getNurseName())) {
+                        String cat = n.getNurseCategory() != null ? n.getNurseCategory().toLowerCase() : "";
+                        String type = n.getNurseType() != null ? n.getNurseType().toLowerCase() : "";
+                        String dept = n.getDepartmentName() != null ? n.getDepartmentName().toLowerCase() : "";
+                        if (cat.contains("dressing") || type.contains("dressing") || dept.contains("dressing")) {
+                            return true;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // 4. Service type or details specifically indicating dressing room
+        String sType = s.getServiceType() != null ? s.getServiceType().toLowerCase() : "";
+        String details = s.getDetails() != null ? s.getDetails().toLowerCase() : "";
+        if (sType.contains("dressing nurse") || details.contains("dressing nurse") || details.contains("dressing room")) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public List<com.hms.Backend.nurse.model.NurseExtraService> filterInpatientNurseServices(List<com.hms.Backend.nurse.model.NurseExtraService> services) {
+        if (services == null || services.isEmpty()) return new java.util.ArrayList<>();
+        List<com.hms.Backend.nurse.model.NurseExtraService> filtered = new java.util.ArrayList<>();
+        for (com.hms.Backend.nurse.model.NurseExtraService s : services) {
+            if (!isDressingNurseService(s)) {
+                filtered.add(s);
+            }
+        }
+        return filtered;
+    }
+
     public String createNursingChargesJson(List<com.hms.Backend.nurse.model.NurseExtraService> services) {
         ArrayNode arr = mapper.createArrayNode();
         if (services != null) {
             for (com.hms.Backend.nurse.model.NurseExtraService s : services) {
+                if (isDressingNurseService(s)) continue;
+
                 ObjectNode node = mapper.createObjectNode();
                 node.put("serviceName", s.getServiceType() != null ? s.getServiceType() : "Nurse Service");
                 node.put("nurseName", s.getNurseName() != null ? s.getNurseName() : "Staff Nurse");
@@ -718,6 +889,7 @@ public class InpatientBillingService {
                 node.put("unitPrice", s.getUnitPrice() != null ? s.getUnitPrice() : BigDecimal.ZERO);
                 node.put("quantity", s.getQuantity() != null ? s.getQuantity() : 1);
                 node.put("totalAmount", s.getTotalPrice() != null ? s.getTotalPrice() : BigDecimal.ZERO);
+                node.put("total", s.getTotalPrice() != null ? s.getTotalPrice() : BigDecimal.ZERO);
                 node.put("date", s.getCreatedAt() != null ? s.getCreatedAt().toString() : "");
 
                 String nurseType = "STAFF";

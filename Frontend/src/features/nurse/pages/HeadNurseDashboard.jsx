@@ -98,7 +98,7 @@ export default function HeadNurseDashboard() {
       return "Head Nurse • No active unit assignment for this shift";
     }
     const unitName = stats.assignedUnit === 'Global View' ? 'Global Administration' : stats.assignedUnit;
-    return `Head Nurse • ${unitName} • ${stats.currentShiftLabel || "No Active Shift"}`;
+    return `Head Nurse • ${unitName}${stats.currentShiftLabel ? " • " + stats.currentShiftLabel : ""}`;
   };
 
   return (
@@ -274,7 +274,7 @@ export default function HeadNurseDashboard() {
                                 </td>
                                 <td className="py-3 px-6 font-medium text-slate-700">{row.shiftLabel}</td>
                                 <td className="py-3 px-6">
-                                  {row.workType === 'In-charge' || row.workType === 'Ward In-charge' ? (
+                                  {row.workType === 'In-charge' || row.workType === 'Head Nurse' ? (
                                     <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 px-2 py-1 rounded">
                                       <Crown size={12}/> In-Charge
                                     </span>

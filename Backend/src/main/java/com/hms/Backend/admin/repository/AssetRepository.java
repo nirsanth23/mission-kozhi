@@ -10,6 +10,7 @@ import java.util.Optional;
 @Repository
 public interface AssetRepository extends JpaRepository<Asset, Long> {
     Optional<Asset> findByAssetId(String assetId);
+    Optional<Asset> findByNameIgnoreCase(String name);
     boolean existsByAssetId(String assetId);
     boolean existsByAssetIdAndIdNot(String assetId, Long id);
 }

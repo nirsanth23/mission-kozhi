@@ -38,7 +38,23 @@ public class NursePatientService {
     private com.hms.Backend.login.util.JwtUtil jwtUtil;
 
     private List<NursePatientResponseDto> mapDoctorInpatientsToDtoList(List<com.hms.Backend.doctor.model.DoctorInpatient> inpatients) {
-        return inpatients.stream().map(inpatient -> {
+        // Deduplicate inpatients by patientId, favoring the record with a bed assigned
+        java.util.Map<String, com.hms.Backend.doctor.model.DoctorInpatient> uniqueMap = new java.util.LinkedHashMap<>();
+        for (com.hms.Backend.doctor.model.DoctorInpatient ip : inpatients) {
+            String pId = ip.getPatientId();
+            if (pId == null || pId.trim().isEmpty()) continue;
+            com.hms.Backend.doctor.model.DoctorInpatient existing = uniqueMap.get(pId);
+            if (existing == null) {
+                uniqueMap.put(pId, ip);
+            } else {
+                boolean existingHasBed = existing.getBed() != null && !existing.getBed().trim().isEmpty() && !existing.getBed().equals("-");
+                boolean newHasBed = ip.getBed() != null && !ip.getBed().trim().isEmpty() && !ip.getBed().equals("-");
+                if (!existingHasBed && newHasBed) {
+                    uniqueMap.put(pId, ip);
+                }
+            }
+        }
+        return uniqueMap.values().stream().map(inpatient -> {
             NursePatientResponseDto dto = new NursePatientResponseDto();
             dto.setId(inpatient.getId() != null ? String.valueOf(inpatient.getId()) : "");
             dto.setPatientId(inpatient.getPatientId() != null ? inpatient.getPatientId() : "");
@@ -302,7 +318,7 @@ public class NursePatientService {
                                 if (!pId.equals("N/A")) processedPatientIds.add(pId);
                                 
                                 java.util.Optional<com.hms.Backend.receptionist.model.PatientRegistration> regOpt = 
-                                    pId.equals("N/A") ? java.util.Optional.empty() : patientRegistrationRepository.findById(pId);
+                                    pId.equals("N/A") ? java.util.Optional.empty() : patientRegistrationRepository.findByPatientId(pId);
                                 
                                 NursePatientResponseDto dto;
                                 if (regOpt.isPresent()) {
@@ -356,7 +372,7 @@ public class NursePatientService {
                             if (pId != null && isRelevantStatus && !processedPatientIds.contains(pId)) {
                                 processedPatientIds.add(pId);
                                 java.util.Optional<com.hms.Backend.receptionist.model.PatientRegistration> regOpt = 
-                                    patientRegistrationRepository.findById(pId);
+                                    patientRegistrationRepository.findByPatientId(pId);
                                     
                                 NursePatientResponseDto dto;
                                 if (regOpt.isPresent()) {
@@ -364,7 +380,7 @@ public class NursePatientService {
                                 } else {
                                     dto = new NursePatientResponseDto();
                                     dto.setPatientId(pId);
-                                    dto.setPatientName("Unknown");
+                                    dto.setPatientName(opd.getPatientName() != null ? opd.getPatientName() : "Unknown");
                                     dto.setStatus("Pending");
                                 }
                                 

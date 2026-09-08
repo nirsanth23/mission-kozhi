@@ -29,5 +29,8 @@ public class InsuranceClaim {
     private BigDecimal approvedAmount = BigDecimal.ZERO;
     private BigDecimal remainingBalance = BigDecimal.ZERO;
 
+    private String claimDate;
+    private String createdAt;
+
     public InsuranceClaim() {}
 }

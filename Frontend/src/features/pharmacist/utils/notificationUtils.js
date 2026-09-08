@@ -205,7 +205,7 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
     });
   }
 
-  // Include approved/rejected stock replenishment notifications that are strictly intended for Pharmacy
+  // Include approved/rejected stock replenishment and supplier notifications that are strictly intended for Pharmacy
   if (typeof window !== "undefined") {
     try {
       const savedApproved = window.localStorage.getItem("hms_approved_notifications");
@@ -217,10 +217,30 @@ export function buildPharmacistNotifications(medicines = [], options = {}) {
               if (!item || typeof item !== "object") return false;
               // Must explicitly belong to the Pharmacy department
               if (item.department !== "Pharmacy") return false;
-              // Only stock approvals/rejections for pharmacy
-              return item.type === "approved-stock" || item.type === "rejected-stock" || item.type === "stock-transfer";
+              // Accept stock and supplier approval/rejection alerts for pharmacy
+              return (
+                item.type === "approved-stock" ||
+                item.type === "rejected-stock" ||
+                item.type === "stock-transfer" ||
+                item.type === "approved-supplier" ||
+                item.type === "rejected-supplier" ||
+                item.type === "supplier-approved" ||
+                item.type === "supplier-rejected"
+              );
             })
             .map((item) => {
+              if (
+                item.type === "approved-supplier" ||
+                item.type === "rejected-supplier" ||
+                item.type === "supplier-approved" ||
+                item.type === "supplier-rejected"
+              ) {
+                return {
+                  ...item,
+                  route: item.route || "/inventory"
+                };
+              }
+
               // Dynamically match against live medicines list to ensure route always points to the exact medicine
               let matchedMed = null;
               if (Array.isArray(medicines) && medicines.length > 0) {

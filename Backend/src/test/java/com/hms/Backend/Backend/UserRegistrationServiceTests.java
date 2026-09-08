@@ -18,8 +18,11 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -81,7 +84,7 @@ class UserRegistrationServiceTests {
         req.setLicenseNumber("LIC-001");
 
         // No existing doctors → first ID
-        when(doctorRepository.findLastDoctorId()).thenReturn(null);
+        when(doctorRepository.findAllDoctorIds()).thenReturn(Collections.emptyList());
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED_PWD");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -102,7 +105,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Doctor");
         req.setSpecialization("Neurology");
 
-        when(doctorRepository.findAllDoctorIds()).thenReturn(java.util.Collections.singletonList("HMS-DOC-012"));
+        when(doctorRepository.findAllDoctorIds()).thenReturn(List.of("HMS-DOC-012"));
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -148,7 +151,7 @@ class UserRegistrationServiceTests {
         req.setNurseType("Normal Nurse"); // nurseCategory is null
         req.setNurseCategory(null);
 
-        when(nurseRepository.findLastNurseId()).thenReturn(null);
+        when(nurseRepository.findAllNurseIds()).thenReturn(Collections.emptyList());
         when(nurseRepository.save(any(Nurse.class))).thenAnswer(inv -> {
             Nurse n = inv.getArgument(0);
             // category should fall back to nurseType value
@@ -197,7 +200,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Lab Technician");
         req.setLab("Pathology Lab");
 
-        when(labTechnicianRepository.findLastLabTechId()).thenReturn(null);
+        when(labTechnicianRepository.findAllLabTechIds()).thenReturn(Collections.emptyList());
         when(labTechnicianRepository.save(any(LabTechnician.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -216,7 +219,7 @@ class UserRegistrationServiceTests {
     void testRegisterLabTechnician_RoleStoredAsLAB_TECHNICIAN() {
         UserRegistrationRequest req = buildRequest("Lab Technician");
 
-        when(labTechnicianRepository.findLastLabTechId()).thenReturn("HMS-LAB-001");
+        when(labTechnicianRepository.findAllLabTechIds()).thenReturn(List.of("HMS-LAB-001"));
         when(labTechnicianRepository.save(any(LabTechnician.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENC");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -280,7 +283,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Doctor");
         req.setSpecialization("General");
 
-        when(doctorRepository.findLastDoctorId()).thenReturn(null);
+        when(doctorRepository.findAllDoctorIds()).thenReturn(Collections.emptyList());
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("BCrypt$ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
