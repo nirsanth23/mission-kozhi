@@ -30,6 +30,11 @@ import {
   mergeInventoryItemReturnBatch,
   addAdminInventoryMedicineStockBatch,
   deleteAdminInventoryMedicineStockBatch,
+  updateAdminInventoryMedicine,
+  addPharmacyMedicineStockBatch,
+  updatePharmacyMedicineStockBatch,
+  deletePharmacyMedicineStockBatch,
+  updatePharmacyMedicine,
   getStockMovements
 } from "../../../services/adminService";
 import { markReadByKeyword } from "../services/adminNotificationService";
@@ -103,6 +108,15 @@ const isReturnBatch = (batchId) => {
   return upper.startsWith("RETURN-") || upper.startsWith("RETUN-");
 };
 
+const getCleanNumericId = (val) => {
+  if (typeof val === "number") return val;
+  if (typeof val === "string") {
+    const match = val.match(/\d+/);
+    return match ? Number(match[0]) : null;
+  }
+  return null;
+};
+
 export default function InventoryItemDetails({
   viewingItem,
   setViewingItem,
@@ -134,17 +148,35 @@ export default function InventoryItemDetails({
 
   const loadedItemIdRef = useRef(null);
 
+  const isPharmacyMedicine = viewingItem.source === "medicine" ||
+    viewingItem.isPharmacyMedicine ||
+    (viewingItem.category || "").toLowerCase() === "pharmacy" ||
+    (viewingItem.id && String(viewingItem.id).startsWith("med-")) ||
+    viewingItem.originalMedId != null ||
+    !!viewingItem.rawItem?.dosageForm ||
+    !!viewingItem.isPharmacy;
+
+  const isAdminMed = Boolean(
+    viewingItem.isAdminMed ||
+    (viewingItem.id && String(viewingItem.id).startsWith("admin-med-"))
+  );
+
+  const currentStock = Number(viewingItem.activeStock ?? viewingItem.stock ?? 0);
+  const isLowStock = currentStock < 100;
+  const itemCode = viewingItem.sku || `SKU-${viewingItem.id}`;
+  const isMedicine = ["medicines", "medicine", "pharmacy"].includes((viewingItem.category || "").toLowerCase().trim()) || isPharmacyMedicine;
+
   useEffect(() => {
     if (viewingItem && loadedItemIdRef.current !== viewingItem.id) {
-      const itemCode = viewingItem.sku || `SKU-${viewingItem.id}`;
       loadedItemIdRef.current = viewingItem.id;
-      if (viewingItem.stockBatches && viewingItem.stockBatches.length > 0) {
-        const mappedBatches = viewingItem.stockBatches
-          .filter(b => !b.deleted && !(isReturnBatch(b.batchId) && Number(b.quantity || 0) <= 0))
+      const batchesList = viewingItem.stockBatches || viewingItem.rawItem?.stockBatches;
+      if (batchesList && batchesList.length > 0) {
+        const mappedBatches = batchesList
+          .filter(b => !b.deleted && !(isReturnBatch(b.batchId || b.vendorBatchId) && Number(b.quantity || 0) <= 0))
           .map((b, idx) => ({
             id: b.id || idx + 1,
             date: b.manufacturingDate || new Date().toISOString().split("T")[0],
-            batchId: b.batchId || `${itemCode}-B${idx + 1}`,
+            batchId: b.batchId || b.vendorBatchId || `${itemCode}-B${idx + 1}`,
             quantity: Number(b.quantity || 0),
             manufacturingDate: b.manufacturingDate || "",
             expiryDate: b.expiryDate || ""
@@ -154,7 +186,7 @@ export default function InventoryItemDetails({
         const initialBatch = {
           id: 1,
           date: viewingItem.updatedAt ? viewingItem.updatedAt.split("T")[0] : new Date().toISOString().split("T")[0],
-          batchId: viewingItem.batchId || `${itemCode}-B1`,
+          batchId: viewingItem.batchId || viewingItem.vendorBatchId || `${itemCode}-B1`,
           quantity: Number(viewingItem.stock || 0),
           manufacturingDate: viewingItem.manufacturingDate || viewingItem.createdAt?.split("T")[0] || "",
           expiryDate: viewingItem.expirationDate || viewingItem.expiryDate || ""
@@ -163,17 +195,6 @@ export default function InventoryItemDetails({
       }
     }
   }, [viewingItem?.id]);
-
-  const currentStock = Number(viewingItem.stock || 0);
-  const isLowStock = currentStock < 100;
-  const itemCode = viewingItem.sku || `SKU-${viewingItem.id}`;
-  const isPharmacyMedicine = viewingItem.source === "medicine" ||
-    (viewingItem.category || "").toLowerCase() === "pharmacy" ||
-    (viewingItem.id && String(viewingItem.id).startsWith("med-")) ||
-    viewingItem.originalMedId != null ||
-    !!viewingItem.rawItem?.dosageForm ||
-    !!viewingItem.isPharmacy;
-  const isMedicine = ["medicines", "medicine", "pharmacy"].includes((viewingItem.category || "").toLowerCase().trim()) || isPharmacyMedicine;
 
   useEffect(() => {
     let active = true;
@@ -289,33 +310,65 @@ export default function InventoryItemDetails({
       const mfgDateVal = orderForm.manufacturingDate || today;
 
       let updatedData;
-      if (viewingItem.isAdminMed) {
-        const updatedMed = await addAdminInventoryMedicineStockBatch(viewingItem.rawId, {
+      let newBatchCreatedId = null;
+
+      if (isAdminMed) {
+        const adminMedId = viewingItem.rawId || getCleanNumericId(viewingItem.id);
+        const updatedMed = await addAdminInventoryMedicineStockBatch(adminMedId, {
           batchId: nextBatchId,
           quantity: quantityVal,
           manufacturingDate: mfgDateVal,
           expiryDate: orderForm.expiryDate || viewingItem.expirationDate || today
         });
+        const stockBatches = updatedMed.stockBatches || [];
+        const newestBatch = stockBatches[stockBatches.length - 1];
+        if (newestBatch?.id) newBatchCreatedId = newestBatch.id;
         updatedData = {
           ...viewingItem,
           ...updatedMed,
           stock: updatedMed.stock,
-          status: calculatedStatus
+          status: calculatedStatus,
+          stockBatches: updatedMed.stockBatches
+        };
+      } else if (isPharmacyMedicine) {
+        const phMedId = viewingItem.rawId || viewingItem.originalMedId || getCleanNumericId(viewingItem.id);
+        const updatedMed = await addPharmacyMedicineStockBatch(phMedId, {
+          quantity: quantityVal,
+          manufacturingDate: mfgDateVal,
+          expiryDate: orderForm.expiryDate || viewingItem.expirationDate || today
+        });
+        const activeStock = Number(updatedMed.activeStock ?? updatedMed.stock ?? updatedStock);
+        const stockBatches = updatedMed.stockBatches || [];
+        const newestBatch = stockBatches[stockBatches.length - 1];
+        if (newestBatch?.id) newBatchCreatedId = newestBatch.id;
+        updatedData = {
+          ...viewingItem,
+          ...updatedMed,
+          stock: activeStock,
+          activeStock: activeStock,
+          status: activeStock === 0 ? "CRITICAL" : (activeStock < 100 ? "LOW STOCK" : "Active"),
+          rawItem: updatedMed,
+          stockBatches: updatedMed.stockBatches
         };
       } else {
-        const updatedItem = await addInventoryItemStockBatch(viewingItem.id, {
+        const cleanInvId = getCleanNumericId(viewingItem.id);
+        const updatedItem = await addInventoryItemStockBatch(cleanInvId, {
           batchId: nextBatchId,
           quantity: quantityVal,
           manufacturingDate: mfgDateVal,
           expiryDate: orderForm.expiryDate || viewingItem.expirationDate || ""
         });
+        const stockBatches = updatedItem.stockBatches || [];
+        const newestBatch = stockBatches[stockBatches.length - 1];
+        if (newestBatch?.id) newBatchCreatedId = newestBatch.id;
         updatedData = {
           ...viewingItem,
           ...updatedItem,
           stock: updatedItem.stock ?? updatedStock,
           status: calculatedStatus,
           expirationDate: updatedItem.expirationDate || orderForm.expiryDate || viewingItem.expirationDate,
-          batchId: updatedItem.batchId || nextBatchId
+          batchId: updatedItem.batchId || nextBatchId,
+          stockBatches: updatedItem.stockBatches
         };
       }
 
@@ -328,7 +381,7 @@ export default function InventoryItemDetails({
 
       setBatches(prev => [
         {
-          id: prev.length + 1,
+          id: newBatchCreatedId || prev.length + 1,
           date: mfgDateVal,
           batchId: nextBatchId,
           quantity: quantityVal,
@@ -379,26 +432,42 @@ export default function InventoryItemDetails({
       const calculatedStatus = totalStock === 0 ? "CRITICAL" : (totalStock < 100 ? "LOW STOCK" : "Active");
 
       let serverUpdatedItem = null;
-      if (!viewingItem.isAdminMed && editingBatch.id) {
-        serverUpdatedItem = await updateInventoryItemStockBatch(viewingItem.id, editingBatch.id, {
-          batchId: editingBatch.batchId,
-          quantity: newQty,
-          manufacturingDate: editBatchForm.manufacturingDate,
-          expiryDate: editBatchForm.expiryDate
+      if (isAdminMed) {
+        const adminMedId = viewingItem.rawId || getCleanNumericId(viewingItem.id);
+        serverUpdatedItem = await updateAdminInventoryMedicine(adminMedId, {
+          ...viewingItem,
+          stock: totalStock,
+          expirationDate: editBatchForm.expiryDate || viewingItem.expirationDate
         });
+      } else if (isPharmacyMedicine) {
+        const phMedId = viewingItem.rawId || viewingItem.originalMedId || getCleanNumericId(viewingItem.id);
+        if (editingBatch.id) {
+          serverUpdatedItem = await updatePharmacyMedicineStockBatch(phMedId, editingBatch.id, {
+            quantity: newQty,
+            manufacturingDate: editBatchForm.manufacturingDate,
+            expiryDate: editBatchForm.expiryDate,
+            vendorBatchId: editingBatch.batchId
+          });
+        }
+      } else {
+        const cleanInvId = getCleanNumericId(viewingItem.id);
+        if (editingBatch.id) {
+          serverUpdatedItem = await updateInventoryItemStockBatch(cleanInvId, editingBatch.id, {
+            batchId: editingBatch.batchId,
+            quantity: newQty,
+            manufacturingDate: editBatchForm.manufacturingDate,
+            expiryDate: editBatchForm.expiryDate
+          });
+        }
       }
 
       const updatedData = {
         ...viewingItem,
         ...(serverUpdatedItem || {}),
-        stock: serverUpdatedItem?.stock ?? totalStock,
+        stock: serverUpdatedItem?.activeStock ?? serverUpdatedItem?.stock ?? totalStock,
         status: calculatedStatus,
         expirationDate: serverUpdatedItem?.expirationDate || editBatchForm.expiryDate
       };
-
-      if (viewingItem.isAdminMed) {
-        await updateInventoryItem(viewingItem.id, updatedData);
-      }
 
       setBatches(prev =>
         prev.map(b => b.id === editingBatch.id ? {
@@ -433,14 +502,21 @@ export default function InventoryItemDetails({
     try {
       let serverUpdatedItem = null;
       if (batchToDelete.id) {
-        serverUpdatedItem = viewingItem.isAdminMed
-          ? await deleteAdminInventoryMedicineStockBatch(viewingItem.rawId, batchToDelete.id, reason)
-          : await deleteInventoryItemStockBatch(viewingItem.id, batchToDelete.id, reason);
+        if (isAdminMed) {
+          const adminMedId = viewingItem.rawId || getCleanNumericId(viewingItem.id);
+          serverUpdatedItem = await deleteAdminInventoryMedicineStockBatch(adminMedId, batchToDelete.id, reason);
+        } else if (isPharmacyMedicine) {
+          const phMedId = viewingItem.rawId || viewingItem.originalMedId || getCleanNumericId(viewingItem.id);
+          serverUpdatedItem = await deletePharmacyMedicineStockBatch(phMedId, batchToDelete.id, reason);
+        } else {
+          const cleanInvId = getCleanNumericId(viewingItem.id);
+          serverUpdatedItem = await deleteInventoryItemStockBatch(cleanInvId, batchToDelete.id, reason);
+        }
       }
       const nextBatches = batches.filter(b => b.id !== batchToDelete.id);
       setBatches(nextBatches);
 
-      const totalStock = Number(serverUpdatedItem?.stock ?? nextBatches.reduce((sum, b) => sum + Number(b.quantity || 0), 0));
+      const totalStock = Number(serverUpdatedItem?.activeStock ?? serverUpdatedItem?.stock ?? nextBatches.reduce((sum, b) => sum + Number(b.quantity || 0), 0));
       const newStatus = totalStock === 0 ? "CRITICAL" : (totalStock < 100 ? "LOW STOCK" : "Active");
       const updatedData = {
         ...viewingItem,
@@ -534,7 +610,11 @@ export default function InventoryItemDetails({
         <Breadcrumbs
           className="mb-0"
           items={[
-            { label: "Inventory", to: "/admin/inventory-control" },
+            {
+              label: "Inventory",
+              to: "/admin/inventory-control",
+              onClick: () => setViewingItem(null)
+            },
             { label: viewingItem.name }
           ]}
         />

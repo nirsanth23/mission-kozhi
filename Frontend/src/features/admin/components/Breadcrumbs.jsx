@@ -27,17 +27,26 @@ export default function Breadcrumbs({ items = [], className = "" }) {
                 >
                   {item.label}
                 </span>
-              ) : !item.to ? (
-                <span className="text-slate-400 font-semibold cursor-default select-none">
-                  {item.label}
-                </span>
-              ) : (
+              ) : item.to ? (
                 <Link
                   to={item.to}
-                  className="hover:text-[#061E8A] transition-colors truncate max-w-[180px] sm:max-w-xs"
+                  onClick={item.onClick}
+                  className="hover:text-[#061E8A] transition-colors truncate max-w-[180px] sm:max-w-xs cursor-pointer font-semibold"
                 >
                   {item.label}
                 </Link>
+              ) : item.onClick ? (
+                <button
+                  type="button"
+                  onClick={item.onClick}
+                  className="hover:text-[#061E8A] transition-colors truncate max-w-[180px] sm:max-w-xs cursor-pointer text-left font-semibold text-slate-400 bg-transparent border-0 p-0"
+                >
+                  {item.label}
+                </button>
+              ) : (
+                <span className="text-slate-400 font-semibold cursor-default select-none">
+                  {item.label}
+                </span>
               )}
             </li>
           );

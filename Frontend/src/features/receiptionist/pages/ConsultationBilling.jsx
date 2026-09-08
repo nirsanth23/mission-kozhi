@@ -281,7 +281,7 @@ export default function ConsultationBilling({ transactions, onUpdate, isLoading 
                   </td>
                   <td className="px-6 py-4">
                     <span
-                      className={`inline-flex items-center justify-center w-[64px] h-[19px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                      className={`inline-flex items-center justify-center min-w-[64px] px-2.5 h-[22px] rounded-full text-[10px] font-bold uppercase tracking-wide ${
                         tx.status?.toLowerCase() === "paid" || tx.status?.toLowerCase() === "completed"
                           ? "bg-[#DCFCE7] text-[#15803D]"
                           : tx.status?.toLowerCase() === "pending"

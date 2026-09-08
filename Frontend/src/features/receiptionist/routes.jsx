@@ -16,6 +16,7 @@ import PatientCheckIn from "./pages/PatientCheckIn";
 import RescheduleCancel from "./pages/RescheduleCancel";
 
 import Billing from "./pages/Billing";
+import Insurance from "./pages/Insurance";
 import Notifications from "./pages/Notifications";
 
 function ReceptionistLayout() {
@@ -41,6 +42,9 @@ function ReceptionistLayout() {
             <Route path="settings" element={<Settings />} />
             <Route path="ambulance" element={<Ambulance />} />
             <Route path="payments/general-fee" element={<Billing />} />
+            <Route path="billing" element={<Billing />} />
+            <Route path="billing/*" element={<Billing />} />
+            <Route path="insurance" element={<Insurance />} />
             <Route path="patient-checkin" element={<PatientCheckIn />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="appointments/reschedule-cancel/:id" element={<RescheduleCancel />} />

@@ -37,6 +37,7 @@ public class AdminBillingService {
     private final AdminTransactionRepository transactionRepository;
     private final AdminNotificationRepository notificationRepository;
     private final PrescriptionRepository prescriptionRepository;
+    private final com.hms.Backend.pharmacist.service.PrescriptionService prescriptionService;
     private final ConsultationBillingRepository consultationBillingRepository;
     private final LabBillingRepository labBillingRepository;
     private final LabTestPaymentRepository labTestPaymentRepository;
@@ -47,6 +48,7 @@ public class AdminBillingService {
                                AdminTransactionRepository transactionRepository,
                                AdminNotificationRepository notificationRepository,
                                PrescriptionRepository prescriptionRepository,
+                               com.hms.Backend.pharmacist.service.PrescriptionService prescriptionService,
                                ConsultationBillingRepository consultationBillingRepository,
                                LabBillingRepository labBillingRepository,
                                LabTestPaymentRepository labTestPaymentRepository,
@@ -56,6 +58,7 @@ public class AdminBillingService {
         this.transactionRepository = transactionRepository;
         this.notificationRepository = notificationRepository;
         this.prescriptionRepository = prescriptionRepository;
+        this.prescriptionService = prescriptionService;
         this.consultationBillingRepository = consultationBillingRepository;
         this.labBillingRepository = labBillingRepository;
         this.labTestPaymentRepository = labTestPaymentRepository;
@@ -172,19 +175,27 @@ public class AdminBillingService {
         }
 
         // Add Pharmacy today & monthly trends (Pharmacist) - ONLY DISPENSED/COMPLETED/PAID
-        if (prescriptionRepository != null) {
-            BigDecimal todayPharmacyRev = prescriptionRepository.sumTodayFinishedBilledAmount(startOfDay);
-            if (todayPharmacyRev != null) daily = daily.add(todayPharmacyRev);
-
-            for (com.hms.Backend.pharmacist.model.Prescription p : prescriptionRepository.findAll()) {
+        BigDecimal todayPharmacyRev = BigDecimal.ZERO;
+        BigDecimal totalPharmacyRev = BigDecimal.ZERO;
+        if (prescriptionService != null) {
+            List<com.hms.Backend.pharmacist.dto.PrescriptionDto> finishedPrescriptions = prescriptionService.getFinishedPrescriptions();
+            for (com.hms.Backend.pharmacist.dto.PrescriptionDto p : finishedPrescriptions) {
                 String st = p.getStatus() != null ? p.getStatus().toUpperCase() : "";
                 boolean isPaid = st.equals("DISPENSED") || st.equals("FINISHED") || st.equals("COMPLETED") || st.equals("PAID");
-                if (isPaid && p.getBilledAmount() != null && p.getBilledAmount().compareTo(BigDecimal.ZERO) > 0 && (p.getDeleted() == null || !p.getDeleted())) {
-                    totalRevenue = totalRevenue.add(p.getBilledAmount());
+                if (!isPaid) continue;
+
+                BigDecimal amt = p.getBilledAmount();
+                if (amt != null && amt.compareTo(BigDecimal.ZERO) > 0) {
+                    totalRevenue = totalRevenue.add(amt);
+                    totalPharmacyRev = totalPharmacyRev.add(amt);
                     LocalDateTime pDate = p.getUpdatedAt() != null ? p.getUpdatedAt() : p.getSentToPharmacyAt();
                     if (pDate != null) {
+                        if (pDate.isAfter(startOfDay) || pDate.isEqual(startOfDay)) {
+                            daily = daily.add(amt);
+                            todayPharmacyRev = todayPharmacyRev.add(amt);
+                        }
                         String m = pDate.format(fmt);
-                        if (monthlyRevenue.containsKey(m)) monthlyRevenue.put(m, monthlyRevenue.get(m).add(p.getBilledAmount()));
+                        if (monthlyRevenue.containsKey(m)) monthlyRevenue.put(m, monthlyRevenue.get(m).add(amt));
                     }
                 }
             }
@@ -202,23 +213,8 @@ public class AdminBillingService {
 
         dto.setRevenueTrends(trends);
         dto.setTotalProcessedMonthlyRevenue(totalRevenue.doubleValue());
-
-        if (prescriptionRepository != null) {
-            BigDecimal todayPharmacyRev = prescriptionRepository.sumTodayFinishedBilledAmount(startOfDay);
-            if (todayPharmacyRev == null || todayPharmacyRev.compareTo(BigDecimal.ZERO) == 0) {
-                todayPharmacyRev = prescriptionRepository.sumTodayPharmacyBilledAmount(startOfDay);
-            }
-            BigDecimal totalPharmacyRev = prescriptionRepository.sumFinishedBilledAmount();
-            if (totalPharmacyRev == null || totalPharmacyRev.compareTo(BigDecimal.ZERO) == 0) {
-                totalPharmacyRev = prescriptionRepository.sumTotalPharmacyBilledAmount();
-            }
-
-            dto.setPharmacyTodayRevenue(todayPharmacyRev != null ? todayPharmacyRev.doubleValue() : 0.0);
-            dto.setPharmacyTotalRevenue(totalPharmacyRev != null ? totalPharmacyRev.doubleValue() : 0.0);
-        } else {
-            dto.setPharmacyTodayRevenue(0.0);
-            dto.setPharmacyTotalRevenue(0.0);
-        }
+        dto.setPharmacyTodayRevenue(todayPharmacyRev.doubleValue());
+        dto.setPharmacyTotalRevenue(totalPharmacyRev.doubleValue());
 
         // Outpatient Billing: Today's Consultation + Lab + Extra Services from Receptionist
         LocalDate today = LocalDate.now();

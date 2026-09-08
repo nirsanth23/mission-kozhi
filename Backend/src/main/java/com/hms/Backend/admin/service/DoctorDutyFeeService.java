@@ -21,6 +21,7 @@ import com.hms.Backend.admin.model.DoctorDutyConsultation;
 import com.hms.Backend.admin.repository.ConsultationRoomRepository;
 import com.hms.Backend.admin.repository.DoctorConsultationFeeRepository;
 import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
+import com.hms.Backend.admin.util.RoomNumberMatcher;
 import com.hms.Backend.admin.repository.DoctorRepository;
 import com.hms.Backend.admin.repository.DoctorDutyWardRepository;
 import com.hms.Backend.admin.repository.DoctorDutyIcuRepository;
@@ -385,11 +386,19 @@ public class DoctorDutyFeeService {
         }
 
         if (roomNumber != null && !roomNumber.isBlank() && !"-".equals(roomNumber.trim())) {
-            consultationRoomRepository.findByRoomNumber(roomNumber).ifPresent(room -> {
-                room.setDoctorId(doctorId);
-                room.setDoctorName(doctorName);
-                consultationRoomRepository.save(room);
-            });
+            // Exact match first; fall back to a prefix-insensitive match so a room stored as
+            // "101" still resolves when the UI submits it as "Room 101" (and vice versa).
+            ConsultationRoom target = consultationRoomRepository.findByRoomNumber(roomNumber)
+                    .orElseGet(() -> existingRooms.stream()
+                            .filter(r -> RoomNumberMatcher.matches(roomNumber, r.getRoomNumber()))
+                            .findFirst()
+                            .orElse(null));
+
+            if (target != null) {
+                target.setDoctorId(doctorId);
+                target.setDoctorName(doctorName);
+                consultationRoomRepository.save(target);
+            }
         }
     }
 

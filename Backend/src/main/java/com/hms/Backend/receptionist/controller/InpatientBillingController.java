@@ -51,6 +51,16 @@ public class InpatientBillingController {
         }
     }
 
+    @PostMapping("/{invoiceId}/cancel-insurance")
+    public ResponseEntity<?> cancelInsuranceForBilling(@PathVariable String invoiceId) {
+        try {
+            InpatientBilling saved = service.cancelInsuranceForBilling(invoiceId);
+            return ResponseEntity.ok(saved);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
     @PutMapping("/{invoiceId}")
     public ResponseEntity<?> updatePaymentStatus(@PathVariable String invoiceId, @RequestBody Map<String, String> payload) {
         try {

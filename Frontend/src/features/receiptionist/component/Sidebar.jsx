@@ -63,6 +63,7 @@ const Sidebar = () => {
     { icon: User, label: "Doctor Schedule", path: "/receptionist/doctors-schedule", indent: true },
     { icon: UserCheck, label: "Patient Check-In", path: "/receptionist/patient-checkin", indent: true },
     { icon: CreditCard, label: "Billing", path: "/receptionist/payments/general-fee", indent: true },
+    { icon: Shield, label: "Insurance", path: "/receptionist/insurance", indent: true },
     { icon: Ambulance, label: "Ambulance", path: "/receptionist/ambulance" },
   ];
 

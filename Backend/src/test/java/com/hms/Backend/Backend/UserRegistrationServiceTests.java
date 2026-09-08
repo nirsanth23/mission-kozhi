@@ -18,6 +18,8 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Collections;
@@ -103,7 +105,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Doctor");
         req.setSpecialization("Neurology");
 
-        when(doctorRepository.findAllDoctorIds()).thenReturn(Collections.singletonList("HMS-DOC-012"));
+        when(doctorRepository.findAllDoctorIds()).thenReturn(List.of("HMS-DOC-012"));
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -128,7 +130,7 @@ class UserRegistrationServiceTests {
         req.setDepartmentId(2L);
         req.setDepartmentName("Intensive Care");
 
-        when(nurseRepository.findAllNurseIds()).thenReturn(Collections.singletonList("HMS-NUR-005"));
+        when(nurseRepository.findAllNurseIds()).thenReturn(List.of("HMS-NUR-005"));
         when(nurseRepository.save(any(Nurse.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -175,7 +177,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Pharmacist");
         req.setLicenseNumber("PHARM-LIC-999");
 
-        when(pharmacistRepository.findAllPharmacistIds()).thenReturn(Collections.singletonList("HMS-PHR-002"));
+        when(pharmacistRepository.findAllPharmacistIds()).thenReturn(List.of("HMS-PHR-002"));
         when(pharmacistRepository.save(any(Pharmacist.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -217,7 +219,7 @@ class UserRegistrationServiceTests {
     void testRegisterLabTechnician_RoleStoredAsLAB_TECHNICIAN() {
         UserRegistrationRequest req = buildRequest("Lab Technician");
 
-        when(labTechnicianRepository.findAllLabTechIds()).thenReturn(Collections.singletonList("HMS-LAB-001"));
+        when(labTechnicianRepository.findAllLabTechIds()).thenReturn(List.of("HMS-LAB-001"));
         when(labTechnicianRepository.save(any(LabTechnician.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENC");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -241,7 +243,7 @@ class UserRegistrationServiceTests {
     void testRegisterReceptionist_GeneratesIdAndSavesCredentials() {
         UserRegistrationRequest req = buildRequest("Receptionist");
 
-        when(receptionistRepository.findAllReceptionistIds()).thenReturn(Collections.singletonList("HMS-REC-009"));
+        when(receptionistRepository.findAllReceptionistIds()).thenReturn(List.of("HMS-REC-009"));
         when(receptionistRepository.save(any(Receptionist.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());

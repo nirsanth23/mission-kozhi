@@ -447,11 +447,13 @@ export default function Topbar() {
                               <div className={`w-1 h-8 rounded-full flex-shrink-0 mt-0.5 ${
                                 isRead
                                   ? 'bg-gray-200'
-                                  : notif.severity === 'critical' 
+                                  : notif.severity === 'critical' || notif.severity === 'error'
                                     ? 'bg-red-500' 
                                     : notif.severity === 'warning' 
                                       ? 'bg-orange-500' 
-                                      : 'bg-blue-500'
+                                      : notif.severity === 'success'
+                                        ? 'bg-emerald-500'
+                                        : 'bg-blue-500'
                               }`}></div>
                               
                               <div className="flex-1 min-w-0">

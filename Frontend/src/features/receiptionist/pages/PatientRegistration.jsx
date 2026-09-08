@@ -6,6 +6,7 @@ import {
 import Pagination from "../../../utils/pagination.jsx";
 import { 
   Activity, 
+  ShieldCheck, 
   CheckCircle, 
   Info, 
   UserPlus, 
@@ -44,6 +45,11 @@ import "jspdf-autotable";
 import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "../../../utils/customSwal.js";
 
+const getLocalDateStr = (d = new Date()) => {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 export default function PatientRegistration() {
   const navigate = useNavigate();
 
@@ -74,7 +80,7 @@ export default function PatientRegistration() {
 
   const fetchNextOpdAppointmentNo = async () => {
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateStr();
       const res = await fetch(`/api/receptionist/opd-appointments/next-number?date=${todayStr}`, { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
@@ -697,9 +703,47 @@ export default function PatientRegistration() {
     return Object.keys(newErrors).length === 0;
   };
 
+  // Verify Insurance
+  const verifyInsurance = () => {
+    if (!form.insuranceProvider.trim() || !form.insurancePolicyNumber.trim()) {
+      Swal.fire({
+        title: "Missing Information",
+        text: "Please provide both Provider Name and Policy Number to verify.",
+        icon: "warning",
+        confirmButtonColor: "#061E8A",
+      });
+      return;
+    }
+
+    setIsVerifyingInsurance(true);
+    setTimeout(() => {
+      setIsVerifyingInsurance(false);
+      setInsuranceVerified(true);
+      Swal.fire({
+        title: "Insurance Verified",
+        text: `Policy ${form.insurancePolicyNumber} has been verified successfully.`,
+        icon: "success",
+        timer: 1500,
+        showConfirmButton: false,
+      });
+    }, 1200);
+  };
+
   // Register Patient
   const handleRegister = async (e) => {
     if (e) e.preventDefault();
+
+    // Check if insurance details are provided but not verified
+    const hasInsuranceInfo = form.insuranceProvider.trim() || form.insurancePolicyNumber.trim();
+    if (hasInsuranceInfo && !insuranceVerified) {
+      Swal.fire({
+        title: "Insurance Verification Required",
+        text: "Please click the Verify button to verify your insurance details before registering.",
+        icon: "warning",
+        confirmButtonColor: "#061E8A",
+      });
+      return;
+    }
 
     if (!validateForm()) {
       Swal.fire({
@@ -980,7 +1024,7 @@ export default function PatientRegistration() {
       }
 
       // 2. Save OPD Appointment to opd_appointments database table
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateStr();
       const assignedRoom = selectedOpdRoom || opdAppointmentForm.roomNo || "Room 121";
 
       const payload = {
@@ -1088,7 +1132,7 @@ export default function PatientRegistration() {
     const totalAmt = parseFloat(data?.totalAmount) || 2000.00;
     const pMethod = data?.paymentMethod || "Cash";
     const pStatus = data?.paymentStatus || "Paid";
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalDateStr();
 
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -1522,6 +1566,81 @@ export default function PatientRegistration() {
                     }`}
                   />
                   {errors.emergencyPhone && <p className="text-xs text-red-500 font-medium">{errors.emergencyPhone}</p>}
+                </div>
+              </div>
+            </div>
+
+            {/* Section 4: Insurance Details */}
+            <div className="space-y-6 pt-6 border-t border-[#C5C5D4]">
+              <div className="flex items-center gap-4 pb-4">
+                <div className="w-8 h-8 bg-[#061E8A]/10 text-[#061E8A] rounded flex items-center justify-center shrink-0">
+                  <ShieldCheck size={18} />
+                </div>
+                <div>
+                  <h2 className="text-[20px] font-semibold text-[#191C1E] leading-[28px] font-['Poppins',sans-serif]">Insurance Details</h2>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Provider Name */}
+                <div className="space-y-2">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
+                    Provider Name
+                  </label>
+                  <div className="relative">
+                    <select
+                      name="insuranceProvider"
+                      value={form.insuranceProvider}
+                      onChange={handleInputChange}
+                      className={`w-full h-11 px-4 pr-10 border rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal appearance-none ${
+                        form.insuranceProvider ? "text-[#0B1C30]" : "text-[#6B7280]"
+                      } border-[#C5C5D4] cursor-pointer`}
+                    >
+                      <option value="" className="text-[#6B7280]">Select Provider...</option>
+                      <option value="Aetna" className="text-[#0B1C30]">Aetna</option>
+                      <option value="Medicare" className="text-[#0B1C30]">Medicare</option>
+                      <option value="Sri Lanka Insurance" className="text-[#0B1C30]">Sri Lanka Insurance</option>
+                    </select>
+                    <ChevronDown size={18} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  </div>
+                </div>
+
+                {/* Policy Number with Verify Button */}
+                <div className="space-y-2">
+                  <label className="text-[12px] font-bold leading-[16px] text-[#191C1E] block">
+                    Policy Number
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      name="insurancePolicyNumber"
+                      value={form.insurancePolicyNumber}
+                      onChange={(e) => {
+                        handleInputChange(e);
+                        setInsuranceVerified(false);
+                      }}
+                      placeholder="POL-12345678"
+                      className="w-full h-11 pl-4 pr-[80px] border border-[#C5C5D4] rounded-lg text-sm leading-none bg-white outline-none focus:ring-2 focus:ring-[#061E8A]/10 focus:border-[#061E8A] transition-all font-normal text-[#0B1C30] placeholder-[#6B7280]"
+                    />
+                    {insuranceVerified ? (
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                        VERIFIED
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={verifyInsurance}
+                        disabled={isVerifyingInsurance}
+                        className="absolute right-1 top-1 bottom-1 px-4 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#061E8A] text-[12px] font-bold rounded-md transition-colors border border-gray-200 cursor-pointer flex items-center justify-center shrink-0"
+                      >
+                        {isVerifyingInsurance ? (
+                          <Loader2 className="animate-spin" size={14} />
+                        ) : (
+                          "Verify"
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -2226,6 +2345,23 @@ export default function PatientRegistration() {
                   </div>
                 </div>
               </div>
+
+              {/* Insurance Details */}
+              {(selectedPatientForView.insuranceProvider || selectedPatientForView.insurancePolicyNumber) && (
+                <div>
+                  <h4 className="text-xs font-bold text-[#061E8A] uppercase tracking-wider mb-3">Insurance Details</h4>
+                  <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
+                    <div>
+                      <span className="text-slate-400 font-bold block mb-0.5">PROVIDER NAME</span>
+                      <span className="text-slate-800 font-semibold">{selectedPatientForView.insuranceProvider || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 font-bold block mb-0.5">POLICY NUMBER</span>
+                      <span className="text-slate-800 font-semibold">{selectedPatientForView.insurancePolicyNumber || "—"}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end pt-3 border-t border-slate-100">

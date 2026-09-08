@@ -91,185 +91,147 @@ public class DisposalRecordService {
         Long originalId = record.getOriginalId();
         String refCode = record.getReferenceCode() != null ? record.getReferenceCode().trim() : "";
         String cleanName = cleanItemName(record.getItemName());
+        String details = record.getDetails() != null ? record.getDetails() : "";
 
         if ("STOCK_BATCH".equals(type)) {
             boolean batchHandled = false;
 
-            // 1. Try InventoryItemStockBatch by originalId
-            if (originalId != null) {
-                Optional<InventoryItemStockBatch> itemBatchOpt = stockBatchRepository.findById(originalId);
-                if (itemBatchOpt.isPresent()) {
-                    InventoryItemStockBatch batch = itemBatchOpt.get();
-                    batch.setDeleted(false);
-                    stockBatchRepository.save(batch);
+            boolean isPharmacyMedicineBatch = details.contains("Vendor Batch ID:") || (details.contains("Medicine ID:") && !details.contains("Item ID:"));
+            boolean isItemBatch = details.contains("Item ID:");
 
-                    InventoryItem item = batch.getInventoryItem();
-                    if (item != null) {
-                        syncInventoryItemBatches(item);
-                        recordStockMovement(
-                                item.getName(),
-                                item.getCategory() != null ? item.getCategory() : "Equipment",
-                                batch.getBatchId(),
-                                "IN",
-                                batch.getQuantity() != null ? batch.getQuantity() : 0,
-                                "Restocked from Disposal Ledger"
-                        );
-                    }
-                    batchHandled = true;
-                }
-            }
-
-            // 2. Try AdminInventoryMedicineStock by originalId
-            if (!batchHandled && originalId != null) {
-                Optional<AdminInventoryMedicineStock> adminBatchOpt = adminStockRepository.findById(originalId);
-                if (adminBatchOpt.isPresent()) {
-                    AdminInventoryMedicineStock batch = adminBatchOpt.get();
-                    batch.setDeleted(false);
-                    adminStockRepository.save(batch);
-
-                    AdminInventoryMedicine med = batch.getAdminMedicine();
-                    if (med != null) {
-                        med.setDeleted(false);
-                        syncAdminMedicineStock(med);
-                        recordStockMovement(
-                                med.getName(),
-                                "Medicine",
-                                batch.getBatchId(),
-                                "IN",
-                                batch.getQuantity() != null ? batch.getQuantity() : 0,
-                                "Restocked from Disposal Ledger"
-                        );
-                    }
-                    batchHandled = true;
-                }
-            }
-
-            // 3. Fallback: Try InventoryItemStockBatch by batchId
-            if (!batchHandled && !refCode.isEmpty()) {
-                List<InventoryItemStockBatch> batches = stockBatchRepository.findByBatchId(refCode);
-                if (!batches.isEmpty()) {
-                    for (InventoryItemStockBatch batch : batches) {
-                        batch.setDeleted(false);
-                        stockBatchRepository.save(batch);
-                        if (batch.getInventoryItem() != null) {
-                            syncInventoryItemBatches(batch.getInventoryItem());
-                        }
-                    }
-                    batchHandled = true;
-                }
-            }
-
-            // 4. Fallback: Try AdminInventoryMedicineStock by batchId
-            if (!batchHandled && !refCode.isEmpty()) {
-                List<AdminInventoryMedicineStock> adminBatches = adminStockRepository.findByBatchId(refCode);
-                if (!adminBatches.isEmpty()) {
-                    for (AdminInventoryMedicineStock batch : adminBatches) {
-                        batch.setDeleted(false);
-                        adminStockRepository.save(batch);
-                        if (batch.getAdminMedicine() != null) {
-                            batch.getAdminMedicine().setDeleted(false);
-                            syncAdminMedicineStock(batch.getAdminMedicine());
-                        }
-                    }
-                    batchHandled = true;
-                }
-            }
-
-            // 5. Try Pharmacist MedicineStock by originalId
-            if (!batchHandled && originalId != null) {
-                Optional<MedicineStock> medStockOpt = medicineStockRepository.findById(originalId);
-                if (medStockOpt.isPresent()) {
-                    MedicineStock mStock = medStockOpt.get();
-                    mStock.setDeleted(false);
-                    medicineStockRepository.save(mStock);
-                    if (mStock.getMedicine() != null) {
-                        mStock.getMedicine().setDeleted(false);
-                        medicineRepository.save(mStock.getMedicine());
-                        recordStockMovement(
-                                mStock.getMedicine().getName(),
-                                "Medicine",
-                                mStock.getVendorBatchId(),
-                                "IN",
-                                mStock.getQuantity() != null ? mStock.getQuantity() : 0,
-                                "Restocked from Disposal Ledger"
-                        );
-                    }
-                    batchHandled = true;
-                }
-            }
-
-            // 6. Try Pharmacist MedicineStock by vendorBatchId
-            if (!batchHandled && !refCode.isEmpty()) {
-                List<MedicineStock> medBatches = medicineStockRepository.findByVendorBatchId(refCode);
-                if (!medBatches.isEmpty()) {
-                    for (MedicineStock mStock : medBatches) {
+            // Priority 1: If details explicitly indicate Pharmacy Medicine or if matched in MedicineStock
+            if (isPharmacyMedicineBatch || !isItemBatch) {
+                // Try Pharmacist MedicineStock by originalId + verification
+                if (originalId != null) {
+                    Optional<MedicineStock> medStockOpt = medicineStockRepository.findById(originalId);
+                    if (medStockOpt.isPresent() && isMatchingPharmacyMedStock(medStockOpt.get(), refCode, cleanName)) {
+                        MedicineStock mStock = medStockOpt.get();
                         mStock.setDeleted(false);
                         medicineStockRepository.save(mStock);
                         if (mStock.getMedicine() != null) {
                             mStock.getMedicine().setDeleted(false);
                             medicineRepository.save(mStock.getMedicine());
+                            recordStockMovement(
+                                    mStock.getMedicine().getName(),
+                                    "Medicine",
+                                    mStock.getVendorBatchId(),
+                                    "IN",
+                                    mStock.getQuantity() != null ? mStock.getQuantity() : 0,
+                                    "Restocked from Disposal Ledger"
+                            );
                         }
+                        batchHandled = true;
                     }
-                    batchHandled = true;
+                }
+
+                // Try AdminInventoryMedicineStock by originalId + verification
+                if (!batchHandled && originalId != null) {
+                    Optional<AdminInventoryMedicineStock> adminBatchOpt = adminStockRepository.findById(originalId);
+                    if (adminBatchOpt.isPresent() && isMatchingAdminMedStock(adminBatchOpt.get(), refCode, cleanName)) {
+                        AdminInventoryMedicineStock batch = adminBatchOpt.get();
+                        batch.setDeleted(false);
+                        adminStockRepository.save(batch);
+
+                        AdminInventoryMedicine med = batch.getAdminMedicine();
+                        if (med != null) {
+                            med.setDeleted(false);
+                            syncAdminMedicineStock(med);
+                            recordStockMovement(
+                                    med.getName(),
+                                    "Medicine",
+                                    batch.getBatchId(),
+                                    "IN",
+                                    batch.getQuantity() != null ? batch.getQuantity() : 0,
+                                    "Restocked from Disposal Ledger"
+                            );
+                        }
+                        batchHandled = true;
+                    }
+                }
+
+                // Fallback by batch reference code for Pharmacist MedicineStock
+                if (!batchHandled && !refCode.isEmpty()) {
+                    List<MedicineStock> medBatches = medicineStockRepository.findByVendorBatchId(refCode);
+                    if (!medBatches.isEmpty()) {
+                        for (MedicineStock mStock : medBatches) {
+                            mStock.setDeleted(false);
+                            medicineStockRepository.save(mStock);
+                            if (mStock.getMedicine() != null) {
+                                mStock.getMedicine().setDeleted(false);
+                                medicineRepository.save(mStock.getMedicine());
+                            }
+                        }
+                        batchHandled = true;
+                    }
+                }
+
+                // Fallback by batch reference code for AdminInventoryMedicineStock
+                if (!batchHandled && !refCode.isEmpty()) {
+                    List<AdminInventoryMedicineStock> adminBatches = adminStockRepository.findByBatchId(refCode);
+                    if (!adminBatches.isEmpty()) {
+                        for (AdminInventoryMedicineStock batch : adminBatches) {
+                            batch.setDeleted(false);
+                            adminStockRepository.save(batch);
+                            if (batch.getAdminMedicine() != null) {
+                                batch.getAdminMedicine().setDeleted(false);
+                                syncAdminMedicineStock(batch.getAdminMedicine());
+                            }
+                        }
+                        batchHandled = true;
+                    }
+                }
+            }
+
+            // Priority 2: InventoryItemStockBatch (Equipment / Consumables)
+            if (!batchHandled) {
+                // Try InventoryItemStockBatch by originalId + verification
+                if (originalId != null) {
+                    Optional<InventoryItemStockBatch> itemBatchOpt = stockBatchRepository.findById(originalId);
+                    if (itemBatchOpt.isPresent() && (isItemBatch || isMatchingItemBatch(itemBatchOpt.get(), refCode, cleanName))) {
+                        InventoryItemStockBatch batch = itemBatchOpt.get();
+                        batch.setDeleted(false);
+                        stockBatchRepository.save(batch);
+
+                        InventoryItem item = batch.getInventoryItem();
+                        if (item != null) {
+                            item.setDeleted(false);
+                            syncInventoryItemBatches(item);
+                            recordStockMovement(
+                                    item.getName(),
+                                    item.getCategory() != null ? item.getCategory() : "Equipment",
+                                    batch.getBatchId(),
+                                    "IN",
+                                    batch.getQuantity() != null ? batch.getQuantity() : 0,
+                                    "Restocked from Disposal Ledger"
+                            );
+                        }
+                        batchHandled = true;
+                    }
+                }
+
+                // Fallback: Try InventoryItemStockBatch by batchId
+                if (!batchHandled && !refCode.isEmpty()) {
+                    List<InventoryItemStockBatch> batches = stockBatchRepository.findByBatchId(refCode);
+                    if (!batches.isEmpty()) {
+                        for (InventoryItemStockBatch batch : batches) {
+                            batch.setDeleted(false);
+                            stockBatchRepository.save(batch);
+                            if (batch.getInventoryItem() != null) {
+                                batch.getInventoryItem().setDeleted(false);
+                                syncInventoryItemBatches(batch.getInventoryItem());
+                            }
+                        }
+                        batchHandled = true;
+                    }
                 }
             }
         } else if ("MEDICINE".equals(type)) {
             boolean medHandled = false;
 
-            // 1. Try AdminInventoryMedicine by originalId
+            // 1. Try Pharmacist Medicine by originalId + verification
             if (originalId != null) {
-                Optional<AdminInventoryMedicine> adminMedOpt = adminMedRepository.findById(originalId);
-                if (adminMedOpt.isPresent()) {
-                    AdminInventoryMedicine adminMed = adminMedOpt.get();
-                    adminMed.setDeleted(false);
-                    List<AdminInventoryMedicineStock> batches = adminStockRepository.findByAdminMedicineId(adminMed.getId());
-                    batches.forEach(b -> b.setDeleted(false));
-                    adminStockRepository.saveAll(batches);
-                    if (batches.isEmpty()) {
-                        int qty = extractQuantityFromDetails(record.getDetails(), 100);
-                        AdminInventoryMedicineStock newBatch = new AdminInventoryMedicineStock();
-                        newBatch.setAdminMedicine(adminMed);
-                        newBatch.setBatchId((adminMed.getSku() != null ? adminMed.getSku() : "MED") + "-RESTORED");
-                        newBatch.setQuantity(qty > 0 ? qty : 100);
-                        newBatch.setManufacturingDate(java.time.LocalDate.now().toString());
-                        newBatch.setExpiryDate(java.time.LocalDate.now().plusYears(1).toString());
-                        newBatch.setDeleted(false);
-                        adminStockRepository.save(newBatch);
-                    }
-                    syncAdminMedicineStock(adminMed);
-                    medHandled = true;
-                }
-            }
-
-            // 2. Try AdminInventoryMedicine by sku
-            if (!medHandled && !refCode.isEmpty()) {
-                Optional<AdminInventoryMedicine> adminMedOpt = adminMedRepository.findBySku(refCode);
-                if (adminMedOpt.isPresent()) {
-                    AdminInventoryMedicine adminMed = adminMedOpt.get();
-                    adminMed.setDeleted(false);
-                    List<AdminInventoryMedicineStock> batches = adminStockRepository.findByAdminMedicineId(adminMed.getId());
-                    batches.forEach(b -> b.setDeleted(false));
-                    adminStockRepository.saveAll(batches);
-                    if (batches.isEmpty()) {
-                        int qty = extractQuantityFromDetails(record.getDetails(), 100);
-                        AdminInventoryMedicineStock newBatch = new AdminInventoryMedicineStock();
-                        newBatch.setAdminMedicine(adminMed);
-                        newBatch.setBatchId((adminMed.getSku() != null ? adminMed.getSku() : "MED") + "-RESTORED");
-                        newBatch.setQuantity(qty > 0 ? qty : 100);
-                        newBatch.setManufacturingDate(java.time.LocalDate.now().toString());
-                        newBatch.setExpiryDate(java.time.LocalDate.now().plusYears(1).toString());
-                        newBatch.setDeleted(false);
-                        adminStockRepository.save(newBatch);
-                    }
-                    syncAdminMedicineStock(adminMed);
-                    medHandled = true;
-                }
-            }
-
-            // 3. Try Pharmacist Medicine by originalId
-            if (!medHandled && originalId != null) {
                 Optional<Medicine> medOpt = medicineRepository.findById(originalId);
-                if (medOpt.isPresent()) {
+                if (medOpt.isPresent() && (cleanName.isEmpty() || medOpt.get().getName().equalsIgnoreCase(cleanName) || (refCode.equalsIgnoreCase(medOpt.get().getSku())))) {
                     Medicine med = medOpt.get();
                     med.setDeleted(false);
                     medicineRepository.save(med);
@@ -280,7 +242,32 @@ public class DisposalRecordService {
                 }
             }
 
-            // 4. Try Pharmacist Medicine by sku
+            // 2. Try AdminInventoryMedicine by originalId + verification
+            if (!medHandled && originalId != null) {
+                Optional<AdminInventoryMedicine> adminMedOpt = adminMedRepository.findById(originalId);
+                if (adminMedOpt.isPresent() && (cleanName.isEmpty() || adminMedOpt.get().getName().equalsIgnoreCase(cleanName) || (refCode.equalsIgnoreCase(adminMedOpt.get().getSku())))) {
+                    AdminInventoryMedicine adminMed = adminMedOpt.get();
+                    adminMed.setDeleted(false);
+                    List<AdminInventoryMedicineStock> batches = adminStockRepository.findByAdminMedicineId(adminMed.getId());
+                    batches.forEach(b -> b.setDeleted(false));
+                    adminStockRepository.saveAll(batches);
+                    if (batches.isEmpty()) {
+                        int qty = extractQuantityFromDetails(record.getDetails(), 100);
+                        AdminInventoryMedicineStock newBatch = new AdminInventoryMedicineStock();
+                        newBatch.setAdminMedicine(adminMed);
+                        newBatch.setBatchId((adminMed.getSku() != null ? adminMed.getSku() : "MED") + "-RESTORED");
+                        newBatch.setQuantity(qty > 0 ? qty : 100);
+                        newBatch.setManufacturingDate(java.time.LocalDate.now().toString());
+                        newBatch.setExpiryDate(java.time.LocalDate.now().plusYears(1).toString());
+                        newBatch.setDeleted(false);
+                        adminStockRepository.save(newBatch);
+                    }
+                    syncAdminMedicineStock(adminMed);
+                    medHandled = true;
+                }
+            }
+
+            // 3. Try Pharmacist Medicine by SKU
             if (!medHandled && !refCode.isEmpty()) {
                 Optional<Medicine> medOpt = medicineRepository.findBySku(refCode);
                 if (medOpt.isPresent()) {
@@ -294,8 +281,32 @@ public class DisposalRecordService {
                 }
             }
 
+            // 4. Try AdminInventoryMedicine by SKU
+            if (!medHandled && !refCode.isEmpty()) {
+                Optional<AdminInventoryMedicine> adminMedOpt = adminMedRepository.findBySku(refCode);
+                if (adminMedOpt.isPresent()) {
+                    AdminInventoryMedicine adminMed = adminMedOpt.get();
+                    adminMed.setDeleted(false);
+                    List<AdminInventoryMedicineStock> batches = adminStockRepository.findByAdminMedicineId(adminMed.getId());
+                    batches.forEach(b -> b.setDeleted(false));
+                    adminStockRepository.saveAll(batches);
+                    syncAdminMedicineStock(adminMed);
+                    medHandled = true;
+                }
+            }
+
             // 5. Try by Clean Name
             if (!medHandled && !cleanName.isEmpty()) {
+                Optional<Medicine> medOpt = medicineRepository.findByNameIgnoreCase(cleanName);
+                if (medOpt.isPresent()) {
+                    Medicine med = medOpt.get();
+                    med.setDeleted(false);
+                    medicineRepository.save(med);
+                    List<MedicineStock> medBatches = medicineStockRepository.findByMedicineId(med.getId());
+                    medBatches.forEach(b -> b.setDeleted(false));
+                    medicineStockRepository.saveAll(medBatches);
+                    medHandled = true;
+                }
                 Optional<AdminInventoryMedicine> adminMedOpt = adminMedRepository.findByNameIgnoreCase(cleanName);
                 if (adminMedOpt.isPresent()) {
                     AdminInventoryMedicine adminMed = adminMedOpt.get();
@@ -305,23 +316,13 @@ public class DisposalRecordService {
                     adminStockRepository.saveAll(batches);
                     syncAdminMedicineStock(adminMed);
                     medHandled = true;
-                } else {
-                    Optional<Medicine> medOpt = medicineRepository.findByNameIgnoreCase(cleanName);
-                    if (medOpt.isPresent()) {
-                        Medicine med = medOpt.get();
-                        med.setDeleted(false);
-                        medicineRepository.save(med);
-                        List<MedicineStock> medBatches = medicineStockRepository.findByMedicineId(med.getId());
-                        medBatches.forEach(b -> b.setDeleted(false));
-                        medicineStockRepository.saveAll(medBatches);
-                    }
                 }
             }
         } else if ("INVENTORY_ITEM".equals(type)) {
             boolean itemHandled = false;
             if (originalId != null) {
                 Optional<InventoryItem> itemOpt = inventoryItemRepository.findById(originalId);
-                if (itemOpt.isPresent()) {
+                if (itemOpt.isPresent() && (cleanName.isEmpty() || itemOpt.get().getName().equalsIgnoreCase(cleanName) || (refCode.equalsIgnoreCase(itemOpt.get().getSku())))) {
                     InventoryItem item = itemOpt.get();
                     item.setDeleted(false);
                     List<InventoryItemStockBatch> batches = stockBatchRepository.findByInventoryItemId(item.getId());
@@ -354,11 +355,23 @@ public class DisposalRecordService {
                     itemHandled = true;
                 }
             }
+            if (!itemHandled && !cleanName.isEmpty()) {
+                Optional<InventoryItem> itemOpt = inventoryItemRepository.findByNameIgnoreCase(cleanName);
+                if (itemOpt.isPresent()) {
+                    InventoryItem item = itemOpt.get();
+                    item.setDeleted(false);
+                    List<InventoryItemStockBatch> batches = stockBatchRepository.findByInventoryItemId(item.getId());
+                    batches.forEach(b -> b.setDeleted(false));
+                    stockBatchRepository.saveAll(batches);
+                    syncInventoryItemBatches(item);
+                    itemHandled = true;
+                }
+            }
         } else if ("ASSET".equals(type)) {
             boolean assetHandled = false;
             if (originalId != null) {
                 Optional<Asset> assetOpt = assetRepository.findById(originalId);
-                if (assetOpt.isPresent()) {
+                if (assetOpt.isPresent() && (cleanName.isEmpty() || assetOpt.get().getName().equalsIgnoreCase(cleanName) || (refCode.equalsIgnoreCase(assetOpt.get().getAssetId())))) {
                     Asset asset = assetOpt.get();
                     asset.setDeleted(false);
                     assetRepository.save(asset);
@@ -374,22 +387,20 @@ public class DisposalRecordService {
                     assetHandled = true;
                 }
             }
-            if (!assetHandled && !refCode.isEmpty()) {
-                Optional<InventoryItem> itemOpt = inventoryItemRepository.findBySku(refCode);
-                if (itemOpt.isPresent()) {
-                    InventoryItem item = itemOpt.get();
-                    item.setDeleted(false);
-                    List<InventoryItemStockBatch> batches = stockBatchRepository.findByInventoryItemId(item.getId());
-                    batches.forEach(b -> b.setDeleted(false));
-                    stockBatchRepository.saveAll(batches);
-                    syncInventoryItemBatches(item);
+            if (!assetHandled && !cleanName.isEmpty()) {
+                Optional<Asset> assetOpt = assetRepository.findByNameIgnoreCase(cleanName);
+                if (assetOpt.isPresent()) {
+                    Asset asset = assetOpt.get();
+                    asset.setDeleted(false);
+                    assetRepository.save(asset);
+                    assetHandled = true;
                 }
             }
         } else if ("BLOOD_UNIT".equals(type)) {
             boolean bloodHandled = false;
             if (originalId != null) {
                 Optional<BloodUnit> bloodOpt = bloodUnitRepository.findById(originalId);
-                if (bloodOpt.isPresent()) {
+                if (bloodOpt.isPresent() && (refCode.isEmpty() || refCode.equalsIgnoreCase(bloodOpt.get().getUnitId()))) {
                     BloodUnit unit = bloodOpt.get();
                     unit.setDeleted(false);
                     unit.setStatus("Available");
@@ -410,6 +421,27 @@ public class DisposalRecordService {
 
         // Delete disposal record upon restock
         disposalRecordRepository.delete(record);
+    }
+
+    private boolean isMatchingItemBatch(InventoryItemStockBatch batch, String refCode, String cleanName) {
+        if (batch == null) return false;
+        boolean codeMatches = !refCode.isEmpty() && batch.getBatchId() != null && batch.getBatchId().equalsIgnoreCase(refCode);
+        boolean nameMatches = !cleanName.isEmpty() && batch.getInventoryItem() != null && batch.getInventoryItem().getName() != null && batch.getInventoryItem().getName().equalsIgnoreCase(cleanName);
+        return codeMatches || nameMatches;
+    }
+
+    private boolean isMatchingAdminMedStock(AdminInventoryMedicineStock batch, String refCode, String cleanName) {
+        if (batch == null) return false;
+        boolean codeMatches = !refCode.isEmpty() && batch.getBatchId() != null && batch.getBatchId().equalsIgnoreCase(refCode);
+        boolean nameMatches = !cleanName.isEmpty() && batch.getAdminMedicine() != null && batch.getAdminMedicine().getName() != null && batch.getAdminMedicine().getName().equalsIgnoreCase(cleanName);
+        return codeMatches || nameMatches;
+    }
+
+    private boolean isMatchingPharmacyMedStock(MedicineStock batch, String refCode, String cleanName) {
+        if (batch == null) return false;
+        boolean codeMatches = !refCode.isEmpty() && batch.getVendorBatchId() != null && batch.getVendorBatchId().equalsIgnoreCase(refCode);
+        boolean nameMatches = !cleanName.isEmpty() && batch.getMedicine() != null && batch.getMedicine().getName() != null && batch.getMedicine().getName().equalsIgnoreCase(cleanName);
+        return codeMatches || nameMatches;
     }
 
     private void syncInventoryItemBatches(InventoryItem item) {

@@ -4,7 +4,6 @@ import { useNavigate, Link } from "react-router-dom";
 import customSwal from "../../../utils/customSwal.js";
 import { getAllInventoryItems, deleteInventoryItem, updateInventoryItem, getDepartments, getAdminInventoryMedicines, createAdminInventoryMedicine, updateAdminInventoryMedicine, deleteAdminInventoryMedicine, transferAdminInventoryMedicineToPharmacy, createStockMovement, createDirectTransfer, getPendingNurseSupplyRequests, getStockMovements } from "../../../services/adminService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
-import Breadcrumbs from "../components/Breadcrumbs";
 
 import { useMedicines } from "../../pharmacist/context/MedicineContext";
 import InventoryItemDetails from "./InventoryItemDetails";
@@ -728,6 +727,9 @@ export default function InventoryControl() {
         onUpdate={(updatedData) => {
           setInventoryItems(prev => prev.map(item => item.id === updatedData.id ? updatedData : item));
           loadInventory();
+          if (typeof fetchMedicines === "function") {
+            fetchMedicines();
+          }
         }}
       />
     );
@@ -740,12 +742,6 @@ export default function InventoryControl() {
       {/* Title Section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <Breadcrumbs
-            items={[
-              { label: "Inventory", to: "/admin/inventory-control" },
-              { label: "Inventory Control" }
-            ]}
-          />
           <h1 className="text-[26px] font-extrabold text-[#061E8A] leading-tight">Inventory Control Module</h1>
         </div>
         <div className="flex items-center gap-3">
@@ -896,6 +892,7 @@ export default function InventoryControl() {
                       originalMedId: medicine.id,
                       rawId: medicine.id,
                       source: "medicine",
+                      isPharmacyMedicine: true,
                       name: medicine.name,
                       category: medicine.group || "Pharmacy",
                       stock: activeStock,
@@ -905,6 +902,7 @@ export default function InventoryControl() {
                       isLow: isLow,
                       sku: medicine.sku || `MED-${medicine.id}`,
                       batchNo: medicine.vendorBatchId || (medicine.sku ? `${medicine.sku}-B1` : "N/A"),
+                      stockBatches: medicine.stockBatches,
                       rawItem: medicine
                     };
 

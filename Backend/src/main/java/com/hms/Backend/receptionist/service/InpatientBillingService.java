@@ -344,7 +344,12 @@ public class InpatientBillingService {
                 }
             }
         }
-        return "INI" + (maxId + 1);
+        String candidate = "INI" + (maxId + 1);
+        while (repository.findByInvoiceId(candidate).isPresent()) {
+            maxId++;
+            candidate = "INI" + (maxId + 1);
+        }
+        return candidate;
     }
 
     public BigDecimal getOperationTheaterPrice() {
@@ -685,19 +690,41 @@ public class InpatientBillingService {
     public InpatientBilling useInsuranceForBilling(String invoiceId) {
         InpatientBilling billing = getBillingByInvoiceId(invoiceId);
         billing.setPaymentMethod("Insurance");
-        billing.setStatus("Paid");
+        billing.setStatus("Insurance Pending");
         billing.setPaidDate(java.time.LocalDate.now().toString());
-        return repository.save(billing);
+        InpatientBilling saved = repository.save(billing);
+        try {
+            if (billing.getPatientId() != null) {
+                PatientRegistration p = patientRegistrationService.getPatientById(billing.getPatientId()).orElse(null);
+                if (p != null && p.getInsuranceProvider() != null && !p.getInsuranceProvider().isBlank()) {
+                    insuranceClaimService.createClaim(saved, p);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return saved;
     }
 
     public void syncInsuranceUpdate(String invoiceId, BigDecimal approvedAmount, BigDecimal remainingBalance, String status) {
         Optional<InpatientBilling> billingOpt = repository.findByInvoiceId(invoiceId);
         if (billingOpt.isPresent()) {
             InpatientBilling billing = billingOpt.get();
-            if ("Rejected".equals(status)) {
+            billing.setInsuranceClaimStatus(status);
+            billing.setInsuranceApprovedAmount(approvedAmount != null ? approvedAmount : BigDecimal.ZERO);
+            billing.setRemainingBalance(remainingBalance != null ? remainingBalance : BigDecimal.ZERO);
+            
+            if ("Rejected".equalsIgnoreCase(status)) {
                 billing.setStatus("Pending");
-            } else if ("Approved".equals(status) || "Partially Approved".equals(status)) {
+                billing.setPaymentMethod("Cash");
+            } else if ("Approved".equalsIgnoreCase(status)) {
                 billing.setStatus("Paid");
+            } else if ("Partially Approved".equalsIgnoreCase(status)) {
+                if (remainingBalance != null && remainingBalance.compareTo(BigDecimal.ZERO) > 0) {
+                    billing.setStatus("Pending");
+                } else {
+                    billing.setStatus("Paid");
+                }
             } else {
                 billing.setStatus("Insurance Pending");
             }
@@ -716,7 +743,34 @@ public class InpatientBillingService {
                 billing.setPaidDate(java.time.LocalDate.now().toString());
             }
         }
-        return repository.save(billing);
+        InpatientBilling saved = repository.save(billing);
+        if ("Insurance".equalsIgnoreCase(paymentMethod)) {
+            try {
+                if (billing.getPatientId() != null) {
+                    PatientRegistration p = patientRegistrationService.getPatientById(billing.getPatientId()).orElse(null);
+                    if (p != null && p.getInsuranceProvider() != null && !p.getInsuranceProvider().isBlank()) {
+                        insuranceClaimService.createClaim(saved, p);
+                    }
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        return saved;
+    }
+
+    public InpatientBilling cancelInsuranceForBilling(String invoiceId) {
+        InpatientBilling billing = getBillingByInvoiceId(invoiceId);
+        billing.setPaymentMethod("Cash");
+        billing.setStatus("Pending");
+        billing.setInsuranceClaimStatus(null);
+        InpatientBilling saved = repository.save(billing);
+        try {
+            insuranceClaimService.deleteClaimByInvoiceId(invoiceId);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return saved;
     }
 
     public BigDecimal getRoomPrice(String ward) {

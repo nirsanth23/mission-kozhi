@@ -1177,14 +1177,18 @@ function SuppliersTab() {
                   <td className="px-8 py-4">
                     <div className="flex items-center gap-3">
                       <div
-                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 ${getInitialsBadgeColor(
+                        onClick={() => setViewingSupplier(s)}
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shadow-sm shrink-0 cursor-pointer hover:opacity-90 transition-opacity ${getInitialsBadgeColor(
                           s.name
                         )}`}
                       >
                         {getInitials(s.name)}
                       </div>
                       <div>
-                        <p className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer">
+                        <p
+                          onClick={() => setViewingSupplier(s)}
+                          className="font-bold text-[#061E8A] leading-tight hover:underline cursor-pointer"
+                        >
                           {s.name}
                         </p>
                         <p className="text-[10px] text-slate-400 mt-1 font-semibold">

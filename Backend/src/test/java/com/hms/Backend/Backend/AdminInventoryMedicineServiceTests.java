@@ -51,12 +51,13 @@ class AdminInventoryMedicineServiceTests {
     void testCreateMedicineAutoGeneratesSkuAndBatch() {
         AdminInventoryMedicine med = new AdminInventoryMedicine();
         med.setName("Aspirin");
-        med.setSupplier("Test Supplier");
+        med.setSupplier("Apex Pharma");
         med.setStock(100);
 
         AdminInventoryMedicine savedMed = new AdminInventoryMedicine();
         savedMed.setId(1L);
         savedMed.setName("Aspirin");
+        savedMed.setSupplier("Apex Pharma");
         savedMed.setSku("SKU-MED-1");
         savedMed.setStock(100);
 

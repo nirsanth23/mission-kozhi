@@ -68,10 +68,19 @@ export default function BillingAnalytics() {
       // Normalize all collection records into a single date-amount list
       const extractedRecords = [];
 
+      // Helper to compute accurate prescription amount (supporting line totals if billedAmount is unset)
+      const getPrescriptionAmount = (p) => {
+        let amt = Number(p.billedAmount || 0);
+        if (amt <= 0 && Array.isArray(p.items)) {
+          amt = p.items.reduce((s, it) => s + (it.lineTotal ? Number(it.lineTotal) : Number(it.unitPrice || 0) * Number(it.quantity || it.qty || 0)), 0);
+        }
+        return amt;
+      };
+
       // 1. Pharmacy finished prescriptions
       if (Array.isArray(pharmRes)) {
         pharmRes.forEach(p => {
-          const amt = Number(p.billedAmount || 0);
+          const amt = getPrescriptionAmount(p);
           if (amt > 0) {
             const rawD = p.dispensedAt || p.updatedAt || p.sentToPharmacyAt;
             const dateStr = rawD ? new Date(rawD).toISOString().split("T")[0] : todayDateStr;
@@ -150,21 +159,24 @@ export default function BillingAnalytics() {
       setRawRecords(extractedRecords);
 
       // Extract today metrics
-      let pharmacyTodayRevenue = dashRes.data?.pharmacyTodayRevenue;
-      let pharmacyTotalRevenue = dashRes.data?.pharmacyTotalRevenue;
-      if (pharmacyTodayRevenue === undefined || pharmacyTodayRevenue === null) {
-        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-        const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
-        const pharmList = Array.isArray(pharmRes) ? pharmRes : [];
-        const todayEntries = pharmList.filter((p) => {
-          const dateVal = p.dispensedAt || p.updatedAt || p.sentToPharmacyAt;
-          if (!dateVal) return false;
-          const d = new Date(dateVal);
-          return d >= todayStart && d < todayEnd;
-        });
-        pharmacyTodayRevenue = todayEntries.reduce((sum, p) => sum + Number(p.billedAmount || 0), 0);
-        pharmacyTotalRevenue = pharmList.reduce((sum, p) => sum + Number(p.billedAmount || 0), 0);
-      }
+      const pharmList = Array.isArray(pharmRes) ? pharmRes : [];
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+      const todayEntries = pharmList.filter((p) => {
+        const dateVal = p.dispensedAt || p.updatedAt || p.sentToPharmacyAt;
+        if (!dateVal) return false;
+        const d = new Date(dateVal);
+        return d >= todayStart && d < todayEnd;
+      });
+      const computedPharmacyTodayRevenue = todayEntries.reduce((sum, p) => sum + getPrescriptionAmount(p), 0);
+      const computedPharmacyTotalRevenue = pharmList.reduce((sum, p) => sum + getPrescriptionAmount(p), 0);
+
+      const pharmacyTodayRevenue = dashRes.data?.pharmacyTodayRevenue !== undefined && dashRes.data?.pharmacyTodayRevenue !== null && dashRes.data?.pharmacyTodayRevenue > 0
+        ? dashRes.data.pharmacyTodayRevenue
+        : computedPharmacyTodayRevenue;
+      const pharmacyTotalRevenue = dashRes.data?.pharmacyTotalRevenue !== undefined && dashRes.data?.pharmacyTotalRevenue !== null && dashRes.data?.pharmacyTotalRevenue > 0
+        ? dashRes.data.pharmacyTotalRevenue
+        : computedPharmacyTotalRevenue;
 
       // Outpatient Billings Today
       const isItemToday = (item) => {
