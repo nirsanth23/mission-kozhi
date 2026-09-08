@@ -93,7 +93,7 @@ function NurseScheduleInternal() {
     if (role === 'OT_NURSE' || assignment.assignmentCategory === 'OT') return '/nurse/ot-schedule';
     if (role === 'DRESSING_NURSE') return '/nurse/dressing-requests';
     if (role === 'OUTPATIENT_NURSE' || assignment.assignmentCategory === 'OPD') return '/nurse/patients';
-    if (['STAFF_NURSE', 'ICU_NURSE', 'WARD_INCHARGE_NURSE'].includes(role)) return '/nurse/beds';
+    if (['STAFF_NURSE', 'ICU_NURSE'].includes(role)) return '/nurse/beds';
     return null;
   };
 
