@@ -32,7 +32,7 @@ import {
   FlaskConical
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
-import { getAllBloodRequests } from "../../../services/adminService";
+import { getAllBloodRequests, getPendingNurseSupplyRequests, getPendingPharmacySupplyRequests } from "../../../services/adminService";
 
 export default function AdminSidebar() {
   const location = useLocation();
@@ -59,17 +59,34 @@ export default function AdminSidebar() {
   const [bloodPendingCount, setBloodPendingCount] = useState(0);
 
   useEffect(() => {
-    const updateCount = () => {
+    let active = true;
+
+    const updateCount = async () => {
+      let dbReqCount = 0;
+      let localReqCount = 0;
+      try {
+        const [nurseReqs, pharmaReqs] = await Promise.all([
+          getPendingNurseSupplyRequests().catch(() => []),
+          getPendingPharmacySupplyRequests().catch(() => [])
+        ]);
+        if (Array.isArray(nurseReqs)) dbReqCount += nurseReqs.length;
+        if (Array.isArray(pharmaReqs)) dbReqCount += pharmaReqs.length;
+      } catch (e) {}
+
       try {
         const saved = localStorage.getItem("hms_pending_requests");
         if (saved) {
           const parsed = JSON.parse(saved);
-          setPendingCount(Array.isArray(parsed) ? parsed.length : 0);
-        } else {
-          setPendingCount(6); // Default 6 mock pending requests if not modified yet
+          if (Array.isArray(parsed)) {
+            localReqCount = parsed.filter(
+              (r) => !r.isDbRequest && !r.isDbPharmacyRequest && r.id !== "PR-9023" && r.id !== "PR-9024"
+            ).length;
+          }
         }
-      } catch (e) {
-        console.error("Failed to parse pending requests for sidebar:", e);
+      } catch (e) {}
+
+      if (active) {
+        setPendingCount(dbReqCount + localReqCount);
       }
     };
 
@@ -80,7 +97,9 @@ export default function AdminSidebar() {
           const pending = reqs.filter(
             (r) => !r.status || r.status.toLowerCase() === "pending"
           ).length;
-          setBloodPendingCount(pending);
+          if (active) {
+            setBloodPendingCount(pending);
+          }
         }
       } catch (e) {
         console.error("Failed to fetch blood requests count for sidebar:", e);
@@ -90,14 +109,21 @@ export default function AdminSidebar() {
     updateCount();
     updateBloodCount();
 
-    const interval = setInterval(updateBloodCount, 4000);
+    const interval = setInterval(() => {
+      updateCount();
+      updateBloodCount();
+    }, 4000);
 
     window.addEventListener("storage", updateCount);
     window.addEventListener("hms_request_updated", updateCount);
     window.addEventListener("blood_requests_updated", updateBloodCount);
-    window.addEventListener("admin_notifications_updated", updateBloodCount);
+    window.addEventListener("admin_notifications_updated", () => {
+      updateCount();
+      updateBloodCount();
+    });
 
     return () => {
+      active = false;
       clearInterval(interval);
       window.removeEventListener("storage", updateCount);
       window.removeEventListener("hms_request_updated", updateCount);

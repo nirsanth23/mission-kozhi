@@ -221,15 +221,14 @@ class NurseContextServiceTimeBoundaryTest {
         String[] roles = {"STAFF_NURSE", "ICU_NURSE", "OT_NURSE", "DRESSING_NURSE", "OUTPATIENT_NURSE", "HEAD_NURSE"};
         for (String role : roles) {
             nurse.setNurseCategory(role);
-            if (role.equals("HEAD_NURSE")) {
-                LocalDate proxyToday = LocalDate.of(2026, 8, 2);
-                when(dutyShiftAssignmentRepository.findByDutyDate(proxyToday))
-                        .thenReturn(List.of(createAssignment("08:00 AM", "04:00 PM", proxyToday, "Nurses", "", "")));
-            } else {
-                when(dutyShiftAssignmentRepository.findByDutyDate(mockToday))
-                        .thenReturn(List.of(createAssignment("08:00 AM", "04:00 PM", mockToday, "Nurses", "", "")));
-                when(dutyShiftAssignmentRepository.findByDutyDate(mockYesterday)).thenReturn(Collections.emptyList());
+            LocalDate shiftDate = mockToday;
+            if ("HEAD_NURSE".equalsIgnoreCase(role)) {
+                LocalDate monthStart = mockToday.withDayOfMonth(1);
+                shiftDate = mockToday.getDayOfMonth() <= 15 ? monthStart : monthStart.plusDays(1);
             }
+            when(dutyShiftAssignmentRepository.findByDutyDate(shiftDate))
+                    .thenReturn(List.of(createAssignment("08:00 AM", "04:00 PM", shiftDate, "Nurses", "", "")));
+            when(dutyShiftAssignmentRepository.findByDutyDate(mockYesterday)).thenReturn(Collections.emptyList());
             setMockTime("12:00");
             assertEquals("ACTIVE", nurseContextService.getContextForNurse("N101").getDutyContextStatus());
             

@@ -294,12 +294,13 @@ export default function PrescriptionDetails() {
     doc.text("PATIENT DETAILS", 40, 100);
     doc.line(40, 103, 130, 103); // mini underline
 
+    const patientAllergies = data.allergies || patientDetails?.allergies || "";
     const patientInfo = [
       { label: "Name:", val: data.patientName || patientDetails?.name || "-" },
       { label: "Patient ID:", val: data.pid || patientDetails?.patientId || "-" },
       { label: "Gender:", val: patientDetails?.gender || "Not Provided" },
       { label: "Contact:", val: patientDetails?.mobileNumber || "Not Provided" },
-      { label: "Allergies:", val: data.allergies || "No known allergies" },
+      { label: "Allergies:", val: patientAllergies || "No known allergies" },
     ];
 
     let patientY = 118;
@@ -861,7 +862,8 @@ export default function PrescriptionDetails() {
 
             {/* Context Clinical Alert Warning Window */}
             {(() => {
-              const hasAllergies = data.allergies && data.allergies.trim().toLowerCase() !== "none" && data.allergies.trim() !== "";
+              const allergiesVal = data.allergies || patientDetails?.allergies || "";
+              const hasAllergies = allergiesVal && allergiesVal.trim().toLowerCase() !== "none" && allergiesVal.trim() !== "";
               return (
                 <div className={`p-5 rounded-2xl border space-y-3 ${hasAllergies ? "bg-red-50 border-red-100" : "bg-emerald-50 border-emerald-100"}`}>
                   <div className="flex gap-3 items-start">
@@ -874,7 +876,7 @@ export default function PrescriptionDetails() {
                       </h4>
                       <p className={`text-[11px] font-semibold mt-1 leading-relaxed ${hasAllergies ? "text-red-600" : "text-emerald-600"}`}>
                         {hasAllergies
-                          ? `Patient is allergic to ${data.allergies}.`
+                          ? `Patient is allergic to ${allergiesVal}.`
                           : "No known allergies recorded."}
                       </p>
                     </div>

@@ -209,6 +209,7 @@ class DepartmentServiceTests {
     void testDeleteDepartment_Exists_DeletesSuccessfully() {
         Department dept = new Department();
         dept.setId(1L);
+        dept.setStatus("Active");
 
         when(departmentRepository.findById(1L)).thenReturn(Optional.of(dept));
         when(departmentRepository.save(any(Department.class))).thenAnswer(inv -> inv.getArgument(0));

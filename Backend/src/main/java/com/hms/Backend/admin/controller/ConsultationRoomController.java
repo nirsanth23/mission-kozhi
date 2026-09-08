@@ -4,6 +4,7 @@ import com.hms.Backend.admin.model.ConsultationRoom;
 import com.hms.Backend.admin.model.DoctorDutyConsultation;
 import com.hms.Backend.admin.repository.ConsultationRoomRepository;
 import com.hms.Backend.admin.repository.DoctorDutyConsultationRepository;
+import com.hms.Backend.admin.util.RoomNumberMatcher;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,7 +38,7 @@ public class ConsultationRoomController {
             // Determine computed status for this room
             String assignedDoctor = null;
             for (DoctorDutyConsultation d : duties) {
-                if (room.getRoomNumber().equals(d.getAssignedRoom())) {
+                if (RoomNumberMatcher.matches(room.getRoomNumber(), d.getAssignedRoom())) {
                     assignedDoctor = d.getDoctorName();
                     break;
                 }

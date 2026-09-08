@@ -41,3 +41,8 @@ spring.servlet.multipart.max-request-size=10MB
 # Comma-separated origin patterns allowed to call the API. Only needed when the frontend is served
 # from a different origin than the backend; leave as-is when the SPA is bundled into this JAR.
 app.cors.allowed-origins=http://localhost:*,http://127.0.0.1:*
+
+# Timezone
+# BackendApplication pins the JVM default to Asia/Colombo at startup; this keeps
+# Jackson's java.util.Date serialisation on the same zone instead of UTC.
+spring.jackson.time-zone=Asia/Colombo

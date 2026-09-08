@@ -40,6 +40,12 @@ public class SupplierRequestController {
         if (request.getName() == null || request.getName().trim().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Supplier name is required");
         }
+        if (request.getContactPerson() == null || request.getContactPerson().trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contact person name is required");
+        }
+        if (request.getPhone() == null || request.getPhone().trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Phone number is required");
+        }
         request.setStatus("PENDING");
         SupplierRequest saved = requestRepository.save(request);
 

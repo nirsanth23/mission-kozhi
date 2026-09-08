@@ -34,26 +34,7 @@ import { getAllBloodUnits, updateBloodUnit, deleteBloodUnit, getAllDonors, regis
 import { markReadByKeyword } from "../services/adminNotificationService";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
-// ─── Static Data ─────────────────────────────────────────────────────────────
 
-const BLOOD_GROUPS = [
-  { type: "A+", units: 24, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
-  { type: "A-", units: 12, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
-  { type: "B+", units: 18, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
-  { type: "B-", units: 6, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
-  { type: "O+", units: 28, trend: "up", status: "optimal", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-blue-50", unitColor: "text-[#061E8A]" },
-  { type: "O-", units: 3, trend: "down", status: "critical", bgColor: "bg-red-50", borderColor: "border-red-200", typeColor: "text-red-600", typeBg: "bg-red-100", unitColor: "text-red-600" },
-  { type: "AB+", units: 9, trend: "down", status: "reorder", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-[#061E8A]", typeBg: "bg-slate-100", unitColor: "text-[#061E8A]" },
-  { type: "AB-", units: 4, trend: "flat", status: "steady", bgColor: "bg-white", borderColor: "border-slate-200", typeColor: "text-slate-600", typeBg: "bg-slate-100", unitColor: "text-slate-600" },
-];
-
-const EXPIRY_ALERTS = [];
-
-const FILTER_TYPES = ["All Types", "Issued", "Pending", "Returned"];
-
-// ─── Transfusion History Data ─────────────────────────────────────────────────
-
-const TRANSFUSION_HISTORY = [];
 
 // ─── Tabs Config ──────────────────────────────────────────────────────────────
 
