@@ -54,6 +54,7 @@ export default function AddDepartment() {
   const [loading, setLoading] = useState(isEditMode);
   const [saving, setSaving] = useState(false);
   const [staffOptions, setStaffOptions] = useState([]);
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     const fetchData = async () => {
@@ -114,15 +115,42 @@ export default function AddDepartment() {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    
+    if (name === "phone" || name === "emergencyContact") {
+      const numbersOnly = value.replace(/\D/g, '').slice(0, 9);
+      setFormData(prev => ({ ...prev, [name]: numbersOnly }));
+      if (errors[name]) setErrors(prev => ({ ...prev, [name]: null }));
+      return;
+    }
+
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value
     }));
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: null }));
   };
 
   const handleSave = async () => {
     if (!formData.name || !formData.code) {
       customSwal.error('Department Name and Code are required.');
+      return;
+    }
+
+    const newErrors = {};
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (formData.email && !emailRegex.test(formData.email)) {
+      newErrors.email = "Please enter a valid email address";
+    }
+    if (formData.phone && formData.phone.length !== 9) {
+      newErrors.phone = "Phone number must be exactly 9 digits";
+    }
+    if (formData.emergencyContact && formData.emergencyContact.length !== 9) {
+      newErrors.emergencyContact = "Emergency contact must be exactly 9 digits";
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      customSwal.error('Please fix the errors in the contact information.');
       return;
     }
 
@@ -144,7 +172,7 @@ export default function AddDepartment() {
       await axios[method](url, payload, { headers: getHeaders() });
       
       customSwal.success(isEditMode ? 'Department updated successfully.' : 'Department created successfully.');
-      navigate('/admin/department-lab-settings');
+      navigate('/admin/settings/department-lab');
     } catch (err) {
       console.error('Error saving department:', err);
       customSwal.error('An error occurred while saving the department.');
@@ -366,39 +394,54 @@ export default function AddDepartment() {
               <div>
                 <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-slate-500">Phone Number</label>
                 <div className="relative">
-                  <Phone size={16} className="absolute left-3 top-3 text-slate-400" />
+                  <Phone size={16} className={`absolute left-3 top-3 ${errors.phone ? 'text-red-400' : 'text-slate-400'}`} />
                   <input
                     type="tel"
                     name="phone"
-                    placeholder="+1 234 567 8900"
+                    placeholder="771234567"
                     value={formData.phone}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
+                    className={`w-full rounded-xl border pl-10 pr-4 py-2.5 text-[14px] outline-none transition ${
+                      errors.phone 
+                        ? 'border-red-400 focus:border-red-500 focus:ring-1 focus:ring-red-500 text-red-900 bg-red-50/30' 
+                        : 'border-slate-200 text-slate-800 focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]'
+                    }`}
                   />
                 </div>
+                {errors.phone && <p className="mt-1.5 text-[12px] font-medium text-red-500">{errors.phone}</p>}
               </div>
               <div>
                 <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-slate-500">Email Address</label>
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="department@hospital.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
-                />
-              </div>
+                  <input
+                    type="email"
+                    name="email"
+                    placeholder="department@hospital.com"
+                    value={formData.email}
+                    onChange={handleChange}
+                    className={`w-full rounded-xl border px-4 py-2.5 text-[14px] outline-none transition ${
+                      errors.email 
+                        ? 'border-red-400 focus:border-red-500 focus:ring-1 focus:ring-red-500 text-red-900 bg-red-50/30' 
+                        : 'border-slate-200 text-slate-800 focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]'
+                    }`}
+                  />
+                </div>
+                {errors.email && <p className="mt-1.5 text-[12px] font-medium text-red-500">{errors.email}</p>}
               <div>
                 <label className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-slate-500">Emergency Contact</label>
-                <input
-                  type="tel"
-                  name="emergencyContact"
-                  placeholder="Emergency Ext / Phone"
-                  value={formData.emergencyContact}
-                  onChange={handleChange}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] text-slate-800 outline-none transition focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]"
-                />
-              </div>
+                  <input
+                    type="tel"
+                    name="emergencyContact"
+                    placeholder="771234567"
+                    value={formData.emergencyContact}
+                    onChange={handleChange}
+                    className={`w-full rounded-xl border px-4 py-2.5 text-[14px] outline-none transition ${
+                      errors.emergencyContact 
+                        ? 'border-red-400 focus:border-red-500 focus:ring-1 focus:ring-red-500 text-red-900 bg-red-50/30' 
+                        : 'border-slate-200 text-slate-800 focus:border-[#061E8A] focus:ring-1 focus:ring-[#061E8A]'
+                    }`}
+                  />
+                </div>
+                {errors.emergencyContact && <p className="mt-1.5 text-[12px] font-medium text-red-500">{errors.emergencyContact}</p>}
             </div>
           </section>
 

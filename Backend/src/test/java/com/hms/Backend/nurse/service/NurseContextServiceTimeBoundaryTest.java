@@ -221,9 +221,17 @@ class NurseContextServiceTimeBoundaryTest {
         String[] roles = {"STAFF_NURSE", "ICU_NURSE", "OT_NURSE", "DRESSING_NURSE", "OUTPATIENT_NURSE", "HEAD_NURSE"};
         for (String role : roles) {
             nurse.setNurseCategory(role);
-            when(dutyShiftAssignmentRepository.findByDutyDate(mockToday))
-                    .thenReturn(List.of(createAssignment("08:00 AM", "04:00 PM", mockToday, "Nurses", "", "")));
-            when(dutyShiftAssignmentRepository.findByDutyDate(mockYesterday)).thenReturn(Collections.emptyList());
+            if ("HEAD_NURSE".equals(role)) {
+                when(dutyShiftAssignmentRepository.findByDutyDate(LocalDate.of(2026, 8, 2)))
+                        .thenReturn(List.of(createAssignment("08:00 AM", "04:00 PM", LocalDate.of(2026, 8, 2), "Nurses", "", "")));
+                when(dutyShiftAssignmentRepository.findByDutyDate(LocalDate.of(2026, 8, 1)))
+                        .thenReturn(Collections.emptyList());
+            } else {
+                when(dutyShiftAssignmentRepository.findByDutyDate(mockToday))
+                        .thenReturn(List.of(createAssignment("08:00 AM", "04:00 PM", mockToday, "Nurses", "", "")));
+                when(dutyShiftAssignmentRepository.findByDutyDate(mockYesterday))
+                        .thenReturn(Collections.emptyList());
+            }
             setMockTime("12:00");
             assertEquals("ACTIVE", nurseContextService.getContextForNurse("N101").getDutyContextStatus());
             
