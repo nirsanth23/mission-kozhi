@@ -6,6 +6,8 @@ import com.hms.Backend.receptionist.model.PatientRegistration;
 import com.hms.Backend.receptionist.repository.PatientRegistrationRepository;
 import com.hms.Backend.admin.model.Doctor;
 import com.hms.Backend.admin.repository.DoctorRepository;
+import com.hms.Backend.doctor.model.DoctorPatient;
+import com.hms.Backend.doctor.repository.DoctorPatientRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -23,6 +25,9 @@ public class PatientAllergyService {
     private PatientRegistrationRepository patientRepository;
 
     @Autowired
+    private DoctorPatientRepository doctorPatientRepository;
+
+    @Autowired
     private DoctorRepository doctorRepository;
 
     public PatientAllergy addAllergy(String patientId, String allergyDetails) {
@@ -38,10 +43,19 @@ public class PatientAllergyService {
         String patientName = "Unknown Patient";
         Optional<PatientRegistration> patientOpt = patientRepository.findByPatientId(patientId);
         if (patientOpt.isPresent()) {
-            patientName = patientOpt.get().getName();
+            PatientRegistration pr = patientOpt.get();
+            patientName = pr.getName();
+            pr.setAllergies(allergyDetails);
+            patientRepository.save(pr);
         } else {
             throw new RuntimeException("Patient not found with ID: " + patientId);
         }
+
+        // Also update DoctorPatient registry if present
+        doctorPatientRepository.findByPatientCode(patientId).ifPresent(dp -> {
+            dp.setAllergies(allergyDetails);
+            doctorPatientRepository.save(dp);
+        });
 
         PatientAllergy allergy = new PatientAllergy();
         allergy.setAllergyDetails(allergyDetails);

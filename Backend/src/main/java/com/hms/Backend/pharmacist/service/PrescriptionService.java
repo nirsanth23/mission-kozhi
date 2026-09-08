@@ -48,6 +48,9 @@ public class PrescriptionService {
     private DoctorPatientRepository doctorPatientRepository;
 
     @Autowired
+    private com.hms.Backend.doctor.repository.PatientAllergyRepository patientAllergyRepository;
+
+    @Autowired
     private com.hms.Backend.pharmacist.repository.MedicineRepository medicineRepository;
 
     @Autowired
@@ -80,6 +83,21 @@ public class PrescriptionService {
                             dto.setAllergies(dp.getAllergies());
                         });
                 });
+
+            // Also check doctor-recorded allergies from patient_allergies repository
+            if (dto.getAllergies() == null || dto.getAllergies().trim().isEmpty() || "none".equalsIgnoreCase(dto.getAllergies().trim())) {
+                List<com.hms.Backend.doctor.model.PatientAllergy> recordedAllergies = patientAllergyRepository.findByPatientId(p.getPatientCode());
+                if (recordedAllergies != null && !recordedAllergies.isEmpty()) {
+                    String joinedAllergies = recordedAllergies.stream()
+                        .map(com.hms.Backend.doctor.model.PatientAllergy::getAllergyDetails)
+                        .filter(a -> a != null && !a.trim().isEmpty())
+                        .distinct()
+                        .collect(java.util.stream.Collectors.joining(", "));
+                    if (!joinedAllergies.isEmpty()) {
+                        dto.setAllergies(joinedAllergies);
+                    }
+                }
+            }
         }
         // Populate doctor contact/qualifications from doctors registry if available
         if (p.getDoctorCode() != null) {
