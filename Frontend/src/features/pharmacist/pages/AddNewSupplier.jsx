@@ -169,6 +169,11 @@ export default function AddNewSupplier() {
       return;
     }
 
+    if (!form.contactPerson.trim()) {
+      setError("Contact person name is required.");
+      return;
+    }
+
     const email = form.email.trim();
     if (!email) {
       setError("Email address is required.");
@@ -177,6 +182,17 @@ export default function AddNewSupplier() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       setError("Please enter a valid email address.");
+      return;
+    }
+
+    if (!localPhone.trim() || !form.phone.trim()) {
+      setError("Phone number is required.");
+      return;
+    }
+
+    const phoneResult = validatePhoneNumber(form.phone);
+    if (!phoneResult.valid) {
+      setError(phoneResult.message);
       return;
     }
 
@@ -196,12 +212,6 @@ export default function AddNewSupplier() {
 
     if (!finalCategory.trim()) {
       setError("Categories Supplied is required.");
-      return;
-    }
-
-    const phoneResult = validatePhoneNumber(form.phone);
-    if (!phoneResult.valid) {
-      setError(phoneResult.message);
       return;
     }
 
@@ -395,7 +405,7 @@ export default function AddNewSupplier() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className={labelCls}>Contact Person</label>
+                <label className={labelCls}>Contact Person <span className="text-red-500">*</span></label>
                 <div className="relative">
                   <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
@@ -403,6 +413,7 @@ export default function AddNewSupplier() {
                     className={`${inputCls} pl-10`}
                     value={form.contactPerson}
                     onChange={update("contactPerson")}
+                    required
                   />
                 </div>
               </div>
@@ -423,7 +434,7 @@ export default function AddNewSupplier() {
               </div>
 
               <div className="md:col-span-2">
-                <label className={labelCls}>Phone Number</label>
+                <label className={labelCls}>Phone Number <span className="text-red-500">*</span></label>
                 <div className="flex gap-3">
                   {/* Country Code Select Dropdown */}
                   <div className="relative w-[180px] flex-shrink-0">
@@ -454,6 +465,7 @@ export default function AddNewSupplier() {
                       className={`${inputCls} pl-10 h-[42px] font-semibold text-slate-700`}
                       value={localPhone}
                       onChange={(e) => handleLocalPhoneChange(e.target.value)}
+                      required
                     />
                   </div>
                 </div>

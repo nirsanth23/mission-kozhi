@@ -869,6 +869,29 @@ export default function SupplierManagement() {
         markReadByKeyword(req.name);
         markReadByKeyword("Supplier");
       }
+
+      // Dispatch notification to Pharmacy portal
+      try {
+        const savedApproved = localStorage.getItem("hms_approved_notifications");
+        const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+        const newNotif = {
+          id: `supplier-approved-${req.id || Date.now()}`,
+          type: "approved-supplier",
+          department: "Pharmacy",
+          severity: "success",
+          title: "Supplier Request Approved by Admin",
+          message: `Admin approved new supplier "${req.name}". Supplier is now active in the directory.`,
+          route: "/inventory",
+          firstSeenAt: Date.now()
+        };
+        localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+        window.dispatchEvent(new Event("storage"));
+        window.dispatchEvent(new Event("hms_notification_added"));
+        window.dispatchEvent(new Event("pharmacist-notifications-sync"));
+      } catch (err) {
+        console.error("Failed to dispatch supplier approval notification:", err);
+      }
+
       customSwal.success(`Supplier "${req.name}" is now active in the directory.`);
       fetchSuppliers();
       fetchSupplierRequests?.();
@@ -893,6 +916,30 @@ export default function SupplierManagement() {
         markReadByKeyword(req.name);
         markReadByKeyword("Supplier");
       }
+
+      // Dispatch notification to Pharmacy portal
+      try {
+        const savedApproved = localStorage.getItem("hms_approved_notifications");
+        const approvedList = savedApproved ? JSON.parse(savedApproved) : [];
+        const reasonText = reason ? ` Reason: ${reason}` : "";
+        const newNotif = {
+          id: `supplier-rejected-${req.id || Date.now()}`,
+          type: "rejected-supplier",
+          department: "Pharmacy",
+          severity: "error",
+          title: "Supplier Request Rejected by Admin",
+          message: `Admin rejected supplier request for "${req.name}".${reasonText}`,
+          route: "/inventory",
+          firstSeenAt: Date.now()
+        };
+        localStorage.setItem("hms_approved_notifications", JSON.stringify([newNotif, ...approvedList]));
+        window.dispatchEvent(new Event("storage"));
+        window.dispatchEvent(new Event("hms_notification_added"));
+        window.dispatchEvent(new Event("pharmacist-notifications-sync"));
+      } catch (err) {
+        console.error("Failed to dispatch supplier rejection notification:", err);
+      }
+
       customSwal.success(`Supplier request for "${req.name}" rejected.`);
       fetchSupplierRequests?.();
     } catch (e) {
@@ -1201,7 +1248,7 @@ export default function SupplierManagement() {
                 )}
               </div>
 
-              <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
+              <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
                 {supplierRequests.length === 0 ? (
                   <div className="py-12 text-center text-gray-400 font-medium flex flex-col items-center justify-center gap-2">
                     <CheckCircle size={24} className="text-emerald-500" />
@@ -1211,7 +1258,7 @@ export default function SupplierManagement() {
                   supplierRequests.map((req) => (
                     <div key={req.id} className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-slate-200 transition-all">
                       <div className="flex justify-between items-start gap-4">
-                        <div>
+                        <div className="flex-1 min-w-0">
                           <h4 className="font-bold text-xs text-[#061E8A]">
                             {req.name}
                           </h4>
@@ -1222,7 +1269,24 @@ export default function SupplierManagement() {
                             <span className="font-medium">Contact: {req.contactPerson || "—"}</span>
                             <span>Email: {req.email}</span>
                             {req.phone && <span>Phone: {req.phone}</span>}
+                            {req.address && <span>Address: {req.address}</span>}
                           </div>
+
+                          {/* Internal Procurement Notes */}
+                          {req.notes ? (
+                            <div className="mt-2.5 bg-amber-50/80 border border-amber-200/70 rounded-lg p-2.5 text-[11px]">
+                              <span className="font-extrabold text-[9px] uppercase tracking-wider text-amber-800 block mb-0.5">
+                                Internal Procurement Notes
+                              </span>
+                              <p className="text-slate-800 font-medium whitespace-pre-wrap leading-relaxed">
+                                {req.notes}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="mt-2 text-[10px] text-slate-400 italic">
+                              No internal procurement notes provided.
+                            </p>
+                          )}
                         </div>
                         <div className="flex flex-col gap-1.5 shrink-0">
                           <button

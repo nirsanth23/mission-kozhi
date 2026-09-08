@@ -26,23 +26,7 @@ import { getAllAssets, createAsset, updateAsset, deleteAsset, getAllAssetLogs, c
 import ConfirmDisposalModal from "../../pharmacist/components/ConfirmDisposalModal.jsx";
 import AdminConfirmModal from "../components/AdminConfirmModal";
 
-const INITIAL_LOGS = [
-  {
-    id: "LOG-9982-RV",
-    message: "MRI Scanner G-500 moved to Radiology Dept. by Admin Sarah J.",
-    time: "2 mins ago"
-  },
-  {
-    id: "LOG-1132-ERR",
-    message: "Ventilator V-12 reported malfunctioning in ICU Unit 2. Maintenance ticket M8812 opened.",
-    time: "1 hour ago"
-  },
-  {
-    id: "LOG-4412-MNT",
-    message: "Batch Update: 45 clinical monitors checked in for bi-annual calibration.",
-    time: "4 hours ago"
-  }
-];
+
 
 export const getCategoryCode = (categoryName) => {
   if (!categoryName) return "GEN";
@@ -153,11 +137,11 @@ export default function Assets() {
         }));
         setLogs(formatted);
       } else {
-        setLogs(INITIAL_LOGS);
+        setLogs([]);
       }
     } catch (err) {
       console.error("Failed to load asset logs from backend:", err);
-      setLogs(INITIAL_LOGS);
+      setLogs([]);
     }
   };
 
@@ -463,8 +447,8 @@ export default function Assets() {
       doc.setTextColor(6, 30, 138);
       doc.setFont("helvetica", "bold");
       doc.text("Total Assets:", 52, 110);
-      doc.text("Active Clinical:", 220, 110);
-      doc.text("In Maintenance:", 390, 110);
+      doc.text("In Maintenance:", 220, 110);
+      doc.text("Depreciation Rate:", 390, 110);
       doc.text("Total Asset Value:", 560, 110);
 
       const totalVal = filteredAssets.reduce((sum, a) => {
@@ -476,8 +460,8 @@ export default function Assets() {
       doc.setTextColor(30, 41, 59);
       doc.setFont("helvetica", "bold");
       doc.text(`${stats.total.toLocaleString()}`, 52, 126);
-      doc.text(`${stats.activeClinical} (${stats.clinicalPercent}%)`, 220, 126);
-      doc.text(`${stats.inMaintenance}`, 390, 126);
+      doc.text(`${stats.inMaintenance}`, 220, 126);
+      doc.text(`${stats.depreciation}`, 390, 126);
       doc.text(`Rs ${totalVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 560, 126);
 
       const tableHeaders = [
@@ -631,6 +615,13 @@ export default function Assets() {
       return pDate >= startOfMonth && pDate <= now;
     }).length;
 
+    // Calculate Real-time Total Asset Value
+    let totalRealTimeValue = 0;
+    assets.forEach(a => {
+      const cVal = parseFloat(a.currentValue !== undefined && a.currentValue !== null ? a.currentValue : a.purchaseValue) || 0;
+      totalRealTimeValue += cVal;
+    });
+
     // Calculate average annualized depreciation rate dynamically
     let totalDepreciationRateSum = 0;
     let countWithRate = 0;
@@ -664,10 +655,9 @@ export default function Assets() {
 
     return {
       total: totalCount,
-      activeClinical: clinicalCount,
+      totalRealTimeValue,
       inMaintenance: maintenanceCount,
       addedThisMonth,
-      clinicalPercent,
       criticalInMaintenance,
       depreciation: averageDepreciation
     };
@@ -752,17 +742,19 @@ export default function Assets() {
           </div>
         </div>
 
-        {/* Active Clinical */}
+        {/* Total Asset Value (Real-Time) */}
         <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Clinical</div>
-            <div className="text-3xl font-black text-[#061E8A] mt-1">{stats.activeClinical}</div>
-            <div className="text-[10px] text-[#061E8A] font-extrabold flex items-center gap-1 mt-1">
-              <span>{stats.clinicalPercent}% operational</span>
+            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Asset Value</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#061E8A] mt-1">
+              Rs {(stats.totalRealTimeValue / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}K
+            </div>
+            <div className="text-[10px] text-emerald-600 font-extrabold flex items-center gap-1 mt-1">
+              <span>Real-time Asset valuation</span>
             </div>
           </div>
-          <div className="w-11 h-11 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center">
-            <Activity size={18} />
+          <div className="w-11 h-11 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center shrink-0">
+            <DollarSign size={18} />
           </div>
         </div>
 

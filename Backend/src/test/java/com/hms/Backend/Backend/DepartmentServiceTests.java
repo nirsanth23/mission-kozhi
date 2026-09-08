@@ -176,7 +176,7 @@ class DepartmentServiceTests {
 
         Department result = service.updateStatus(1L, "ACTIVE");
 
-        assertEquals("active", result.getStatus());
+        assertEquals("Active", result.getStatus());
     }
 
     @Test
@@ -188,7 +188,7 @@ class DepartmentServiceTests {
         when(departmentRepository.save(any(Department.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Department result = service.updateStatus(1L, "inactive");
-        assertEquals("inactive", result.getStatus());
+        assertEquals("Inactive", result.getStatus());
     }
 
     @Test
@@ -200,7 +200,7 @@ class DepartmentServiceTests {
         when(departmentRepository.save(any(Department.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Department result = service.updateStatus(1L, null);
-        assertEquals("active", result.getStatus());
+        assertEquals("Active", result.getStatus());
     }
 
     // ─── deleteDepartment ─────────────────────────────────────────────────────
@@ -209,12 +209,14 @@ class DepartmentServiceTests {
     void testDeleteDepartment_Exists_DeletesSuccessfully() {
         Department dept = new Department();
         dept.setId(1L);
+        dept.setStatus("Active");
 
         when(departmentRepository.findById(1L)).thenReturn(Optional.of(dept));
-        doNothing().when(departmentRepository).delete(dept);
+        when(departmentRepository.save(any(Department.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assertDoesNotThrow(() -> service.deleteDepartment(1L));
-        verify(departmentRepository, times(1)).delete(dept);
+        verify(departmentRepository, times(1)).save(dept);
+        assertEquals("Inactive", dept.getStatus());
     }
 
     @Test
