@@ -27,6 +27,9 @@ export default function Billing() {
     if (params.get("tab") === "lab" || params.get("tab") === "lab-extra") {
       return "Lab & Extra Services";
     }
+    if (params.get("tab") === "inpatient" || params.get("tab") === "inpatients") {
+      return "Inpatient";
+    }
     return sessionStorage.getItem("billingActiveTab") || "Consultation";
   });
 
@@ -35,6 +38,9 @@ export default function Billing() {
     if (params.get("tab") === "lab" || params.get("tab") === "lab-extra") {
       setActiveTab("Lab & Extra Services");
       sessionStorage.setItem("billingActiveTab", "Lab & Extra Services");
+    } else if (params.get("tab") === "inpatient" || params.get("tab") === "inpatients") {
+      setActiveTab("Inpatient");
+      sessionStorage.setItem("billingActiveTab", "Inpatient");
     }
   }, [location.search]);
   const [transactions, setTransactions] = useState([]);

@@ -108,6 +108,7 @@ export default function PatientCheckIn() {
   const [selectedSurgery, setSelectedSurgery] = useState(null);
   const [surgicalMatches, setSurgicalMatches] = useState(null);
   const [admittedSurgeryIds, setAdmittedSurgeryIds] = useState(new Set());
+  const [admittedSurgeryTimeMap, setAdmittedSurgeryTimeMap] = useState({});
   const [showWardModal, setShowWardModal]     = useState(false);
   const [allWards, setAllWards]               = useState([]);
   const [selectedWard, setSelectedWard]       = useState(null);
@@ -281,18 +282,64 @@ export default function PatientCheckIn() {
       const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
       try {
-        const surgRes = await fetch("/api/admin/surgeries", { headers: getAuthHeaders() });
-        if (surgRes.ok) {
+        const [surgRes, inpatRes] = await Promise.all([
+          fetch("/api/admin/surgeries", { headers: getAuthHeaders() }),
+          fetch("/api/inpatient", { headers: getAuthHeaders() })
+        ]);
+
+        let admittedPatientIds = new Set();
+        let admittedPatientNames = new Set();
+        let inpatTimeMap = {};
+        if (inpatRes && inpatRes.ok) {
+          const inpatData = await inpatRes.json();
+          if (Array.isArray(inpatData)) {
+            inpatData.forEach(ip => {
+              if (ip.status !== "DISCHARGED") {
+                const timeVal = ip.admissionDate || ip.createdAt || ip.updatedAt;
+                if (ip.patientId) {
+                  const key = String(ip.patientId).trim().toLowerCase();
+                  admittedPatientIds.add(key);
+                  if (timeVal) inpatTimeMap[key] = timeVal;
+                }
+                if (ip.patientName) {
+                  const nameKey = String(ip.patientName).trim().toLowerCase();
+                  admittedPatientNames.add(nameKey);
+                  if (timeVal) inpatTimeMap[nameKey] = timeVal;
+                }
+              }
+            });
+          }
+        }
+
+        if (surgRes && surgRes.ok) {
           const surgData = await surgRes.json();
           const todaySurg = (Array.isArray(surgData) ? surgData : [])
             .filter(s => {
               const sDate = s.surgeryDate ? String(s.surgeryDate).split('T')[0] : '';
-              return sDate === todayStr;
+              const isToday = sDate === todayStr;
+              if (!isToday) return false;
+
+              const st = (s.status || '').trim().toLowerCase();
+              const pid = (s.patientId || '').trim().toLowerCase();
+              const pname = (s.patientName || '').trim().toLowerCase();
+
+              // Only show in Today's Arrivals if confirmed admitted into ward or already in progress / completed
+              const isAdmitted = st === 'admitted' || st === 'in ward' || st === 'in progress' || st === 'completed' ||
+                                 admittedSurgeryIds.has(s.id) ||
+                                 (pid && admittedPatientIds.has(pid)) ||
+                                 (pname && admittedPatientNames.has(pname));
+              return isAdmitted;
             })
             .map(s => {
               const docName = s.doctorName || s.surgeonName || "—";
               const cleanDoc = docName.replace(/^Dr\.\s*/i, "");
-              const displayTime = formatDisplayTime(s.startTime || s.time);
+              const pid = (s.patientId || '').trim().toLowerCase();
+              const pname = (s.patientName || '').trim().toLowerCase();
+              
+              const rawTime = admittedSurgeryTimeMap[s.id] || inpatTimeMap[pid] || inpatTimeMap[pname] || s.updatedAt || s.createdAt;
+              const formattedAdmTime = rawTime ? formatDisplayTime(rawTime, rawTime) : "—";
+              const displayTime = formattedAdmTime !== "—" ? formattedAdmTime : formatDisplayTime(s.startTime || s.time);
+
               return {
                 dbId:          s.id,
                 id:            s.id,
@@ -304,7 +351,7 @@ export default function PatientCheckIn() {
                 doctorFullName: docName,
                 department:    s.procedureName || s.primaryDiagnosis || s.otRoom || "Surgery",
                 procedureName: s.procedureName || s.primaryDiagnosis || "Surgery",
-                status:        s.status || "Scheduled",
+                status:        (s.status || "").toLowerCase() === "scheduled" ? "Admitted" : (s.status || "Admitted"),
                 surgeryDate:   s.surgeryDate,
                 startTime:     s.startTime,
                 endTime:       s.endTime,
@@ -320,7 +367,7 @@ export default function PatientCheckIn() {
       }
     } catch (e) { console.error(e); }
     finally { setLoadingToday(false); }
-  }, []);
+  }, [admittedSurgeryIds, admittedSurgeryTimeMap]);
 
   useEffect(() => { 
     fetchToday(); 
@@ -584,12 +631,34 @@ export default function PatientCheckIn() {
       });
 
       if (res.ok) {
+        const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         setAdmittedSurgeryIds(prev => new Set(prev).add(selectedSurgery.id));
-        setTodaySurgeryRows(prev => prev.map(s => String(s.dbId) === String(selectedSurgery.id) ? { ...s, status: "Admitted" } : s));
+        setAdmittedSurgeryTimeMap(prev => ({ ...prev, [selectedSurgery.id]: nowTime }));
+        
+        // Also update surgery status in backend
+        try {
+          await fetch(`/api/admin/surgeries/${selectedSurgery.id}`, {
+            method: "PUT",
+            headers: {
+              ...getAuthHeaders(),
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              ...(selectedSurgery.rawSurgery || selectedSurgery),
+              status: "Admitted"
+            })
+          });
+        } catch (e) {
+          console.error("Failed to update surgery status to Admitted", e);
+        }
+
+        setSelectedSurgery(prev => prev ? { ...prev, status: "Admitted" } : null);
         setShowWardModal(false);
+        await fetchToday();
+
         Swal.fire({
           title: "Admission Successful!",
-          html: `Patient <b>${selectedSurgery.patientName}</b> has been admitted to <b>${selectedWard.name}</b> (Room #${selectedBed.bedNumber}) and saved to Inpatients records.`,
+          html: `Patient <b>${selectedSurgery.patientName}</b> has been admitted to <b>${selectedWard.name}</b> (Room #${selectedBed.bedNumber}) and added to Today's Arrivals.`,
           icon: "success"
         });
       } else {

@@ -503,7 +503,9 @@ function DetailModal({ sectionIndex, pricingData, activeTab, onClose, onSave }) 
               <span>Code</span>
             )}
             <span>Price (Rs)</span>
-            <span className="text-center">Status</span>
+            {activeTab !== "lab" && (
+              <span className="text-center">Status</span>
+            )}
             <span className="text-center pr-2">Action</span>
           </div>
 

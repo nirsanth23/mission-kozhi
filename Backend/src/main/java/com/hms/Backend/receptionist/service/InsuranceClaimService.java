@@ -27,22 +27,41 @@ public class InsuranceClaimService {
         return insuranceClaimRepository.findAll();
     }
 
+    private synchronized String generateNextClaimId() {
+        long count = insuranceClaimRepository.count();
+        long nextNum = count + 1;
+        while (insuranceClaimRepository.findByClaimId("CLM" + nextNum).isPresent()) {
+            nextNum++;
+        }
+        return "CLM" + nextNum;
+    }
+
     public void createClaim(InpatientBilling billing, PatientRegistration patient) {
         if (patient.getInsuranceProvider() == null || patient.getInsuranceProvider().isBlank()) {
             return;
         }
 
-        InsuranceClaim claim = new InsuranceClaim();
-        claim.setClaimId("CLM" + System.currentTimeMillis() % 100000);
+        Optional<InsuranceClaim> existingOpt = insuranceClaimRepository.findByInvoiceId(billing.getInvoiceId());
+        InsuranceClaim claim = existingOpt.orElseGet(InsuranceClaim::new);
+
+        if (claim.getClaimId() == null || claim.getClaimId().isBlank()) {
+            claim.setClaimId(generateNextClaimId());
+        }
         claim.setInvoiceId(billing.getInvoiceId());
         claim.setPatientId(patient.getPatientId());
         claim.setPatientName(patient.getName());
         claim.setInsuranceCompany(patient.getInsuranceProvider());
         claim.setPolicyNumber(patient.getInsurancePolicyNumber());
         claim.setTotalBill(billing.getTotalAmount());
-        claim.setClaimStatus("Pending");
-        claim.setApprovedAmount(BigDecimal.ZERO);
-        claim.setRemainingBalance(billing.getTotalAmount());
+        if (claim.getClaimStatus() == null || claim.getClaimStatus().isBlank()) {
+            claim.setClaimStatus("Pending");
+        }
+        if (claim.getApprovedAmount() == null) {
+            claim.setApprovedAmount(BigDecimal.ZERO);
+        }
+        claim.setRemainingBalance(billing.getTotalAmount().subtract(claim.getApprovedAmount()));
+        claim.setClaimDate(java.time.LocalDate.now().toString());
+        claim.setCreatedAt(java.time.LocalDateTime.now().toString());
 
         insuranceClaimRepository.save(claim);
     }
@@ -69,5 +88,10 @@ public class InsuranceClaimService {
         inpatientBillingService.syncInsuranceUpdate(savedClaim.getInvoiceId(), savedClaim.getApprovedAmount(), savedClaim.getRemainingBalance(), savedClaim.getClaimStatus());
 
         return savedClaim;
+    }
+
+    public void deleteClaimByInvoiceId(String invoiceId) {
+        Optional<InsuranceClaim> claimOpt = insuranceClaimRepository.findByInvoiceId(invoiceId);
+        claimOpt.ifPresent(insuranceClaim -> insuranceClaimRepository.delete(insuranceClaim));
     }
 }

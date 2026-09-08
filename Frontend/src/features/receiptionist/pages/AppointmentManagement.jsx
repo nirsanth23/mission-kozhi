@@ -13,6 +13,11 @@ import hospitalLogo from "../../../assets/healing_nest_logo.png";
 import Swal from "../../../utils/customSwal.js";
 import Pagination from "../../../utils/pagination.jsx";
 
+const getLocalDateStr = (d = new Date()) => {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 const STATUS_STYLES = {
   "Scheduled": { bg: "bg-[#FFF7ED]", text: "text-[#C2410C]", border: "border-[#FED7AA]", dot: "bg-[#FB923C]", label: "SCHEDULED", pillBg: "bg-[#F97316]/10", pillText: "text-[#C2410C]" },
   "Confirmed": { bg: "bg-[#ECFDF5]", text: "text-[#065F46]", border: "border-[#6EE7B7]", dot: "bg-[#10B981]", label: "CONFIRMED", pillBg: "bg-[#22C55E]/10", pillText: "text-[#166534]" },
@@ -391,7 +396,7 @@ export default function AppointmentManagement() {
       }
       return {
         ...prev,
-        doctorName: selectedDocName,
+doctorName: selectedDocName,
         appointmentNo: opdApptSeq,
         roomNo: prev.roomNo || "OPD Room 1"
       };
@@ -400,7 +405,7 @@ export default function AppointmentManagement() {
 
   const fetchNextOpdAppointmentNo = async () => {
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateStr();
       const res = await fetch(`/api/receptionist/opd-appointments/next-number?date=${todayStr}`, { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
@@ -450,89 +455,35 @@ export default function AppointmentManagement() {
         fetch("/api/admin/beds", { headers: getAuthHeaders() }),
         fetch("/api/admin/wards", { headers: getAuthHeaders() })
       ]);
-      
-      const allRooms = [];
-      if (bedsRes.ok) {
-        const beds = await bedsRes.json();
-        const opdBeds = (beds || []).filter(b => 
-          b.roomCategory === "OPD_ROOM" || 
-          b.roomCategory === "OPD" ||
-          (b.departmentCategory && b.departmentCategory.toLowerCase().includes("outpatient"))
-        );
-        opdBeds.forEach(b => {
-          const rNum = String(b.bedNumber || b.roomNumber || b.id).trim();
-          const rTitle = rNum.toLowerCase().startsWith("room") ? rNum : `Room ${rNum}`;
-          allRooms.push({
-            id: b.id,
-            name: rTitle,
-            roomNumber: b.bedNumber,
-            unit: b.wardUnit || "Unit F",
-            department: b.departmentCategory || "Outpatient & Ambulatory Care",
-            status: b.status || "Available",
-            patientName: b.patientName || null
-          });
-        });
-      }
-      
-      if (wardsRes.ok) {
-        const wards = await wardsRes.json();
-        const opdWards = (wards || []).filter(w => w.clinicalAreaType === "OPD_ROOM");
-        opdWards.forEach(w => {
-          if (!allRooms.some(r => r.name.toLowerCase() === w.name.toLowerCase())) {
-            allRooms.push({
-              id: `ward_${w.id}`,
-              name: w.name,
-              roomNumber: w.name,
-              unit: w.name,
-              department: w.department?.name || "Outpatient & Ambulatory Care",
-              status: "Available",
-              patientName: null
-            });
-          }
-        });
-      }
+      let bedsList = [];
+      let wardsList = [];
+      if (bedsRes.ok) bedsList = await bedsRes.json();
+      if (wardsRes.ok) wardsList = await wardsRes.json();
 
-      if (allRooms.length === 0) {
-        allRooms.push({
-          id: "default_121",
-          name: "Room 121",
-          roomNumber: "121",
-          unit: "Unit F",
-          department: "Outpatient & Ambulatory Care",
-          status: "Available",
-          patientName: null
-        });
-      }
+      const opdWards = wardsList.filter(w => (w.type || "").toLowerCase().includes("opd") || (w.name || "").toLowerCase().includes("opd"));
+      const opdWardIds = new Set(opdWards.map(w => String(w.id)));
+      const opdWardNames = new Set(opdWards.map(w => (w.name || "").toLowerCase()));
 
-      setOpdRoomsList(allRooms);
-      const firstAvailable = allRooms.find(r => (r.status || "").toLowerCase() === "available") || allRooms[0];
-      if (firstAvailable) {
-        setSelectedOpdRoom(firstAvailable.name);
-      }
-      return allRooms;
+      const availableOpdBeds = bedsList.filter(b => {
+        const isOpdCategory = (b.roomCategory || "").toLowerCase() === "opd" || (b.roomCategory || "").toLowerCase() === "outpatient";
+        const isOpdWard = opdWardIds.has(String(b.wardId)) || opdWardNames.has((b.wardUnit || "").toLowerCase());
+        const isAvailable = (b.status || "").toLowerCase() === "available";
+        return (isOpdCategory || isOpdWard) && isAvailable;
+      });
+
+      setOpdRoomsList(availableOpdBeds.length > 0 ? availableOpdBeds : bedsList.filter(b => (b.status || "").toLowerCase() === "available").slice(0, 4));
     } catch (e) {
-      console.error("Error fetching OPD rooms:", e);
-      return [];
+      console.error(e);
     } finally {
       setIsLoadingOpdRooms(false);
     }
   };
 
-  const handleOpenOpdRoomAssignmentInMgmt = async (e) => {
-    if (e) e.preventDefault();
-    if (!opdForm.patientName) {
+  const handleOpenRoomSelection = async () => {
+    if (!opdForm.doctorName) {
       Swal.fire({
-        title: "Patient Required",
-        text: "Please enter or select a patient name.",
-        icon: "warning",
-        confirmButtonColor: "#001261"
-      });
-      return;
-    }
-    if (!opdForm.purpose || !opdForm.purpose.trim()) {
-      Swal.fire({
-        title: "Purpose Required",
-        text: "Please enter the purpose of visit to proceed with room assignment.",
+        title: "Doctor Selection Required",
+        text: "Please select an assigned doctor before proceeding.",
         icon: "warning",
         confirmButtonColor: "#001261"
       });
@@ -547,7 +498,7 @@ export default function AppointmentManagement() {
     if (e) e.preventDefault();
     setIsSavingOpd(true);
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateStr();
       const assignedRoom = selectedOpdRoom || opdForm.roomNo || "Room 121";
 
       const payload = {
@@ -636,7 +587,7 @@ export default function AppointmentManagement() {
     const totalAmt = parseFloat(data?.totalAmount) || 2000.00;
     const pMethod = data?.paymentMethod || "Cash";
     const pStatus = data?.paymentStatus || "Paid";
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalDateStr();
 
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -1063,6 +1014,37 @@ export default function AppointmentManagement() {
     return rooms;
   }, [todayAppointments, onDutyDoctors]);
 
+  const roomDoctorMap = useMemo(() => {
+    const map = {};
+    Object.keys(timelineRooms).forEach(room => {
+      // 1. Check if any onDutyDoctor matches this room
+      const foundOnDuty = onDutyDoctors.find(d => {
+        const r = (d.roomNumber || "").trim().toLowerCase();
+        const rKey = room.trim().toLowerCase();
+        return r === rKey || r.replace(/^room\s*/i, '') === rKey.replace(/^room\s*/i, '');
+      });
+      if (foundOnDuty && foundOnDuty.name) {
+        const dName = foundOnDuty.name.trim();
+        map[room] = dName.startsWith("Dr.") ? dName : `Dr. ${dName}`;
+        return;
+      }
+
+      // 2. Check appointments assigned to this room
+      const appts = timelineRooms[room] || [];
+      for (const a of appts) {
+        const doc = a.doctorName || a.doctor?.name;
+        if (doc && doc !== "—" && doc !== "Other") {
+          const dName = doc.trim();
+          map[room] = dName.startsWith("Dr.") ? dName : `Dr. ${dName}`;
+          return;
+        }
+      }
+
+      map[room] = "";
+    });
+    return map;
+  }, [timelineRooms, onDutyDoctors]);
+
   const timelineHours = [
     "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00",
     "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00",
@@ -1288,7 +1270,18 @@ export default function AppointmentManagement() {
                     <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
                       <th className="w-20 px-4 py-3 text-[12px] font-semibold text-[#64748B] bg-[#F8FAFC]">Time</th>
                       {(roomKeys.length > 0 ? roomKeys : ["Room"]).map(room => (
-                        <th key={room} className={`px-4 py-3 text-[12px] font-semibold text-[#64748B] bg-[#F8FAFC] ${roomKeys.length === 0 ? 'text-center' : ''}`}>{room}</th>
+                        <th key={room} className={`px-4 py-3.5 bg-[#F8FAFC] ${roomKeys.length === 0 ? 'text-center' : ''}`}>
+                          <div className="flex flex-col">
+                            {roomDoctorMap[room] && (
+                              <span className="text-[13px] font-bold text-[#061E8A] leading-tight font-['Poppins',sans-serif]">
+                                {roomDoctorMap[room]}
+                              </span>
+                            )}
+                            <span className="text-[11px] font-semibold text-[#64748B] mt-0.5">
+                              {room}
+                            </span>
+                          </div>
+                        </th>
                       ))}
                     </tr>
                   </thead>
