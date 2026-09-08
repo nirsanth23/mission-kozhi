@@ -271,6 +271,11 @@ const LabSettings = () => {
       return;
     }
 
+    if (passData.newPassword === passData.currentPassword) {
+      setPassError("New password must be different from your current password");
+      return;
+    }
+
     setLoadingPass(true);
     try {
       await changePassword(passData.currentPassword, passData.newPassword);

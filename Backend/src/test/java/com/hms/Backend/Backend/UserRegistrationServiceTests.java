@@ -102,7 +102,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Doctor");
         req.setSpecialization("Neurology");
 
-        when(doctorRepository.findLastDoctorId()).thenReturn("HMS-DOC-012");
+        when(doctorRepository.findAllDoctorIds()).thenReturn(java.util.Collections.singletonList("HMS-DOC-012"));
         when(doctorRepository.save(any(Doctor.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -127,7 +127,7 @@ class UserRegistrationServiceTests {
         req.setDepartmentId(2L);
         req.setDepartmentName("Intensive Care");
 
-        when(nurseRepository.findLastNurseId()).thenReturn("HMS-NUR-005");
+        when(nurseRepository.findAllNurseIds()).thenReturn(java.util.Collections.singletonList("HMS-NUR-005"));
         when(nurseRepository.save(any(Nurse.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -174,7 +174,7 @@ class UserRegistrationServiceTests {
         UserRegistrationRequest req = buildRequest("Pharmacist");
         req.setLicenseNumber("PHARM-LIC-999");
 
-        when(pharmacistRepository.findLastPharmacistId()).thenReturn("HMS-PHR-002");
+        when(pharmacistRepository.findAllPharmacistIds()).thenReturn(java.util.Collections.singletonList("HMS-PHR-002"));
         when(pharmacistRepository.save(any(Pharmacist.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());
@@ -240,7 +240,7 @@ class UserRegistrationServiceTests {
     void testRegisterReceptionist_GeneratesIdAndSavesCredentials() {
         UserRegistrationRequest req = buildRequest("Receptionist");
 
-        when(receptionistRepository.findLastReceptionistId()).thenReturn("HMS-REC-009");
+        when(receptionistRepository.findAllReceptionistIds()).thenReturn(java.util.Collections.singletonList("HMS-REC-009"));
         when(receptionistRepository.save(any(Receptionist.class))).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode(anyString())).thenReturn("ENCODED");
         doNothing().when(validationService).validateEmailNotTaken(anyString());

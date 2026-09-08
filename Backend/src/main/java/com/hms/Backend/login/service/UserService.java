@@ -36,6 +36,11 @@ public class UserService {
             throw new RuntimeException("Current password does not match");
         }
 
+        // Reject if new password is the same as the current password
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new RuntimeException("New password must be different from your current password");
+        }
+
         // Fetch the active password policy for validation
         java.util.List<PasswordPolicy> policies = policyRepository.findByActive(true);
         PasswordPolicy policy = policies.isEmpty() ? new PasswordPolicy() : policies.get(0);

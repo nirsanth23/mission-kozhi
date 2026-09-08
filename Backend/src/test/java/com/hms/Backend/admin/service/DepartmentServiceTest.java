@@ -110,19 +110,19 @@ public class DepartmentServiceTest {
 
         Department updated = departmentService.updateStatus(1L, "Inactive");
         
-        assertEquals("inactive", updated.getStatus());
+        assertEquals("Inactive", updated.getStatus());
         verify(departmentRepository).save(otDepartment);
     }
 
     @Test
     void testOtDepartmentReactivation() {
-        otDepartment.setStatus("inactive");
+        otDepartment.setStatus("Inactive");
         when(departmentRepository.findById(1L)).thenReturn(Optional.of(otDepartment));
         when(departmentRepository.save(any(Department.class))).thenReturn(otDepartment);
 
         Department updated = departmentService.updateStatus(1L, "Active");
         
-        assertEquals("active", updated.getStatus());
+        assertEquals("Active", updated.getStatus());
         verify(departmentRepository).save(otDepartment);
         // Ensure no validation logic is called for reactivation
         verify(bedRepository, never()).findByDepartmentId(anyLong());
